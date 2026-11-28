@@ -250,3 +250,21 @@ test("Suchfeld zeigt den Fokus auch bei erzwungenen Farben", async ({ page }) =>
   await expect(such).toBeFocused();
   expect(await zustand()).not.toEqual(vorher);
 });
+
+// WCAG 2.4.11: Ab 1024 px steht die Seitenleiste dauerhaft; der fokussierte Sprunglink muss über ihr liegen
+test.describe("bei 1280 px Breite", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("Sprunglink liegt fokussiert über der Seitenleiste", async ({ page }) => {
+    await page.goto("/archiv");
+    const sprung = page.getByRole("link", { name: "Zum Inhalt springen" });
+    await expect(page.getByRole("searchbox").first()).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(sprung).toBeFocused();
+    const getroffen = await sprung.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el;
+    });
+    expect(getroffen).toBe(true);
+  });
+});

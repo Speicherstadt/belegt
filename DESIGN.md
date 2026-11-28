@@ -184,6 +184,8 @@ Dazu kommt `--row-h` (44 px, bei Kompakt 36 px, siehe Tabellen).
   Rands nichts, der Ring dann schon.
 - Die Tab-Reihenfolge ist die des Markups und gleicht der sichtbaren (WCAG 1.3.2, 2.4.3): kein `order`, kein
   `flex-direction: row-reverse`, kein positiver `tabindex`.
+- Der Sprunglink „Zum Inhalt springen“ (`Shell.tsx`) ist der erste Tab-Halt und liegt fokussiert ganz oben (`z-60`),
+  auch über der stehenden Seitenleiste ab 1024 px (WCAG 2.4.11); `e2e/umbruch-fokus.spec.ts` prüft das bei 1280 px.
 - Nach einem Seitenwechsel steht der Fokus auf der Überschrift (offen, siehe unten).
 
 ## Felder (Vorschlag)
