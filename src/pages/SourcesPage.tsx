@@ -5,6 +5,7 @@ import { PageHeader } from "../components/PageHeader.tsx";
 import { PaperlessImport } from "../components/PaperlessImport.tsx";
 import { Reiterleiste, useBereich } from "../components/Reiter.tsx";
 import { Rules } from "../components/Rules.tsx";
+import { ScannerAnbinden } from "../components/ScannerAnbinden.tsx";
 import { Scanning } from "../components/Scanning.tsx";
 import { Webhooks } from "../components/Webhooks.tsx";
 import { api } from "../lib/api.ts";
@@ -46,7 +47,12 @@ export function SourcesPage() {
             <Rules />
           </>
         )}
-        {bereich === "scannen" && <Scanning />}
+        {bereich === "scannen" && (
+          <>
+            <ScannerAnbinden />
+            <Scanning />
+          </>
+        )}
         {bereich === "umzug" && <PaperlessImport />}
         {bereich === "schnittstelle" && (
           <>

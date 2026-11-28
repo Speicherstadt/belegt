@@ -8,11 +8,12 @@ auseinanderlaufen. Nur Tokens, die dort noch fehlen, stehen mit Wert unter „Ne
 **Stand:** Im Code stehen heute die Farben `--bg` bis `--onprimary` samt `--ok`, `--warn` und `--danger`, der
 Dunkelmodus, die gruppierte Seitenleiste mit dem Menü als Fläche unter 1024 px (samt `--scrim`, `--shadow-float`,
 `--control-h`), die Fokusregel, der Umbruch langer Prüfwerte, der Leerzustand von Archiv und Eingang und die Bausteine
-`ConfirmDialog`, `Einmalwert`, `WasIstDas`, `SelectionBar` und die Fristvorschau. Mit #59 (Postfach-Assistent) kommen hinzu: die
-eingebettete Meldung in drei Teilen, der Ladeknopf „Läuft …“ mit `aria-busy`, der gesperrte „Abbrechen“ mit Grund, der
-Fehler am Feld per `aria-invalid` und das Anlegen in der Karte der Postfächer. Alles, was mit „Vorschlag“ steht (ein Abschnitt trägt es in
-der Überschrift), steht noch nicht im Code oder weicht von ihm ab. Grundlage ist Issue #3; Umsetzungs-Pull-Requests
-(zum Beispiel zu #57, #58, #59) führen jeweils ihren Teil ein und streichen das „Vorschlag“.
+`ConfirmDialog`, `Einmalwert`, `WasIstDas`, `SelectionBar` und die Fristvorschau. Mit #59 (Postfach-Assistent) kommen
+hinzu: die eingebettete Meldung in drei Teilen, der Ladeknopf „Läuft …“ mit `aria-busy`, der gesperrte „Abbrechen“ mit
+Grund, der Fehler am Feld per `aria-invalid` und das Anlegen in der Karte der Postfächer; mit der Karte „Scanner
+anbinden“, dem zweiten Teil von #59, die Anleitung in Schritten. Alles, was mit „Vorschlag“ steht (ein Abschnitt trägt
+es in der Überschrift), steht noch nicht im Code oder weicht von ihm ab. Grundlage ist Issue #3;
+Umsetzungs-Pull-Requests (zum Beispiel zu #57, #58, #59) führen jeweils ihren Teil ein und streichen das „Vorschlag“.
 
 ## Überblick
 
@@ -274,6 +275,9 @@ Vorschlag:
   ohne Rand, 8 px Rundung, Innenabstand 16 px.
 - **Abschnitt** für Seiten ohne Karten: Überschrift, 1 px Linie oben, 24 px Abstand.
 - **Karte:** Kartentitel als Kopf, Abstand der Teile `gap-4`.
+- **Anleitung in Schritten:** eine nummerierte Liste (`ol`) in der Karte, je Schritt eine `h3` und ein kurzer Text;
+  ohne Haken und Zustand, wenn Belegt den Gegenstand nicht kennt.
+  Umgesetzt für den Scanner (`ScannerAnbinden.tsx`).
 - **Tabelle:** Zeile `--row-h` (12 + 20 + 12 px plus 1 px Trennlinie), Kopf `--control-h` hoch auf `--subtle` in
   `--muted` 500. Sortierung mit Lucide-Symbolen und `aria-sort`. Die Auswahlspalte ist 48 px breit, die ganze Zelle das
   Label. Am Handy wird die Tabelle zur Liste (Titel, Aufbewahrung, Datum), nie seitlich scrollend.
@@ -472,7 +476,8 @@ Art steht ohne Kasten unter dem Feld „Art“, verbunden per `aria-describedby`
 ## Texte
 
 Texte stehen in `messages/de.json` und `messages/en.json` (Paraglide), nie im Code. Ton: ruhig, du-Form, kurze Sätze,
-Fachwort erst mit Erklärung. Wörter haben **eine** Bedeutung; die heutigen Schlüssel sind uneinheitlich und werden mit
+Fachwort erst mit Erklärung. Ein Doku-Link zeigt auf die veröffentlichte Seite und nennt im Text nie einen
+Dateinamen. Wörter haben **eine** Bedeutung; die heutigen Schlüssel sind uneinheitlich und werden mit
 dem Glossar angeglichen:
 
 | Verb | Gilt für | heute auch |

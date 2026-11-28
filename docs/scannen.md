@@ -15,6 +15,8 @@ kleinen FTP-Dienst mit (Profil `ftp`, Image `tristanteu/belegt-ftp`, [vsftpd](ht
 > ins Internet frei, sondern nur im LAN, in dem der Scanner steht. Kann der Scanner FTPS („FTP over TLS“, „SSL/TLS“),
 > schalte es mit `FTP_TLS` ein.
 
+Die Kurzfassung dieser Seite steht in Belegt unter Quellen › Scannen als Karte „Scanner anbinden“.
+
 ## FTP einrichten { #ftp-einrichten }
 
 1. Den Eingangsordner anlegen und beim Worker einhängen, wie unter [Betrieb](betrieb.md#eingangsordner) beschrieben
