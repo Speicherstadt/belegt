@@ -17,6 +17,8 @@ const STATUS: Record<ImportStatus, () => string> = {
 
 const kachel = "flex flex-col gap-2 rounded-lg border border-border p-4";
 const fehler = "m-0 text-red-700 text-sm dark:text-red-400";
+/** Ein langer Wert (etwa der Name des Zeitstempeldienstes) bricht um, statt die Karte zu sprengen */
+const umbruch = "[overflow-wrap:anywhere]";
 
 /** Zustand der Quellen: Postfächer mit letztem Abruf oder Fehler, Eingangsordner, letzter Lauf aus Paperless-ngx */
 export function SourceStatus({ quellen }: { quellen: NonNullable<Start["quellen"]> }) {
@@ -89,7 +91,7 @@ export function ChainStatus({ inhaber }: { inhaber: boolean }) {
   const z = kette.data?.zeitstempel;
   const veraltet = !!lauf && Date.now() - new Date(lauf.geprueftAm).getTime() > VERALTET_STUNDEN * 3_600_000;
   return (
-    <section aria-labelledby="start-kette" className={kachel}>
+    <section aria-labelledby="start-kette" className={`${kachel} @container`}>
       <h2 id="start-kette" className="m-0 flex items-center gap-2 font-semibold text-base">
         <BereichSymbol bereich="/pruefung" className="size-4 text-muted" />
         {m.start_chain()}
@@ -97,20 +99,20 @@ export function ChainStatus({ inhaber }: { inhaber: boolean }) {
       {kette.error && <p className={fehler}>{kette.error.message}</p>}
       <SealBadge gross />
       {kette.data && (
-        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 text-sm">
+        <dl className="m-0 grid grid-cols-1 items-baseline gap-x-3 gap-y-1 text-sm @xs:grid-cols-[auto_minmax(0,1fr)]">
           <Explain term="chain" row>
             {(knopf, satz) => (
               <>
-                <dt className="flex items-center text-muted">
+                <dt className="flex items-center text-muted not-first:mt-2 @xs:not-first:mt-0">
                   {m.start_chain_result()}
                   {knopf}
                 </dt>
                 {lauf ? (
-                  <dd className={lauf.ok ? "m-0 font-medium" : `${fehler} font-medium`}>
+                  <dd className={`${lauf.ok ? "m-0" : fehler} font-medium ${umbruch}`}>
                     {lauf.ok ? m.start_chain_ok() : m.start_chain_findings({ anzahl: String(lauf.befunde) })}
                   </dd>
                 ) : (
-                  <dd className="m-0">{m.start_chain_never()}</dd>
+                  <dd className={`m-0 ${umbruch}`}>{m.start_chain_never()}</dd>
                 )}
                 {satz}
               </>
@@ -118,15 +120,15 @@ export function ChainStatus({ inhaber }: { inhaber: boolean }) {
           </Explain>
           {lauf && (
             <>
-              <dt className="text-muted">{m.start_chain_checked()}</dt>
-              <dd className={veraltet ? `${fehler} m-0` : "m-0"}>
+              <dt className="not-first:mt-2 text-muted @xs:not-first:mt-0">{m.start_chain_checked()}</dt>
+              <dd className={`${veraltet ? fehler : ""} m-0 ${umbruch}`}>
                 {m.start_chain_checked_value({ zeit: zeitpunkt(lauf.geprueftAm), eintraege: String(lauf.eintraege) })}
                 {veraltet && ` ${m.start_chain_stale()}`}
               </dd>
             </>
           )}
-          <dt className="text-muted">{m.start_timestamp()}</dt>
-          <dd className="m-0">
+          <dt className="not-first:mt-2 text-muted @xs:not-first:mt-0">{m.start_timestamp()}</dt>
+          <dd className={`m-0 ${umbruch}`}>
             {z ? m.start_timestamp_value({ zeit: zeitpunkt(z.zeit), dienst: z.dienst }) : m.start_timestamp_none()}
           </dd>
         </dl>

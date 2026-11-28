@@ -98,10 +98,11 @@ export function Shell({ children }: { children: ReactNode }) {
       />
       <main id="inhalt" inert={menue} className="min-w-0 flex-1">
         {import.meta.env.MODE === "demo" && <DemoHinweis />}
-        {/* Kopfleiste über dem Inhalt: links der Titel der Seite (InKopfzeile), rechts Suche und Verarbeitung; bleibt
-            beim Scrollen stehen */}
+        {/* Kopfleiste über dem Inhalt: links der Titel der Seite (InKopfzeile), rechts Suche und Verarbeitung. Ab lg
+            bleibt sie beim Scrollen stehen; darunter liegt sie nur über der Seite (relative z-20), damit deren
+            positionierte Elemente nicht über Suche und Glocke malen */}
         {!imFrame && !ich.data.zweiFaktorEinrichten && (
-          <div className="sticky top-0 z-20 flex h-14 items-center gap-3 border-border border-b bg-bg/85 px-4 backdrop-blur sm:px-8 print:hidden">
+          <div className="flex h-14 items-center gap-3 border-border border-b bg-bg/85 px-4 backdrop-blur relative z-20 sm:px-8 lg:sticky lg:top-0 print:hidden">
             <div id={KOPFZEILE_ID} className="flex max-w-[50%] shrink-0 items-center" />
             <div className="ml-auto flex min-w-0 max-w-md flex-1 items-center justify-end gap-2">
               <GlobalSearch />

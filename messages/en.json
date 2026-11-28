@@ -1452,15 +1452,29 @@
   "quick_mode_keys": "Quick mode: 1 to 7 picks the kind, Enter classifies and opens the next document, ← and → browse.",
   "doc_proof_pdf": "Proof (PDF)",
   "doc_proof_pdf_hint": "Shows this original is unchanged: hash, seal, timestamp and history",
-  "first_title": "First steps",
-  "first_intro": "The archive is still empty. This is how documents get in:",
-  "first_upload": "Upload documents",
-  "first_upload_text": "Upload in the inbox or just drag files onto any page.",
+  "start_next_label": "Next step",
+  "start_next_classify_title": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "Classify {anzahl} document",
+        "anzahlPlural=other": "Classify {anzahl} documents"
+      }
+    }
+  ],
+  "start_next_classify_text": "Type and retention period are still missing in the inbox. Only then does Belegt know how long to keep a document.",
+  "start_next_classify_button": "Classify documents",
+  "start_next_first_title": "Upload your first document",
+  "start_next_first_text": "There is no document here yet. Upload one or drag files onto this page.",
+  "start_next_done_title": "All done",
+  "start_next_done_text": "Nothing is waiting in the inbox. New documents show up there.",
+  "start_other_ways": "Other ways",
   "first_mailbox": "Connect a mailbox",
   "first_mailbox_text": "Belegt fetches invoices and letters from your mailbox every few minutes.",
   "first_paperless": "Move over from Paperless-ngx",
   "first_paperless_text": "Move documents with tags, types, fields and notes, each original checked against its checksum.",
-  "first_app": "As an app on your phone",
+  "first_app": "Install as an app",
   "first_app_text": "Put Belegt on your home screen, photograph receipts and share from other apps.",
   "start_this_year_short": "{anzahl} of them this year",
   "start_trend": "{prozent} on last year",

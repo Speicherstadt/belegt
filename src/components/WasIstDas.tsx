@@ -63,7 +63,7 @@ export function Explain({
   );
   const klasse = "m-0 max-w-prose text-base text-fg sm:text-sm";
   const satz = row ? (
-    <dd id={id} hidden={!open} className={`col-span-2 ${klasse}`}>
+    <dd id={id} hidden={!open} className={`col-span-full ${klasse}`}>
       {inhalt}
     </dd>
   ) : (

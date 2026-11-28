@@ -30,10 +30,11 @@ Das gilt für alle, die hochladen dürfen.
 
 ## Startseite
 
-Ist das Archiv noch leer, zeigt die Startseite dem Inhaber „Erste Schritte“: hochladen, Postfach verbinden, aus
-Paperless-ngx übernehmen und Belegt als App aufs Handy legen.
+Ganz oben steht der nächste Schritt, eine Aufgabe mit einem Knopf: Dokumente einordnen, das erste Dokument hochladen
+oder „Alles erledigt“. Das sehen der Inhaber und Mitarbeiter mit dem Recht „bearbeiten“. Im leeren Archiv stehen
+darunter, eingeklappt, die anderen Wege (Postfach, Paperless-ngx, App); die sieht nur der Inhaber.
 
-Ganz oben zeigt die Startseite, was ansteht, mit kleinen Diagrammen (Verlauf der letzten zwölf Monate,
+Darunter zeigt die Startseite, was ansteht, mit kleinen Diagrammen (Verlauf der letzten zwölf Monate,
 Anteil eingeordnet, Belegung des Datenträgers): wie viel im Eingang liegt, wie viele Dokumente das Archiv hat und
 wie viele in diesem Jahr eingingen, offene Löschanträge, aktive Sperren mit der Zahl der Dokumente darunter, die Größe
 der Originale (jede Datei einmal) und die Fristen, die in den nächsten 90 Tagen enden, mit dem Tag, ab dem das

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "../components/PageHeader.tsx";
-import { FirstSteps } from "../components/start/FirstSteps.tsx";
+import { NaechsterSchritt } from "../components/start/NaechsterSchritt.tsx";
 import { OperationStatus } from "../components/start/OperationStatus.tsx";
 import { UpcomingRetention } from "../components/start/StartNumbers.tsx";
 import { ChainStatus, SourceStatus } from "../components/start/SystemStatus.tsx";
@@ -25,8 +25,8 @@ export function StartPage() {
           {start.error.message}
         </p>
       )}
-      {/* Leeres Archiv: erst die ersten Schritte, für den, der einrichtet */}
-      {start.data?.gesamt === 0 && ich.data?.role === "inhaber" && <FirstSteps />}
+      {/* Eine Aufgabe, erst wenn Zahlen und Rolle da sind: eine geratene wäre schlimmer als einmal später */}
+      {start.data && ich.data && <NaechsterSchritt start={start.data} ich={ich.data} />}
       {/* Zuerst der Überblick, darunter links die gespeicherten Ansichten und rechts der Zustand */}
       {start.data && <Ueberblick start={start.data} />}
       {/* Breit die gespeicherten Ansichten, daneben der Zustand untereinander: jede Karte so hoch wie ihr Inhalt */}

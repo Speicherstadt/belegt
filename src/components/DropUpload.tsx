@@ -72,7 +72,11 @@ export function DropUpload() {
       s.fertig += 1;
       setStand({ ...s });
     }
-    await queryClient.invalidateQueries({ queryKey: ["dokumente"] });
+    // Die Startseite liest ihre Zahlen (Karte „Nächster Schritt“) aus ["start"]
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["dokumente"] }),
+      queryClient.invalidateQueries({ queryKey: ["start"] }),
+    ]);
   }
 
   const laeuft = !!stand && stand.fertig < stand.gesamt;
