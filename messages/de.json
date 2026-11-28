@@ -1200,7 +1200,7 @@
   "doc_nav_prev": "Vorheriges Dokument (←)",
   "doc_nav_next": "Nächstes Dokument (→)",
   "doc_nav_position": "{stelle} von {anzahl}",
-  "classify_submit_next": "Einordnen & weiter",
+  "classify_submit_next": "Einordnen und weiter",
   "doc_event_meta": "{wann} · {wer} · Nr. {nr}",
   "filter_tag_remove": "Tag {name} aus dem Filter nehmen",
   "filter_tags_search": "Tags durchsuchen",

@@ -24,7 +24,11 @@ test("ein Dokument aus dem Eingang einordnen: Frist nach § 147 AO, danach im Ar
   await einordnung.getByLabel("Art").selectOption("beleg");
   await einordnung.getByLabel("Entstanden, empfangen oder abgesandt am").fill("2026-03-15");
   await einordnung.getByLabel("Titel (optional)").fill(titel);
-  await einordnung.getByRole("button", { name: "Einordnen", exact: true }).click();
+  const dokumentUrl = page.url();
+  await einordnung.getByRole("button", { name: "Einordnen und weiter", exact: true }).click();
+  // Aus dem Eingang geht es zum nächsten Dokument; zurück zu diesem
+  await expect(page).not.toHaveURL(dokumentUrl);
+  await page.goto(dokumentUrl);
   await expect(page.getByRole("heading", { level: 1, name: titel })).toBeVisible();
   await expect(einordnung).toContainText("Buchungsbelege");
   // Die Einordnung steht im ersten Reiter der Dokumentseite
@@ -88,6 +92,10 @@ test("der Vorschlag des Sprachmodells füllt die Einordnung vor, eingeordnet wir
   await expect(page.getByLabel("Entstanden, empfangen oder abgesandt am")).toHaveValue("2026-09-15");
   await expect(page.getByLabel("Titel (optional)")).toHaveValue("Angebot Werkstatt");
   await expect(page.getByLabel("Korrespondent (optional)")).toHaveValue("Werkstatt Beispiel");
-  await page.getByRole("button", { name: "Einordnen", exact: true }).click();
+  const dokumentUrl = page.url();
+  await page.getByRole("button", { name: "Einordnen und weiter", exact: true }).click();
+  // Aus dem Eingang geht es zum nächsten Dokument; zurück zu diesem
+  await expect(page).not.toHaveURL(dokumentUrl);
+  await page.goto(dokumentUrl);
   await expect(page.getByText("31.12.2032").first()).toBeVisible();
 });

@@ -459,8 +459,16 @@ höchstens drei kurze Absätze (Titel, Nebenzeile, Sperr-Zusatz; Sätze, keine D
 ersetzt das alte ohne Bewegung, und das letzte Ergebnis bleibt stehen, bis das neue da ist. Bei „freiwillig“ ohne
 Datum fragt der Browser nicht, der Kasten bleibt neutral. Ist das Dokument in einer Sperre, steht „Zusätzlich gesperrt …“
 im selben Kasten. Fehler stehen ebenfalls dort: der Satz des Servers (400) mit `circle-alert` in `--danger`, bei Netzfehler
-ein ruhiger Satz mit `info`; „Einordnen“ bleibt bedienbar, einen Knopf „Erneut versuchen“ gibt es nicht. Der Hilfetext der
+ein ruhiger Satz mit `info`; „Einordnen“ und „Einordnen und weiter“ bleiben bedienbar, einen Knopf „Erneut versuchen“ gibt es nicht. Der Hilfetext der
 Art steht ohne Kasten unter dem Feld „Art“, verbunden per `aria-describedby`.
+
+### Einordnen und weiter
+
+Wer aus dem Eingang kommt (Schnellmodus oder Liste des Eingangs), sieht im offenen Formular genau einen Knopf:
+„Einordnen und weiter“ als Hauptaktion; er öffnet das nächste Dokument, nach dem letzten den Eingang. Sonst (Archiv,
+direkter Link) bleibt „Einordnen“ die Hauptaktion, und „Einordnen und weiter“ steht als Nebenknopf danach, wenn die
+Liste ein nächstes Dokument hat. Beide Knöpfe haben `--control-h`. Enter in einem Feld löst aus dem Eingang
+„Einordnen und weiter“ aus, wie im Schnellmodus.
 
 ### Tooltip, Pagination, Fortschritt (Vorschlag)
 

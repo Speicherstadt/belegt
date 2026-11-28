@@ -12,6 +12,9 @@ import { alsAenderung, SuggestionOrder } from "./SuggestionOrder.tsx";
 import { useSchnellTasten } from "./schnellTasten.ts";
 import { Explain } from "./WasIstDas.tsx";
 
+const haupt = "h-(--control-h) rounded-md bg-primary px-4 font-medium text-onprimary text-sm disabled:opacity-60";
+const neben =
+  "h-(--control-h) rounded-md border border-border px-4 font-medium text-sm hover:bg-subtle disabled:opacity-60";
 const feld = "h-9 rounded-md border border-border bg-bg px-3 font-normal";
 
 /** Einordnung eines Dokuments: aktueller Stand und, für den Inhaber, das Formular für eine neue Version */
@@ -22,6 +25,7 @@ export function Classification({
   dokumenttyp,
   korrespondent,
   weiter,
+  ausEingang = false,
   schnell = false,
 }: {
   dokumentId: string;
@@ -31,15 +35,17 @@ export function Classification({
   dokumenttyp?: { name: string; vorgabeArt: Art | null } | null;
   /** Korrespondent aus der Liste; das Formular nimmt seinen heutigen Namen */
   korrespondent?: { id: string; name: string } | null;
-  /** Gibt es ein nächstes Dokument in der Liste, kommt „Einordnen & weiter“ dazu und springt danach dorthin */
+  /** Springt nach „Einordnen und weiter“ zum nächsten Dokument; ohne bleibt es beim Knopf „Einordnen“ */
   weiter?: () => void;
+  /** Aus dem Eingang ist „Einordnen und weiter“ der einzige Knopf */
+  ausEingang?: boolean;
   /** Schnellmodus des Eingangs: Tasten 1 bis 7 für die Art, Enter ordnet ein und geht weiter */
   schnell?: boolean;
 }) {
   const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
   const queryClient = useQueryClient();
   const [offen, setOffen] = useState(!einordnung);
-  // Welcher Knopf abgeschickt hat: „Einordnen & weiter“ springt nach dem Speichern zum nächsten Dokument
+  // Welcher Knopf abgeschickt hat: „Einordnen und weiter“ springt nach dem Speichern zum nächsten Dokument
   const springen = useRef(false);
   const formular = useRef<HTMLFormElement>(null);
   const [art, setArt] = useState<Art>(einordnung?.art ?? dokumenttyp?.vorgabeArt ?? "beleg");
@@ -343,19 +349,17 @@ export function Classification({
           )}
           <FristVorschau art={art} entstanden={eingabe.entstanden} freiwilligBis={eingabe.freiwilligBis} />
           <div className="flex flex-wrap gap-2">
-            <button
-              type="submit"
-              disabled={speichern.isPending}
-              className="h-9 rounded-md bg-primary px-4 font-medium text-onprimary text-sm disabled:opacity-60"
-            >
-              {m.classify_submit()}
-            </button>
+            {!ausEingang && (
+              <button type="submit" disabled={speichern.isPending} className={haupt}>
+                {m.classify_submit()}
+              </button>
+            )}
             {weiter && (
               <button
                 type="submit"
                 value="weiter"
                 disabled={speichern.isPending}
-                className="h-9 rounded-md border border-border px-4 font-medium text-sm hover:bg-subtle disabled:opacity-60"
+                className={ausEingang ? haupt : neben}
               >
                 {m.classify_submit_next()}
               </button>

@@ -117,7 +117,7 @@ test("fällt die Abfrage aus, zeigt der Kasten einen ruhigen Satz", async ({ pag
   try {
     await datum.fill("2026-04-02");
     await expect(kasten).toContainText("Die Frist lässt sich gerade nicht anzeigen.");
-    await expect(einordnung.getByRole("button", { name: "Einordnen", exact: true })).toBeEnabled();
+    await expect(einordnung.getByRole("button", { name: "Einordnen und weiter", exact: true })).toBeEnabled();
   } finally {
     await page.unroute("**/api/fristen/vorschau**");
   }

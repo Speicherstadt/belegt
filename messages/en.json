@@ -1278,7 +1278,7 @@
   "doc_nav_prev": "Previous document (←)",
   "doc_nav_next": "Next document (→)",
   "doc_nav_position": "{stelle} of {anzahl}",
-  "classify_submit_next": "Classify & next",
+  "classify_submit_next": "Classify and continue",
   "doc_event_meta": "{wann} · {wer} · No. {nr}",
   "filter_tag_remove": "Remove tag {name} from the filter",
   "filter_tags_search": "Search tags",

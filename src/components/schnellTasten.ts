@@ -4,7 +4,7 @@ import { ARTEN } from "../lib/arten.ts";
 
 /**
  * Tasten im Schnellmodus des Eingangs: 1 bis 7 wählen die Art in der Reihenfolge der Auswahl, Enter ordnet ein und
- * öffnet das nächste Dokument (der Knopf „Einordnen & weiter“, sonst „Einordnen“). In einem mehrzeiligen Feld und mit
+ * öffnet das nächste Dokument (der Knopf „Einordnen und weiter“). In einem mehrzeiligen Feld und mit
  * Strg, Alt oder Cmd gelten sie nicht; in einem Textfeld nur Enter, damit Titel und Korrespondent tippbar bleiben
  */
 export function useSchnellTasten(aktiv: boolean, form: RefObject<HTMLFormElement | null>, setArt: (a: Art) => void) {
