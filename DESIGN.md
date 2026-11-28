@@ -11,7 +11,7 @@ Dunkelmodus, die gruppierte Seitenleiste mit dem Menü als Fläche unter 1024 px
 `ConfirmDialog`, `Einmalwert`, `WasIstDas`, `SelectionBar` und die Fristvorschau. Mit #59 (Postfach-Assistent) kommen hinzu: die
 eingebettete Meldung in drei Teilen, der Ladeknopf „Läuft …“ mit `aria-busy`, der gesperrte „Abbrechen“ mit Grund, der
 Fehler am Feld per `aria-invalid` und das Anlegen in der Karte der Postfächer. Mit #57 (Startseite) kommen hinzu: die Karte
-„Nächster Schritt“ (eine Aufgabe, ein Knopf, drei Zustände), „Andere Wege“ eingeklappt im leeren Archiv, die
+„Nächster Schritt“ (eine Aufgabe, höchstens ein Knopf, drei Zustände), „Andere Wege“ eingeklappt im leeren Archiv, die
 Kopfleiste, die erst ab 1024 px klebt, und die Definitionsliste, die in schmaler Karte stapelt. Alles, was mit „Vorschlag“ steht (ein Abschnitt trägt es in
 der Überschrift), steht noch nicht im Code oder weicht von ihm ab. Grundlage ist Issue #3; Umsetzungs-Pull-Requests
 (zum Beispiel zu #57, #58, #59) führen jeweils ihren Teil ein und streichen das „Vorschlag“.
@@ -145,7 +145,7 @@ Dazu kommt `--row-h` (44 px, bei Kompakt 36 px, siehe Tabellen).
 - **Mittel:** erst Abstand, dann Linie, dann Fläche; nie Linie und Fläche am selben Element (Siegel, Einmalwert,
   Einordnung haben heute beides).
 - **Linien:** 1 px `--border`, 1 px `--field-border`, 2 px `--fg` (Fokus, aktiver Reiter), dazu 1 px `--fg` nur für die
-  Karte „Nächster Schritt“ (19,90 : 1 hell, 19,06 : 1 dunkel gegen `--bg`): Hervorhebung durch Kontrast, nie durch Farbe.
+  Karte „Nächster Schritt“ (heute so in `NaechsterSchritt.tsx`; 19,90 : 1 hell, 19,06 : 1 dunkel gegen `--bg`): Hervorhebung durch Kontrast, nie durch Farbe.
 - **Rundungen:** 0, 4 (Teile), 6 (Bedienelemente), 8 (Behälter); voll nur Radio und Punkt. Keine Pillen: Zähler und
   Siegel-Etikett sind `rounded-md`.
 - **Kopfleiste** deckend in `--bg`, ohne Glas (heute `bg-bg/85 backdrop-blur`).
@@ -234,9 +234,9 @@ Dazu kommt `--row-h` (44 px, bei Kompakt 36 px, siehe Tabellen).
 - **Segment** (Vorschlag; Darstellung, Seite, Breite): gewählt `--primary` (der aktive Filter
   ebenso).
 - Ein Knopf, der nur ein Symbol zeigt, hat `aria-label`.
-- Führt die Hauptaktion auf eine andere Seite, ist sie ein `Link` mit den Klassen der Hauptaktion, kein `button`. Am Handy
-  ist sie so breit wie die Karte (`w-full sm:w-auto`), 40 px hoch, am Touch 44 px; Hover `bg-primary/90` ohne Übergang (ein
-  Übergang der Farbe läuft beim Wechsel hell/dunkel mit und fällt bei axe durch); Druck `scale(0.97)` in 100 ms (`motion-safe:`).
+- Führt die Hauptaktion auf eine andere Seite, ist sie ein `Link` mit den Klassen der Hauptaktion, kein `button`. In einer
+  Karte ist sie am Handy so breit wie die Karte (`w-full sm:w-auto`, heute nur `NaechsterSchritt.tsx`), `h-(--control-h)`
+  hoch; Hover und Druck siehe Bewegung.
 
 ## Symbole
 
@@ -257,7 +257,9 @@ Vorschlag:
 
 ## Bewegung und Reize
 
-Kaum Animation, nie Endlosbewegung, kein Blinken. Heute animiert nur `transition-transform` in `PageEditor.tsx`.
+Kaum Animation, nie Endlosbewegung, kein Blinken. Heute animieren nur `transition-transform` in `PageEditor.tsx` und der Druck des Hauptknopfs in `NaechsterSchritt.tsx`
+(`motion-safe:active:scale-97`, 100 ms). Die Hauptaktion hat am Hover keinen Übergang der Farbe: Er liefe beim Wechsel
+hell/dunkel mit, und axe misst mitten im Übergang zu wenig Kontrast.
 
 Vorschlag:
 
@@ -297,7 +299,8 @@ Vorschlag:
 
 ## Navigation
 
-Im Code (`Sidebar.tsx`, `Shell.tsx`): Seitenleiste, Zähler, Eintrag und Menü unter 1024 px.
+Im Code (`Sidebar.tsx`, `Shell.tsx`, `NaechsterSchritt.tsx`): Seitenleiste, Zähler, Eintrag, Menü unter 1024 px, die
+Kopfleiste heute und die Karte „Nächster Schritt“ der Startseite.
 
 - **Seitenleiste** mit drei Gruppen: Dokumente (Start, Eingang, Archiv), Ordnen und prüfen (Ordnung, Fristen, Prüfung),
   Einrichten (Quellen, Workflows, Verfahrensdokumentation, Zugänge, Benachrichtigungen). Jede Gruppe ist eine Liste, die
@@ -322,10 +325,14 @@ Im Code (`Sidebar.tsx`, `Shell.tsx`): Seitenleiste, Zähler, Eintrag und Menü u
   öffnen); ein zweiter Knopf oder Link steht nie in der Karte. Hervorgehoben sind nur die beiden Aufgaben (Rand 1 px
   `--fg`, Hauptknopf); „Alles erledigt“ ist ruhig: Symbol `circle-check` in `--fg`, Rand `--border`, kein Knopf, kein Grün
   (`--ok` bleibt dem Siegel). Sichtbar ist die Karte nur für Rollen, die hochladen und einordnen dürfen (`darfBearbeiten`:
-  Inhaber, Mitarbeiter mit „bearbeiten“); wer es nicht darf, sieht keine Karte. Solange `/api/start` lädt oder fehlschlägt,
-  steht keine Karte, nie eine geratene Aufgabe. Im leeren Archiv klappt darunter „Andere Wege“ auf (Postfach verbinden, aus
-  Paperless-ngx übernehmen, als App installieren), nur für den Inhaber, ein `<details>` ohne Kasten, immer zu; „Dokument
-  hochladen“ bleibt die einzige Hauptaktion der Seite.
+  Inhaber, Mitarbeiter mit „bearbeiten“); wer es nicht darf, sieht keine Karte. Bevor `/api/start` und `/api/ich`
+  geantwortet haben, steht keine Karte, nie eine geratene Aufgabe. Im leeren Archiv steht darunter „Andere Wege“ (Postfach
+  verbinden, aus Paperless-ngx übernehmen, als App installieren), nur für den Inhaber: ein `<details>` ohne Kasten, beim
+  Laden immer zugeklappt; „Dokument hochladen“ bleibt die einzige Hauptaktion der Seite.
+- **Kopfleiste heute** (`Shell.tsx`): auf allen Breiten über dem Inhalt, `relative z-20`, sonst malen positionierte
+  Elemente der Seite über Suche und Glocke. Sie klebt nur ab `lg` (`lg:sticky`); darunter klebt bei offenem Menü die
+  Leiste mit „Menü“ an derselben Stelle und verdeckte sonst die Überschrift „Überblick“. Ab `lg` hat `html`
+  `scroll-pt-14` (`index.html`), damit ein fokussiertes Element nicht unter ihr liegt (WCAG 2.4.11).
 
 ## Navigation (Vorschlag)
 
@@ -334,10 +341,8 @@ Im Code (`Sidebar.tsx`, `Shell.tsx`): Seitenleiste, Zähler, Eintrag und Menü u
   Suchfeld, Escape schließt, der Fokus kehrt zum Knopf zurück, das Symbol wird zum `x`. Menü und Suche sind nie zugleich
   offen: Öffnet das eine, schließt das andere.
 - **Kopfleiste** (ab 1024 px): 56 px, Linie unten, deckend, bleibt beim Scrollen stehen. Links der Titel der Seite
-  (`PageHeader` stellt ihn mit `InKopfzeile` hinein), rechts die Suche (höchstens `max-w-md`) und die Glocke. Sie liegt immer
-  über der Seite (`relative z-20`, sonst malen positionierte Elemente der Seite über die Suche und die Glocke), klebt aber nur
-  ab `lg` (`lg:sticky`): Darunter läge sie mit der Menü-Leiste an derselben Stelle und verdeckte bei offenem Menü die Überschrift.
-  Ab `lg` hat `html` `scroll-pt-14`, damit ein fokussiertes Element nicht unter ihr liegt (WCAG 2.4.11).
+  (`PageHeader` stellt ihn mit `InKopfzeile` hinein), rechts die Suche (höchstens `max-w-md`) und die Glocke. Den heutigen Stand
+  beschreibt „Kopfleiste heute“ unter Navigation.
 - **Seitenkopf:** Die Erklärung steht am Anfang des Inhalts als Lesen in `--muted`, die Hauptaktion rechts daneben, am
   Handy darunter. Jeder Seite steht ein Einleitungssatz voran. Die Hauptaktion steht nie in der Mitte des leeren
   Zustands und nie doppelt.
@@ -453,7 +458,7 @@ Ein Satz und **genau ein** Knopf zur nächsten Handlung: „Noch keine Dokumente
 Postfach. [Postfach verbinden]“. „Keine Treffer für „Rechnung“. [Filter zurücksetzen]“ ist etwas anderes als „Noch keine
 Dokumente“ und darf nie wie ein leeres Archiv aussehen. Umgesetzt für Archiv und Eingang (`DocumentList.tsx`); die
 übrigen Leerzustände („Noch keine Tags“, „Noch keine Postfächer“ …) haben noch keinen Knopf. Gestaltung siehe Behälter.
-Auf der Startseite ist das leere Archiv keine leere Fläche, sondern die Karte „Nächster Schritt“ mit demselben Knopf.
+Auf der Startseite ist das leere Archiv für alle, die hochladen dürfen, die Karte „Nächster Schritt“ mit demselben Knopf.
 
 ### Einmalwert
 
