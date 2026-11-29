@@ -81,6 +81,9 @@ test("Archiv mit Nachbar: „Einordnen“ zuerst und Hauptknopf, Enter ordnet ei
     await karte.getByLabel(/^Titel/).fill("Enter bleibt");
     await karte.getByLabel(/^Titel/).press("Enter");
     await expect(frisch.getByRole("button", { name: "Einordnung ändern" })).toBeVisible();
+    // Ohne Neuladen: Überschrift und Karte zeigen die neue Einordnung (früher in einordnung.spec.ts geprüft)
+    await expect(frisch.getByRole("heading", { level: 1, name: "Enter bleibt" })).toBeVisible();
+    await expect(karte.locator("dl")).toContainText("Frei");
     await expect(frisch).toHaveURL(new RegExp(`/dokumente/${ids[0]}$`));
   } finally {
     await frisch.close();
