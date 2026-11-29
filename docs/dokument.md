@@ -13,8 +13,10 @@ Frist, Tags, Korrespondent, Felder, Mail, E-Rechnung, Angaben mit ASN), **Notize
 ähnliche Dokumente, Löschung) und **Verlauf** (Verlauf und Nachweis). Der Reiter steht in der Adresse.
 
 Kommst du aus dem Eingang oder dem Archiv, blätterst du mit ← und → (Knöpfe oder Pfeiltasten, solange du nicht tippst)
-durch dieselbe Liste; „Zurück“ führt in die Liste mit ihren Filtern. Im Eingang ordnet „Einordnen & weiter“ das
-Dokument ein und öffnet gleich das nächste.
+durch dieselbe Liste; „Zurück“ führt in die Liste mit ihren Filtern. Kommst du aus dem Eingang, gibt es einen
+Hauptknopf „Einordnen und weiter“: Er ordnet das Dokument ein und öffnet gleich das nächste, nach dem letzten geht es
+zurück in den Eingang. Enter in einem Feld löst aus dem Eingang „Einordnen und weiter“ aus. Aus dem Archiv bleibt
+„Einordnen“ die Hauptaktion, „Einordnen und weiter“ steht daneben, wenn es ein nächstes Dokument gibt.
 
 ## Vorschaubilder
 

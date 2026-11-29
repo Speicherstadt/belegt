@@ -28,6 +28,13 @@ export function listeLesen(): Blaetterliste | null {
   }
 }
 
+/** Kommt man aus dem Eingang: im Schnellmodus oder wenn das Dokument in der gemerkten Liste des Eingangs steht */
+export function ausEingang(liste: Blaetterliste | null, id: string, schnell: boolean) {
+  if (schnell) return true;
+  if (!liste?.ids.includes(id)) return false;
+  return liste.zurueck.split("?")[0] === `${import.meta.env.BASE_URL}eingang`;
+}
+
 /** Vorheriges und nächstes Dokument zu einer ID; null am Rand oder wenn sie nicht in der Liste steht */
 export function nachbarn(liste: Blaetterliste | null, id: string) {
   const i = liste ? liste.ids.indexOf(id) : -1;

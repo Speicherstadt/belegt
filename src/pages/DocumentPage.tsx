@@ -18,7 +18,7 @@ import { SealBadge } from "../components/SealBadge.tsx";
 import { ShareLinks } from "../components/ShareLinks.tsx";
 import { Similar } from "../components/Similar.tsx";
 import { ansichtUrl, api, archivfassungUrl, dateiUrl, nachweisUrl } from "../lib/api.ts";
-import { listeLesen, nachbarn } from "../lib/blaettern.ts";
+import { ausEingang, listeLesen, nachbarn } from "../lib/blaettern.ts";
 import { m } from "../paraglide/messages.js";
 
 const REITER = ["einordnung", "notizen", "weiteres", "verlauf"] as const;
@@ -62,6 +62,7 @@ export function DocumentPage() {
     () => ({ ...(reiter === "einordnung" ? {} : { reiter }), ...(schnell ? { schnell: "1" } : {}) }),
     [reiter, schnell],
   );
+  const eingangsweg = ausEingang(liste, id, schnell);
   const oeffnen = (ziel: string) => void navigate({ to: "/dokumente/$id", params: { id: ziel }, search: folge });
 
   useEffect(() => {
@@ -109,10 +110,11 @@ export function DocumentPage() {
             weiter={
               offen && weiter
                 ? () => oeffnen(weiter)
-                : offen && schnell
+                : offen && eingangsweg
                   ? () => void navigate({ to: "/eingang" })
                   : undefined
             }
+            ausEingang={offen && eingangsweg}
             schnell={schnell && offen}
           />
         )}

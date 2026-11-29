@@ -14,7 +14,11 @@ test("nach Fristende: Inhaber beantragt, die Steuerberatung bestätigt, übrig b
   const einordnung = page.locator("section", { has: page.getByRole("heading", { name: "Einordnung" }) });
   await einordnung.getByLabel("Art").selectOption("beleg");
   await einordnung.getByLabel("Entstanden, empfangen oder abgesandt am").fill("2017-05-10");
-  await einordnung.getByRole("button", { name: "Einordnen", exact: true }).click();
+  const einzuordnenUrl = page.url();
+  await einordnung.getByRole("button", { name: "Einordnen und weiter", exact: true }).click();
+  // Aus dem Eingang geht es zum nächsten Dokument; zurück zu diesem
+  await expect(page).not.toHaveURL(einzuordnenUrl);
+  await page.goto(einzuordnenUrl);
 
   await page.getByRole("tab", { name: "Weiteres" }).click();
   const loeschung = page.locator("section", { has: page.getByRole("heading", { name: "Löschung", exact: true }) });
@@ -76,7 +80,11 @@ test("frei abgelegt: „Jetzt löschen“ fragt nach, „Abbrechen“ löscht ni
   await page.getByRole("link", { name }).click();
   const einordnung = page.locator("section", { has: page.getByRole("heading", { name: "Einordnung" }) });
   await einordnung.getByLabel("Art").selectOption("frei");
-  await einordnung.getByRole("button", { name: "Einordnen", exact: true }).click();
+  const dokumentUrl = page.url();
+  await einordnung.getByRole("button", { name: "Einordnen und weiter", exact: true }).click();
+  // Aus dem Eingang geht es zum nächsten Dokument; zurück zu diesem
+  await expect(page).not.toHaveURL(dokumentUrl);
+  await page.goto(dokumentUrl);
 
   await page.getByRole("tab", { name: "Weiteres" }).click();
   const loeschung = page.locator("section", { has: page.getByRole("heading", { name: "Löschung", exact: true }) });
@@ -120,7 +128,11 @@ test("nachträglich als frei eingeordnet: kein „Jetzt löschen“, sondern der
   const einordnung = page.locator("section", { has: page.getByRole("heading", { name: "Einordnung" }) });
   await einordnung.getByLabel("Art").selectOption("beleg");
   await einordnung.getByLabel("Entstanden, empfangen oder abgesandt am").fill("2026-03-01");
-  await einordnung.getByRole("button", { name: "Einordnen", exact: true }).click();
+  const dokumentUrl = page.url();
+  await einordnung.getByRole("button", { name: "Einordnen und weiter", exact: true }).click();
+  // Aus dem Eingang geht es zum nächsten Dokument; zurück zu diesem
+  await expect(page).not.toHaveURL(dokumentUrl);
+  await page.goto(dokumentUrl);
   // Erst wenn die Einordnung gespeichert ist, steht das Formular neu da; ein früherer Klick ginge verloren
   await expect(einordnung.locator("dl")).toContainText("31.12.2034");
   await einordnung.getByRole("button", { name: "Einordnung ändern" }).click();

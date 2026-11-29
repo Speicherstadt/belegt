@@ -8,13 +8,14 @@ auseinanderlaufen. Nur Tokens, die dort noch fehlen, stehen mit Wert unter „Ne
 **Stand:** Im Code stehen heute die Farben `--bg` bis `--onprimary` samt `--ok`, `--warn` und `--danger`, der
 Dunkelmodus, die gruppierte Seitenleiste mit dem Menü als Fläche unter 1024 px (samt `--scrim`, `--shadow-float`,
 `--control-h`), die Fokusregel, der Umbruch langer Prüfwerte, der Leerzustand von Archiv und Eingang und die Bausteine
-`ConfirmDialog`, `Einmalwert`, `WasIstDas`, `SelectionBar` und die Fristvorschau. Mit #59 (Postfach-Assistent) kommen hinzu: die
-eingebettete Meldung in drei Teilen, der Ladeknopf „Läuft …“ mit `aria-busy`, der gesperrte „Abbrechen“ mit Grund, der
-Fehler am Feld per `aria-invalid` und das Anlegen in der Karte der Postfächer. Mit #57 (Startseite) kommen hinzu: die Karte
-„Nächster Schritt“ (eine Aufgabe, höchstens ein Knopf, drei Zustände), „Andere Wege“ eingeklappt im leeren Archiv, die
-Kopfleiste, die erst ab 1024 px klebt, und die Definitionsliste, die in schmaler Karte stapelt. Alles, was mit „Vorschlag“ steht (ein Abschnitt trägt es in
-der Überschrift), steht noch nicht im Code oder weicht von ihm ab. Grundlage ist Issue #3; Umsetzungs-Pull-Requests
-(zum Beispiel zu #57, #58, #59) führen jeweils ihren Teil ein und streichen das „Vorschlag“.
+`ConfirmDialog`, `Einmalwert`, `WasIstDas`, `SelectionBar` und die Fristvorschau. Mit #59 (Postfach-Assistent) kommen
+hinzu: die eingebettete Meldung in drei Teilen, der Ladeknopf „Läuft …“ mit `aria-busy`, der gesperrte „Abbrechen“ mit
+Grund, der Fehler am Feld per `aria-invalid` und das Anlegen in der Karte der Postfächer; mit der Karte „Scanner
+anbinden“, dem zweiten Teil von #59, die Anleitung in Schritten. Mit #57 (Startseite) kommen hinzu: die Karte „Nächster
+Schritt“ (eine Aufgabe, höchstens ein Knopf, drei Zustände), „Andere Wege“ eingeklappt im leeren Archiv, die Kopfleiste,
+die erst ab 1024 px klebt, und die Definitionsliste, die in schmaler Karte stapelt. Alles, was mit „Vorschlag“ steht (ein
+Abschnitt trägt es in der Überschrift), steht noch nicht im Code oder weicht von ihm ab. Grundlage ist Issue #3;
+Umsetzungs-Pull-Requests (zum Beispiel zu #57, #58, #59) führen jeweils ihren Teil ein und streichen das „Vorschlag“.
 
 ## Überblick
 
@@ -287,6 +288,9 @@ Vorschlag:
   ohne Rand, 8 px Rundung, Innenabstand 16 px.
 - **Abschnitt** für Seiten ohne Karten: Überschrift, 1 px Linie oben, 24 px Abstand.
 - **Karte:** Kartentitel als Kopf, Abstand der Teile `gap-4`.
+- **Anleitung in Schritten:** eine nummerierte Liste (`ol`) in der Karte, je Schritt eine `h3` und ein kurzer Text;
+  ohne Haken und Zustand, wenn Belegt den Gegenstand nicht kennt.
+  Umgesetzt für den Scanner (`ScannerAnbinden.tsx`).
 - **Tabelle:** Zeile `--row-h` (12 + 20 + 12 px plus 1 px Trennlinie), Kopf `--control-h` hoch auf `--subtle` in
   `--muted` 500. Sortierung mit Lucide-Symbolen und `aria-sort`. Die Auswahlspalte ist 48 px breit, die ganze Zelle das
   Label. Am Handy wird die Tabelle zur Liste (Titel, Aufbewahrung, Datum), nie seitlich scrollend.
@@ -491,8 +495,17 @@ höchstens drei kurze Absätze (Titel, Nebenzeile, Sperr-Zusatz; Sätze, keine D
 ersetzt das alte ohne Bewegung, und das letzte Ergebnis bleibt stehen, bis das neue da ist. Bei „freiwillig“ ohne
 Datum fragt der Browser nicht, der Kasten bleibt neutral. Ist das Dokument in einer Sperre, steht „Zusätzlich gesperrt …“
 im selben Kasten. Fehler stehen ebenfalls dort: der Satz des Servers (400) mit `circle-alert` in `--danger`, bei Netzfehler
-ein ruhiger Satz mit `info`; „Einordnen“ bleibt bedienbar, einen Knopf „Erneut versuchen“ gibt es nicht. Der Hilfetext der
+ein ruhiger Satz mit `info`; „Einordnen“ und „Einordnen und weiter“ bleiben bedienbar, einen Knopf „Erneut versuchen“ gibt es nicht. Der Hilfetext der
 Art steht ohne Kasten unter dem Feld „Art“, verbunden per `aria-describedby`.
+
+### Einordnen und weiter
+
+Wer aus dem Eingang kommt (Schnellmodus oder Liste des Eingangs), sieht im offenen Formular genau einen Knopf:
+„Einordnen und weiter“ als Hauptaktion; er öffnet das nächste Dokument, nach dem letzten den Eingang. Sonst (Archiv,
+direkter Link) bleibt „Einordnen“ die Hauptaktion, und „Einordnen und weiter“ steht als Nebenknopf danach, wenn die
+Liste ein nächstes Dokument hat. Anders als unter „Knöpfe“ (Reihenfolge) steht die Hauptaktion hier links, weil Enter
+den ersten Absendeknopf auslöst. Beide Knöpfe haben `--control-h`. Enter in einem Feld löst aus dem Eingang
+„Einordnen und weiter“ aus, wie im Schnellmodus.
 
 ### Tooltip, Pagination, Fortschritt (Vorschlag)
 
@@ -504,7 +517,8 @@ Art steht ohne Kasten unter dem Feld „Art“, verbunden per `aria-describedby`
 ## Texte
 
 Texte stehen in `messages/de.json` und `messages/en.json` (Paraglide), nie im Code. Ton: ruhig, du-Form, kurze Sätze,
-Fachwort erst mit Erklärung. Wörter haben **eine** Bedeutung; die heutigen Schlüssel sind uneinheitlich und werden mit
+Fachwort erst mit Erklärung. Ein Doku-Link zeigt auf die veröffentlichte Seite und nennt im Text nie einen
+Dateinamen. Wörter haben **eine** Bedeutung; die heutigen Schlüssel sind uneinheitlich und werden mit
 dem Glossar angeglichen:
 
 | Verb | Gilt für | heute auch |

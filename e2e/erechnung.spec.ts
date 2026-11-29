@@ -33,7 +33,11 @@ test("eine XRechnung zeigt ihre Kopfdaten und füllt die Einordnung vor", async 
   await expect(page.getByLabel("Entstanden, empfangen oder abgesandt am")).toHaveValue("2026-04-02");
   await expect(page.getByLabel("Titel (optional)")).toHaveValue(`Rechnung ${nummer}`);
   await expect(page.getByLabel("Korrespondent (optional)")).toHaveValue("Werkstatt Beispiel GmbH");
-  await page.getByRole("button", { name: "Einordnen", exact: true }).click();
+  const dokumentUrl = page.url();
+  await page.getByRole("button", { name: "Einordnen und weiter", exact: true }).click();
+  // Aus dem Eingang geht es zum nächsten Dokument; zurück zu diesem
+  await expect(page).not.toHaveURL(dokumentUrl);
+  await page.goto(dokumentUrl);
   await expect(
     page
       .getByRole("region", { name: "Einordnung" })

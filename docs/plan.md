@@ -107,7 +107,7 @@ Stand nach den Etappen Scannen, Ordnung, Dokument, Unterwegs, Umzug, Alltag und 
 | Workflow-Auslöser „geändert“ und „Zeitplan“; Workflows bearbeiten | niedrig | offen |
 | Weitere Sprachen der Oberfläche (heute Deutsch und Englisch) | niedrig | offen |
 | Bedienung: Zeitraum im Archiv, Workflow-Editor in Schritten, Formulare erst auf Klick, einheitliche Checkboxen | mittel | erledigt |
-| Bedienung: Dokumentseite mit großer Vorschau, Reitern und Blättern, „Einordnen & weiter“ | mittel | erledigt |
+| Bedienung: Dokumentseite mit großer Vorschau, Reitern und Blättern, „Einordnen und weiter“ | mittel | erledigt |
 | Bedienung: Tags-Filter als durchsuchbare Liste, Kacheln mit Tags und Schnellknöpfen | mittel | erledigt |
 | Bedienung: Hochladen durch Ziehen und Ablegen auf jeder Seite, mit Stand | mittel | erledigt |
 | Bedienung: Suche in der Kopfzeile mit Vorschlägen | mittel | erledigt |

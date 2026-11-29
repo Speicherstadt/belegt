@@ -49,3 +49,21 @@ test("unter Quellen gibt es ein Trennblatt zum Herunterladen", async ({ page }) 
   expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
   await ohneVerstoesse(page);
 });
+
+test("unter Quellen steht vor dem Trennblatt die Anleitung „Scanner anbinden“", async ({ page }) => {
+  await page.goto("/quellen?bereich=scannen");
+  const anleitung = page.getByRole("heading", { name: "Scanner anbinden" });
+  const trennblatt = page.getByRole("heading", { name: "Scannen", exact: true });
+  await expect(anleitung).toBeVisible();
+  await expect(trennblatt).toBeVisible();
+  const [a, t] = [await anleitung.boundingBox(), await trennblatt.boundingBox()];
+  expect(a!.y).toBeLessThan(t!.y);
+  // Die Schrittnummern sind der Listenmarker: ein flex-li hätte keinen
+  const schritte = page.locator("section", { has: anleitung }).locator("ol > li");
+  await expect(schritte).toHaveCount(3);
+  for (const li of await schritte.all()) await expect(li).toHaveCSS("display", "list-item");
+  for (const name of ["Anleitung zum Scannen", "Beispiel Brother und Fehlersuche"])
+    await expect(page.getByRole("link", { name })).toHaveAttribute("href", /^https:\/\/belegt\.store\/scannen\.html#/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await ohneVerstoesse(page);
+});
