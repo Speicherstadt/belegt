@@ -257,7 +257,8 @@ Vorschlag:
 
 ## Bewegung und Reize
 
-Kaum Animation, nie Endlosbewegung, kein Blinken. Heute animieren nur `transition-transform` in `PageEditor.tsx` und der Druck des Hauptknopfs in `NaechsterSchritt.tsx`
+Kaum Animation, nie Endlosbewegung, kein Blinken. Heute animieren nur `transition-transform` in `PageEditor.tsx`, der Dreher im Ladeknopf „Läuft …“
+(`animate-spin motion-reduce:animate-none`, `MailboxAnlegenTeile.tsx`) und der Druck des Hauptknopfs in `NaechsterSchritt.tsx`
 (`motion-safe:active:scale-97`, 100 ms). Die Hauptaktion hat am Hover keinen Übergang der Farbe: Er liefe beim Wechsel
 hell/dunkel mit, und axe misst mitten im Übergang zu wenig Kontrast.
 
