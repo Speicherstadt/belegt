@@ -467,7 +467,8 @@ Art steht ohne Kasten unter dem Feld „Art“, verbunden per `aria-describedby`
 Wer aus dem Eingang kommt (Schnellmodus oder Liste des Eingangs), sieht im offenen Formular genau einen Knopf:
 „Einordnen und weiter“ als Hauptaktion; er öffnet das nächste Dokument, nach dem letzten den Eingang. Sonst (Archiv,
 direkter Link) bleibt „Einordnen“ die Hauptaktion, und „Einordnen und weiter“ steht als Nebenknopf danach, wenn die
-Liste ein nächstes Dokument hat. Beide Knöpfe haben `--control-h`. Enter in einem Feld löst aus dem Eingang
+Liste ein nächstes Dokument hat. Anders als unter „Knöpfe“ (Reihenfolge) steht die Hauptaktion hier links, weil Enter
+den ersten Absendeknopf auslöst. Beide Knöpfe haben `--control-h`. Enter in einem Feld löst aus dem Eingang
 „Einordnen und weiter“ aus, wie im Schnellmodus.
 
 ### Tooltip, Pagination, Fortschritt (Vorschlag)
