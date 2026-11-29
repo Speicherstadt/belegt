@@ -97,7 +97,7 @@ etwas getan hat, höchstens alle zehn Minuten. Ein Vorschlag kommt nur, wenn
 - Belegt sich zu mindestens 80 % sicher ist.
 
 Jeder Vorschlag sagt, woraus er gelernt ist, etwa „Korrespondent Stadtwerke (wie 7 Dokumente; Wörter: abschlag, strom)“.
-Die Art trägt „Übernehmen“ nur ins Formular; eingeordnet wird erst mit „Einordnen“.
+Die Art trägt „Übernehmen“ nur ins Formular; eingeordnet wird erst beim Einordnen.
 
 Das Gelernte ist aus Inhalten abgeleitet und lässt sich jederzeit neu erzeugen. Deshalb steht es nicht im Audit-Log,
 und mit jeder bestätigten Löschung verwirft Belegt es ganz und lernt danach ohne das gelöschte Dokument neu; Postgres
