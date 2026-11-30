@@ -70,12 +70,18 @@ export function Classification({
     queryFn: api.fristvorlagen,
     enabled: darfBearbeiten(ich.data) && art === "freiwillig",
   });
+  // Sofort gesetzt, nicht erst mit dem nächsten Rendern wie isPending: Zweimal Enter kurz nacheinander legte sonst zwei
+  // Versionen in der unveränderbaren Historie an (#74)
+  const sendet = useRef(false);
   const speichern = useMutation({
     mutationFn: (eingabe: Parameters<typeof api.einordnen>[1]) => api.einordnen(dokumentId, eingabe),
     onSuccess: async () => {
       setOffen(false);
       await queryClient.invalidateQueries();
       if (springen.current) weiter?.();
+    },
+    onSettled: () => {
+      sendet.current = false;
     },
   });
 
@@ -97,6 +103,8 @@ export function Classification({
 
   function absenden(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (sendet.current) return;
+    sendet.current = true;
     springen.current = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "weiter";
     const f = new FormData(e.currentTarget);
     const text = (k: string) => String(f.get(k) ?? "").trim() || undefined;
