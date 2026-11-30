@@ -7,16 +7,17 @@
   <img src="docs/assets/screenshot-start.png" alt="Startseite von Belegt: Eingang, Archiv, offener Löschantrag, Sperre und Speicher, Fristen, Quellen, Zustand der Hash-Kette und eine gespeicherte Ansicht" width="900">
 </picture>
 
-**Belegt ist, was du beweisen kannst.**<br>
+**Belegt ist, was du beweisen kannst.**
+
 Mails, E-Rechnungen, Scans und beliebige Dokumente an einem Ort, durchsuchbar, auf deinem Server. Was aufbewahrt
 werden muss, bleibt bis Fristende unverändert, und danach löschst du es nachweisbar.
 
 ![Status: Beta](https://img.shields.io/badge/Status-Beta-orange)
 [![CI](https://github.com/Speicherstadt/belegt/actions/workflows/ci.yml/badge.svg)](https://github.com/Speicherstadt/belegt/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Speicherstadt/belegt?logo=github&label=release)](https://github.com/Speicherstadt/belegt/releases/latest)
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
-[![Doku](https://img.shields.io/badge/Doku-belegt.store-4f46e5)](https://belegt.store/)
-[![GoBD](https://img.shields.io/badge/GoBD-Siegel%20%7C%20Hash--Kette%20%7C%20Z1%20%7C%20Z3-1f6f5c)](https://belegt.store/pruefung.html)
-[![E-Rechnung](https://img.shields.io/badge/E--Rechnung-ZUGFeRD%20%7C%20XRechnung-1f6f5c)](https://belegt.store/eingang.html#text-und-e-rechnungen)
+[![Doku](https://img.shields.io/badge/Doku-belegt.store-4f46e5?logo=zensical&logoColor=white)](https://belegt.store/)
+[![Docker Pulls](https://img.shields.io/docker/pulls/tristanteu/belegt?logo=docker&logoColor=white)](https://hub.docker.com/r/tristanteu/belegt)
 
 [Warum?](#warum-belegt) •
 [Funktionen](#funktionen) •
@@ -38,16 +39,19 @@ werden muss, bleibt bis Fristende unverändert, und danach löschst du es nachwe
 
 ## Warum Belegt?
 
+**Deine Unterlagen. Dein Server.**
+
 Wer ein Unternehmen führt, muss Rechnungen, Kontoauszüge und Geschäftsbriefe sechs, acht oder zehn Jahre aufbewahren,
 unverändert und auffindbar, und der Betriebsprüfung zeigen können. Ein Ordner auf dem Server oder ein
 Dokumentenmanagement reicht dafür selten: Dateien lassen sich ändern, und niemand weiß, wann was gelöscht werden darf.
+
+**Für wen?** Selbstständige und kleine Betriebe, auch wenn die Geschäftsbriefe per Mail kommen. Die Steuerberatung
+kann einen [eigenen Zugang](https://belegt.store/zugaenge.html) bekommen, Mitarbeiter sehen nur ihren Teil.
 
 - **Unveränderbar, wo es zählt**: Siegel und Hash-Kette liegen in PostgreSQL, nicht nur in der App; auf Wunsch S3 mit
   Object Lock bis Fristende und ein täglicher Zeitstempel nach RFC 3161
 - **Fristen statt Bauchgefühl**: Belegt rechnet die Frist nach § 147 AO, sperrt bis dahin und lässt danach nur mit
   einer zweiten Person löschen; der Nachweis bleibt
-- **Alles an einem Ort**: Mails aus Postfach, Journal oder Outlook-Datei, E-Rechnungen, Scans mit Texterkennung und
-  beliebige Dateien, durchsuchbar
 - **Bereit für die Prüfung**: Prüferzugang mit Zeitraum, Datenträger nach dem Beschreibungsstandard, Prüfbericht und
   eine Verfahrensdokumentation, die sich selbst aktuell hält
 - **Offen für andere Programme**: REST-API, Webhooks, MCP für KI-Assistenten, Anmeldung über OpenID Connect und
@@ -63,7 +67,7 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite, alles auf einen Bl
 | Bereich | Was Belegt kann |
 |---|---|
 | 📥 [Eingang](https://belegt.store/eingang.html) | Hochladen, Foto mit dem Handy, Teilen an die installierte App, [Scanner per FTP](https://belegt.store/scannen.html) mit Trennblättern, Postfächer per IMAP, JMAP, Microsoft 365 und Google, SMTP-Journal, EML, MBOX und PST |
-| 🔎 [Suche](https://belegt.store/eingang.html) | Volltext in PDFs, Office-Dateien, Mails und Scans (Texterkennung), fortlaufende Archivnummer |
+| 🔎 [Suche](https://belegt.store/eingang.html#suche) | Volltext in PDFs, Office-Dateien, Mails und Scans (Texterkennung), fortlaufende Archivnummer |
 | 🏷️ [Ordnung](https://belegt.store/ordnung.html) | Korrespondenten, Tags, Dokumenttypen und eigene Felder, Zuordnungsregeln und gelernte Vorschläge, gespeicherte Ansichten |
 | 🧾 [E-Rechnungen](https://belegt.store/eingang.html#text-und-e-rechnungen) | XRechnung und ZUGFeRD erkannt, als Vorschlag zur Einordnung, auf Wunsch [mit dem KoSIT-Validator geprüft](https://belegt.store/betrieb.html#erechnung-pruefen) |
 | ⏳ [Fristen und Löschen](https://belegt.store/fristen.html) | Fristen nach § 147 AO, Sperren bei Außenprüfung oder Rechtsstreit, Löschen nach Fristende mit zweiter Person |
@@ -73,22 +77,23 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite, alles auf einen Bl
 | 🔌 [Schnittstellen](https://belegt.store/schnittstelle.html) | REST-API mit OpenAPI, API-Tokens, signierte Webhooks, MCP für Claude und andere Assistenten |
 | 🔐 [Zugänge](https://belegt.store/zugaenge.html) | Inhaber, Steuerberatung, Prüfer und Mitarbeiter mit Sichtbereich, zweiter Faktor, [OpenID Connect und Einbetten](https://belegt.store/einbetten.html), [Teilen per Link](https://belegt.store/teilen.html) |
 | 📦 [Umzug](https://belegt.store/umzug.html) | Aus Paperless-ngx über die API oder einen Export, mit Tags, Feldern und Notizen |
-| 🌍 Oberfläche | Deutsch und Englisch, hell, dunkel oder nach dem Gerät, als App installierbar, gegen WCAG 2.2 AA geprüft |
+
+Außerdem: Vorschau, Seiten und Notizen am [Dokument](https://belegt.store/dokument.html); Oberfläche auf Deutsch und
+Englisch, hell, dunkel oder nach dem Gerät, installierbar als
+[App](https://belegt.store/eingang.html#unterwegs-mit-dem-handy), gegen WCAG 2.2 AA geprüft.
 
 ## Screenshots
 
 <table>
   <tr>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-suche-dunkel.png"><img src="docs/assets/screenshot-suche.png" alt="Archiv mit der Suche nach „Rechnung“: Mail, XRechnung, Rechnung des Holzhandels und Stromrechnung mit Korrespondent, Typ, Tags und Frist"></picture><br><sub><b>Suche</b>: Volltext mit Filtern und Tags</sub></td>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-dokument-dunkel.png"><img src="docs/assets/screenshot-dokument.png" alt="ZUGFeRD-Rechnung mit PDF-Vorschau, Nummer, Datum, Verkäufer, Gesamtbetrag, Prüfung gültig und Vorschlag zur Einordnung"></picture><br><sub><b>E-Rechnung</b>: erkannt, geprüft und vorgeschlagen</sub></td>
+    <td width="50%"><a href="docs/assets/screenshot-suche.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-suche-dunkel.png"><img src="docs/assets/screenshot-suche.png" alt="Archiv mit der Suche nach „Rechnung“: Mail, XRechnung, Rechnung des Holzhandels und Stromrechnung mit Korrespondent, Typ, Tags und Frist"></picture></a><br><sub><b>Suche</b>: Volltext mit Filtern und Tags</sub></td>
+    <td width="50%"><a href="docs/assets/screenshot-dokument.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-dokument-dunkel.png"><img src="docs/assets/screenshot-dokument.png" alt="ZUGFeRD-Rechnung mit PDF-Vorschau, Nummer, Datum, Verkäufer, Gesamtbetrag, Prüfung gültig und Vorschlag zur Einordnung"></picture></a><br><sub><b>E-Rechnung</b>: erkannt, geprüft und vorgeschlagen</sub></td>
   </tr>
   <tr>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-fristen-dunkel.png"><img src="docs/assets/screenshot-fristen.png" alt="Fristen nach § 147 AO mit einem offenen Löschantrag, der auf die zweite Person wartet"></picture><br><sub><b>Fristen</b>: Löschen mit zweiter Person</sub></td>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-pruefung-dunkel.png"><img src="docs/assets/screenshot-pruefung.png" alt="Prüfung: Kette intakt, Prüfbericht mit Prüfwert und Datenträger für die Betriebsprüfung"></picture><br><sub><b>Prüfung</b>: Prüfbericht und Datenträger (Z3)</sub></td>
+    <td width="50%"><a href="docs/assets/screenshot-fristen.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-fristen-dunkel.png"><img src="docs/assets/screenshot-fristen.png" alt="Fristen nach § 147 AO mit einem offenen Löschantrag, der auf die zweite Person wartet"></picture></a><br><sub><b>Fristen</b>: Löschen mit zweiter Person</sub></td>
+    <td width="50%"><a href="docs/assets/screenshot-pruefung.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-pruefung-dunkel.png"><img src="docs/assets/screenshot-pruefung.png" alt="Prüfung: Kette intakt, Prüfbericht mit Prüfwert und Datenträger für die Betriebsprüfung"></picture></a><br><sub><b>Prüfung</b>: Prüfbericht und Datenträger (Z3)</sub></td>
   </tr>
 </table>
-
-Mehr im [Rundgang in Bildern](https://belegt.store/).
 
 ## Belegt und die Alternativen
 
@@ -99,44 +104,31 @@ Mehr im [Rundgang in Bildern](https://belegt.store/).
 
 ## Schnellstart
 
-Belegt läuft als Container (`tristanteu/belegt`, amd64 und arm64) neben PostgreSQL; ein zweiter Container aus demselben
-Image ruft Postfächer ab, liest Text und stellt Webhooks zu. Du brauchst einen Server mit Docker oder Podman. Die
-Images erscheinen mit dem ersten Release auf Docker Hub und GHCR.
+Belegt läuft als Container (`tristanteu/belegt`, auch `ghcr.io/speicherstadt/belegt`; amd64 und arm64) neben
+PostgreSQL; ein zweiter Container aus demselben Image ruft Postfächer ab, liest Text und stellt Webhooks zu. Du
+brauchst einen Server mit Docker oder Podman.
 
-### 1. Von einem Agenten aufsetzen lassen
+Keinen eigenen Server oder keine eigene IT? Belegt gibt es [auf Anfrage gehostet](https://belegt.store/gehostet.html)
+oder über einen IT-Dienstleister aus dem [Partnerprogramm](https://speicherstadt.org/partner/).
 
-Gib Claude Code oder einem anderen Coding-Agenten dieses Repository und SSH-Zugang zu deinem Server und sag:
-„Setz Belegt auf meinem Server auf, nach der [Installationsanleitung](https://belegt.store/betrieb.html).“
+- **Docker Compose:** `compose.yml` und `.env` holen, in `.env` die Geheimnisse eintragen (`POSTGRES_PASSWORD`,
+  `APP_DB_PASSWORD`, `BETTER_AUTH_SECRET`, `BELEGT_SCHLUESSEL`), dann `docker compose up -d`. Die Befehle stehen unter
+  [Starten](https://belegt.store/betrieb.html#starten). Die App arbeitet mit einer eigenen Datenbankrolle, die keine
+  Sperre abschalten kann.
+- **Zu Hause:** Belegt auf dem Heimserver, erreichbar über einen Tunnel zu einem VPS:
+  [Zu Hause betreiben](https://belegt.store/zuhause.html).
+- **Von einem Agenten:** Gib Claude Code oder einem anderen Coding-Agenten dieses Repository und SSH-Zugang zu deinem
+  Server und sag: „Setz Belegt auf meinem Server auf, nach der [Installationsanleitung](https://belegt.store/betrieb.html).“
 
-### 2. Manuell
-
-```bash
-mkdir belegt && cd belegt
-curl -O https://raw.githubusercontent.com/Speicherstadt/belegt/main/deploy/compose.yml
-curl -o .env https://raw.githubusercontent.com/Speicherstadt/belegt/main/deploy/compose.env.example
-chmod 600 .env
-```
-
-Trag in `.env` die Geheimnisse ein (`POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `BETTER_AUTH_SECRET`,
-`BELEGT_SCHLUESSEL`); die App arbeitet dann mit einer eigenen Datenbankrolle, die keine Sperre abschalten kann. Dann:
-
-```bash
-docker compose up -d
-docker compose logs server
-```
-
-Mit dem Einrichtungscode aus dem Log legst du unter `BELEGT_URL` (Port 3000) das erste Konto an, den Inhaber. Weitere
-Dienste sind Profile (`docker compose --profile <name> up -d`): `https` (Caddy), `backup` (tägliche Sicherung mit
-Test-Restore), `journal` (SMTP-Journal), `ftp` (für Scanner), `validator` (E-Rechnungen prüfen), `vorschau`
-(Office-Dateien als PDF) und `ki` (Sprachmodell). S3, Zeitstempel, Microsoft 365, Google und OpenID Connect stehen in
-[Installation und Betrieb](https://belegt.store/betrieb.html).
+Mit dem Einrichtungscode aus dem Log (`docker compose logs server`) legst du unter `BELEGT_URL` (Port 3000) das erste
+Konto an, den Inhaber. Weitere Dienste sind Profile (`docker compose --profile <name> up -d`): `https` (Caddy),
+`backup` (tägliche Sicherung mit Test-Restore), `journal` (SMTP-Journal), `ftp` (für Scanner), `validator`
+(E-Rechnungen prüfen), `vorschau` (Office-Dateien als PDF) und `ki` (Sprachmodell). S3, Zeitstempel, Microsoft 365,
+Google und OpenID Connect stehen in [Installation und Betrieb](https://belegt.store/betrieb.html).
 
 > [!IMPORTANT]
 > Sichere `BELEGT_SCHLUESSEL` zusätzlich an einem zweiten Ort. Ohne ihn lassen sich Postfach-Passwörter,
 > Refresh-Tokens und Webhook-Geheimnisse nach einer Wiederherstellung nicht mehr lesen.
-
-Keinen eigenen Server oder keine eigene IT? Belegt gibt es auf Anfrage gehostet oder über einen IT-Dienstleister
-aus dem [Partnerprogramm](https://speicherstadt.org/partner/).
 
 ## FAQ
 
@@ -154,8 +146,7 @@ in [Unterlagen für ein Testat](https://belegt.store/testat.html).
 
 Es kann das Gleiche (hochladen, Texterkennung, Suche, einordnen), aber mit einem anderen Ziel: Belegt beweist, dass ein
 Dokument seit dem Eingang unverändert ist, und weiß, wie lange es aufbewahrt werden muss. Was nicht aufbewahrt werden
-muss, legst du „frei“ ab und löschst es, wann du willst. Aus Paperless-ngx ziehst du mit allen Dokumenten, Tags,
-Feldern und Notizen um, siehe [Von Paperless-ngx zu Belegt](https://belegt.store/umzug.html).
+muss, legst du „frei“ ab und löschst es, wann du willst.
 </details>
 
 <details>
@@ -199,19 +190,10 @@ Die Software ist kostenlos (AGPL-3.0). Du brauchst nur einen Server.
 
 ## Dokumentation
 
-Alles im Detail, mit Suche: **[belegt.store](https://belegt.store/)** (auf Deutsch). Jede Funktion oben verlinkt ihre
-Seite; dazu kommen:
-
-- **Einstieg:** [Rundgang in Bildern](https://belegt.store/), [alle Funktionen](https://belegt.store/ueberblick.html),
-  [Installation und Betrieb](https://belegt.store/betrieb.html) und [Zu Hause betreiben](https://belegt.store/zuhause.html)
-- **Arbeiten mit Belegt:** [Eingang, Mails und Suche](https://belegt.store/eingang.html),
-  [Scannen](https://belegt.store/scannen.html), [Von Paperless-ngx zu Belegt](https://belegt.store/umzug.html),
-  [Fristen und Löschen](https://belegt.store/fristen.html), [Prüfung, Z1 und Z3](https://belegt.store/pruefung.html) und
-  [Verfahrensdokumentation](https://belegt.store/verfahrensdoku.html)
-- **Schnittstellen:** [Programme, Webhooks, MCP](https://belegt.store/schnittstelle.html) und
-  [REST-API](https://belegt.store/api.html)
-- **Hintergrund:** [Glossar](https://belegt.store/glossar.html), [Unterlagen für ein Testat](https://belegt.store/testat.html),
-  [Entwicklung](https://belegt.store/entwicklung.html) und [Plan](https://belegt.store/plan.html)
+Alles im Detail, mit Suche: **[belegt.store](https://belegt.store/)** (auf Deutsch). Zum Einstieg
+[Installation und Betrieb](https://belegt.store/betrieb.html), zum Hintergrund das
+[Glossar](https://belegt.store/glossar.html) und die [Unterlagen für ein Testat](https://belegt.store/testat.html),
+für eigene Programme die [REST-API](https://belegt.store/api.html), zum Stand der [Plan](https://belegt.store/plan.html).
 
 ## Entwicklung
 
@@ -224,7 +206,7 @@ Seite; dazu kommen:
 [![Vite](https://img.shields.io/badge/Vite-646cff?logo=vite&logoColor=white)](https://vite.dev)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Drizzle-4169e1?logo=postgresql&logoColor=white)](https://orm.drizzle.team)
 
-Voraussetzungen: Bun 1.4.4, PostgreSQL. Befehle, Tests und Umgebungsvariablen stehen in
+Voraussetzungen: Bun in der Version aus `packageManager` in `package.json`, PostgreSQL. Befehle, Tests und Umgebungsvariablen stehen in
 [Entwicklung](https://belegt.store/entwicklung.html).
 
 ```bash
@@ -235,28 +217,17 @@ bun run test         # Vitest, mit TEST_DATABASE_URL auch gegen PostgreSQL
 bun run e2e          # Playwright mit axe gegen einen echten Server
 ```
 
-Belegt nutzt den GoBD-Kern (`@firsttris/gobd-kern`) aus [Haben](https://github.com/firsttris/haben), der
+Belegt nutzt den GoBD-Kern (`@firsttris/gobd-kern`) aus [Haben](https://github.com/Speicherstadt/haben), der
 Open-Source-Buchhaltung desselben Projekts.
-
-## Mehr von uns
-
-Weitere Open-Source-Apps für deinen eigenen Server, etwa für Buchhaltung, Mail, Office-Dokumente und mehr: **[speicherstadt.org](https://speicherstadt.org)**
 
 ## Mitwirken
 
 Fehler und Ideen gern als Issue, mit dem [Formular für Fehlerberichte](https://github.com/Speicherstadt/belegt/issues/new?template=fehler.yml)
 oder für [Funktionswünsche](https://github.com/Speicherstadt/belegt/issues/new?template=funktionswunsch.yml).
-Sicherheitslücken bitte privat melden, siehe [SECURITY.md](SECURITY.md). Wie du mitmachst, steht in
-[CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Sterne im Verlauf
-
-<a href="https://www.star-history.com/#Speicherstadt/belegt&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Speicherstadt/belegt&type=Date&theme=dark">
-    <img alt="Verlauf der GitHub-Sterne von Belegt" src="https://api.star-history.com/svg?repos=Speicherstadt/belegt&type=Date">
-  </picture>
-</a>
+Sicherheitslücken bitte privat melden, siehe [SECURITY.md](SECURITY.md). Wer mitbauen will, sucht sich eine Aufgabe im
+[Board](https://github.com/orgs/Speicherstadt/projects/5) aus, etwa mit dem Label `einstieg`, und kommentiert im Issue
+`/übernehmen`. Wie es weitergeht, steht in [CONTRIBUTING.md](CONTRIBUTING.md) und unter
+[Mitwirken](https://belegt.store/mitwirken.html).
 
 ---
 
@@ -265,6 +236,8 @@ Sicherheitslücken bitte privat melden, siehe [SECURITY.md](SECURITY.md). Wie du
 ⭐ **Gefällt dir Belegt?** Ein [Stern auf GitHub](https://github.com/Speicherstadt/belegt) hilft anderen, es zu finden.
 
 [Fehler melden](https://github.com/Speicherstadt/belegt/issues/new?template=fehler.yml) &nbsp;·&nbsp; [Idee vorschlagen](https://github.com/Speicherstadt/belegt/issues/new?template=funktionswunsch.yml)
+
+Weitere Open-Source-Apps für deinen eigenen Server, etwa für Buchhaltung, Mail und Office-Dokumente: **[speicherstadt.org](https://speicherstadt.org)**
 
 <sub>Lizenz: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel und Mitwirkende<br>
 Wer eine veränderte Fassung von Belegt für andere übers Netz betreibt, muss ihnen den Quellcode anbieten (§ 13 AGPL).<br>
