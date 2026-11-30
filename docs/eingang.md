@@ -60,8 +60,8 @@ Quellen und Speicher; ein [Mitarbeiter](zugaenge.md#mitarbeiter) nur die Zahlen 
 „Schnell einordnen“ im Eingang öffnet das erste Dokument im Schnellmodus: Die Tasten 1 bis 7 wählen die Art (in der
 Reihenfolge der Auswahl), Enter ordnet ein und öffnet das nächste Dokument, ← und → blättern. Titel und Korrespondent
 lassen sich weiter tippen; nach dem letzten Dokument geht es zurück in den leeren Eingang. Enter ordnet jedes Dokument
-nur einmal ein: Ein zweites Enter, während noch gespeichert wird, und ein gehaltenes Enter tun nichts, damit kein
-Dokument ungesehen eingeordnet wird.
+nur einmal ein: Ein zweites Enter, während noch gespeichert wird, und die Wiederholung eines gehaltenen Enter tun nichts,
+damit kein Dokument ungesehen eingeordnet wird.
 
 ## Archivnummer
 
