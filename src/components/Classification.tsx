@@ -9,7 +9,7 @@ import { m } from "../paraglide/messages.js";
 import { ArtFeld, FristVorschau, useFristEingabe } from "./FristVorschau.tsx";
 import { LearnedSuggestion, RuleMatchSuggestion } from "./MatchSuggestions.tsx";
 import { alsAenderung, SuggestionOrder } from "./SuggestionOrder.tsx";
-import { useSchnellTasten } from "./schnellTasten.ts";
+import { useSchnellTasten, useSendeSperre } from "./schnellTasten.ts";
 import { Explain } from "./WasIstDas.tsx";
 
 const haupt = "h-(--control-h) rounded-md bg-primary px-4 font-medium text-onprimary text-sm disabled:opacity-60";
@@ -70,9 +70,7 @@ export function Classification({
     queryFn: api.fristvorlagen,
     enabled: darfBearbeiten(ich.data) && art === "freiwillig",
   });
-  // Sofort gesetzt, nicht erst mit dem nächsten Rendern wie isPending: Zweimal Enter kurz nacheinander legte sonst zwei
-  // Versionen in der unveränderbaren Historie an (#74)
-  const sendet = useRef(false);
+  const sperre = useSendeSperre();
   const speichern = useMutation({
     mutationFn: (eingabe: Parameters<typeof api.einordnen>[1]) => api.einordnen(dokumentId, eingabe),
     onSuccess: async () => {
@@ -80,9 +78,7 @@ export function Classification({
       await queryClient.invalidateQueries();
       if (springen.current) weiter?.();
     },
-    onSettled: () => {
-      sendet.current = false;
-    },
+    onSettled: sperre.frei,
   });
 
   // Tags, Dokumenttyp und Feldwerte eines Vorschlags sind Metadaten: Übernehmen setzt sie sofort, die Art erst beim Einordnen
@@ -103,8 +99,7 @@ export function Classification({
 
   function absenden(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (sendet.current) return;
-    sendet.current = true;
+    if (!sperre.nehmen()) return;
     springen.current = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "weiter";
     const f = new FormData(e.currentTarget);
     const text = (k: string) => String(f.get(k) ?? "").trim() || undefined;

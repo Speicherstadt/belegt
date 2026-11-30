@@ -1,4 +1,4 @@
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import type { Art } from "../lib/api.ts";
 import { ARTEN } from "../lib/arten.ts";
 
@@ -32,4 +32,19 @@ export function useSchnellTasten(aktiv: boolean, form: RefObject<HTMLFormElement
     window.addEventListener("keydown", taste);
     return () => window.removeEventListener("keydown", taste);
   }, [aktiv, form, setArt]);
+}
+
+/**
+ * Eine Sperre für das Absenden: `nehmen()` gibt sie einmal her, bis `frei()` sie zurückgibt. Sofort gesetzt, nicht erst mit
+ * dem nächsten Rendern wie `isPending`: Zweimal Enter kurz nacheinander legte sonst zwei Versionen in der unveränderbaren
+ * Historie an (#74)
+ */
+export function useSendeSperre() {
+  const belegt = useRef(false);
+  return {
+    nehmen: () => !belegt.current && (belegt.current = true),
+    frei: () => {
+      belegt.current = false;
+    },
+  };
 }
