@@ -42,7 +42,11 @@ export function useSchnellTasten(aktiv: boolean, form: RefObject<HTMLFormElement
 export function useSendeSperre() {
   const belegt = useRef(false);
   return {
-    nehmen: () => !belegt.current && (belegt.current = true),
+    nehmen: () => {
+      if (belegt.current) return false;
+      belegt.current = true;
+      return true;
+    },
     frei: () => {
       belegt.current = false;
     },
