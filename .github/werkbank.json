@@ -11,5 +11,6 @@
     "^server/(db|loeschung|nachweis|zeitstempel|pruefung|archivfassung|verfahrensdoku|speicher)/",
     "^server/crypto\\.ts$"
   ],
+  "sicherheit": ["^server/crypto\\.ts$"],
   "grosseDateien": ".checks/large-files.txt"
 }
