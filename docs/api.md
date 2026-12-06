@@ -13,7 +13,7 @@ Einladung (Kopfzeile `x-belegt-einladung` mit dem Token aus dem Link) und bekomm
 lassen sich nicht über Better Auth ändern. Den zweiten Faktor richten die Plugins von Better Auth unter
 `/api/auth/two-factor/` und `/api/auth/passkey/` ein ([`zugaenge.md`](zugaenge.md#zwei-faktor)); gilt die Pflicht und die
 Sitzung hat keinen, antwortet alles außer `/api/ich` und `/api/konto` mit `403` und `zweiFaktorEinrichten: true`. Schreiben darf nur der Inhaber, Steuerberatung und Prüfer lesen (`403` sonst); Notizen schreibt auch die Steuerberatung. Ein Prüfer liest nur Dokumente (mit Tags, Dokumenttypen und Feldern), Export und Prüfung, und nur in seinem Zeitraum (`404` für ein Dokument außerhalb, [`pruefung.md`](pruefung.md)). Ein Mitarbeiter erreicht nur Dokumente, Tags, Dokumenttypen, Korrespondenten, Felder, Startseite und eigene Ansichten, mit dem Recht `bearbeiten` auch Aufnehmen, Einordnen, Ordnung, Sammelbearbeitung und Notizen, und nur in seinem Sichtbereich (`404` für ein Dokument außerhalb, `409` für eine Änderung, nach der das Dokument außerhalb läge, `403` für alles andere; [`zugaenge.md`](zugaenge.md)). Ein entzogener Zugang bekommt `401`. Schreibt ein
-Browser von einer anderen Adresse als `BETTER_AUTH_URL` (`Origin`, `Sec-Fetch-Site`), antwortet Belegt ebenfalls mit
+Browser von einer anderen Adresse als `BETTER_AUTH_URL` (`Sec-Fetch-Site`, `Origin`, `Referer`), antwortet Belegt ebenfalls mit
 `403`. Das Audit-Log nennt als Akteur `nutzer:<E-Mail>`.
 
 Programme melden sich statt mit dem Cookie mit einem API-Token an: `Authorization: Bearer belegt_…`. Der Inhaber legt
