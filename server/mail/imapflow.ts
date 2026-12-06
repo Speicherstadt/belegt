@@ -1,23 +1,25 @@
+import { imapOptions, supportsTargeted } from "@speicherstadt/mail/imap";
 import { ImapFlow } from "imapflow";
 import type { Bearbeiten, Oeffnen } from "./abruf.ts";
 import { papierkorbName } from "./papierkorb.ts";
 
 /**
- * Öffnet ein Postfach mit imapflow (wie Kontext). Zum Abholen nur lesend (EXAMINE): nichts wird als gelesen markiert
- * oder gelöscht. Mit schreiben (SELECT) für die Aktionen nach dem Abholen; jede läuft über die UID (imapflow-Doku:
- * messageFlagsAdd, messageMove, messageDelete mit `{ uid: true }`). Die Methoden geben bei Ablehnung false zurück, statt
- * zu werfen; das wird hier zum Fehler.
+ * Öffnet ein Postfach mit imapflow und @speicherstadt/mail (TLS oder verpflichtendes STARTTLS, nie Anmeldung im
+ * Klartext). Zum Abholen nur lesend (EXAMINE): nichts wird als gelesen markiert oder gelöscht. Mit schreiben (SELECT)
+ * für die Aktionen nach dem Abholen; jede läuft über die UID (imapflow-Doku: messageFlagsAdd, messageMove,
+ * messageDelete mit `{ uid: true }`). Die Methoden geben bei Ablehnung false zurück, statt zu werfen; das wird hier
+ * zum Fehler.
  */
 export const imapOeffnen: Oeffnen = async (zugang) => {
-  const client = new ImapFlow({
-    host: zugang.host,
-    port: zugang.port,
-    secure: zugang.tls,
-    auth: zugang.accessToken
-      ? { user: zugang.benutzer, accessToken: zugang.accessToken }
-      : { user: zugang.benutzer, pass: zugang.passwort },
-    logger: false,
-  });
+  const client = new ImapFlow(
+    imapOptions({
+      host: zugang.host,
+      port: zugang.port,
+      security: zugang.tls ? "tls" : "starttls",
+      user: zugang.benutzer,
+      ...(zugang.accessToken ? { accessToken: zugang.accessToken } : { password: zugang.passwort }),
+    }),
+  );
   // Scheitert Anmeldung oder Ordner, bleibt sonst die Verbindung bis zum Zeitlimit von imapflow offen
   const postfach = await (async () => {
     await client.connect();
@@ -32,8 +34,8 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
   // Ohne UIDPLUS (RFC 4315) schickt imapflow ein einfaches EXPUNGE, das alle als \Deleted markierten Mails des Ordners
   // entfernt, auch nie archivierte (imapflow commands/expunge.js); ohne MOVE (RFC 6851) gilt das auch fürs Verschieben
   // (commands/move.js: COPY und messageDelete). Dann lieber nichts tun.
-  const nurDieseUid = (was: string, auchMitMove = false) => {
-    if (client.capabilities.has("UIDPLUS") || (auchMitMove && client.capabilities.has("MOVE"))) return;
+  const nurDieseUid = (was: string, aktion: "delete" | "move") => {
+    if (supportsTargeted(client.capabilities, aktion)) return;
     throw new Error(
       `IMAP: ${was} abgelehnt, der Server kann kein UIDPLUS; es würde auch andere als gelöscht markierte Mails entfernen`,
     );
@@ -51,12 +53,12 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
       pruefen(await client.messageFlagsAdd(String(uid), [flagge], { uid: true }), "Markieren");
     },
     async verschieben(uid, ziel) {
-      nurDieseUid("Verschieben", true);
+      nurDieseUid("Verschieben", "move");
       pruefen(await client.messageMove(String(uid), ziel, { uid: true }), "Verschieben");
     },
     // \Deleted und UID EXPUNGE (RFC 4315): nur diese UID
     async loeschen(uid) {
-      nurDieseUid("Löschen");
+      nurDieseUid("Löschen", "delete");
       pruefen(await client.messageDelete(String(uid), { uid: true }), "Löschen");
     },
   };

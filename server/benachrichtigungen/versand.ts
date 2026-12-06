@@ -1,9 +1,12 @@
+import { errorText } from "@speicherstadt/mail";
+import { smtpAccessFromUrl, smtpOptions } from "@speicherstadt/mail/smtp";
 import { createTransport } from "nodemailer";
 
 /*
- * Versand per SMTP mit nodemailer (MIT). MAIL_SMTP_URL nennt Server, Port und Benutzer (smtp://… mit STARTTLS, smtps://…
- * mit TLS); das Passwort kommt aus MAIL_SMTP_PASSWORT oder steht in der Adresse. Beides kommt nur aus der Umgebung und
- * erscheint nie in Log, Datenbank oder Oberfläche; Fehler geben nur die Meldung weiter, nie das Objekt.
+ * Versand per SMTP mit nodemailer (MIT) und @speicherstadt/mail. MAIL_SMTP_URL nennt Server, Port und Benutzer
+ * (smtp://… mit STARTTLS-Pflicht, smtps://… mit TLS); das Passwort kommt aus MAIL_SMTP_PASSWORT oder steht in der
+ * Adresse. Beides kommt nur aus der Umgebung und erscheint nie in Log, Datenbank oder Oberfläche; Fehler geben nur
+ * die erste Zeile der Meldung weiter, nie das Objekt.
  */
 
 export interface Mail {
@@ -21,27 +24,21 @@ export interface MailKonfig {
   absender: string;
 }
 
-export function smtpVersender({ url, passwort, absender }: MailKonfig): Versender {
+/** Übersetzt das ältere ?tls=nein von Belegt auf ?tls=no von @speicherstadt/mail */
+function normalisiereSmtpUrl(url: string): string {
   const adresse = new URL(url);
-  const transport = createTransport({
-    host: adresse.hostname,
-    port: Number(adresse.port) || (adresse.protocol === "smtps:" ? 465 : 587),
-    secure: adresse.protocol === "smtps:",
-    // Ohne TLS nur, wenn die Adresse es ausdrücklich sagt (?tls=nein), etwa für einen Server im eigenen Netz
-    ignoreTLS: adresse.searchParams.get("tls") === "nein",
-    requireTLS: adresse.protocol === "smtp:" && adresse.searchParams.get("tls") !== "nein",
-    auth: adresse.username
-      ? { user: decodeURIComponent(adresse.username), pass: passwort ?? decodeURIComponent(adresse.password) }
-      : undefined,
-    connectionTimeout: 20_000,
-    greetingTimeout: 20_000,
-    socketTimeout: 60_000,
-  });
+  if (adresse.searchParams.get("tls") === "nein") adresse.searchParams.set("tls", "no");
+  return adresse.toString();
+}
+
+export function smtpVersender({ url, passwort, absender }: MailKonfig): Versender {
+  const zugang = smtpAccessFromUrl(normalisiereSmtpUrl(url), passwort);
+  const transport = createTransport(smtpOptions(zugang, { connectMs: 20_000, socketMs: 60_000 }));
   return async ({ an, betreff, text }) => {
     try {
       await transport.sendMail({ from: absender, to: an, subject: betreff, text });
     } catch (err) {
-      throw new Error((err instanceof Error ? err.message : String(err)).slice(0, 300));
+      throw new Error(errorText(err, 300));
     }
   };
 }

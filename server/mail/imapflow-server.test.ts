@@ -1,12 +1,43 @@
 import net from "node:net";
+import { imapOptions } from "@speicherstadt/mail/imap";
+import { ImapFlow } from "imapflow";
 import { afterEach, describe, expect, it } from "vitest";
+import type { Oeffnen } from "./abruf.ts";
 import { imapOeffnen } from "./imapflow.ts";
 import { abrufFehler, bereinigen, GEHEIMNIS_MELDUNG, verbindungPruefen } from "./pruefen.ts";
 
 /*
- * Echtes imapflow gegen einen lokalen TCP-Server, der jeden Befehl mit NO und dem Befehlstext beantwortet: So sieht
- * der Text aus, den imapflow aus responseText macht, samt der Maskierung von " und \ im Passwort.
+ * Echtes imapflow gegen einen lokalen TCP-Server:
+ * 1) imapOeffnen erzwingt STARTTLS, sobald tls: false gesetzt ist (Angriffstest gegen Downgrade).
+ * 2) Für die Prüfung der Geheimnis-Schwärzung (bereinigen/abrufFehler) nutzt der Test einen lokalen Klartext-Client
+ *    (security: "none"), damit der Server jeden Befehl mit NO und Befehlstext beantworten kann.
  */
+const klartextOeffnen: Oeffnen = async (zugang) => {
+  const client = new ImapFlow(
+    imapOptions({
+      host: zugang.host,
+      port: zugang.port,
+      security: "none",
+      user: zugang.benutzer,
+      ...(zugang.accessToken ? { accessToken: zugang.accessToken } : { password: zugang.passwort }),
+    }),
+  );
+  try {
+    await client.connect();
+    await client.mailboxOpen(zugang.ordner, { readOnly: !zugang.schreiben });
+  } catch (err) {
+    client.close();
+    throw err;
+  }
+  return {
+    uidValidity: 1,
+    async *neue() {},
+    async schliessen() {
+      await client.logout();
+    },
+  };
+};
+
 const echo = (s: net.Socket) => {
   sockets.add(s);
   s.write("* OK bereit\r\n");
@@ -46,12 +77,40 @@ const antwortet =
   };
 
 describe("Prüfung mit imapflow gegen einen lokalen Server", () => {
+  it("Angriff: bricht bei fehlendem STARTTLS ab und sendet weder Passwort noch Access-Token im Klartext", async () => {
+    const empfangen: string[] = [];
+    const port = await starten((s) => {
+      sockets.add(s);
+      s.write("* OK bereit\r\n");
+      s.on("data", (d) => {
+        const text = String(d);
+        empfangen.push(text);
+        const tag = text.split(" ")[0]!;
+        s.write(/CAPABILITY/.test(text) ? `* CAPABILITY IMAP4rev1\r\n${tag} OK\r\n` : `${tag} NO\r\n`);
+      });
+    });
+    const geheim = "super-geheimes-passwort-123";
+    await expect(
+      imapOeffnen({
+        host: "127.0.0.1",
+        port,
+        tls: false,
+        benutzer: "anna@example.org",
+        passwort: geheim,
+        ordner: "INBOX",
+      }),
+    ).rejects.toThrow();
+    const gesamt = empfangen.join("");
+    expect(gesamt).not.toContain(geheim);
+    expect(gesamt).not.toMatch(/\b(LOGIN|AUTHENTICATE)\b/i);
+  });
+
   it("liefert ein Passwort mit Umlaut nicht in details, wenn der Server ohne Tag mit NO antwortet (latin1)", async () => {
     const port = await starten(antwortet((_, text) => `NO bad cmd: ${text}\r\n`));
     const passwort = "pässwört€x";
     const r = await verbindungPruefen(
       { name: "x", host: "127.0.0.1", port, tls: false, benutzer: "u", passwort, ordner: "INBOX", art: "imap" },
-      imapOeffnen,
+      klartextOeffnen,
       { zeitMs: 4000 },
     );
     expect(r).toMatchObject({ ok: false, details: GEHEIMNIS_MELDUNG });
@@ -64,7 +123,7 @@ describe("Prüfung mit imapflow gegen einen lokalen Server", () => {
         antwortet((tag, text) => `${tag} NO bad cmd: ${text}\r\n`, "AUTH=OAUTHBEARER AUTH=XOAUTH2 SASL-IR"),
       );
       const token = "ya29.a0AfH6SMBx-realistisch_langes_Token_0123456789";
-      const fehler = await imapOeffnen({
+      const fehler = await klartextOeffnen({
         host: "127.0.0.1",
         port,
         tls: false,
@@ -88,7 +147,7 @@ describe("Prüfung mit imapflow gegen einen lokalen Server", () => {
     const passwort = 'pa"ss\\wort';
     const r = await verbindungPruefen(
       { name: "x", host: "127.0.0.1", port, tls: false, benutzer: "u", passwort, ordner: "INBOX", art: "imap" },
-      imapOeffnen,
+      klartextOeffnen,
       { zeitMs: 4000 },
     );
     expect(r).toEqual({ ok: false, grund: "anmeldung", details: GEHEIMNIS_MELDUNG });
