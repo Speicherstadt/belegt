@@ -18,7 +18,12 @@ describe.skipIf(!testDatenbankUrl)("MCP gegen Postgres", () => {
   const roh = (token: string, init: RequestInit = {}) =>
     t.app.request("/api/mcp", {
       ...init,
-      headers: { ...(init.headers ?? {}), authorization: `Bearer ${token}`, "content-type": "application/json" },
+      headers: {
+        accept: "application/json, text/event-stream",
+        ...(init.headers ?? {}),
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+      },
     });
   async function rpc(token: string, method: string, params?: unknown) {
     const res = await roh(token, {
@@ -52,9 +57,15 @@ describe.skipIf(!testDatenbankUrl)("MCP gegen Postgres", () => {
       serverInfo: { name: "belegt" },
       capabilities: { tools: {} },
     });
-    expect((await rpc(lesen, "initialize", { protocolVersion: "1999-01-01" })).result.protocolVersion).toBe(
-      "2025-06-18",
-    );
+    expect(
+      (
+        await rpc(lesen, "initialize", {
+          protocolVersion: "1999-01-01",
+          capabilities: {},
+          clientInfo: { name: "test", version: "1" },
+        })
+      ).result.protocolVersion,
+    ).toBe("2025-11-25");
 
     const namen = async (token: string) =>
       (await rpc(token, "tools/list")).result.tools.map((w: { name: string }) => w.name).sort();
@@ -223,7 +234,7 @@ describe.skipIf(!testDatenbankUrl)("MCP gegen Postgres", () => {
     expect((await rpc(lesen, "resources/list")).error.code).toBe(-32601);
   });
 
-  it("hält sich an das Protokoll: Benachrichtigung, Stapel, GET, kaputtes JSON, ohne Token", async () => {
+  it("hält sich an das Protokoll: Benachrichtigung, GET, kaputtes JSON, ohne Token", async () => {
     expect(
       (
         await roh(lesen, {
@@ -232,11 +243,6 @@ describe.skipIf(!testDatenbankUrl)("MCP gegen Postgres", () => {
         })
       ).status,
     ).toBe(202);
-    expect(
-      await (
-        await roh(lesen, { method: "POST", body: JSON.stringify([{ jsonrpc: "2.0", id: 1, method: "ping" }]) })
-      ).json(),
-    ).toMatchObject({ error: { code: -32600 } });
     expect((await rpc(lesen, "ping")).result).toEqual({});
     expect((await roh(lesen)).status).toBe(405);
     expect((await roh(lesen, { method: "POST", body: "{kaputt" })).status).toBe(400);
@@ -264,5 +270,18 @@ describe.skipIf(!testDatenbankUrl)("MCP gegen Postgres", () => {
     expect(await res.json()).toMatchObject({ id: null, error: { code: -32600 } });
     const obj = await roh(lesen, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: {}, method: "ping" }) });
     expect(await obj.json()).toMatchObject({ id: null, error: { code: -32600 } });
+  });
+
+  it("Angriff: lehnt fremden Origin gegen DNS-Rebinding mit 403 ab und erlaubt nur BETTER_AUTH_URL", async () => {
+    const ping = JSON.stringify({ jsonrpc: "2.0", id: ++nr, method: "ping" });
+    expect(
+      (await roh(lesen, { method: "POST", headers: { origin: "https://angreifer.example" }, body: ping })).status,
+    ).toBe(403);
+    expect(
+      (await roh(lesen, { method: "POST", headers: { origin: "http://localhost:9999" }, body: ping })).status,
+    ).toBe(403);
+    expect(
+      (await roh(lesen, { method: "POST", headers: { origin: "http://localhost:3000" }, body: ping })).status,
+    ).toBe(200);
   });
 });

@@ -22,9 +22,11 @@
   "dependencies": {
     "@better-auth/passkey": "1.7.29",
     "@firsttris/gobd-kern": "https://github.com/Speicherstadt/haben/releases/download/gobd-kern-v0.2.1/firsttris-gobd-kern-0.2.1.tgz",
+    "@modelcontextprotocol/server": "2.4.0",
     "@simplewebauthn/browser": "14.0.0",
     "@speicherstadt/auth-baseline": "https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.12/auth-baseline.tgz",
     "@speicherstadt/auth-security": "https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz",
+    "@speicherstadt/mcp": "https://github.com/Speicherstadt/bausteine/releases/download/mcp-v0.1.15/mcp.tgz",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "^1.170.46",
     "aws4fetch": "^1.0.20",
