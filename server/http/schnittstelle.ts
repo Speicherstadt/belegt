@@ -14,7 +14,7 @@ import { type App, type AppUmgebung, akteur, Id, nurInhaber } from "./gemeinsam.
 export function schnittstelleRouten(app: App, umgebung: AppUmgebung) {
   // MCP für KI-Assistenten, zustandslos (@speicherstadt/mcp prüft Origin, Methode, Größe und JSON-RPC)
   const mcp = mcpEndpunkt(umgebung, new URL(umgebung.auth.options.baseURL as string).origin);
-  app.all("/api/mcp", (c) => mcp(c.req.raw, c.get("nutzer")));
+  app.on(["GET", "POST", "DELETE"], "/api/mcp", (c) => mcp(c.req.raw, c.get("nutzer")));
 
   app.get("/api/webhooks", async (c) => {
     if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);

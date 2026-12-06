@@ -182,6 +182,15 @@ describe.skipIf(!testDatenbankUrl)("MCP gegen Postgres", () => {
       dokumenttyp: "Rechnung",
     });
 
+    // Korrespondent allein zählt ebenfalls als gültige Änderung (setzen und entfernen)
+    const korrespondent = await anlegen("/api/korrespondenten", { name: "Stadtwerke" });
+    const mitKorr = await aufruf(schreiben, "dokument_ordnen", { id, korrespondent });
+    expect(mitKorr.isError).toBeUndefined();
+    expect(mitKorr.structuredContent).toMatchObject({ korrespondent: { id: korrespondent, name: "Stadtwerke" } });
+    const ohneKorr = await aufruf(schreiben, "dokument_ordnen", { id, korrespondent: null });
+    expect(ohneKorr.isError).toBeUndefined();
+    expect(ohneKorr.structuredContent).toMatchObject({ korrespondent: null });
+
     // Entfernen geht, Unbekanntes und unpassende Werte sind Fehler des Werkzeugs, ein lesendes Token darf nicht
     const weg = await aufruf(schreiben, "dokument_ordnen", { id, tagsWeg: [tag], dokumenttyp: null });
     expect(weg.structuredContent).toMatchObject({ tags: [], dokumenttyp: null });
