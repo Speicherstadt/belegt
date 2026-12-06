@@ -217,8 +217,8 @@ bun run test         # Vitest, mit TEST_DATABASE_URL auch gegen PostgreSQL
 bun run e2e          # Playwright mit axe gegen einen echten Server
 ```
 
-Belegt nutzt den GoBD-Kern (`@firsttris/gobd-kern`) aus [Haben](https://github.com/Speicherstadt/haben), der
-Open-Source-Buchhaltung desselben Projekts.
+Belegt nutzt den GoBD-Kern (`@speicherstadt/gobd-kern`) aus den gemeinsamen
+[Bausteinen der Speicherstadt](https://github.com/Speicherstadt/bausteine).
 
 ## Mitwirken
 

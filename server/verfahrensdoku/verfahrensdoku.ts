@@ -6,7 +6,7 @@ import {
   type Verfahrensdoku,
   type VerfahrensdokuAbschnitt,
   verfahrensdoku as zusammensetzen,
-} from "@firsttris/gobd-kern/verfahrensdoku";
+} from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { sql } from "drizzle-orm";
 import { type Aufbewahrungsart, gesetzlicheJahre } from "../../shared/fristen.ts";
 import { anzahl } from "../../shared/zahl.ts";
@@ -38,7 +38,7 @@ import { anmeldungBeschreiben, zugaengeBeschreiben } from "./zugaenge.ts";
  * Verfahrensdokumentation (GoBD Rz. 151 ff.): allgemeine Beschreibung, Anwender-, System- und Betriebsdokumentation.
  * Was Belegt tut, steht hier aus dem Code und dem aktuellen Stand der Datenbank; was nur der Betrieb wissen kann
  * (Angaben zum Betrieb), kommt aus den Einstellungen. Fehlt davon etwas, nennt das Dokument die Lücke, statt sie zu
- * füllen. Datenmodell, Angaben, Texte zum Kern (Abschnitt 4) und Markdown kommen aus @firsttris/gobd-kern. Der Text ist
+ * füllen. Datenmodell, Angaben, Texte zum Kern (Abschnitt 4) und Markdown kommen aus @speicherstadt/gobd-kern. Der Text ist
  * Deutsch, weil er für die deutsche Finanzverwaltung ist.
  */
 

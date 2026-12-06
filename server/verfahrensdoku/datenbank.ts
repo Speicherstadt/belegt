@@ -1,4 +1,4 @@
-import { datenbankRollenText } from "@firsttris/gobd-kern/verfahrensdoku";
+import { datenbankRollenText } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { type Datenbankzugriff, PROBLEME } from "../db/rollen.ts";
 
 /**

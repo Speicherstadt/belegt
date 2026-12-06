@@ -1,4 +1,4 @@
-import { angabenZumBetrieb, LEERE_ANGABEN } from "@firsttris/gobd-kern/verfahrensdoku";
+import { angabenZumBetrieb, LEERE_ANGABEN } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { mitAkteur } from "../db/akteur.ts";

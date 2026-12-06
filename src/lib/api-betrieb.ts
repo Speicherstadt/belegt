@@ -1,4 +1,4 @@
-import type { AngabenZumBetrieb, Verfahrensdoku } from "@firsttris/gobd-kern/verfahrensdoku";
+import type { AngabenZumBetrieb, Verfahrensdoku } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import type { Feldwert } from "../../shared/ordnung.ts";
 import { antwort, aufruf, json } from "./api-aufruf.ts";
 import type { Art } from "./api-dokumente.ts";

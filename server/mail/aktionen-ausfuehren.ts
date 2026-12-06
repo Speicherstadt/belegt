@@ -1,4 +1,4 @@
-import { sha256Of } from "@firsttris/gobd-kern/dateispeicher";
+import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { mitAkteur } from "../db/akteur.ts";
 import { dokumente, mails, postfachAktionen, postfachMails, quellen } from "../db/schema.ts";

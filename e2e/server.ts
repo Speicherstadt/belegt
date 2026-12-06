@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { dateispeicher } from "@firsttris/gobd-kern/dateispeicher";
+import { dateispeicher } from "@speicherstadt/gobd-kern/dateispeicher";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import postgres from "postgres";
 import { SMTPServer } from "smtp-server";

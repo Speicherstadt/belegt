@@ -1,4 +1,4 @@
-import { alsMarkdown } from "@firsttris/gobd-kern/verfahrensdoku";
+import { alsMarkdown } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { PageHeader } from "../components/PageHeader.tsx";

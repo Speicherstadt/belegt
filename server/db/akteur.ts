@@ -1,4 +1,4 @@
-import { akteurEinstellung } from "@firsttris/gobd-kern/sql";
+import { akteurEinstellung } from "@speicherstadt/gobd-kern/sql";
 import { sql } from "drizzle-orm";
 import type { Datenbank } from "./client.ts";
 

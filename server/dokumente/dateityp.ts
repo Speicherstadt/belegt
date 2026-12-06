@@ -1,4 +1,4 @@
-import { sniff } from "@firsttris/gobd-kern/dateityp";
+import { sniff } from "@speicherstadt/gobd-kern/dateityp";
 import { cfbWurzelNamen } from "./cfb.ts";
 import { officeTyp } from "./office.ts";
 

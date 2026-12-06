@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { sha256Of } from "@firsttris/gobd-kern/dateispeicher";
+import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { describe, expect, it } from "vitest";
 import { readEnv } from "../env.ts";
 import { speicherAusEnv } from "./auswahl.ts";

@@ -1,4 +1,4 @@
-import { datenbankRollenText } from "@firsttris/gobd-kern/verfahrensdoku";
+import { datenbankRollenText } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { describe, expect, it } from "vitest";
 import type { Datenbankzugriff, TabellenRechte } from "../db/rollen.ts";
 import { rechteBeschreiben } from "./datenbank.ts";

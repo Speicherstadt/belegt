@@ -1,4 +1,4 @@
-import type { Dateispeicher } from "@firsttris/gobd-kern/dateispeicher";
+import type { Dateispeicher } from "@speicherstadt/gobd-kern/dateispeicher";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";

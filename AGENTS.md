@@ -55,5 +55,5 @@ Board auf GitHub), `release`, `fehler-eingrenzen` (Ursache eines Fehlers über e
 - Deutsch für Kommentare, Doku, Commits, Pull Requests und alles, was Nutzer sehen; Bezeichner auf Englisch.
 - Funktional, keine Klassen; Dateien über ~400 Zeilen und Funktionen über ~80 Zeilen werden geteilt.
 - Bun, nicht Node, npm oder pnpm: `bun run test` startet Vitest, `bun test` wäre Buns eigener Runner.
-- Der GoBD-Kern kommt als Paket `@firsttris/gobd-kern` aus dem Repo von Haben, nicht als Kopie im Code.
+- Der GoBD-Kern kommt als Paket `@speicherstadt/gobd-kern` aus `Speicherstadt/bausteine`, nicht als Kopie im Code.
 - Fremde, nicht committete Änderungen gehören jemand anderem (oft einem anderen Agenten): beim eigenen Umfang bleiben.

@@ -1,4 +1,4 @@
-import { formatPruefwert } from "@firsttris/gobd-kern/pruefwert";
+import { formatPruefwert } from "@speicherstadt/gobd-kern/pruefwert";
 import { sql } from "drizzle-orm";
 import type { Datenbank } from "../db/client.ts";
 import { listen as zeitstempelListen } from "../zeitstempel/zeitstempel.ts";

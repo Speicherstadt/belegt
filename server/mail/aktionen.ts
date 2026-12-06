@@ -1,4 +1,4 @@
-import { sha256Of } from "@firsttris/gobd-kern/dateispeicher";
+import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { mitAkteur, type Tx } from "../db/akteur.ts";

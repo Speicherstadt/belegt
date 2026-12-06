@@ -1,5 +1,5 @@
-import { formatPruefwert } from "@firsttris/gobd-kern/pruefwert";
-import { alsMarkdown, fehlendeAngaben, KERN_TEXTE, LEERE_ANGABEN } from "@firsttris/gobd-kern/verfahrensdoku";
+import { formatPruefwert } from "@speicherstadt/gobd-kern/pruefwert";
+import { alsMarkdown, fehlendeAngaben, KERN_TEXTE, LEERE_ANGABEN } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { kettePruefen } from "../pruefung/kette.ts";

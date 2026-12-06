@@ -33,5 +33,5 @@ Zum Weitergeben druckst du im Reiter **Dokument** die Seite oder sicherst sie al
 Markdown** lädt dieselbe Fassung als Textdatei herunter, mit Stand (Tag, Programm und Version) und jeder offenen Lücke.
 
 Gliederung, Angaben zum Betrieb, die Texte zu Sperren, Audit-Log, Hash-Kette, Siegeln, Prüfung, Prüfwert, Dateispeicher
-und Datenbankanmeldung sowie die Markdown-Ausgabe kommen aus dem GoBD-Kern (`@firsttris/gobd-kern`), dessen SQL-Vorlage
+und Datenbankanmeldung sowie die Markdown-Ausgabe kommen aus dem GoBD-Kern (`@speicherstadt/gobd-kern`), dessen SQL-Vorlage
 auch Belegts Datenbank schützt; was nur Belegt betrifft, steht dahinter.

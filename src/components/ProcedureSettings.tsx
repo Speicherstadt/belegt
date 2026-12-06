@@ -1,4 +1,4 @@
-import { ANGABE_NAMEN, ANGABEN_FELDER, type AngabeName } from "@firsttris/gobd-kern/verfahrensdoku";
+import { ANGABE_NAMEN, ANGABEN_FELDER, type AngabeName } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId } from "react";
 import { api, type Einstellungen } from "../lib/api.ts";

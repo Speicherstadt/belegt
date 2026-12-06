@@ -1,4 +1,4 @@
-import { type Dateispeicher, dateispeicher } from "@firsttris/gobd-kern/dateispeicher";
+import { type Dateispeicher, dateispeicher } from "@speicherstadt/gobd-kern/dateispeicher";
 import type { Env } from "../env.ts";
 import { type SperrbarerSpeicher, s3Speicher } from "./s3.ts";
 import { s3SchluesselAus } from "./s3-krypto.ts";

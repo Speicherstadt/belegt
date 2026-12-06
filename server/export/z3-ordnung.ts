@@ -1,4 +1,4 @@
-import type { BeschriebeneTabelle } from "@firsttris/gobd-kern/beschreibung";
+import type { BeschriebeneTabelle } from "@speicherstadt/gobd-kern/beschreibung";
 import { sql } from "drizzle-orm";
 import { betragAlsText } from "../../shared/ordnung.ts";
 import type { Datenbank } from "../db/client.ts";

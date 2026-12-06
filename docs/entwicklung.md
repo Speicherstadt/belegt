@@ -106,7 +106,7 @@ löschen sie wieder.
 
 ## Migrationen
 
-Die erste Migration (`drizzle/0000_gobd_kern.sql`) ist die SQL-Vorlage aus `@firsttris/gobd-kern` mit dem Präfix
+Die erste Migration (`drizzle/0000_gobd_kern.sql`) ist die SQL-Vorlage aus `@speicherstadt/gobd-kern` mit dem Präfix
 `belegt`: Audit-Log als Hash-Kette, Siegel, Sperren und die Prüfung. Tabellen stehen in `server/db/schema.ts`;
 `bun --bun drizzle-kit generate --name <name>` erzeugt die Migration, versiegelte und protokollierte Tabellen meldet
 sie danach mit `SELECT belegt_seal_table('…')` oder `SELECT belegt_audit_table('…')` an. Rechte vergibt keine

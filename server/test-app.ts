@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { dateispeicher } from "@firsttris/gobd-kern/dateispeicher";
+import { dateispeicher } from "@speicherstadt/gobd-kern/dateispeicher";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type postgres from "postgres";
 import { expect, vi } from "vitest";

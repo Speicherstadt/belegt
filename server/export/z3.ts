@@ -1,5 +1,5 @@
-import { type BeschriebeneTabelle, beschreibungXml } from "@firsttris/gobd-kern/beschreibung";
-import { formatPruefwert } from "@firsttris/gobd-kern/pruefwert";
+import { type BeschriebeneTabelle, beschreibungXml } from "@speicherstadt/gobd-kern/beschreibung";
+import { formatPruefwert } from "@speicherstadt/gobd-kern/pruefwert";
 import { makeZip } from "client-zip";
 import { sql } from "drizzle-orm";
 import type { Umgebung } from "../dokumente/dokumente.ts";

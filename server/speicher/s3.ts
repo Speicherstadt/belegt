@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { Dateispeicher, PruefenAlleErgebnis } from "@firsttris/gobd-kern/dateispeicher";
-import { sha256Of } from "@firsttris/gobd-kern/dateispeicher";
+import type { Dateispeicher, PruefenAlleErgebnis } from "@speicherstadt/gobd-kern/dateispeicher";
+import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { AwsClient } from "aws4fetch";
 import { XMLParser } from "fast-xml-parser";
 import { s3Entschluesseln, s3PfadHash, s3PruefenStream, s3Verschluesseln } from "./s3-krypto.ts";
