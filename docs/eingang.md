@@ -173,9 +173,10 @@ bei JMAP Sitzung und Ordner) und bricht nach 15 Sekunden ab. Schlägt die Prüfu
 nennt den Grund (Anmeldung, Server, Ordner, Zeit); deine Eingaben bleiben stehen. Steht die Verbindung, startet der erste Abruf von selbst, und die Meldung verlinkt den Eingang. Das Passwort liegt verschlüsselt in der Datenbank (AES-256-GCM, Schlüssel
 `BELEGT_SCHLUESSEL`) und erscheint weder in der Oberfläche noch im Audit-Log. Am Postfach steht bei erkanntem Grund nur ein fester Satz (etwa „Die Anmeldung beim Postfach ist fehlgeschlagen“), bei einem Fehler der eigenen Datenbank „Der Abruf ist an der Datenbank gescheitert“ (nie die Anweisung mit ihren Parametern), sonst die kurze Fehlermeldung ohne die Antwort des Servers und mit ersetzten Zugangsdaten; nur die Antwort auf das Anlegen zeigt dem Inhaber den Text des Servers, und enthält er Passwort oder Token (auch kodiert, ohne Beachtung der Groß-/Kleinschreibung), ersetzt Belegt ihn durch einen festen Satz. Anlegen darf nur der Inhaber: Die Prüfung verbindet sich mit jedem Host, den der Server erreicht. Bei IMAP läuft eine abgebrochene Prüfung bis zum Zeitlimit von imapflow im Hintergrund weiter, bei JMAP endet sie mit der Frist.
 
-Name, Server, Port, TLS, Benutzer, Ordner und Passwort lassen sich ändern (ohne neues Passwort bleibt das alte). Server,
-Port, Benutzer oder das Abschalten von TLS eines Passwort-Postfachs gehen nur zusammen mit einem neuen Passwort, damit
-das gespeicherte nicht an einen anderen Server oder unverschlüsselt geht. Ändert sich Server, Port, Benutzer oder Ordner,
+Name, Server, Port, TLS, Benutzer, Ordner und Passwort lassen sich ändern (ohne neues Passwort bleibt das alte). Bei IMAP
+verlangt Belegt auch mit abgeschaltetem direktem TLS (etwa Port 143) verbindlich STARTTLS und bricht ohne Verschlüsselung
+vor der Anmeldung ab. Server, Port, Benutzer oder das Abschalten von TLS eines Passwort-Postfachs gehen nur zusammen mit
+einem neuen Passwort, damit das gespeicherte nicht an einen anderen Server oder (bei JMAP) unverschlüsselt geht. Ändert sich Server, Port, Benutzer oder Ordner,
 beginnt der Abruf von vorn; bei einem anderen Server, Port oder Benutzer entfallen zudem die noch vorgemerkten Aktionen
 (im Protokoll als entfallen), weil ihre UIDs zum alten Postfach gehörten. Bei einem Postfach
 über Microsoft oder Google gehen nur Name und Ordner; Passwort, Server, Port, TLS und Benutzer bleiben. Entfernen geht,

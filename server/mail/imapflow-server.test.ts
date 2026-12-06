@@ -90,6 +90,7 @@ describe("Prüfung mit imapflow gegen einen lokalen Server", () => {
       });
     });
     const geheim = "super-geheimes-passwort-123";
+    const token = "ya29.a0AfH6SMBx-geheimes-token";
     await expect(
       imapOeffnen({
         host: "127.0.0.1",
@@ -100,8 +101,20 @@ describe("Prüfung mit imapflow gegen einen lokalen Server", () => {
         ordner: "INBOX",
       }),
     ).rejects.toThrow();
+    await expect(
+      imapOeffnen({
+        host: "127.0.0.1",
+        port,
+        tls: false,
+        benutzer: "anna@example.org",
+        passwort: "",
+        accessToken: token,
+        ordner: "INBOX",
+      }),
+    ).rejects.toThrow();
     const gesamt = empfangen.join("");
     expect(gesamt).not.toContain(geheim);
+    expect(gesamt).not.toContain(token);
     expect(gesamt).not.toMatch(/\b(LOGIN|AUTHENTICATE)\b/i);
   });
 

@@ -33,7 +33,7 @@ function normalisiereSmtpUrl(url: string): string {
 
 export function smtpVersender({ url, passwort, absender }: MailKonfig): Versender {
   const zugang = smtpAccessFromUrl(normalisiereSmtpUrl(url), passwort);
-  const transport = createTransport(smtpOptions(zugang, { connectMs: 20_000, socketMs: 60_000 }));
+  const transport = createTransport(smtpOptions(zugang));
   return async ({ an, betreff, text }) => {
     try {
       await transport.sendMail({ from: absender, to: an, subject: betreff, text });

@@ -8,13 +8,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const client = {
   capabilities: new Map<string, boolean | number>(),
   aufrufe: [] as string[],
+  optionen: [] as Record<string, unknown>[],
   /** Der Ordner lässt sich nicht öffnen (etwa NONEXISTENT) */
   oeffnenFehler: false,
 };
 
 vi.mock("imapflow", () => ({
   // biome-ignore lint/complexity/useArrowFunction: imapflow.ts ruft new ImapFlow(), eine Pfeilfunktion ist kein Konstruktor
-  ImapFlow: vi.fn(function () {
+  ImapFlow: vi.fn(function (opts: Record<string, unknown>) {
+    client.optionen.push(opts);
     return {
       get capabilities() {
         return client.capabilities;
@@ -61,6 +63,29 @@ const zugang = {
 describe("imapflow: Löschen und Verschieben nur über die UID", () => {
   beforeEach(() => {
     client.aufrufe = [];
+    client.optionen = [];
+  });
+
+  it("gibt TLS, STARTTLS-Pflicht und OAuth-Token korrekt an ImapFlow weiter", async () => {
+    await imapOeffnen(zugang);
+    expect(client.optionen.at(-1)).toMatchObject({
+      secure: true,
+      auth: { user: "anna@example.org", pass: "geheim" },
+    });
+    expect(client.optionen.at(-1)).not.toHaveProperty("doSTARTTLS");
+
+    await imapOeffnen({ ...zugang, port: 143, tls: false });
+    expect(client.optionen.at(-1)).toMatchObject({
+      secure: false,
+      doSTARTTLS: true,
+      auth: { user: "anna@example.org", pass: "geheim" },
+    });
+
+    await imapOeffnen({ ...zugang, passwort: "", accessToken: "tok-123" });
+    expect(client.optionen.at(-1)).toMatchObject({
+      secure: true,
+      auth: { user: "anna@example.org", accessToken: "tok-123" },
+    });
   });
 
   it("löscht ohne UIDPLUS nicht, weil EXPUNGE auch andere als gelöscht markierte Mails entfernen würde", async () => {
