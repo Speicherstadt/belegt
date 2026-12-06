@@ -8,6 +8,7 @@
         "@better-auth/passkey": "1.7.29",
         "@firsttris/gobd-kern": "https://github.com/Speicherstadt/haben/releases/download/gobd-kern-v0.2.1/firsttris-gobd-kern-0.2.1.tgz",
         "@simplewebauthn/browser": "14.0.0",
+        "@speicherstadt/auth-security": "https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz",
         "@tanstack/react-query": "^5.108.4",
         "@tanstack/react-router": "^1.170.46",
         "aws4fetch": "^1.0.20",
@@ -382,6 +383,8 @@
     "@simplewebauthn/server": ["@simplewebauthn/server@13.3.3", "", { "dependencies": { "@hexagon/base64": "^1.1.27", "@levischuck/tiny-cbor": "^0.2.2", "@peculiar/asn1-android": "^2.6.0", "@peculiar/asn1-ecc": "^2.6.1", "@peculiar/asn1-rsa": "^2.6.1", "@peculiar/asn1-schema": "^2.6.0", "@peculiar/asn1-x509": "^2.6.1", "@peculiar/x509": "^1.14.3" } }, "sha512-LelX/lcy5cjc15A86i/aNxHhB5eU7dd20QsbP0VLAf9e38+SLlsnqCCyecx3xqfGofhmX05h1J9fKRYWxw+luA=="],
 
     "@sinclair/typebox": ["@sinclair/typebox@0.31.30", "", {}, "sha512-MGsM7bVmHg3sUKCphlu3SGQ+T+5JTbygZWYArfKQCW5anJeACHeqLhcnf+R7XlCWZ+QR3C8JTBx3kCKJTN69ow=="],
+
+    "@speicherstadt/auth-security": ["@speicherstadt/auth-security@https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz", {}, "sha512-pYKTZXe7YTIa8HgPcf07d2qc4PTIfbpFoQ6l209CED8QbAlXNP/ufBceNHksz5ZsWdcS/WZl50lpHbFytYko/Q=="],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 

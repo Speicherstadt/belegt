@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { clientIp, proxysLesen } from "./http/client-ip.ts";
+import { clientIpErmittler, proxysLesen } from "./http/client-ip.ts";
 import { VERSION } from "./http/gemeinsam.ts";
 import { testApp } from "./test-app.ts";
 import { testDatenbankUrl } from "./test-db.ts";
@@ -219,11 +219,10 @@ describe.skipIf(!testDatenbankUrl)("Begrenzung der Anmeldeversuche", () => {
 
   // Die Verbindung kommt in Tests aus x-test-verbindung, wie sonst aus Bun.serve (server/index.ts)
   it("zählt hinter einem vertrauenswürdigen Proxy je Client aus X-Forwarded-For", async () => {
-    const proxys = proxysLesen("172.31.250.2");
+    const ermittleIp = clientIpErmittler(proxysLesen("172.31.250.2"));
     const t = await testApp({
       begrenzen: true,
-      clientIp: (req) =>
-        clientIp(req.headers.get("x-test-verbindung") ?? undefined, req.headers.get("x-forwarded-for"), proxys),
+      clientIp: (req) => ermittleIp(req.headers, req.headers.get("x-test-verbindung") ?? undefined),
     });
     try {
       await t.registrieren("anna@example.org");
@@ -246,6 +245,26 @@ describe.skipIf(!testDatenbankUrl)("Begrenzung der Anmeldeversuche", () => {
       const direkt: number[] = [];
       for (let i = 0; i < 25; i++) direkt.push((await versuch(`198.51.100.${i + 1}`, "192.0.2.9")).status);
       expect(direkt).toContain(429);
+    } finally {
+      await t.aufraeumen();
+    }
+  });
+
+  it("Angriff: lehnt schreibende Cookie-Anfragen mit fremdem Origin, Referer oder Sec-Fetch-Site ab", async () => {
+    const t = await testApp();
+    try {
+      const { cookie } = await t.registrieren("anna@example.org");
+      const post = (headers: Record<string, string>) =>
+        t.app.request("http://localhost:3000/api/tokens", {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie, ...headers },
+          body: JSON.stringify({ name: "csrf", recht: "lesen" }),
+        });
+      expect((await post({ "sec-fetch-site": "cross-site" })).status).toBe(403);
+      expect((await post({ "sec-fetch-site": "same-site" })).status).toBe(403);
+      expect((await post({ origin: "https://angreifer.example" })).status).toBe(403);
+      expect((await post({ referer: "https://angreifer.example/formular" })).status).toBe(403);
+      expect((await post({ "sec-fetch-site": "same-origin" })).status).toBe(201);
     } finally {
       await t.aufraeumen();
     }

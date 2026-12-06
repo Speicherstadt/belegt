@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
+import { createSetupCode } from "@speicherstadt/auth-security/setup-code";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import { mailAusEnv } from "./benachrichtigungen/versand.ts";
@@ -9,7 +9,7 @@ import { datenbankVorbereiten } from "./db/migrieren.ts";
 import { zugriffWarnung } from "./db/rollen.ts";
 import { eingerichtet } from "./db/status.ts";
 import { readEnv } from "./env.ts";
-import { clientIp, proxysLesen } from "./http/client-ip.ts";
+import { clientIpErmittler, proxysLesen } from "./http/client-ip.ts";
 import { imapOeffnen } from "./mail/imapflow.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
@@ -25,7 +25,7 @@ if (warnung) console.warn(warnung);
 const { db } = verbinden(env.DATABASE_URL);
 const { speicher, sperrbar } = speicherAusEnv(env);
 // Einrichtungscode für das erste Konto: bei jedem Start neu, nur im Log
-const einrichtungscode = randomBytes(9).toString("base64url");
+const einrichtungscode = createSetupCode();
 if (!(await eingerichtet(db))) console.log(`Belegt ist noch nicht eingerichtet. Einrichtungscode: ${einrichtungscode}`);
 const oidc =
   env.OIDC_ISSUER && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET
@@ -42,9 +42,9 @@ const schluessel = env.BELEGT_SCHLUESSEL ? schluesselAus(env.BELEGT_SCHLUESSEL) 
 const oberflaeche = existsSync("dist/index.html") ? "dist" : undefined;
 // Adresse der Verbindung je Anfrage für Better Auth; X-Forwarded-For nur von BELEGT_TRUSTED_PROXIES
 const verbindungen = new WeakMap<Request, string | undefined>();
-const proxys = proxysLesen(env.BELEGT_TRUSTED_PROXIES);
+const ermittleClientIp = clientIpErmittler(proxysLesen(env.BELEGT_TRUSTED_PROXIES));
 const app = createApp({
-  clientIp: (req) => clientIp(verbindungen.get(req), req.headers.get("x-forwarded-for"), proxys),
+  clientIp: (req) => ermittleClientIp(req.headers, verbindungen.get(req)),
   db,
   speicher,
   auth,

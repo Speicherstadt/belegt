@@ -1,4 +1,5 @@
-import { BlockList, isIP } from "node:net";
+import { createClientIp } from "@speicherstadt/auth-security/client-ip";
+import { parseNetwork } from "@speicherstadt/auth-security/ip";
 
 /*
  * Adresse des Clients für die Begrenzung der Anmeldeversuche und die Sitzungen von Better Auth. Better Auth liest sie aus
@@ -12,56 +13,25 @@ import { BlockList, isIP } from "node:net";
 /** Header, den Better Auth liest (advanced.ipAddress.ipAddressHeaders in server/auth.ts); ein eingehender gilt nie */
 export const CLIENT_IP_HEADER = "x-belegt-client-ip";
 
-/** ::ffff:192.0.2.1 (IPv4 über einen IPv6-Socket) als 192.0.2.1 */
-function normalisieren(ip: string): string {
-  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
-  return v4 ? v4[1]! : ip;
-}
-
 /** Liste aus BELEGT_TRUSTED_PROXIES: Adressen oder Netze (CIDR), mit Komma oder Leerzeichen getrennt; wirft bei Fehlern */
-export function proxysLesen(text: string | undefined): BlockList | undefined {
+export function proxysLesen(text: string | undefined): string[] {
   const eintraege = (text ?? "").split(/[\s,]+/).filter(Boolean);
-  if (!eintraege.length) return undefined;
-  const liste = new BlockList();
-  for (const e of eintraege) {
-    const [adresse = "", praefix] = e.split("/");
-    const art = isIP(adresse);
-    const laenge = praefix === undefined ? undefined : Number(praefix);
-    const max = art === 4 ? 32 : 128;
-    if (!art || (laenge !== undefined && !(Number.isInteger(laenge) && laenge >= 0 && laenge <= max)))
-      throw new Error(`BELEGT_TRUSTED_PROXIES: „${e}“ ist keine IP-Adresse und kein Netz (CIDR)`);
-    const familie = art === 4 ? "ipv4" : "ipv6";
-    if (laenge === undefined) liste.addAddress(adresse, familie);
-    else liste.addSubnet(adresse, laenge, familie);
+  for (const eintrag of eintraege) {
+    try {
+      parseNetwork(eintrag);
+    } catch {
+      throw new Error(`BELEGT_TRUSTED_PROXIES: „${eintrag}“ ist keine IP-Adresse und kein Netz (CIDR)`);
+    }
   }
-  return liste;
+  return eintraege;
 }
 
-const vertraut = (proxys: BlockList, ip: string) => {
-  const art = isIP(ip);
-  return art !== 0 && proxys.check(ip, art === 4 ? "ipv4" : "ipv6");
-};
-
-/** Adresse des Clients aus der Verbindung und, nur hinter einem vertrauenswürdigen Proxy, aus X-Forwarded-For */
-export function clientIp(
-  verbindung: string | undefined,
-  forwardedFor: string | null,
-  proxys: BlockList | undefined,
-): string | undefined {
-  if (!verbindung) return undefined;
-  const direkt = normalisieren(verbindung);
-  if (!proxys || !forwardedFor || !vertraut(proxys, direkt)) return direkt;
-  const kette = forwardedFor
-    .split(",")
-    .map((e) => normalisieren(e.trim()))
-    .filter(Boolean);
-  for (let i = kette.length - 1; i >= 0; i--) {
-    const ip = kette[i]!;
-    // Ein unlesbarer Eintrag vor dem Proxy: nicht raten, sondern die Verbindung nehmen (gemeinsamer Zähler)
-    if (!isIP(ip)) return direkt;
-    if (!vertraut(proxys, ip)) return ip;
-  }
-  return kette[0] ?? direkt;
+/** Ermittelt die Client-IP aus der Verbindung und, nur hinter vertrauenswürdigen Proxys, aus X-Forwarded-For */
+export function clientIpErmittler(
+  proxys: readonly string[],
+): (headers: Headers, verbindung: string | undefined) => string | undefined {
+  const ermittle = createClientIp({ trustedProxies: proxys });
+  return (headers, verbindung) => ermittle(headers, verbindung) ?? undefined;
 }
 
 /** Die Anfrage für Better Auth: eingehender CLIENT_IP_HEADER entfernt, ermittelte Adresse gesetzt */

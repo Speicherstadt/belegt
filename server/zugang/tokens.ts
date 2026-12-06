@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createApiToken, hashApiToken } from "@speicherstadt/auth-security/api-token";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { mitAkteur } from "../db/akteur.ts";
@@ -14,18 +14,16 @@ export const TokenEingabe = z.object({
 });
 export type Recht = z.infer<typeof TokenEingabe>["recht"];
 
-const hash = (token: string) => createHash("sha256").update(token).digest("hex");
-
 export type Token = Omit<typeof apiTokens.$inferSelect, "tokenHash">;
 const ohneHash = ({ tokenHash: _, ...t }: typeof apiTokens.$inferSelect): Token => t;
 
 /** Legt ein Token an; den Klartext gibt es nur in dieser Antwort */
 export async function anlegen(db: Datenbank, eingabe: z.infer<typeof TokenEingabe>, akteur: string) {
-  const token = `${TOKEN_PRAEFIX}${randomBytes(32).toString("base64url")}`;
+  const { token, hash } = createApiToken(TOKEN_PRAEFIX);
   const [neu] = await mitAkteur(db, akteur, (tx) =>
     tx
       .insert(apiTokens)
-      .values({ ...eingabe, tokenHash: hash(token) })
+      .values({ ...eingabe, tokenHash: hash })
       .returning(),
   );
   return { token: ohneHash(neu!), klartext: token };
@@ -37,7 +35,7 @@ export async function finden(db: Datenbank, klartext: string): Promise<Token | n
   const [t] = await db
     .select()
     .from(apiTokens)
-    .where(and(eq(apiTokens.tokenHash, hash(klartext)), isNull(apiTokens.widerrufenAm)));
+    .where(and(eq(apiTokens.tokenHash, hashApiToken(klartext)), isNull(apiTokens.widerrufenAm)));
   return t ? ohneHash(t) : null;
 }
 

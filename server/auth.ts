@@ -1,5 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { passkey } from "@better-auth/passkey";
+import { checkSetupCode } from "@speicherstadt/auth-security/setup-code";
 import { APIError, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthMiddleware } from "better-auth/api";
@@ -14,13 +14,6 @@ import { EINLADUNG_HEADER, EINRICHTUNGSCODE_HEADER, einloesen, offen, zugangLade
 import { anmeldewegAus, nurPasskey } from "./zugang/zwei-faktor.ts";
 
 const verboten = (message: string) => new APIError("FORBIDDEN", { message });
-
-function gleich(a: string | null | undefined, b: string): boolean {
-  if (!a) return false;
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
-}
 
 /*
  * Anmeldung mit Better Auth, wie in Haben: E-Mail und Passwort. Das erste Konto ist der Inhaber und braucht den
@@ -154,7 +147,7 @@ export function createAuth({
           if (!(await offen(db, token))) throw verboten("Die Einladung ist ungültig, abgelaufen oder schon eingelöst.");
         } else if (await eingerichtet(db)) {
           throw verboten("Belegt ist bereits eingerichtet. Weitere Zugänge gibt es nur per Einladung.");
-        } else if (!gleich(ctx.headers?.get(EINRICHTUNGSCODE_HEADER), einrichtungscode)) {
+        } else if (!checkSetupCode(ctx.headers?.get(EINRICHTUNGSCODE_HEADER), einrichtungscode)) {
           throw verboten("Der Einrichtungscode stimmt nicht.");
         }
       }),

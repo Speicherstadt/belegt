@@ -1,3 +1,4 @@
+import { createOriginCheck } from "@speicherstadt/auth-security/origin";
 import { darfSchreiben, type Rolle } from "../../shared/rollen.ts";
 import type { Angemeldet } from "../auth.ts";
 import {
@@ -29,7 +30,6 @@ import {
   Id,
   MitarbeiterEingabe,
   SichtbereichEingabe,
-  vonFremderSeite,
   ZugangEingabe,
 } from "./gemeinsam.ts";
 
@@ -38,7 +38,7 @@ const nurInhaber = (n: Angemeldet) => n.role === "inhaber" && !n.token;
 
 export function zugangRouten(app: App, umgebung: AppUmgebung) {
   const { auth } = umgebung;
-  const eigeneHerkunft = new URL(auth.options.baseURL as string).origin;
+  const pruefeHerkunft = createOriginCheck({ allowed: [auth.options.baseURL as string] });
 
   app.use("/api/*", async (c, next) => {
     if (
@@ -118,7 +118,7 @@ export function zugangRouten(app: App, umgebung: AppUmgebung) {
         return c.json({ fehler: "Nicht für diesen Zugang" }, 403);
     } else if (schreibt && !darfSchreiben(nutzer.role) && !zweitePerson && !kopie && !notiz && !ansicht)
       return c.json({ fehler: "Diese Rolle darf nur lesen" }, 403);
-    if (schreibt && vonFremderSeite(c.req.raw.headers, eigeneHerkunft)) {
+    if (schreibt && !pruefeHerkunft(c.req.raw).ok) {
       return c.json({ fehler: "Anfrage von einer fremden Seite" }, 403);
     }
     if (nutzer.zeitraum && !prueferDarf(c.req.method, c.req.path))

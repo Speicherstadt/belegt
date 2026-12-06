@@ -84,15 +84,3 @@ export const ZugangEingabe = z.discriminatedUnion("rolle", [
 /** Dateiname für filename* nach RFC 8187: encodeURIComponent lässt ' ( ) * stehen, die dort nicht erlaubt sind */
 export const dateinameKodiert = (name: string) =>
   encodeURIComponent(name).replace(/['()*]/g, (z) => `%${z.charCodeAt(0).toString(16).toUpperCase()}`);
-
-/**
- * Ob eine schreibende Anfrage von einer fremden Seite kommt (CSRF): Das Cookie schickt der Browser auch bei Formularen
- * anderer Seiten unter derselben Domain mit. Browser setzen Origin und Sec-Fetch-Site; Aufrufe ohne beide (curl,
- * andere Programme) laufen weiter.
- */
-export function vonFremderSeite(headers: Headers, eigeneHerkunft: string): boolean {
-  const seite = headers.get("sec-fetch-site");
-  if (seite === "cross-site" || seite === "same-site") return true;
-  const herkunft = headers.get("origin");
-  return herkunft !== null && herkunft !== eigeneHerkunft;
-}
