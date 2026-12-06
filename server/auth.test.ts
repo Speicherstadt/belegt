@@ -83,7 +83,7 @@ describe.skipIf(!testDatenbankUrl)("Anmeldung gegen Postgres", () => {
       },
       sitzung,
     );
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
     const [u] = await t.sql`select name from "user" where email = 'anna@example.org'`;
     expect(u!.name).toBe("anna@example.org");
   });
