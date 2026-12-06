@@ -31,13 +31,25 @@ describe("E-Rechnung lesen", () => {
     });
   });
 
-  it("erkennt eine UBL-Gutschrift und lehnt anderes XML und Kaputtes ab", () => {
+  it("erkennt eine UBL-Gutschrift und CII-381 ohne Vorzeichenumkehr und lehnt anderes XML und Kaputtes ab", () => {
     const gutschrift = beispiel("ubl.xml")
       .replaceAll("ubl:Invoice", "ubl:CreditNote")
       .replace(":Invoice-2", ":CreditNote-2")
       .replaceAll("InvoiceTypeCode", "CreditNoteTypeCode")
       .replace("CreditNoteTypeCode>380", "CreditNoteTypeCode>381");
-    expect(eRechnungLesen(gutschrift)).toMatchObject({ syntax: "ubl", typ: "381", nummer: "2026/77" });
+    expect(eRechnungLesen(gutschrift)).toMatchObject({
+      syntax: "ubl",
+      typ: "381",
+      nummer: "2026/77",
+      bruttoCent: 119060,
+    });
+    const ciiGutschrift = beispiel("cii.xml")
+      .replace("<ram:TypeCode>380</ram:TypeCode>", "<ram:TypeCode>381</ram:TypeCode>")
+      .replace(
+        "<ram:GrandTotalAmount>119.00</ram:GrandTotalAmount>",
+        "<ram:GrandTotalAmount>-119.00</ram:GrandTotalAmount>",
+      );
+    expect(eRechnungLesen(ciiGutschrift)).toMatchObject({ syntax: "cii", typ: "381", bruttoCent: -11900 });
     expect(eRechnungLesen("<rss><channel/></rss>")).toBeNull();
     expect(eRechnungLesen("<<kein xml")).toBeNull();
   });
@@ -50,12 +62,21 @@ describe("E-Rechnung lesen", () => {
     expect(eRechnungLesen(xml)?.verkaeufer).toBe('Müller <Werkstatt> & "Söhne" &unbekannt;');
   });
 
-  it("nimmt kein Rechnungsdatum, das es nicht gibt (BT-2)", () => {
-    const ublMitDatum = (tag: string) => beispiel("ubl.xml").replace("2026-04-02", tag);
-    expect(eRechnungLesen(ublMitDatum("2026-13-45"))).toBeNull();
-    expect(eRechnungLesen(ublMitDatum("2026-02-30"))).toBeNull();
-    expect(eRechnungLesen(ublMitDatum("2028-02-29"))?.datum).toBe("2028-02-29");
-    const ciiMitDatum = beispiel("cii.xml").replace("20260315", "20250229");
-    expect(eRechnungLesen(ciiMitDatum)).toBeNull();
+  it("Angriff: lehnt XML mit interner DTD-Entität (<!DOCTYPE>) ab statt Entitäten aufzulösen", () => {
+    const mitDtd = beispiel("ubl.xml")
+      .replace("<ubl:Invoice", '<!DOCTYPE Invoice [ <!ENTITY f "Scheinfirma GmbH"> ]>\n<ubl:Invoice')
+      .replace("Werkstatt Beispiel GmbH", "&f;");
+    expect(eRechnungLesen(mitDtd)).toBeNull();
+  });
+
+  it("erkennt fehlerhafte oder unvollständige E-Rechnungen weiter für den KoSIT-Validator, ohne ungültige Daten", () => {
+    const ubl = (tag: string) => `<Invoice><ID>1</ID><IssueDate>${tag}</IssueDate></Invoice>`;
+    expect(eRechnungLesen(ubl("2026-13-45"))).toMatchObject({ syntax: "ubl", datum: null });
+    expect(eRechnungLesen(ubl("2026-02-30"))).toMatchObject({ syntax: "ubl", datum: null });
+    expect(eRechnungLesen(beispiel("ubl.xml").replace("2026-04-02", "2028-02-29"))?.datum).toBe("2028-02-29");
+    const cii = `<CrossIndustryInvoice><ExchangedDocument><IssueDateTime><DateTimeString>20250229</DateTimeString></IssueDateTime></ExchangedDocument></CrossIndustryInvoice>`;
+    expect(eRechnungLesen(cii)).toMatchObject({ syntax: "cii", datum: null });
+    const ohneNetto = beispiel("ubl.xml").replace(/<cbc:TaxExclusiveAmount[^>]*>[^<]*<\/cbc:TaxExclusiveAmount>/, "");
+    expect(eRechnungLesen(ohneNetto)).toMatchObject({ syntax: "ubl" });
   });
 });

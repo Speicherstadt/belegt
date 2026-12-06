@@ -1,4 +1,5 @@
 import { tryParseEInvoiceXml } from "@speicherstadt/einvoice/read";
+import { XMLValidator } from "fast-xml-parser";
 
 /**
  * Liest die Kopfdaten einer E-Rechnung nach EN 16931 in ihren beiden Syntaxen: UN/CEFACT CII
@@ -37,10 +38,39 @@ const text = (wert: string | undefined): string | null => {
   return t ? t.slice(0, 300) : null;
 };
 
+const WURZEL_ELEMENT =
+  /<(?:[a-zA-Z_][\w.-]*:)?(CrossIndustryInvoice|CrossIndustryDocument|Invoice|CreditNote)(?=[\s/>])/;
+
+/** Erkennt eine unvollständige/fehlerhafte E-Rechnung am Wurzelelement, damit der KoSIT-Validator sie noch prüft */
+function erkannteSyntax(xml: string): "cii" | "ubl" | null {
+  const quelle = xml.replace(/^\uFEFF/, "");
+  if (XMLValidator.validate(quelle) !== true) return null;
+  const ohneKommentare = quelle.replace(/<!--[\s\S]*?-->/g, "").replace(/<\?[\s\S]*?\?>/g, "");
+  const treffer = WURZEL_ELEMENT.exec(ohneKommentare.trimStart());
+  if (treffer?.index !== 0) return null;
+  return treffer[1] === "CrossIndustryInvoice" || treffer[1] === "CrossIndustryDocument" ? "cii" : "ubl";
+}
+
 /** Die E-Rechnung in einem XML-Dokument oder null, wenn es keine ist oder sich nicht lesen lässt */
 export function eRechnungLesen(xml: string): ERechnung | null {
+  // Keine DTDs / internen Entitäten zulassen (OWASP XXE): EN 16931 nutzt kein <!DOCTYPE>
+  if (/<!DOCTYPE\b/i.test(xml)) return null;
   const r = tryParseEInvoiceXml(xml);
-  if (!r.ok) return null;
+  if (!r.ok) {
+    const syntax = erkannteSyntax(xml);
+    return syntax
+      ? {
+          syntax,
+          nummer: null,
+          datum: null,
+          typ: null,
+          verkaeufer: null,
+          kaeufer: null,
+          bruttoCent: null,
+          waehrung: null,
+        }
+      : null;
+  }
   const inv = r.value;
   return {
     syntax: inv.syntax,
@@ -49,7 +79,8 @@ export function eRechnungLesen(xml: string): ERechnung | null {
     typ: text(inv.typeCode),
     verkaeufer: text(inv.seller.name),
     kaeufer: text(inv.buyer?.name),
-    bruttoCent: inv.gross,
+    // @speicherstadt/einvoice negiert Beträge bei Gutschriften; Belegt speichert den Rohwert aus BT-112
+    bruttoCent: inv.isCreditNote ? -inv.gross || 0 : inv.gross,
     waehrung: text(inv.currency),
   };
 }
