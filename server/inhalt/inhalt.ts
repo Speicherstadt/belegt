@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import { extractEmbeddedXml } from "@speicherstadt/einvoice/read-pdf";
 import { eq, sql } from "drizzle-orm";
 import { extractText, getDocumentProxy } from "unpdf";
 import { inhalte } from "../db/schema.ts";
@@ -16,7 +17,7 @@ export const LESBAR = ["application/pdf", "application/xml", "text/plain", "appl
 const MAX_TEXT = 1_000_000;
 
 /** Namen eingebetteter E-Rechnungen: ZUGFeRD 1 und 2, Factur-X und XRechnung im PDF */
-const EINGEBETTET = /^(factur-x|zugferd-invoice|ZUGFeRD-invoice|xrechnung)\.xml$/i;
+const EINGEBETTET = /^(factur-x|zugferd-invoice|xrechnung)\.xml$/i;
 
 export interface Gelesen {
   text: string;
@@ -34,27 +35,17 @@ const OHNE_TEXT = (text: string) => text.replace(/\s/g, "").length < 20;
 /** Gekürzt auf MAX_TEXT, ohne Zeichen, die Postgres nicht speichert (speicherbar) */
 const fuerDatenbank = (text: string) => speicherbar(text.slice(0, MAX_TEXT));
 
-type PdfDokument = Awaited<ReturnType<typeof getDocumentProxy>>;
-
-/** Die eingebettete E-Rechnung eines PDFs mit ihrem XML, oder null */
-async function eingebettet(pdf: PdfDokument): Promise<{ xml: string; erechnung: ERechnung } | null> {
-  // pdf.js liefert erst die Namen; den Inhalt holt getAttachmentContent, nur für Namen einer E-Rechnung
-  for (const [id, a] of (await pdf.getAttachments()) ?? []) {
-    if (!EINGEBETTET.test(a.filename || id)) continue;
-    const inhalt = a.content ?? (await pdf.getAttachmentContent(id));
-    if (!inhalt) continue;
-    const xml = new TextDecoder().decode(inhalt);
-    const erechnung = eRechnungLesen(xml);
-    if (erechnung) return { xml, erechnung };
-  }
-  return null;
+async function eingebettetesXml(bytes: Uint8Array): Promise<string | null> {
+  const eingebettet = await extractEmbeddedXml(bytes);
+  return eingebettet && EINGEBETTET.test(eingebettet.filename) ? eingebettet.xml : null;
 }
 
 async function pdfLesen(bytes: Uint8Array, ocr: boolean): Promise<Gelesen> {
+  const xml = await eingebettetesXml(bytes);
+  const erechnung = xml ? eRechnungLesen(xml) : null;
   const pdf = await getDocumentProxy(new Uint8Array(bytes));
   try {
     const { text } = await extractText(pdf, { mergePages: true });
-    const erechnung = (await eingebettet(pdf))?.erechnung ?? null;
     if (ocr && OHNE_TEXT(text)) return { text: fuerDatenbank(await pdfScanText(bytes)), erechnung, ocr: true };
     return { text: fuerDatenbank(text), erechnung };
   } finally {
@@ -92,12 +83,8 @@ export async function eRechnungXml(bytes: Uint8Array, gespeichert: string): Prom
     return eRechnungLesen(xml) ? xml : null;
   }
   if (mimeType !== "application/pdf") return null;
-  const pdf = await getDocumentProxy(new Uint8Array(bytes));
-  try {
-    return (await eingebettet(pdf))?.xml ?? null;
-  } finally {
-    await pdf.loadingTask.destroy();
-  }
+  const xml = await eingebettetesXml(bytes);
+  return xml && eRechnungLesen(xml) ? xml : null;
 }
 
 const KIND = fileURLToPath(new URL("./lesen-kind.ts", import.meta.url));
