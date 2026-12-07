@@ -148,7 +148,9 @@ docker compose exec backup backup.sh   # eine Sicherung jetzt, etwa vor einem Up
 Täglich um `BACKUP_TIME` (Standard 03:15) sichert er die Datenbank mit `pg_dump` (custom format, mit Prüfsumme) und die
 Originale, verschlüsselt mit [restic](https://restic.net). Mit S3 sichert er nur die Datenbank; die Dateien liegen im
 Bucket mit Object Lock. Ziel ist das Volume `backups`; besser ein zweites System über `RESTIC_REPOSITORY` (`sftp:…`,
-`s3:…` mit `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY`, `rest:…`). Aufbewahrt werden 14 tägliche, 24 monatliche und
+`s3:…` mit `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY`, `rest:…`, `rclone:<abschnitt>:<pfad>` für WebDAV, OneDrive,
+SMB und andere Ziele von [rclone](https://rclone.org) mit der rclone-Konfiguration unter
+`/var/lib/belegt-backup/rclone.conf`, eingehängt mit Modus 600). Aufbewahrt werden 14 tägliche, 24 monatliche und
 11 jährliche Stände. Mehrere Instanzen in einem Repository brauchen je einen eigenen `BACKUP_HOST`.
 
 **Test-Restore:** Alle `RESTORE_CHECK_DAYS` Tage (Standard 7, `0` schaltet ab) spielt er nach dem Backup den Stand in
