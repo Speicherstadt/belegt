@@ -48,9 +48,10 @@ Vorschaubilder `pdftoppm`; sonst werden sie übersprungen. Den Test mit dem echt
 TEST_DATABASE_URL=postgres://belegt:belegt@localhost:5432/belegt_test bun run test
 ```
 
-Die Tests der Sicherung (`deploy/backup/backup.test.ts`) brauchen `pg_dump`, `pg_restore`, `psql` und `flock` und
-nehmen für restic einen Nachbau (`deploy/backup/restic-attrappe.sh`); das echte restic läuft in der CI im Job
-„Container bauen und starten“.
+Die Tests der Sicherung (`deploy/backup/skripte.test.ts`) prüfen Belegts Skripte für das gemeinsame Backup-Image
+(`ablegen`, `pruefen`, `einspielen`, `melden`) und brauchen `pg_dump` und `pg_restore` in der Version der
+Testdatenbank, dazu `psql`, `sha256sum` und `jq`. Das Image selbst (restic, Zeitplan, Statusdatei) testet
+Speicherstadt/bausteine; das echte restic läuft in der CI im Job „Container bauen und starten“.
 
 Die E2E-Tests starten einen eigenen Server mit frischer Datenbank unter `E2E_DATABASE_URL` (Vorgabe
 `postgres://belegt:belegt@localhost:5432/belegt_e2e`; sie wird gelöscht und neu angelegt) und richten Belegt zuerst

@@ -1,0 +1,41 @@
+#!/bin/bash
+# Ergebnis melden (BACKUP_MELDEN des Backup-Images): melden <status.json> <backup|restore_check>. Trägt den eben
+# beendeten Lauf aus der Statusdatei in die Tabelle backup_status ein (Startseite, „Prüfung“ und
+# Verfahrensdokumentation), mit dem Eigentümerzugang; die App darf die Tabelle nur lesen. Der Akteur steht im
+# Audit-Log. Ziel und Meldung stehen in der Statusdatei schon ohne Zugangsdaten. Fehlt die Tabelle (Belegt älter als
+# das Image), bleibt es bei einer Meldung im Log.
+set -euo pipefail
+. "${BASH_SOURCE[0]%/*}/werkzeuge.sh"
+datei="$1"
+art="$2"
+case "$art" in
+  backup) lauf=.lastRun ;;
+  restore_check) lauf=.lastRestoreCheck ;;
+  *) fail "Unbekannte Art des Laufs: $art" ;;
+esac
+feld() { jq -r "$1 // empty" "$datei"; }
+
+if [ "$(psql -X -At -c "SELECT to_regclass('public.backup_status') IS NOT NULL" 2> /dev/null)" != t ]; then
+  echo "Tabelle backup_status fehlt (Belegt älter als dieses Image); Ergebnis nicht eingetragen." >&2
+  exit 0
+fi
+ok="$(jq -r "$lauf.ok == true" "$datei")"
+meldung="$(feld "$lauf.message")"
+# Wie bisher: beim Backup, was gesichert wurde
+if [ "$art" = backup ] && [ "$ok" = true ]; then
+  if [ -n "${S3_ENDPUNKT:-}" ]; then
+    meldung="Datenbank; Originale im S3-Bucket mit Object Lock"
+  else
+    meldung="Datenbank und $meldung"
+  fi
+fi
+psql -X -q -v ON_ERROR_STOP=1 -v art="$art" -v ok="$ok" -v snapshot="$(feld "$lauf.snapshot")" \
+  -v bytes="$(feld "$lauf.sizeBytes")" -v meldung="$meldung" -v ziel="$(feld .target)" -v zeitplan="$(zeitplan)" \
+  > /dev/null <<'SQL' || fail "Ergebnis konnte nicht in backup_status eingetragen werden."
+BEGIN;
+SELECT set_config('belegt.actor', 'backup', true);
+INSERT INTO backup_status (art, ok, snapshot, bytes, meldung, ziel, zeitplan)
+VALUES (:'art', :'ok'::boolean, nullif(:'snapshot', ''), nullif(:'bytes', '')::bigint, :'meldung',
+        nullif(:'ziel', ''), :'zeitplan');
+COMMIT;
+SQL

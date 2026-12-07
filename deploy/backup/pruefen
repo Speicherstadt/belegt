@@ -1,0 +1,52 @@
+#!/bin/bash
+# Stand prüfen (BACKUP_PRUEFEN des Backup-Images) im Test-Restore: pruefen <stand>. Das Image hat vorher mit restic check
+# einen Teil des Repositorys gelesen und den Stand aus dem Snapshot BACKUP_SNAPSHOT geholt. Hier:
+#
+#  1. Der Dump wird gegen seine Prüfsumme geprüft und in eine Wegwerf-Datenbank <PGDATABASE>_restore_check_<Zeit>_<Zufall>
+#     eingespielt; die Originale kommen mit backup-holen aus dem Snapshot (RESTORE_CHECK_DIR, Standard im temporären
+#     Verzeichnis), bei S3 bleiben sie im Bucket.
+#  2. Darin die Prüfung von Belegt: Hash-Kette, Kopf, Siegel und jedes Original gegen seinen Hash. Der Kopf der Kette
+#     muss als Eintrag in der laufenden Datenbank stehen.
+#  3. Wegwerf-Datenbank und Arbeitsverzeichnis werden gelöscht; die letzte Zeile auf stdout ist die Zusammenfassung.
+#
+# Platzbedarf: kurzzeitig eine zweite Kopie der Datenbank auf dem Datenbankserver und die Originale hier.
+set -euo pipefail
+. "${BASH_SOURCE[0]%/*}/werkzeuge.sh"
+stand="$1"
+snapshot="$BACKUP_SNAPSHOT"
+live="$PGDATABASE"
+check_db="${PGDATABASE}_restore_check_$(date +%Y%m%d%H%M%S)_$RANDOM"
+work="$(mktemp -d "${RESTORE_CHECK_DIR:-${TMPDIR:-/tmp}}/belegt-restore-check.XXXXXX")"
+trap 'dropdb --if-exists "$check_db" 2> /dev/null || echo "Wegwerf-Datenbank $check_db ließ sich nicht löschen." >&2; rm -rf "$work"' EXIT
+q() { psql -X -At -v ON_ERROR_STOP=1 "$@"; }
+
+[ -f "$stand/belegt.dump" ] || fail "Snapshot $snapshot enthält keinen Dump (belegt.dump)."
+(cd "$stand" && sha256sum --quiet -c belegt.dump.sha256) || fail "Der Dump in Snapshot $snapshot passt nicht zu seiner Prüfsumme."
+dokumente="$(cat "$stand/dokumente")"
+if [ "$dokumente" = s3 ]; then
+  [ -n "${S3_ENDPUNKT:-}" ] || fail "Snapshot $snapshot hat die Originale in S3, aber S3_ENDPUNKT ist nicht gesetzt."
+  originale=s3
+else
+  [[ "$dokumente" = /* ]] || fail "Snapshot $snapshot nennt keinen gültigen Ort der Originale: $dokumente"
+  echo "Hole die Originale aus Snapshot $snapshot …"
+  backup-holen "$dokumente" "$work"
+  originale="$work$dokumente"
+  [ -d "$originale" ] || fail "Im Snapshot $snapshot fehlen die Originale ($dokumente)."
+fi
+
+echo "Spiele Snapshot $snapshot in $check_db ein …"
+createdb "$check_db"
+"$(pg_bin pg_restore)" --no-owner --no-acl --exit-on-error --dbname="$check_db" "$stand/belegt.dump" \
+  || fail "Der Dump aus Snapshot $snapshot ließ sich nicht einspielen."
+
+summary="$(belegt_pruefen "$check_db" "$originale")" || fail "Prüfung des Backups: $summary"
+
+# Der Stand im Backup muss ein Anfang der laufenden Kette sein: derselbe Eintrag mit demselben Hash
+read -r seq hash <<< "$(q -d "$check_db" -F ' ' -c "SELECT seq, encode(hash, 'hex') FROM audit_chain")"
+[ -n "${seq:-}" ] || fail "Im Backup fehlt der Kopf der Kette (audit_chain)."
+if [ "$seq" != 0 ]; then
+  live_hash="$(q -d "$live" -v seq="$seq" <<< "SELECT encode(row_hash, 'hex') FROM audit_log WHERE seq = :'seq'")"
+  [ -n "$live_hash" ] || fail "Eintrag Nr. $seq aus dem Backup fehlt in der laufenden Datenbank."
+  [ "$live_hash" = "$hash" ] || fail "Eintrag Nr. $seq hat im Backup einen anderen Hash als in der laufenden Datenbank."
+fi
+echo "$summary, Kette bis Nr. $seq gleich der laufenden Datenbank"

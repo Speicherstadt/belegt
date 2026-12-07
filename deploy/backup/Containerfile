@@ -1,8 +1,9 @@
-# Belegt – Backup-Container: pg_dump, restic und die Prüfung von Belegt für den
-# Test-Restore (server/pruefung/cli.ts mit Bun). Gebaut aus dem Repository, damit Prüfung und Datenbank zur selben
-# Version passen:  docker build -t belegt-backup -f deploy/backup/Containerfile .
-# backup.sh nimmt das pg_dump der Major-Version, in der die Datenbank läuft; eingebaut sind die Versionen ab
-# PG_AB, damit auch eine Datenbank auf postgres:16 oder 17 gesichert werden kann.
+# Belegt – Backup-Image: das gemeinsame Backup der Speicherstadt (Speicherstadt/bausteine, images/backup: restic,
+# rclone, Zeitplan, Sperre, Aufbewahrung, Statusdatei, Test-Restore) mit Belegts Skripten in /opt/belegt-backup und der
+# Prüfung von Belegt für den Test-Restore (server/pruefung/cli.ts mit Bun). Gebaut aus dem Repository, damit Prüfung
+# und Datenbank zur selben Version passen:  docker build -t belegt-backup -f deploy/backup/Containerfile .
+# ablegen nimmt das pg_dump der Major-Version, in der die Datenbank läuft; eingebaut sind die Versionen von PG_AB bis
+# PG_MAJOR, damit auch eine Datenbank auf postgres:16 oder 17 gesichert werden kann.
 FROM docker.io/oven/bun:1.4.5-slim AS app
 WORKDIR /app
 COPY bun.lock package.json ./
@@ -12,37 +13,47 @@ COPY drizzle drizzle
 COPY server server
 COPY shared shared
 
-FROM ghcr.io/restic/restic:0.20.0 AS restic
-
-FROM docker.io/library/postgres:19
+FROM ghcr.io/speicherstadt/backup:0.2
 ARG PG_AB=16
-# ca-certificates für Ziele über HTTPS (s3:, rest:), openssh-client für sftp:
+ARG PG_MAJOR=19
+# PostgreSQL-Programme aus apt.postgresql.org, dem offiziellen Repository für Ubuntu
 RUN set -eux; \
-    alt="$(seq "$PG_AB" "$((PG_MAJOR - 1))" | tr '\n' ' ')"; \
-    sed -i "s/\$/ $alt/" /etc/apt/sources.list.d/pgdg.list; \
     apt-get update; \
-    for v in $alt; do pakete="${pakete:-} postgresql-client-$v"; done; \
-    apt-get install -y --no-install-recommends ca-certificates openssh-client $pakete; \
+    apt-get install -y --no-install-recommends postgresql-common; \
+    /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y; \
+    pakete=""; \
+    for v in $(seq "$PG_AB" "$PG_MAJOR"); do pakete="$pakete postgresql-client-$v"; done; \
+    apt-get install -y --no-install-recommends $pakete; \
     rm -rf /var/lib/apt/lists/*; \
-    for v in $alt; do test -x "/usr/lib/postgresql/$v/bin/pg_dump"; done
-COPY --from=restic /usr/bin/restic /usr/local/bin/restic
+    for v in $(seq "$PG_AB" "$PG_MAJOR"); do test -x "/usr/lib/postgresql/$v/bin/pg_dump"; done
 COPY --from=app /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=app /app /app
-COPY deploy/backup/entrypoint.sh deploy/backup/backup.sh deploy/backup/backup-status.sh deploy/backup/restore.sh deploy/backup/restore-check.sh /usr/local/bin/
+COPY deploy/backup/werkzeuge.sh deploy/backup/ablegen deploy/backup/einspielen deploy/backup/pruefen deploy/backup/melden /opt/belegt-backup/
 # Datenbank wie in compose.yml (Dienst postgres) mit dem Eigentümer belegt; das Passwort kommt als PGPASSWORD, das
-# restic-Passwort als RESTIC_PASSWORD oder RESTIC_PASSWORD_FILE. Die Originale liegen im Volume unter /belegt.
+# restic-Passwort als RESTIC_PASSWORD oder RESTIC_PASSWORD_FILE. Ohne eigenes RESTIC_REPOSITORY liegt das Backup im
+# Volume unter /backups. Die Originale liegen im Volume unter /belegt; das ? in BACKUP_PATHS lässt sie fehlen, wenn sie
+# in S3 liegen (ablegen prüft, ob sie fehlen dürfen). Host, Tag und Zustandsverzeichnis wie vor dem gemeinsamen Image,
+# damit ältere Snapshots in derselben Aufbewahrung bleiben.
+# 11 Jahresstände decken die längste Aufbewahrungsfrist ab, 10 Jahre für Bücher und Aufzeichnungen (§ 147 Abs. 3 AO).
 ENV PGHOST=postgres \
     PGUSER=belegt \
     PGDATABASE=belegt \
     RESTIC_REPOSITORY=/backups \
     BACKUP_HOST=belegt \
+    BACKUP_TAG=belegt \
+    BACKUP_PATHS=?/belegt/dokumente \
+    BACKUP_STATE=/var/lib/belegt-backup \
+    BACKUP_KEEP_DAILY=14 \
+    BACKUP_KEEP_WEEKLY=0 \
+    BACKUP_KEEP_MONTHLY=24 \
+    BACKUP_KEEP_YEARLY=11 \
     BACKUP_TIME=03:15 \
     RESTORE_CHECK_DAYS=7 \
+    TZ=Europe/Berlin \
     DOKUMENTE_DIR=/belegt/dokumente \
     BELEGT_APP=/app \
     NODE_ENV=production \
-    TZ=Europe/Berlin
-# Das postgres-Image hält mit SIGINT an; der Zeitplan endet mit SIGTERM
-STOPSIGNAL SIGTERM
-ENTRYPOINT ["entrypoint.sh"]
-CMD ["zeitplan"]
+    BACKUP_ABLEGEN=/opt/belegt-backup/ablegen \
+    BACKUP_EINSPIELEN=/opt/belegt-backup/einspielen \
+    BACKUP_PRUEFEN=/opt/belegt-backup/pruefen \
+    BACKUP_MELDEN=/opt/belegt-backup/melden

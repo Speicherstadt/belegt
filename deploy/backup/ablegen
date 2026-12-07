@@ -1,0 +1,25 @@
+#!/bin/bash
+# Stand ablegen (BACKUP_ABLEGEN des Backup-Images): ablegen <verzeichnis>. Ein Dump der Datenbank (pg_dump, custom
+# format) mit Prüfsumme und in der Datei dokumente, wo die Originale liegen: ihr Pfad, den BACKUP_PATHS so, wie er ist,
+# sichert, oder „s3“, wenn sie im Bucket mit Object Lock liegen (S3_ENDPUNKT); dann sichert das Backup nur die Datenbank.
+# Erwartet die Verbindung zur Datenbank als Eigentümer (PGHOST, PGUSER, PGDATABASE, PGPASSWORD).
+# Zum Wiederherstellen braucht es außerdem denselben BELEGT_SCHLUESSEL (Postfach-Passwörter im Dump).
+set -euo pipefail
+. "${BASH_SOURCE[0]%/*}/werkzeuge.sh"
+stand="$1"
+if [ -n "${S3_ENDPUNKT:-}" ]; then
+  echo s3 > "$stand/dokumente"
+else
+  [ -d "$DOKUMENTE_DIR" ] || fail "Die Originale liegen nicht unter $DOKUMENTE_DIR, Backup abgebrochen."
+  # Wo die Originale im Snapshot liegen; restic speichert absolute Pfade. Gesichert werden sie über BACKUP_PATHS
+  # (im Image ?$DOKUMENTE_DIR: das ? lässt sie bei S3 fehlen); ohne den Eintrag fehlten sie im Backup.
+  pfad="$(realpath "$DOKUMENTE_DIR")"
+  [[ " ${BACKUP_PATHS:-} " == *" $pfad "* || " ${BACKUP_PATHS:-} " == *" ?$pfad "* ]] \
+    || fail "Die Originale unter $pfad stehen nicht in BACKUP_PATHS (${BACKUP_PATHS:-leer}); Backup abgebrochen."
+  echo "$pfad" > "$stand/dokumente"
+fi
+"$(pg_bin pg_dump)" --format=custom --file="$stand/belegt.dump"
+# Ein abgebrochener Dump darf nicht als Backup durchgehen: pg_restore liest das Inhaltsverzeichnis
+"$(pg_bin pg_restore)" --list "$stand/belegt.dump" > /dev/null \
+  || fail "Dump unvollständig oder beschädigt, Backup abgebrochen."
+(cd "$stand" && sha256sum belegt.dump > belegt.dump.sha256)

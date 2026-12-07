@@ -53,7 +53,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      # Texterkennung und Postgres-19-Client (für deploy/backup/backup.test.ts gegen postgres:19)
+      # Texterkennung und Postgres-19-Client (für deploy/backup/skripte.test.ts gegen postgres:19)
       - run: |
           sudo apt-get update -q
           sudo apt-get install -y -q tesseract-ocr tesseract-ocr-deu poppler-utils postgresql-common

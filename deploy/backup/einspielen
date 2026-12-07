@@ -1,0 +1,95 @@
+#!/bin/bash
+# Stand einspielen (BACKUP_EINSPIELEN des Backup-Images): einspielen <stand> <wurzel> [--trotz-befunden]. restore.sh des
+# Images hat vorher nachgefragt und den Snapshot nach <wurzel> geholt. Prüft die Sicherung mit der Prüfung von Belegt,
+# bevor es etwas ersetzt; bei Befunden ersetzt es nichts, außer mit --trotz-befunden. Dann ersetzt es Datenbank und
+# Originale vollständig.
+#
+#   docker compose stop server worker smtp && docker compose run --rm restore latest && docker compose up -d
+#
+# Belegt muss gestoppt sein und mit demselben BELEGT_SCHLUESSEL laufen wie beim Backup.
+# shellcheck disable=SC1111 # deutsche Anführungszeichen in Meldungen
+set -euo pipefail
+. "${BASH_SOURCE[0]%/*}/werkzeuge.sh"
+stand="$1"
+wurzel="$2"
+trotz=false
+[ "${3:-}" != --trotz-befunden ] || trotz=true
+db="$PGDATABASE"
+admin() { psql -X -d postgres -v ON_ERROR_STOP=1 --quiet "$@"; }
+# Nur Verbindungen von Clients zählen: Autovacuum-Worker stehen mit datname ebenfalls in pg_stat_activity, und
+# DROP DATABASE beendet sie selbst (PostgreSQL-Doku, pg_stat_activity.backend_type und DROP DATABASE).
+client_connections() {
+  admin -At -v db="$db" <<< "SELECT count(*) FROM pg_stat_activity WHERE datname = :'db' AND backend_type = 'client backend'"
+}
+# Ein gerade beendeter Client steht noch kurz in der Liste, bis sein Backend abgebaut ist; daher mehrmals prüfen
+app_running() {
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    [ "$(client_connections)" = 0 ] && return 1
+    [ "$attempt" = 5 ] || sleep 1
+  done
+  return 0
+}
+# Die Version des Servers fragt pg_bin über die Datenbank postgres: Die Zieldatenbank gibt es nach einem Verlust nicht
+pg_restore_bin="$(PGDATABASE=postgres pg_bin pg_restore)"
+
+if app_running; then
+  fail "Mit der Datenbank $db sind noch Verbindungen offen. Erst Server, Worker und SMTP-Journal stoppen; nichts geändert."
+fi
+
+# Snapshots dieses Images haben den Dump im Stand; ältere unter <STATE_DIR>/stage
+dump="$stand/belegt.dump"
+[ -f "$dump" ] || dump="$(find "$wurzel" -type f -path '*/stage/belegt.dump' | head -n 1)"
+[ -n "$dump" ] && [ -f "$dump" ] || fail "Im Snapshot fehlt der Dump (belegt.dump); nichts geändert."
+(cd "${dump%/*}" && sha256sum --quiet -c belegt.dump.sha256) \
+  || fail "Der Dump im Snapshot passt nicht zu seiner Prüfsumme; nichts geändert."
+"$pg_restore_bin" --list "$dump" > /dev/null || fail "Der Dump im Snapshot ist beschädigt; nichts geändert."
+dokumente="$(cat "${dump%/*}/dokumente")"
+originale=s3
+if [ "$dokumente" != s3 ]; then
+  originale="$wurzel$dokumente"
+  [ -d "$originale" ] || fail "Im Snapshot fehlen die Originale; nichts geändert."
+  mkdir -p "$DOKUMENTE_DIR"
+  [ -w "$DOKUMENTE_DIR" ] || fail "$DOKUMENTE_DIR ist nicht schreibbar eingehängt; nichts geändert."
+fi
+
+echo "Spiele die Datenbank in ${db}_restore ein …"
+dropdb --if-exists "${db}_restore"
+createdb "${db}_restore"
+if ! "$pg_restore_bin" --no-owner --no-acl --exit-on-error --dbname="${db}_restore" "$dump"; then
+  dropdb --if-exists "${db}_restore"
+  fail "Einspielen fehlgeschlagen; die bisherige Datenbank ist unverändert."
+fi
+echo "Prüfe die Sicherung (Kette, Siegel, Originale) …"
+rc=0
+summary="$(belegt_pruefen "${db}_restore" "$originale")" || rc=$?
+if [ "$rc" != 0 ]; then
+  echo "Prüfung der Sicherung: $summary" >&2
+  if [ "$trotz" != true ]; then
+    dropdb --if-exists "${db}_restore"
+    fail "Die Sicherung hat Befunde; nichts geändert. Mit --trotz-befunden trotzdem wiederherstellen."
+  fi
+  echo "Stelle trotz Befunden wieder her (--trotz-befunden)." >&2
+else
+  echo "Prüfung der Sicherung: $summary"
+fi
+# Belegt könnte inzwischen gestartet worden sein
+if app_running; then
+  dropdb --if-exists "${db}_restore"
+  fail "Belegt hat sich inzwischen mit $db verbunden. Erst stoppen; nichts geändert."
+fi
+echo "Ersetze die Datenbank $db …"
+dropdb --if-exists "$db"
+admin -v alt="${db}_restore" -v neu="$db" <<< 'ALTER DATABASE :"alt" RENAME TO :"neu"'
+
+if [ "$dokumente" = s3 ]; then
+  echo "Die Originale liegen im S3-Bucket mit Object Lock; nur die Datenbank wurde ersetzt."
+else
+  echo "Stelle die Originale wieder her …"
+  find "$DOKUMENTE_DIR" -mindepth 1 -delete
+  cp -a "$originale/." "$DOKUMENTE_DIR/"
+  # Belegt läuft als Benutzer bun (UID 1000)
+  chown -R "${DOKUMENTE_UID:-1000}:${DOKUMENTE_UID:-1000}" "$DOKUMENTE_DIR" 2> /dev/null \
+    || echo "Eigentümer der Originale ließ sich nicht auf ${DOKUMENTE_UID:-1000} setzen." >&2
+fi
+echo "Belegt starten (der Start vergibt die Rechte der App-Rolle neu), dann unter „Prüfung“ mit „Auch alle Dateien prüfen“ prüfen."
