@@ -342,6 +342,49 @@ describe.skipIf(!testDatenbankUrl || !hatWerkzeuge)(
       });
     });
 
+    // Nach den Tests, die zwei Dokumente zählen: legt ein drittes in der laufenden Datenbank an
+    it("pruefen verlangt, dass der Kopf der Kette im Backup als derselbe Eintrag in der laufenden Datenbank steht", async () => {
+      // Eine abgezweigte Datenbank: gleicher Anfang der Kette, danach ein eigener Eintrag
+      const anderswo = `${db}_abzweig`;
+      await admin`drop database if exists ${admin(anderswo)} with (force)`;
+      await admin`create database ${admin(anderswo)}`;
+      try {
+        const einspielen = spawnSync(
+          "pg_restore",
+          ["--no-owner", "--no-acl", "--exit-on-error", `--dbname=${anderswo}`, join(sichern().stand, "belegt.dump")],
+          { env, encoding: "utf8" },
+        );
+        expect(einspielen.status, einspielen.stderr).toBe(0);
+        const fremd = "Fremder Beleg";
+        mkdirSync(join(env.DOKUMENTE_DIR!, sha(fremd).slice(0, 2)), { recursive: true });
+        writeFileSync(datei(fremd), fremd);
+        const abzweig = postgres(testDatenbankUrl!.replace(`/${db}`, `/${anderswo}`), { max: 1, onnotice: () => {} });
+        try {
+          await abzweig.begin(async (tx) => {
+            await tx`select set_config('belegt.actor', 'test:backup', true)`;
+            await tx`insert into dokumente (sha256, groesse, mime_type, dateiname, quelle)
+            values (${sha(fremd)}, ${fremd.length}, 'text/plain', 'beleg.txt', 'upload')`;
+          });
+        } finally {
+          await abzweig.end();
+        }
+        const ausAbzweig = sichern({ PGDATABASE: anderswo });
+
+        // Der Kopf aus dem Backup fehlt in der laufenden Datenbank
+        const fehlt = pruefen(ausAbzweig);
+        expect(fehlt.status, fehlt.aus).not.toBe(0);
+        expect(fehlt.aus).toContain("fehlt in der laufenden Datenbank");
+
+        // Dieselbe Nummer, aber ein anderer Eintrag
+        await dokumentAnlegen("Rechnung 3");
+        const anders = pruefen(ausAbzweig);
+        expect(anders.status, anders.aus).not.toBe(0);
+        expect(anders.aus).toContain("anderen Hash als in der laufenden Datenbank");
+      } finally {
+        await admin`drop database if exists ${admin(anderswo)} with (force)`;
+      }
+    });
+
     // Zuletzt: verändert eine Zeile an den Triggern vorbei
     it("pruefen meldet eine an den Triggern vorbei veränderte Zeile", async () => {
       // Eine Manipulation mit Superuser-Rechten, wie sie nur der Betreiber könnte
