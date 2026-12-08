@@ -71,4 +71,4 @@ Selbstprüfung: PR-Link, Link zum Kommentar, was nachgebessert wurde (Commits), 
 
 Maintainer-Prüfung ohne Merge: PR-Link, Urteil, ob eine Selbstprüfung genutzt wurde, was gepostet und ergänzt wurde (Commits), Stand von TDD-Review und Checks, woran es hängt.
 
-Nach dem Merge: wie in docs/mitwirken.md des Projekts, „Review“, dazu rote Läufe und Wiederholungen und sinnvolle Folge-Issues.
+Nach dem Merge: wie in docs/mitwirken.md des Projekts, „Review“, dazu rote Läufe und Wiederholungen und Funde außerhalb des PR nach Skill `funde-sichten`.

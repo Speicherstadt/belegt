@@ -85,4 +85,4 @@ Die Regel steht in docs/mitwirken.md des Projekts, „Review“, „Runden“. S
 
 ## Abschlussbericht
 
-Immer zurückmelden: PR-Link, Anzahl belegter Findings, was behoben wurde (Commits), Stand der Checks, ob gemergt wurde oder warum nicht. Nach einem Merge in der Form aus docs/mitwirken.md des Projekts, „Review“.
+Immer zurückmelden: PR-Link, Anzahl belegter Findings, was behoben wurde (Commits), Stand der Checks, ob gemergt wurde oder warum nicht, Funde außerhalb des PR nach Skill `funde-sichten`. Nach einem Merge in der Form aus docs/mitwirken.md des Projekts, „Review“.
