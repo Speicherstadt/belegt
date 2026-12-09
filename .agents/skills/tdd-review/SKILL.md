@@ -65,7 +65,7 @@ Unabhängig ist, wer den Code nicht selbst geschrieben hat. Gemeint ist der Agen
 
 - Die CI prüft die volle Suite; ohne grüne CI ist das Review nicht fertig. Auf Entwürfen läuft sie nicht: Dann ist der PR vor dem Merge auf „Ready for review“ zu setzen, nur auf Freigabe der Person.
 - Die CI-Checks des PR abwarten. Bei roten Checks nach docs/mitwirken.md des Projekts, „Review“: Log des Jobs einmal lesen (`gh run view <id> --log-failed` oder in der Web-Oberfläche), nur die fehlgeschlagenen Tests lokal wiederholen, beheben, einmal pushen. Keinen Test überspringen, keinen leeren Commit und keinen Neustart, um grün zu bekommen.
-- Abschlusskommentar im PR: welche Findings behoben sind, welche Tests neu sind, Stand der Checks, und ein Satz, falls `sicherheit-pruefen` mangels sicherheitsrelevanter Änderungen entfiel.
+- Abschlusskommentar im PR: welche Findings behoben sind, welche Tests neu sind, Stand der Checks, und ein Satz, falls `sicherheit-pruefen` mangels sicherheitsrelevanter Änderungen entfiel. Dazu ein Satz: Geprüft ist, ob der Code tut, was er soll; ob Ansatz und Datenmodell gewollt sind und dem Beschluss im Issue folgen, prüft `beitrag-pruefen`.
 
 ## Wie viele Runden
 
