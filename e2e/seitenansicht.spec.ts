@@ -211,3 +211,25 @@ test("„Erneut versuchen“ auf einem Blatt ist auch im dunklen Theme dunkel au
   await expect(knopf).toBeFocused();
   expect(await knopf.evaluate((k) => getComputedStyle(k).outlineColor)).toBe("rgb(9, 9, 11)");
 });
+
+test("„Erneut versuchen“ auf einem Blatt lässt sich anklicken, auch wenn der Text der Seite schon darüber liegt", async ({
+  page,
+}, info) => {
+  const name = `klick-${info.project.name}.pdf`;
+  const link = await hochladen(page, name, await pdf("Klick", 1));
+  const id = (await link.getAttribute("href"))!.split("/").pop()!;
+  // Das Bild scheitert einmal (503, etwa nach einem Absturz des Arbeitsprozesses), der Text der Seite kommt
+  const bild = new RegExp(`/api/dokumente/${id}/seiten/1\\?breite=`);
+  await page.route(bild, (r) =>
+    r.fulfill({ status: 503, headers: { "Retry-After": "5" }, json: { fehler: "Abgestürzt", code: "crashed" } }),
+  );
+  await link.click();
+  const blatt = page.getByTestId("pdf-seite");
+  await expect(blatt.locator(".pdf-text-word", { hasText: "Klick" })).toBeAttached();
+  const knopf = blatt.getByRole("button", { name: "Erneut versuchen" });
+  await expect(knopf).toBeVisible();
+  await page.unroute(bild);
+  // Mit Maus oder Finger, nicht über die Tastatur: Nichts darf über dem Knopf liegen
+  await knopf.click({ timeout: 5000 });
+  await geladen(blatt.getByRole("img", { name: "Seite 1 von 1" }));
+});
