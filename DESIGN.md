@@ -524,7 +524,7 @@ Vorschau, nie in einem `iframe` und nie in der PDF-Anzeige des Browsers.
   zeigen (… übrig)“. Keine Werkzeugleiste: Zoomen übernimmt der Browser, das PDF gibt es über „Original herunterladen“.
 - **Fehler:** Lässt sich das PDF nicht zeigen (Passwort, beschädigt, zu groß, Zeit oder Speicher), steht statt der
   Blätter eine eingebettete [Meldung in drei Teilen](#meldung-in-drei-teilen): der Grund, dass das Original unverändert
-  im Archiv liegt, und „Original herunterladen“; ist nur gerade zu viel los, „Erneut versuchen“. Scheitert ein
+  im Archiv liegt, und „Datei herunterladen“; ist nur gerade zu viel los, „Erneut versuchen“. Scheitert ein
   einzelnes Blatt, steht der Satz mit „Erneut versuchen“ auf dem Blatt.
 
 ### Tooltip, Pagination, Fortschritt (Vorschlag)

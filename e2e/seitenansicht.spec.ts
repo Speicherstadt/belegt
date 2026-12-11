@@ -117,7 +117,7 @@ test("ein PDF mit Passwort zeigt statt der Seiten eine Meldung mit dem Grund und
   const meldung = page.getByRole("region", { name: "Vorschau" }).getByRole("alert");
   await expect(meldung).toContainText("Dieses PDF ist mit einem Passwort geschützt");
   await expect(meldung).toContainText("Das Original liegt unverändert im Archiv.");
-  await expect(meldung.getByRole("link", { name: "Original herunterladen" })).toHaveAttribute(
+  await expect(meldung.getByRole("link", { name: "Datei herunterladen" })).toHaveAttribute(
     "href",
     `/api/dokumente/${id}/datei`,
   );
@@ -131,7 +131,7 @@ test("ein beschädigtes PDF zeigt eine Meldung, im Dialog wie auf der Seite des 
   await link.click();
   const meldung = page.getByRole("region", { name: "Vorschau" }).getByRole("alert");
   await expect(meldung).toContainText("Dieses PDF lässt sich nicht lesen");
-  await expect(meldung.getByRole("link", { name: "Original herunterladen" })).toBeVisible();
+  await expect(meldung.getByRole("link", { name: "Datei herunterladen" })).toBeVisible();
   await axeHellUndDunkel(page);
 
   await page.goto("/archiv");

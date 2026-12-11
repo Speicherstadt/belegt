@@ -138,7 +138,7 @@ export function PdfPages({
           <ErneutVersuchen onClick={() => void seiten.refetch()} />
         ) : (
           <a href={dateiUrl(dokumentId)} className={meldungKnopf}>
-            {m.doc_download()}
+            {m.pdf_error_download()}
           </a>
         )}
       </Meldung>

@@ -1553,5 +1553,6 @@
   "pdf_error_busy": "Die Vorschau ist gerade ausgelastet",
   "pdf_error_other": "Die Vorschau lässt sich nicht laden",
   "pdf_error_safe": "Das Original liegt unverändert im Archiv. Du kannst es herunterladen und mit einem eigenen Programm öffnen.",
-  "pdf_error_safe_retry": "Das Original liegt unverändert im Archiv. Versuch es gleich noch einmal."
+  "pdf_error_safe_retry": "Das Original liegt unverändert im Archiv. Versuch es gleich noch einmal.",
+  "pdf_error_download": "Datei herunterladen"
 }
