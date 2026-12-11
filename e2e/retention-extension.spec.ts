@@ -29,6 +29,12 @@ test("Darlehensvertrag: bis auf Weiteres aufbewahren, später einen Tag festlege
   await page.goto(url);
 
   await expect(verlaengerung).toContainText("Aufbewahrt wird bis zum Fristende am 31.12.2031.");
+  // Der Fokus bleibt beim Wechsel zwischen Stand und Formular in der Karte, statt auf <body> zu fallen
+  await verlaengerung.getByRole("button", { name: "Aufbewahrung verlängern" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(verlaengerung.getByLabel("Mindestens bis zu einem Tag")).toBeFocused();
+  await verlaengerung.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(verlaengerung.getByRole("button", { name: "Aufbewahrung verlängern" })).toBeFocused();
   await verlaengerung.getByRole("button", { name: "Aufbewahrung verlängern" }).click();
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(axe.violations).toEqual([]);
@@ -45,6 +51,7 @@ test("Darlehensvertrag: bis auf Weiteres aufbewahren, später einen Tag festlege
   await verlaengerung.getByLabel("Bis auf Weiteres").check();
   await verlaengerung.getByRole("button", { name: "Verlängerung speichern" }).click();
   await expect(verlaengerung).toContainText("Bis auf Weiteres.");
+  await expect(verlaengerung.getByText("Bis auf Weiteres.")).toBeFocused();
   await expect(einordnung).toContainText("bis 31.12.2031");
 
   // Nach Vertragsende ein Tag
