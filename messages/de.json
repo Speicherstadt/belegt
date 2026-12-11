@@ -1554,5 +1554,7 @@
   "pdf_error_other": "Die Vorschau lässt sich nicht laden",
   "pdf_error_safe": "Das Original liegt unverändert im Archiv. Du kannst es herunterladen und mit einem eigenen Programm öffnen.",
   "pdf_error_safe_retry": "Das Original liegt unverändert im Archiv. Versuch es gleich noch einmal.",
-  "pdf_error_download": "Datei herunterladen"
+  "pdf_error_download": "Datei herunterladen",
+  "pdf_error_missing": "Die Datei dieses Dokuments fehlt oder wurde verändert",
+  "pdf_error_missing_do": "Belegt zeigt sie deshalb nicht. Wende dich an die Person, die Belegt betreibt; die Prüfung der Siegel zeigt, was nicht stimmt."
 }

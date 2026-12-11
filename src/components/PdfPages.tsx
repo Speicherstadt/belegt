@@ -13,9 +13,15 @@ const A4 = { breite: 595, hoehe: 842 };
 /** Die Vorschau ist auf großen Bildschirmen die linke von zwei Spalten, sonst so breit wie das Fenster */
 const SIZES = "(min-width: 64rem) 58vw, 96vw";
 
-/** Was die Fehlerkarte sagt: Titel nach dem Grund, und ob ein neuer Versuch helfen kann */
-function fehlerText(fehler: unknown): { was: string; nochmal: boolean } {
+/**
+ * Was die Fehlerkarte sagt: Titel nach dem Grund, und ob ein neuer Versuch helfen kann. 409 heißt, die Datei fehlt im
+ * Speicher oder ihr Hash stimmt nicht mehr (server/http/seitenbilder.ts): Dann darf die Karte nicht sagen, das
+ * Original liege unverändert im Archiv.
+ */
+function fehlerText(fehler: unknown): { was: string; nochmal: boolean; fehlt?: boolean } {
   const code = fehler instanceof ApiFehler ? fehler.code : undefined;
+  if (fehler instanceof ApiFehler && fehler.status === 409)
+    return { was: m.pdf_error_missing(), nochmal: false, fehlt: true };
   if (code === "password") return { was: m.pdf_error_password(), nochmal: false };
   if (code === "unreadable") return { was: m.pdf_error_unreadable(), nochmal: false };
   if (code === "too-large") return { was: m.pdf_error_too_large(), nochmal: false };
@@ -131,7 +137,13 @@ export function PdfPages({
   });
   if (seiten.isPending) return <p className="m-0 text-muted text-sm">{m.loading()}</p>;
   if (seiten.error) {
-    const { was, nochmal } = fehlerText(seiten.error);
+    const { was, nochmal, fehlt } = fehlerText(seiten.error);
+    if (fehlt)
+      return (
+        <Meldung eingebettet was={was} verloren={m.pdf_error_missing_do()}>
+          {null}
+        </Meldung>
+      );
     return (
       <Meldung eingebettet was={was} verloren={nochmal ? m.pdf_error_safe_retry() : m.pdf_error_safe()}>
         {nochmal ? (

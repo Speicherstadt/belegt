@@ -1632,5 +1632,7 @@
   "pdf_error_other": "The preview cannot be loaded",
   "pdf_error_safe": "The original is unchanged in the archive. You can download it and open it with a program of your own.",
   "pdf_error_safe_retry": "The original is unchanged in the archive. Try again in a moment.",
-  "pdf_error_download": "Download file"
+  "pdf_error_download": "Download file",
+  "pdf_error_missing": "The file of this document is missing or has been changed",
+  "pdf_error_missing_do": "That is why Belegt does not show it. Contact the person who runs Belegt; the seal check shows what is wrong."
 }
