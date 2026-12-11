@@ -29,7 +29,7 @@ Sichtweite kommt; nach je 20 Seiten zeigt „Weitere Seiten zeigen“ die nächs
 
 Das PDF selbst erreicht den Browser dabei nicht, es gibt es nur noch als Download. Gelesen wird es auf dem Server in
 einem eigenen Arbeitsprozess mit Zeit- und Speichergrenze ([`betrieb.md`](betrieb.md#pdfs-lesen)). Lässt sich ein PDF
-nicht zeigen, steht statt der Seiten der Grund: Es ist mit einem Passwort geschützt, beschädigt, zu groß (über 64 MB),
+nicht zeigen, steht statt der Seiten der Grund: Es ist mit einem Passwort geschützt, beschädigt, zu groß (über 64 MiB),
 oder das Rastern braucht zu viel Zeit oder Speicher. Das Original bleibt davon unberührt und lässt sich herunterladen.
 
 ## Vorschaubilder
