@@ -83,6 +83,7 @@ function Page({
     <div
       ref={blatt}
       data-testid="pdf-seite"
+      data-blatt
       style={{ aspectRatio: `${groesse.breite} / ${groesse.hoehe}` }}
       className="relative w-full shrink-0 overflow-hidden bg-white text-black shadow-sm"
     >
