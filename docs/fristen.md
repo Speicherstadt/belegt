@@ -79,7 +79,7 @@ des Dokuments.
 Frei Abgelegtes hat keine Frist, die sich verlängern ließe: Ordne es dafür als „Freiwillig mit Frist“ ein. Solange
 eine Verlängerung gilt, zählt das Dokument nicht als löschbar, und die Startseite und die Benachrichtigung über
 endende Fristen nennen das spätere Ende aus Frist und Verlängerung. Listen, Export und Schnittstelle zeigen weiter das Fristende der
-Einordnung. Mit S3 und Object Lock sperrt Belegt die Datei wie bisher bis zum Fristende: Eine Verlängerung lässt sich
+Einordnung. Mit S3 und Object Lock sperrt Belegt die Datei bis zum Fristende: Eine Verlängerung lässt sich
 ändern, eine Sperre im Speicher nicht.
 
 ## Sperren
