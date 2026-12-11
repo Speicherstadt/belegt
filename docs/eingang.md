@@ -147,7 +147,7 @@ Server höchstens zwei Stapel zugleich, vier weitere warten; darüber hinaus ant
 den Stapel ungeteilt aufzunehmen.
 
 Ein PDF ohne Trennblatt oder mit mehr als 200 Seiten bleibt, wie es ist. Lässt sich ein Stapel nicht teilen (kaputtes PDF, länger als das Zeitlimit),
-nimmt Belegt ihn unverändert auf. Ohne `pdftoppm` (Poppler, im Image enthalten) teilt Belegt nicht.
+nimmt Belegt ihn unverändert auf.
 
 ## Mails
 

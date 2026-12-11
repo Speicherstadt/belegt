@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { type APIResponse, expect, type Page } from "@playwright/test";
 import { type Aufgenommen, type Aufnahme, GRUPPEN, schluessel } from "../src/demo/aufnahme.ts";
+import { STANDARD_BREITE, vorschauVon } from "../src/lib/vorschau.ts";
 
 /*
  * Nimmt die Antworten des Servers für die Demo auf (docs/entwicklung.md, Demo): nach den Bildern (e2e/screenshots.ts),
@@ -36,6 +37,8 @@ const SEITEN = [
   "/benachrichtigungen",
 ];
 const DOKUMENT_REITER = ["einordnung", "notizen", "weiteres", "verlauf"];
+/** So viele Seiten je Dokument nimmt die Demo auf; so viele zeigt die Vorschau, bevor man „Weitere Seiten“ wählt */
+const DEMO_SEITEN = 20;
 
 const ENDUNG: Record<string, string> = {
   "application/pdf": "pdf",
@@ -59,8 +62,7 @@ async function sichern(antworten: Aufnahme["antworten"], res: Antwort) {
   if (url.pathname === "/api/dokumente") return;
   const status = res.status();
   if (status >= 300 && status < 400) return;
-  // Lädt Chromiums PDF-Ansicht die Datei, fehlen die Kopfzeilen und der Inhalt ist ihre HTML-Hülle: überspringen, die
-  // Datei holt demoAufnehmen selbst
+  // Ohne Typ lässt sich die Antwort in der Demo nicht ausliefern
   const typ = (res.headers()["content-type"] ?? "").split(";")[0]!.trim();
   if (!typ) return;
   let body: Buffer;
@@ -78,6 +80,27 @@ async function sichern(antworten: Aufnahme["antworten"], res: Antwort) {
     eintrag = { status, typ, datei: name };
   }
   antworten[key] = eintrag;
+}
+
+/**
+ * Die Seiten der Vorschau eines PDFs: Zahl und Größen, dann je Seite ein Bild in STANDARD_BREITE und ihr Text. In der Seite
+ * lädt der Browser nur, was sichtbar wird, und in der Breite, die zum Bildschirm passt; die Demo zeigt jede Breite mit
+ * diesem einen Bild (src/demo/antworten.ts).
+ */
+async function seitenAufnehmen(page: Page, id: string, merken: (res: Antwort) => void) {
+  const vorschau = vorschauVon(await (await page.request.get(`/api/dokumente/${id}`)).json());
+  if (vorschau?.art !== "seiten") return;
+  const fassung = vorschau.fassung === "original" ? "" : `fassung=${vorschau.fassung}`;
+  const info = await page.request.get(`/api/dokumente/${id}/seiten${fassung && `?${fassung}`}`);
+  merken(info);
+  if (!info.ok()) return;
+  const { anzahl } = (await info.json()) as { anzahl: number };
+  for (let nr = 1; nr <= Math.min(anzahl, DEMO_SEITEN); nr++) {
+    merken(
+      await page.request.get(`/api/dokumente/${id}/seiten/${nr}?breite=${STANDARD_BREITE}${fassung && `&${fassung}`}`),
+    );
+    merken(await page.request.get(`/api/dokumente/${id}/seiten/${nr}/text${fassung && `?${fassung}`}`));
+  }
 }
 
 /** Nach vorbereiten() und den Bildern: alles, was die Demo zeigt, mit dem Stand dieser Datenbank */
@@ -109,10 +132,10 @@ export async function demoAufnehmen(page: Page) {
   }
   for (const d of listen.alle ?? []) {
     for (const reiter of DOKUMENT_REITER) await besuchen(`/dokumente/${d.id}?reiter=${reiter}`);
-    // Das Original zum Herunterladen und für die Vorschau: in der Seite lädt Chromiums PDF-Ansicht es und liefert
-    // statt der Datei ihre eigene HTML-Hülle
+    // Das Original zum Herunterladen, und für die Vorschau eines Bildes
     merken(await page.request.get(`/api/dokumente/${d.id}/datei`));
     merken(await page.request.get(`/api/dokumente/${d.id}/datei?ansicht=1`));
+    await seitenAufnehmen(page, d.id, merken);
   }
   page.off("response", ausSeite);
   await Promise.all(offen);

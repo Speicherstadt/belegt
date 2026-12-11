@@ -18,12 +18,12 @@ import { imapOeffnen } from "./mail/imapflow.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
 import { ordnerEinlesen, type Zustand } from "./ordner/ordner.ts";
 import { naechsterImport } from "./paperless/ausfuehren.ts";
+import { leserSchliessen } from "./pdf/leser.ts";
 import { kettePruefen } from "./pruefung/kette.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
 import { sperrenAbgleichen } from "./speicher/objektsperren.ts";
 import type { SperrbarerSpeicher } from "./speicher/s3.ts";
 import { dateiTeilen } from "./trennen/trennen.ts";
-import { rasterVerfuegbar } from "./vorschaubild/raster.ts";
 import { vorschaubilderErzeugen } from "./vorschaubild/vorschaubild.ts";
 import { zustellen } from "./webhooks/webhooks.ts";
 import { weitergeben } from "./weitergabe/weitergabe.ts";
@@ -212,7 +212,7 @@ async function erechnungen(url: string) {
   }
 }
 
-/** Mit pdftoppm: Vorschaubilder der ersten Seite, alle 15 Sekunden; bei vollem Stapel gleich weiter */
+/** Vorschaubilder der ersten Seite, alle 15 Sekunden; bei vollem Stapel gleich weiter */
 async function vorschaubilder() {
   for (;;) {
     const r = await vorschaubilderErzeugen({ db, speicher }).catch((err) => ({
@@ -331,6 +331,13 @@ async function benachrichtigungen(versender: Versender) {
   }
 }
 
+// Beim Herunterfahren enden die Arbeitsprozesse der Leser für PDFs gleich mit, nicht erst, wenn sie es selbst merken
+for (const signal of ["SIGINT", "SIGTERM"] as const)
+  process.once(signal, () => {
+    leserSchliessen();
+    process.exit(0);
+  });
+
 const mail = mailAusEnv(env);
 if (!mail) console.log("Benachrichtigungen per Mail aus: MAIL_SMTP_URL fehlt");
 
@@ -352,7 +359,7 @@ await Promise.all([
   lernen(),
   entfernungen(),
   kettenpruefung(),
-  ...(rasterVerfuegbar() ? [vorschaubilder()] : []),
+  vorschaubilder(),
   ...(env.ARCHIVFASSUNG && ocrVerfuegbar() ? [archivfassungen()] : []),
   ...(sperrbar ? [objektsperren(sperrbar)] : []),
   ...(env.EINGANG_ORDNER ? [eingangsordner(env.EINGANG_ORDNER)] : []),

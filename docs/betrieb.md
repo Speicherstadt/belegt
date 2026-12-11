@@ -303,6 +303,30 @@ das ganze ZIP. Größer als `IMPORT_MAX_GB` (Vorgabe 20) darf es nicht sein. Ein
 Uploads durchlassen, bei nginx etwa `client_max_body_size 20g;` für `/api/paperless/export`. Wie der Umzug geht, steht in
 [Von Paperless-ngx zu Belegt](umzug.md).
 
+## PDFs lesen { #pdfs-lesen }
+
+Fremde PDFs (Uploads, Mail-Anhänge, Scans) sind der größte Angriffsweg auf ein Archiv. Belegt liest sie deshalb nie im
+Prozess von Server oder Worker, sondern mit `@speicherstadt/pdf` in einem eigenen **Arbeitsprozess**: MuPDF als
+WebAssembly, ohne ein weiteres Programm im Image. Von der Umgebung der App sieht dieser Prozess nur `PATH`,
+also weder die Adresse der Datenbank noch einen Schlüssel. Der Browser bekommt Seitenbilder und Text, nie das PDF
+([Vorschau](dokument.md#vorschau)).
+
+Es gibt zwei solche Prozesse, damit die Vorschau nicht hinter einem Stapel Scans wartet. Jeder startet mit dem ersten
+PDF und endet nach einer Minute ohne Arbeit:
+
+| | Server (Vorschau) | Worker (Volltext, Vorschaubilder, Texterkennung, Trennblätter) |
+| --- | --- | --- |
+| Zeit je Auftrag | 20 Sekunden | 2 Minuten |
+| Arbeitsspeicher | 512 MiB | 1,5 GiB |
+| Größe des PDFs | 64 MiB | 128 MiB |
+| Größe eines Seitenbilds | 16 Millionen Bildpunkte | 50 Millionen Bildpunkte |
+
+Reißt ein PDF eine Grenze, wird der Prozess beendet und das nächste PDF bekommt einen neuen. Die Vorschau nennt dann
+den Grund, der Worker hält ihn am Dokument fest und versucht es nicht wieder; alles andere läuft weiter. Den Speicher
+misst Belegt alle 100 ms: Ein Prozess kann die Grenze kurz überschreiten (gemessen bis zum Anderthalbfachen), bevor er
+beendet wird. Plane für Server und Worker zusammen also etwa 3 GiB für diese Prozesse ein, wenn große Scans kommen.
+Der Arbeitsprozess braucht `bun` und `/bin/sh`; beides bringt das Image mit.
+
 ## Texterkennung
 
 Das Image bringt Tesseract mit Deutsch und Englisch mit. Andere Sprachen: Paket `tesseract-ocr-<sprache>` im

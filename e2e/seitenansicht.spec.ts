@@ -1,0 +1,150 @@
+import { randomUUID } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { PDFDocument, StandardFonts } from "pdf-lib";
+import { passwortPdf } from "../server/test-pdf.ts";
+
+/*
+ * Die Vorschau eines PDFs: Seitenbilder mit markierbarem Text statt der PDF-Anzeige des Browsers
+ * (docs/dokument.md#vorschau). Jeder Test läuft am Desktop und am Handy; axe prüft hell und dunkel.
+ */
+
+async function axeHellUndDunkel(page: Page) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+    expect(axe.violations, colorScheme).toEqual([]);
+  }
+}
+
+/** Ein echtes PDF mit einer Zeile je Seite; jedes eine eigene Datei, denn dieselbe nimmt Belegt nur einmal auf */
+async function pdf(text: string, seiten: number) {
+  const doc = await PDFDocument.create();
+  doc.setSubject(randomUUID());
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (let i = 1; i <= seiten; i++)
+    doc.addPage([595, 842]).drawText(`${text} Blatt ${i}`, { x: 50, y: 700, size: 24, font });
+  return Buffer.from(await doc.save());
+}
+
+async function hochladen(page: Page, name: string, buffer: Buffer) {
+  await page.goto("/archiv");
+  await page.getByTestId("upload").setInputFiles({ name, mimeType: "application/pdf", buffer });
+  const link = page.getByRole("link", { name, exact: true });
+  await expect(link).toBeVisible();
+  return link;
+}
+
+/** Das Bild ist geladen und hat Pixel, nicht nur einen Rahmen */
+const geladen = (bild: Locator) =>
+  expect.poll(() => bild.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+
+test("ein PDF erscheint als Seitenbilder mit Text zum Markieren und Kopieren, ohne Frame", async ({
+  page,
+  context,
+}, info) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const name = `seiten-${info.project.name}.pdf`;
+  await (await hochladen(page, name, await pdf("Musterrechnung", 6))).click();
+  const vorschau = page.getByRole("region", { name: "Vorschau" });
+  const seiten = vorschau.getByRole("region", { name: "Seiten des Dokuments" });
+  await expect(seiten).toBeVisible();
+  // Das PDF selbst erreicht den Browser nicht mehr: kein Frame, kein eingebettetes Objekt
+  await expect(page.locator("iframe, embed, object")).toHaveCount(0);
+
+  const erste = seiten.getByRole("img", { name: "Seite 1 von 6" });
+  await geladen(erste);
+  expect(await erste.getAttribute("src")).toMatch(/\/api\/dokumente\/[0-9a-f-]+\/seiten\/1\?breite=900$/);
+  expect(await erste.getAttribute("srcset")).toContain("breite=1800 1800w");
+
+  // Der Text liegt als Ebene über dem Bild, Wort für Wort an seiner Stelle
+  const blatt = seiten.getByTestId("pdf-seite").first();
+  const wort = blatt.locator(".pdf-text-word", { hasText: "Musterrechnung" });
+  await expect(wort).toBeVisible();
+  const [bildKasten, wortKasten] = [await erste.boundingBox(), await wort.boundingBox()];
+  // drawText bei x 50 von 595 pt, Grundlinie 700 von 842 pt von unten: links oben auf dem Blatt
+  expect((wortKasten!.x - bildKasten!.x) / bildKasten!.width).toBeCloseTo(50 / 595, 1);
+  expect((wortKasten!.y - bildKasten!.y) / bildKasten!.height).toBeLessThan(0.2);
+
+  // Markieren und kopieren wie bei echtem Text
+  await wort.dblclick();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString().trim())).toBe("Musterrechnung");
+  await page.keyboard.press("ControlOrMeta+c");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("Musterrechnung");
+
+  // Eine Seite lädt erst, wenn sie in Sichtweite kommt
+  const letzte = seiten.getByTestId("pdf-seite").nth(5);
+  await expect(letzte.getByRole("img")).toHaveCount(0);
+  await letzte.scrollIntoViewIfNeeded();
+  await geladen(letzte.getByRole("img", { name: "Seite 6 von 6" }));
+  await expect(letzte.locator(".pdf-text-word", { hasText: "6" })).toBeAttached();
+
+  // Der scrollende Bereich ist mit der Tastatur erreichbar
+  await seiten.focus();
+  await expect(seiten).toBeFocused();
+  await axeHellUndDunkel(page);
+});
+
+test("die schnelle Vorschau aus den Kacheln zeigt die Seiten im Dialog", async ({ page }, info) => {
+  const name = `dialog-${info.project.name}.pdf`;
+  await hochladen(page, name, await pdf("Lieferschein", 2));
+  const kacheln = page.getByRole("button", { name: "Kacheln" });
+  if ((await kacheln.getAttribute("aria-pressed")) !== "true") await kacheln.click();
+  try {
+    const kachel = page.getByRole("listitem").filter({ has: page.getByRole("link", { name, exact: true }) });
+    await kachel.getByRole("button", { name: "Vorschau" }).click();
+    const dialog = page.getByRole("dialog", { name: `Vorschau: ${name}` });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("iframe, embed, object")).toHaveCount(0);
+    await geladen(dialog.getByRole("img", { name: "Seite 1 von 2" }));
+    await expect(dialog.locator(".pdf-text-word", { hasText: "Lieferschein" }).first()).toBeVisible();
+    await axeHellUndDunkel(page);
+    await dialog.getByRole("button", { name: "Schließen" }).click();
+    await expect(dialog).toBeHidden();
+  } finally {
+    // Der Browser merkt sich die Kacheln; die anderen Tests erwarten die Liste
+    await page.getByRole("button", { name: "Liste" }).click();
+  }
+});
+
+test("ein PDF mit Passwort zeigt statt der Seiten eine Meldung mit dem Grund und dem Download", async ({
+  page,
+}, info) => {
+  const name = `gesperrt-${info.project.name}.pdf`;
+  const link = await hochladen(page, name, Buffer.from(await passwortPdf(`${info.project.name}-${randomUUID()}`)));
+  const id = (await link.getAttribute("href"))!.split("/").pop()!;
+  await link.click();
+  const meldung = page.getByRole("region", { name: "Vorschau" }).getByRole("alert");
+  await expect(meldung).toContainText("Dieses PDF ist mit einem Passwort geschützt");
+  await expect(meldung).toContainText("Das Original liegt unverändert im Archiv.");
+  await expect(meldung.getByRole("link", { name: "Original herunterladen" })).toHaveAttribute(
+    "href",
+    `/api/dokumente/${id}/datei`,
+  );
+  await expect(page.getByRole("img", { name: /^Seite \d+ von/ })).toHaveCount(0);
+  await axeHellUndDunkel(page);
+});
+
+test("ein beschädigtes PDF zeigt eine Meldung, im Dialog wie auf der Seite des Dokuments", async ({ page }, info) => {
+  const name = `kaputt-${info.project.name}.pdf`;
+  const link = await hochladen(page, name, Buffer.from(`%PDF-1.7\nkein echtes PDF ${info.project.name}`));
+  await link.click();
+  const meldung = page.getByRole("region", { name: "Vorschau" }).getByRole("alert");
+  await expect(meldung).toContainText("Dieses PDF lässt sich nicht lesen");
+  await expect(meldung.getByRole("link", { name: "Original herunterladen" })).toBeVisible();
+  await axeHellUndDunkel(page);
+
+  await page.goto("/archiv");
+  const kacheln = page.getByRole("button", { name: "Kacheln" });
+  if ((await kacheln.getAttribute("aria-pressed")) !== "true") await kacheln.click();
+  try {
+    const kachel = page.getByRole("listitem").filter({ has: page.getByRole("link", { name, exact: true }) });
+    await kachel.getByRole("button", { name: "Vorschau" }).click();
+    const dialog = page.getByRole("dialog", { name: `Vorschau: ${name}` });
+    await expect(dialog.getByRole("alert")).toContainText("Dieses PDF lässt sich nicht lesen");
+    await axeHellUndDunkel(page);
+    await dialog.getByRole("button", { name: "Schließen" }).click();
+  } finally {
+    await page.getByRole("button", { name: "Liste" }).click();
+  }
+});

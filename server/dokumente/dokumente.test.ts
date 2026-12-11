@@ -57,14 +57,26 @@ describe.skipIf(!testDatenbankUrl)("Dokumente gegen Postgres", () => {
     expect(siegel).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("zeigt PDFs mit ?ansicht=1 im Browser an, anderes wird immer heruntergeladen", async () => {
-    const pdfDok = await (await hochladen(einzeln("ansicht"), "ansicht.pdf")).json();
-    expect(
-      (await app.request(`/api/dokumente/${pdfDok.id}/datei?ansicht=1`)).headers.get("content-disposition"),
-    ).toMatch(/^inline;/);
-    expect((await app.request(`/api/dokumente/${pdfDok.id}/datei`)).headers.get("content-disposition")).toMatch(
+  it("zeigt Bilder mit ?ansicht=1 im Browser an; PDFs und alles andere werden immer heruntergeladen", async () => {
+    // Ein PNG mit einem Bildpunkt
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const bild = await (await hochladen(new Uint8Array(png), "bild.png")).json();
+    expect((await app.request(`/api/dokumente/${bild.id}/datei?ansicht=1`)).headers.get("content-disposition")).toMatch(
+      /^inline;/,
+    );
+    expect((await app.request(`/api/dokumente/${bild.id}/datei`)).headers.get("content-disposition")).toMatch(
       /^attachment;/,
     );
+    // Ein fremdes PDF öffnet der Browser nie unter der Adresse von Belegt: Die Vorschau zeigt Seitenbilder (#100)
+    const pdfDok = await (await hochladen(einzeln("ansicht"), "ansicht.pdf")).json();
+    for (const pfad of ["datei?ansicht=1", "datei"])
+      expect(
+        (await app.request(`/api/dokumente/${pdfDok.id}/${pfad}`)).headers.get("content-disposition"),
+        pfad,
+      ).toMatch(/^attachment;/);
     const html = await (
       await hochladen(new TextEncoder().encode("<html><script>alert(1)</script></html>"), "x.html")
     ).json();

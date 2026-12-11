@@ -1,14 +1,20 @@
-import { eRechnungXml, lesen } from "./inhalt.ts";
+import { eRechnungLesen } from "./erechnung.ts";
+import { eingebettetesXml, eRechnungXml, lesen } from "./inhalt.ts";
 
 /*
- * Liest eine Datei in einem eigenen Prozess (siehe lesenImKind): Datei auf stdin, Typ und „ocr“ als Argumente,
- * Ergebnis als JSON auf stdout. So hält ein PDF, an dem pdf.js hängen bleibt, nur diesen Prozess auf. Mit „xml“ statt
- * „ocr“ nur das XML einer E-Rechnung (eRechnungXmlImKind).
+ * Liest eine Datei in einem eigenen Prozess (siehe lesenImKind): Datei auf stdin, Typ und Modus als Argumente,
+ * Ergebnis als JSON auf stdout. So hält eine Datei, an der das Lesen hängen bleibt, nur diesen Prozess auf. Modus „ocr“
+ * liest mit Texterkennung, „xml“ nur das XML einer E-Rechnung (eRechnungXmlImKind), „erechnung“ nur die in ein PDF
+ * eingebettete E-Rechnung; den Text eines PDFs holt lesenImKind über den Leser für PDFs.
  */
 const [mimeType = "", modus = ""] = process.argv.slice(2);
 const bytes = new Uint8Array(await new Response(Bun.stdin.stream()).arrayBuffer());
-const ergebnis =
-  modus === "xml"
-    ? { xml: await eRechnungXml(bytes, mimeType) }
-    : await lesen(bytes, mimeType, { ocr: modus === "ocr" });
-process.stdout.write(JSON.stringify(ergebnis));
+async function ergebnis() {
+  if (modus === "xml") return { xml: await eRechnungXml(bytes, mimeType) };
+  if (modus === "erechnung") {
+    const xml = await eingebettetesXml(bytes);
+    return { erechnung: xml ? eRechnungLesen(xml) : null };
+  }
+  return lesen(bytes, mimeType, { ocr: modus === "ocr" });
+}
+process.stdout.write(JSON.stringify(await ergebnis()));

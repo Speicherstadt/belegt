@@ -1,4 +1,5 @@
 import type { Eintrag, Gruppe } from "../lib/api.ts";
+import { STANDARD_BREITE } from "../lib/vorschau.ts";
 import { type Aufnahme, GRUPPEN, schluessel } from "./aufnahme.ts";
 
 /*
@@ -72,6 +73,13 @@ export function demoServer(
   nichtMoeglich: () => string,
 ): DemoServer {
   const finden = (url: URL) => aufnahme.antworten[schluessel(url.pathname, url.search)];
+  /** Ein Seitenbild gibt es in der Aufnahme nur in einer Breite: Jede andere zeigt dasselbe Bild */
+  const seitenbild = (url: URL) => {
+    if (!/\/seiten\/\d+$/.test(url.pathname) || !url.searchParams.has("breite")) return undefined;
+    const eine = new URL(url);
+    eine.searchParams.set("breite", String(STANDARD_BREITE));
+    return finden(eine);
+  };
   return {
     async beantworten(methode, url) {
       if (methode !== "GET" && methode !== "HEAD") return json(403, { fehler: nichtMoeglich() });
@@ -85,7 +93,8 @@ export function demoServer(
       return json(a.status, a.json);
     },
     adresse(pfad) {
-      const a = finden(new URL(pfad, "http://demo"));
+      const url = new URL(pfad, "http://demo");
+      const a = finden(url) ?? seitenbild(url);
       return a && "datei" in a ? dateiAdresse(a.datei) : pfad;
     },
   };

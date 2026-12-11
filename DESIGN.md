@@ -509,6 +509,24 @@ Liste ein nächstes Dokument hat. Anders als unter „Knöpfe“ (Reihenfolge) s
 den ersten Absendeknopf auslöst. Beide Knöpfe haben `--control-h`. Enter in einem Feld löst aus dem Eingang
 „Einordnen und weiter“ aus, wie im Schnellmodus.
 
+### Seitenansicht
+
+Ein PDF erscheint als Seitenbilder (`PdfPages.tsx`), in der Vorschau des Dokuments und im Dialog der schnellen
+Vorschau, nie in einem `iframe` und nie in der PDF-Anzeige des Browsers.
+
+- **Blatt:** weiß mit schwarzem Text in beiden Themes (es ist das Dokument, nicht die Oberfläche), im Seitenverhältnis
+  der Seite, mit leichtem Schatten, ohne Rand; 12 px Abstand zwischen den Blättern, auf `--subtle`.
+- **Bereich:** Die Blätter scrollen in einem eigenen Bereich mit Namen („Seiten des Dokuments“), der den Fokus
+  bekommt, damit Pfeil- und Bildtasten ihn bewegen. Jedes Bild hat den Alternativtext „Seite 3 von 12“.
+- **Text:** liegt unsichtbar über dem Bild und lässt sich markieren und kopieren; die Markierung ist ein
+  durchscheinendes Blau (`rgb(0 0 255 / 0.25)`), in beiden Themes gleich, weil sie auf dem weißen Blatt liegt.
+- **Laden:** Bild und Text erst, wenn das Blatt in Sichtweite kommt; ab 20 Seiten der Nebenknopf „Weitere Seiten
+  zeigen (… übrig)“. Keine Werkzeugleiste: Zoomen übernimmt der Browser, das PDF gibt es über „Original herunterladen“.
+- **Fehler:** Lässt sich das PDF nicht zeigen (Passwort, beschädigt, zu groß, Zeit oder Speicher), steht statt der
+  Blätter eine eingebettete [Meldung in drei Teilen](#meldung-in-drei-teilen): der Grund, dass das Original unverändert
+  im Archiv liegt, und „Original herunterladen“; ist nur gerade zu viel los, „Erneut versuchen“. Scheitert ein
+  einzelnes Blatt, steht der Satz mit „Erneut versuchen“ auf dem Blatt.
+
 ### Tooltip, Pagination, Fortschritt (Vorschlag)
 
 - **Tooltip** nur für Nur-Symbol-Knöpfe, als Wiederholung des `aria-label`, mittig über dem Knopf, nach 500 ms, nur

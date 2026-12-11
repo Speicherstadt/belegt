@@ -19,8 +19,20 @@ export class ApiFehler extends Error {
     readonly details?: string,
     /** Bei 400 (Zod): das Feld, auf das der erste Fehler zeigt (erstes Pfadstück) */
     readonly feld?: string,
+    /** Bei den Seiten eines PDFs: woran das Lesen scheiterte (password, unreadable, timeout …) */
+    readonly code?: string,
   ) {
     super(message);
+  }
+}
+
+/** `code` einer Fehlerantwort als JSON, sonst nichts */
+function codeAus(text: string): string | undefined {
+  try {
+    const { code } = JSON.parse(text) as { code?: unknown };
+    return typeof code === "string" ? code : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -62,7 +74,7 @@ export async function antwort(pfad: string, init?: RequestInit): Promise<Respons
       details = typeof d === "string" ? d : erster?.message;
       if (typeof erster?.path?.[0] === "string") feld = erster.path[0];
     } catch {}
-    throw new ApiFehler(res.status, meldung, ergebnis, vorhanden, ohneHinweis, grund, details, feld);
+    throw new ApiFehler(res.status, meldung, ergebnis, vorhanden, ohneHinweis, grund, details, feld, codeAus(text));
   }
   return res;
 }

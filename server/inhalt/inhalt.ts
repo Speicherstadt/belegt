@@ -1,11 +1,12 @@
 import { fileURLToPath } from "node:url";
 import { extractEmbeddedXml } from "@speicherstadt/einvoice/read-pdf";
+import type { PdfReader } from "@speicherstadt/pdf";
 import { eq, sql } from "drizzle-orm";
-import { extractText, getDocumentProxy } from "unpdf";
 import { inhalte } from "../db/schema.ts";
 import { dateityp } from "../dokumente/dateityp.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { OFFICE_TYPEN, officeText } from "../dokumente/office.ts";
+import { eingedeutscht, pdfText, voruebergehend } from "../pdf/leser.ts";
 import { type ERechnung, eRechnungLesen, speicherbar } from "./erechnung.ts";
 import { ausfuehren, bildText, ocrVerfuegbar, pdfScanText } from "./ocr.ts";
 
@@ -35,32 +36,40 @@ const OHNE_TEXT = (text: string) => text.replace(/\s/g, "").length < 20;
 /** Gekürzt auf MAX_TEXT, ohne Zeichen, die Postgres nicht speichert (speicherbar) */
 const fuerDatenbank = (text: string) => speicherbar(text.slice(0, MAX_TEXT));
 
-async function eingebettetesXml(bytes: Uint8Array): Promise<string | null> {
+export async function eingebettetesXml(bytes: Uint8Array): Promise<string | null> {
   const eingebettet = await extractEmbeddedXml(bytes);
   return eingebettet && EINGEBETTET.test(eingebettet.filename) ? eingebettet.xml : null;
 }
 
-async function pdfLesen(bytes: Uint8Array, ocr: boolean): Promise<Gelesen> {
-  const xml = await eingebettetesXml(bytes);
-  const erechnung = xml ? eRechnungLesen(xml) : null;
-  const pdf = await getDocumentProxy(new Uint8Array(bytes));
-  try {
-    const { text } = await extractText(pdf, { mergePages: true });
-    if (ocr && OHNE_TEXT(text)) return { text: fuerDatenbank(await pdfScanText(bytes)), erechnung, ocr: true };
-    return { text: fuerDatenbank(text), erechnung };
-  } finally {
-    await pdf.loadingTask.destroy();
-  }
+/**
+ * Text eines PDFs über den Leser für PDFs (server/pdf/leser.ts), bei einem Scan mit ocr über die Texterkennung. Das
+ * PDF selbst öffnet dieser Prozess dabei nie.
+ */
+async function pdfTextLesen(
+  bytes: Uint8Array,
+  erechnung: ERechnung | null,
+  { ocr, frist, leser }: { ocr: boolean; frist?: number; leser?: PdfReader },
+): Promise<Gelesen> {
+  const text = await pdfText(bytes, { maxZeichen: MAX_TEXT, frist, leser });
+  if (ocr && OHNE_TEXT(text))
+    return { text: fuerDatenbank(await pdfScanText(bytes, { frist, leser })), erechnung, ocr: true };
+  return { text: fuerDatenbank(text), erechnung };
 }
+
+/** Der Typ, nach dem gelesen wird: Ältere Dokumente stehen als unbekannte Datei da, ihr Typ kommt dann aus dem Inhalt */
+const typVon = (bytes: Uint8Array, gespeichert: string) =>
+  gespeichert === "application/octet-stream" ? dateityp(bytes) : gespeichert;
 
 /**
  * Liest Text und E-Rechnung aus einer Datei. Mit ocr gehen Bilder und PDFs ohne Text durch die Texterkennung, sonst
  * ergeben sie leeren Text.
  */
 export async function lesen(bytes: Uint8Array, gespeichert: string, { ocr = false } = {}): Promise<Gelesen> {
-  // Ältere Dokumente stehen als unbekannte Datei da; ihr Typ kommt dann aus dem Inhalt
-  const mimeType = gespeichert === "application/octet-stream" ? dateityp(bytes) : gespeichert;
-  if (mimeType === "application/pdf") return pdfLesen(bytes, ocr);
+  const mimeType = typVon(bytes, gespeichert);
+  if (mimeType === "application/pdf") {
+    const xml = await eingebettetesXml(bytes);
+    return pdfTextLesen(bytes, xml ? eRechnungLesen(xml) : null, { ocr });
+  }
   if (OFFICE.includes(mimeType)) return { text: fuerDatenbank(officeText(bytes, mimeType)), erechnung: null };
   if (mimeType === "text/plain") return { text: fuerDatenbank(new TextDecoder().decode(bytes)), erechnung: null };
   if (ocr && BILDER.includes(mimeType))
@@ -77,7 +86,7 @@ export async function lesen(bytes: Uint8Array, gespeichert: string, { ocr = fals
  * wenn es keine E-Rechnung ist. Für die Prüfung mit dem KoSIT-Validator (server/erechnung/)
  */
 export async function eRechnungXml(bytes: Uint8Array, gespeichert: string): Promise<string | null> {
-  const mimeType = gespeichert === "application/octet-stream" ? dateityp(bytes) : gespeichert;
+  const mimeType = typVon(bytes, gespeichert);
   if (mimeType === "application/xml") {
     const xml = new TextDecoder().decode(bytes);
     return eRechnungLesen(xml) ? xml : null;
@@ -90,16 +99,27 @@ export async function eRechnungXml(bytes: Uint8Array, gespeichert: string): Prom
 const KIND = fileURLToPath(new URL("./lesen-kind.ts", import.meta.url));
 
 /**
- * lesen in einem eigenen Bun-Prozess mit Zeitlimit: pdf.js liest im selben Thread, ein bösartiges oder kaputtes PDF
- * hielte sonst den ganzen Worker an, mit Mailabruf und Webhooks. Nach dem Zeitlimit wird der Prozess beendet.
+ * lesen mit Zeitlimit, ohne dass dieser Prozess eine fremde Datei selbst auseinandernimmt: Den Text eines PDFs holt
+ * der Leser für PDFs in seinem Arbeitsprozess, alles andere (die eingebettete E-Rechnung, Office, Bilder) liest ein
+ * eigener Bun-Prozess, der nach dem Zeitlimit beendet wird. Ein bösartiges oder kaputtes PDF hielte sonst den ganzen
+ * Worker an, mit Mailabruf und Webhooks.
  */
 export async function lesenImKind(
   bytes: Uint8Array,
-  mimeType: string,
-  { ocr = false, zeitlimit = 10 * 60_000 }: { ocr?: boolean; zeitlimit?: number } = {},
+  gespeichert: string,
+  { ocr = false, zeitlimit = 10 * 60_000, leser }: { ocr?: boolean; zeitlimit?: number; leser?: PdfReader } = {},
 ): Promise<Gelesen> {
-  const aus = await ausfuehren("bun", [KIND, mimeType, ocr ? "ocr" : ""], bytes, zeitlimit);
-  return JSON.parse(aus) as Gelesen;
+  const mimeType = typVon(bytes, gespeichert);
+  if (mimeType !== "application/pdf") {
+    const aus = await ausfuehren("bun", [KIND, mimeType, ocr ? "ocr" : ""], bytes, zeitlimit);
+    return JSON.parse(aus) as Gelesen;
+  }
+  const frist = Date.now() + zeitlimit;
+  const aus = await ausfuehren("bun", [KIND, mimeType, "erechnung"], bytes, zeitlimit);
+  const { erechnung } = JSON.parse(aus) as { erechnung: ERechnung | null };
+  return pdfTextLesen(bytes, erechnung, { ocr, frist, leser }).catch((err) => {
+    throw eingedeutscht(err);
+  });
 }
 
 /** eRechnungXml im eigenen Prozess mit Zeitlimit, aus demselben Grund wie lesenImKind */
@@ -112,11 +132,16 @@ export async function eRechnungXmlImKind(bytes: Uint8Array, mimeType: string, ze
  * Liest die Inhalte der Dokumente, die noch keine haben (PDF und XML, mit Texterkennung auch Bilder; nicht gelöscht).
  * Kommt die Texterkennung später dazu, liest es Scans und Bilder ohne Text noch einmal. Läuft im Worker, damit der
  * Upload schnell bleibt und jeder Weg ins Archiv erfasst ist. Ein Fehler wird festgehalten, damit dieselbe Datei
- * nicht in jedem Lauf wieder scheitert.
+ * nicht in jedem Lauf wieder scheitert. leser ist der Leser für PDFs; Tests geben einen mit engen Grenzen.
  */
 export async function inhalteErzeugen(
   { db, speicher }: Umgebung,
-  { stapel = 20, ocr = ocrVerfuegbar(), zeitlimit }: { stapel?: number; ocr?: boolean; zeitlimit?: number } = {},
+  {
+    stapel = 20,
+    ocr = ocrVerfuegbar(),
+    zeitlimit,
+    leser,
+  }: { stapel?: number; ocr?: boolean; zeitlimit?: number; leser?: PdfReader } = {},
 ) {
   const lesbar = sql`array[${sql.join(
     LESBAR.map((b) => sql`${b}`),
@@ -141,7 +166,7 @@ export async function inhalteErzeugen(
   for (const d of offen) {
     try {
       const bytes = await speicher.laden(d.sha256);
-      const g = await lesenImKind(new Uint8Array(bytes), d.mime_type, { ocr, zeitlimit });
+      const g = await lesenImKind(new Uint8Array(bytes), d.mime_type, { ocr, zeitlimit, leser });
       const werte = { text: g.text, erechnung: g.erechnung, ocr: g.ocr ?? false, fehler: null, erzeugtAm: new Date() };
       await db
         .insert(inhalte)
@@ -149,6 +174,8 @@ export async function inhalteErzeugen(
         .onConflictDoUpdate({ target: inhalte.dokumentId, set: werte });
       gelesen++;
     } catch (err) {
+      // Nicht die Schuld der Datei (Herunterfahren, zu viele Aufträge): beim nächsten Lauf noch einmal
+      if (voruebergehend(err)) continue;
       // Die Meldung eines Datenbankfehlers enthält die Parameter, also den Text; sie gehört nicht in die Zeile
       const meldung = speicherbar(
         (err instanceof Error && !(err.cause || "code" in err) ? err.message : "Nicht lesbar")

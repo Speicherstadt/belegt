@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { PDFDocument, PDFName, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { pdfLeser } from "../pdf/leser.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
+import { bombePdf, passwortPdf } from "../test-pdf.ts";
 import { inhalteErzeugen, lesen, lesenImKind } from "./inhalt.ts";
 
 const beispiel = (name: string) => readFileSync(new URL(`./beispiele/${name}`, import.meta.url));
@@ -106,6 +108,28 @@ describe.skipIf(!testDatenbankUrl)("Inhalte gegen Postgres", { timeout: 30_000 }
 
     const v = await (await als(`/api/dokumente/${xrechnung.id}/vorschlag`)).json();
     expect(v).toMatchObject({ vorschlag: null, erechnung: { datum: "2026-04-02", nummer: "2026/77" } });
+  });
+
+  it("Angriff: Ein PDF, das ewig rechnet, endet an der Zeitgrenze als Fehler; die anderen Dokumente werden gelesen", async () => {
+    // Enge Grenze, damit der Test Sekunden dauert; der Worker gibt jedem Auftrag zwei Minuten
+    const leser = pdfLeser({ timeoutMs: 1500 });
+    try {
+      const bombe = await hochladen(await bombePdf(), "bombe.pdf");
+      const gesperrt = await hochladen(await passwortPdf(), "gesperrt.pdf");
+      const gut = await hochladen(await pdf("Unbeteiligte Quittung"), "gut.pdf");
+      const start = Date.now();
+      expect(await inhalteErzeugen(t, { leser })).toEqual({ gelesen: 1, fehler: 2 });
+      expect(Date.now() - start).toBeLessThan(10_000);
+      const inhalt = async (id: string) => (await als(`/api/dokumente/${id}/inhalt`)).json();
+      // Die Meldung nennt den Grund und zitiert nichts aus dem Dokument
+      expect((await inhalt(bombe.id)).fehler).toBe("Das Lesen des PDFs hat zu lange gedauert");
+      expect((await inhalt(gesperrt.id)).fehler).toBe("Das PDF ist mit einem Passwort geschützt");
+      expect(await inhalt(gut.id)).toMatchObject({ fehler: null, textLaenge: expect.any(Number) });
+      // Festgehalten: Der nächste Lauf rechnet nicht wieder an der Bombe
+      expect(await inhalteErzeugen(t, { leser })).toEqual({ gelesen: 0, fehler: 0 });
+    } finally {
+      leser.close();
+    }
   });
 
   it("speichert Text mit NUL-Zeichen, die Postgres in text nicht nimmt", async () => {

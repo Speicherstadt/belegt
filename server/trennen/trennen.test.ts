@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PDFDocument, StandardFonts } from "pdf-lib";
@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ordnerEinlesen, type Zustand } from "../ordner/ordner.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
+import { seitenPng } from "../test-seitenbild.ts";
 import { TRENNBLATT_CODE, trennblattPdf } from "./trennblatt.ts";
 import {
   begrenzt,
@@ -16,7 +17,6 @@ import {
   teilbereiche,
   teilenImKind,
   teilName,
-  trennenVerfuegbar,
   trennerSuchen,
 } from "./trennen.ts";
 
@@ -95,7 +95,7 @@ async function stapel(trennblatt?: Uint8Array, kennung = ""): Promise<Uint8Array
 
 const seitenzahl = async (pdf: Uint8Array) => (await PDFDocument.load(pdf)).getPageCount();
 
-describe.skipIf(!trennenVerfuegbar())("Trennblätter (pdftoppm)", { timeout: 60_000 }, () => {
+describe("Trennblätter", { timeout: 60_000 }, () => {
   let mitTrenner: Uint8Array;
   beforeAll(async () => {
     mitTrenner = await stapel(await trennblattPdf());
@@ -120,25 +120,11 @@ describe.skipIf(!trennenVerfuegbar())("Trennblätter (pdftoppm)", { timeout: 60_
   });
 
   it("erkennt ein gescanntes Trennblatt (Bild mit 200 dpi, leicht verkleinert)", async () => {
-    const ordner = await mkdtemp(join(tmpdir(), "belegt-scan-"));
-    try {
-      await writeFile(join(ordner, "blatt.pdf"), await trennblattPdf());
-      execFileSync("pdftoppm", [
-        "-r",
-        "200",
-        "-gray",
-        "-png",
-        "-singlefile",
-        join(ordner, "blatt.pdf"),
-        join(ordner, "b"),
-      ]);
-      const scan = await PDFDocument.create();
-      const bild = await scan.embedPng(await readFile(join(ordner, "b.png")));
-      scan.addPage([595, 842]).drawImage(bild, { x: 20, y: 30, width: 555, height: 785 });
-      expect(await stapelTeilen(await stapel(await scan.save()), TRENNBLATT_CODE)).toHaveLength(2);
-    } finally {
-      await rm(ordner, { recursive: true, force: true });
-    }
+    // A4 mit 200 dpi sind 1654 Pixel Breite
+    const scan = await PDFDocument.create();
+    const bild = await scan.embedPng(await seitenPng(await trennblattPdf(), 1654));
+    scan.addPage([595, 842]).drawImage(bild, { x: 20, y: 30, width: 555, height: 785 });
+    expect(await stapelTeilen(await stapel(await scan.save()), TRENNBLATT_CODE)).toHaveLength(2);
   });
 
   it("liest einen eigenen Code aus TRENNBLATT_CODE", async () => {
@@ -165,10 +151,10 @@ describe.skipIf(!trennenVerfuegbar())("Trennblätter (pdftoppm)", { timeout: 60_
     await expect(teilenImKind(mitTrenner, TRENNBLATT_CODE, 1)).rejects.toThrow(/abgebrochen/);
   });
 
-  it("lässt nach dem Zeitlimit kein pdftoppm des Kindes weiterlaufen", async () => {
-    // Wenige KB, aber riesige Seiten: pdftoppm rechnet an jeder Seite Sekunden
+  it("lässt nach dem Zeitlimit nichts weiterlaufen und nichts liegen", async () => {
+    // Wenige KB, aber so viele große Seiten, wie ein Stapel haben darf: Das Rastern dauert länger als das Zeitlimit
     const doc = await PDFDocument.create();
-    for (let i = 0; i < 20; i++) doc.addPage([3000, 3000]).drawCircle({ x: 1500, y: 1500, size: 1400 });
+    for (let i = 0; i < MAX_SEITEN; i++) doc.addPage([3000, 3000]).drawCircle({ x: 1500, y: 1500, size: 1400 });
     const gross = await doc.save();
     const eigenes = await mkdtemp(join(tmpdir(), "belegt-zeitlimit-"));
     const vorher = process.env.TMPDIR;
@@ -183,8 +169,8 @@ describe.skipIf(!trennenVerfuegbar())("Trennblätter (pdftoppm)", { timeout: 60_
     try {
       await expect(teilenImKind(gross, TRENNBLATT_CODE, 2_000)).rejects.toThrow(/abgebrochen/);
       await new Promise((r) => setTimeout(r, 1_000));
-      expect(laufend(), "pdftoppm läuft noch").toBe("");
-      // Auch die Seitenbilder des abgebrochenen Kindes bleiben nicht liegen
+      expect(laufend(), "ein Prozess des Teilens läuft noch").toBe("");
+      // Auch die Seitenbilder des abgebrochenen Teilens bleiben nicht liegen
       expect(await readdir(eigenes)).toEqual([]);
     } finally {
       process.env.TMPDIR = vorher;
@@ -198,6 +184,7 @@ describe.skipIf(!trennenVerfuegbar())("Trennblätter (pdftoppm)", { timeout: 60_
     let t: Awaited<ReturnType<typeof testApp>>;
     let cookie: string;
     let wurzel: string;
+    // biome-ignore lint/suspicious/noDuplicateTestHooks: Biome sieht describe.skipIf nicht als eigenen Block
     beforeAll(async () => {
       t = await testApp();
       cookie = (await t.registrieren("anna@example.org")).cookie;

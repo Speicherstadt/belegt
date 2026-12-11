@@ -5,8 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
 import { degrees, PDFDocument, StandardFonts } from "pdf-lib";
 
-const axe = (page: Page) =>
-  new AxeBuilder({ page }).exclude("iframe").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
 
 async function axeHellUndDunkel(page: Page) {
   for (const colorScheme of ["light", "dark"] as const) {

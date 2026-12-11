@@ -34,6 +34,7 @@ import { felderListen } from "../ordnung/ordnung.ts";
 import { ordnungZu } from "../ordnung/zuordnung.ts";
 import { TRENNBLATT_CODE, trennblattPdf } from "../trennen/trennblatt.ts";
 import { begrenzt, dateiTeilen } from "../trennen/trennen.ts";
+import { bildTyp } from "../vorschaubild/raster.ts";
 import { vorschaubildZu } from "../vorschaubild/vorschaubild.ts";
 import { istSichtbereichsFehler, sichtVon } from "../zugang/sicht.ts";
 
@@ -275,13 +276,13 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     if (!bytes) return c.json({ fehler: "Die Datei fehlt oder wurde verändert" }, 409);
     return c.body(new Uint8Array(bytes), 200, {
       "Content-Type": dokument.mimeType,
-      // ?ansicht=1 zeigt PDFs und Bilder im Browser an, alles andere wird immer heruntergeladen
+      // ?ansicht=1 zeigt Bilder im Browser an, alles andere (auch PDFs) wird immer heruntergeladen
       "Content-Disposition": `${c.req.query("ansicht") === "1" && ANSICHT.has(dokument.mimeType) ? "inline" : "attachment"}; filename*=UTF-8''${dateinameKodiert(dokument.dateiname ?? dokument.sha256)}`,
       "X-Content-Type-Options": "nosniff",
     });
   });
 
-  /** Die Ansicht als PDF für Office-Dateien; abgeleitet, maßgeblich bleibt die Datei */
+  /** Die Ansicht als PDF für Office-Dateien, zum Herunterladen; abgeleitet, maßgeblich bleibt die Datei */
   app.get("/api/dokumente/:id/ansicht", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
@@ -293,12 +294,12 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const name = `${(dokument.dateiname ?? dokument.sha256).replace(/\.[^.]*$/, "")} (Ansicht).pdf`;
     return c.body(new Uint8Array(pdf), 200, {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename*=UTF-8''${dateinameKodiert(name)}`,
+      "Content-Disposition": `attachment; filename*=UTF-8''${dateinameKodiert(name)}`,
       "X-Content-Type-Options": "nosniff",
     });
   });
 
-  /** Durchsuchbares PDF eines Scans (PDF/A-2b); abgeleitet, maßgeblich bleibt die Datei */
+  /** Durchsuchbares PDF eines Scans (PDF/A-2b), zum Herunterladen; abgeleitet, maßgeblich bleibt die Datei */
   app.get("/api/dokumente/:id/archivfassung", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
@@ -310,12 +311,12 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const name = `${(dokument.dateiname ?? dokument.sha256).replace(/\.[^.]*$/, "")} (durchsuchbar).pdf`;
     return c.body(new Uint8Array(pdf), 200, {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename*=UTF-8''${dateinameKodiert(name)}`,
+      "Content-Disposition": `attachment; filename*=UTF-8''${dateinameKodiert(name)}`,
       "X-Content-Type-Options": "nosniff",
     });
   });
 
-  /** Vorschaubild der ersten Seite (JPEG); abgeleitet, ändert sich nie, solange das Dokument nicht gelöscht ist */
+  /** Vorschaubild der ersten Seite (PNG oder JPEG); abgeleitet, ändert sich nie, solange das Dokument nicht gelöscht ist */
   app.get("/api/dokumente/:id/vorschaubild", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
@@ -325,7 +326,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const bild = await vorschaubildZu(umgebung.db, dokument.id);
     if (!bild) return c.json({ fehler: "Kein Vorschaubild" }, 404);
     return c.body(new Uint8Array(bild), 200, {
-      "Content-Type": "image/jpeg",
+      "Content-Type": bildTyp(bild),
       // Nur im Browser der angemeldeten Person, nicht in geteilten Caches; eine Stunde, damit eine Löschung bald greift
       "Cache-Control": "private, max-age=3600",
       "X-Content-Type-Options": "nosniff",

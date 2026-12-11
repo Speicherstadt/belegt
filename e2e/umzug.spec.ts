@@ -5,8 +5,7 @@ import { zipSync } from "fflate";
 
 /* Umzug aus Paperless-ngx gegen das nachgebaute Paperless-ngx aus e2e/server.ts (Port 3186) */
 
-const axe = (page: Page) =>
-  new AxeBuilder({ page }).exclude("iframe").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
 
 async function hellUndDunkel(page: Page) {
   for (const colorScheme of ["light", "dark"] as const) {

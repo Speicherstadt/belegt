@@ -40,8 +40,8 @@ Texte der Oberfläche stehen in `messages/de.json` und `messages/en.json` (Parag
 
 Vitest für alles ohne Browser, Playwright für das, was jemand klickt. Tests gegen Postgres brauchen
 `TEST_DATABASE_URL` und werden sonst übersprungen; die CI setzt sie immer. Die Tests der Texterkennung brauchen `tesseract` (mit
-Deutsch) und `pdftoppm` (Poppler), etwa `apt install tesseract-ocr-deu poppler-utils`, die der Trennblätter und
-Vorschaubilder `pdftoppm`; sonst werden sie übersprungen. Den Test mit dem echten KoSIT-Validator startet
+Deutsch), etwa `apt install tesseract-ocr-deu`; sonst werden sie übersprungen. PDFs liest in den Tests wie im Betrieb
+`@speicherstadt/pdf` (`server/pdf/leser.ts`), dafür braucht es kein weiteres Programm. Den Test mit dem echten KoSIT-Validator startet
 `VALIDATOR_TEST_URL` (etwa `docker build -t belegt-validator -f deploy/validator/Containerfile deploy/validator`,
 `docker run -p 8081:8080 belegt-validator`, dann `http://localhost:8081`), den mit Gotenberg `VORSCHAU_TEST_URL`; die CI setzt beide.
 
@@ -148,8 +148,7 @@ E2E_DATABASE_URL=postgres://belegt:belegt@localhost:5432/belegt_bilder bun run d
 auf eigenen Ports (App 5195, Server 3195), legt erfundene Firmen, Dokumente, Mails und Workflows an und nimmt jede
 Seite hell und dunkel auf (`docs/assets/screenshot-<name>.png` und `-dunkel.png`, 1440 × 900 ohne Rahmen im Bild: Kante und Schatten setzt
 die Doku per CSS, und Webseiten mit eigenem CSS (speicherstadt.org, teufel-it.de) nehmen die Bilder, wie sie sind). Danach rendert `bun run docs:social-preview` das Vorschaubild für Links
-(`docs/social-preview.png`, 1280 × 640) aus `scripts/social-preview/`. Die Aufnahmen laufen im vollen Chromium von Playwright
-(`bunx playwright install chromium`), weil die Headless Shell keine PDFs zeigt. Jedes Bild vor dem Commit ansehen.
+(`docs/social-preview.png`, 1280 × 640) aus `scripts/social-preview/`. Jedes Bild vor dem Commit ansehen.
 
 In der CI geht das per Knopf: **Actions → Screenshots erneuern → Run workflow** nimmt die Bilder im Playwright-Image
 auf und committet die geänderten auf den Branch, auf dem der Lauf startet. Danach baut er die Dokumentation neu und
@@ -166,6 +165,7 @@ die Demo Testdaten zeigt; was schreibt, beantwortet sie mit „In der Demo nicht
 Die Antworten sind echt: `e2e/demo-aufnahme.ts` nimmt sie am Ende von „Screenshots erneuern“ mit denselben erfundenen
 Daten auf (`demo/aufnahme.json`, Dateien in `demo/dateien/`). Dabei besucht es jede Seite, jeden Reiter und jedes
 Dokument; die Liste der Dokumente holt es je Gruppe ganz, Suche, Filter, Sortierung und Seiten rechnet die Demo selbst.
+Von der Vorschau eines PDFs nimmt es die ersten 20 Seiten auf, jede als ein Bild mit 900 Pixeln Breite und ihrem Text.
 Was die Aufnahme nicht kennt, ist in der Demo 404. Nach einer Änderung an der Oberfläche deshalb „Screenshots erneuern“
 starten, dann passen Bilder und Demo wieder zusammen. Die Docs bauen die Demo bei jeder Änderung an der App neu.
 

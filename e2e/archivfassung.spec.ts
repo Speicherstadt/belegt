@@ -39,7 +39,12 @@ test("ein Scan bekommt ein durchsuchbares PDF; die Seite sagt, dass das Original
   await link.click();
   const vorschau = page.getByRole("region", { name: "Vorschau" });
   await expect(vorschau).toContainText("Durchsuchbares PDF, aus dem Original erzeugt. Maßgeblich ist das Original.");
-  await expect(vorschau.locator("iframe")).toHaveAttribute("src", `/api/dokumente/${id}/archivfassung`);
+  // Die Seiten der Fassung als Bilder; der erkannte Text liegt darüber und lässt sich markieren
+  await expect(vorschau.locator("iframe")).toHaveCount(0);
+  const seite = vorschau.getByRole("img", { name: "Seite 1 von 1" });
+  await expect(seite).toHaveAttribute("src", `/api/dokumente/${id}/seiten/1?breite=900&fassung=archivfassung`);
+  await expect.poll(() => seite.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(vorschau.locator(".pdf-text-word", { hasText: "Quittung" })).toBeAttached();
   await expect(page.getByRole("link", { name: "Original herunterladen" })).toHaveAttribute(
     "href",
     `/api/dokumente/${id}/datei`,
@@ -52,10 +57,7 @@ test("ein Scan bekommt ein durchsuchbares PDF; die Seite sagt, dass das Original
 
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
-    const axe = await new AxeBuilder({ page })
-      .exclude("iframe")
-      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-      .analyze();
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
     expect(axe.violations, colorScheme).toEqual([]);
   }
 });

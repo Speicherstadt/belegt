@@ -135,7 +135,7 @@ Bun.serve({
 });
 /**
  * Statt des Workers: ein Lauf nach dem anderen, jede Sekunde. Mit setInterval stapelten sich Läufe, die länger dauern
- * (Texterkennung, pdftoppm), und ihre Prozesse, bis der Speicher voll war.
+ * (Texterkennung, Rastern), und ihre Prozesse, bis der Speicher voll war.
  */
 function immerWieder(lauf: () => Promise<unknown>) {
   void (async () => {

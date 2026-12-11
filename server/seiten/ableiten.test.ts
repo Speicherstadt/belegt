@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
-import { rasterVerfuegbar } from "../vorschaubild/raster.ts";
 
 // Dieselbe Datei nimmt Belegt nur einmal auf (server/dokumente/doppelt.ts); der Titel macht jedes PDF zu einem eigenen
 let zaehler = 0;
@@ -176,31 +175,36 @@ describe.skipIf(!testDatenbankUrl)("Ableitungen gegen Postgres", { timeout: 30_0
     expect(danach.daraus.map((v: { dokumentId: string }) => v.dokumentId)).toEqual([neu]);
   });
 
-  it.skipIf(!rasterVerfuegbar())("zeigt Seiten als Bilder und zählt sie", async () => {
+  it("zeigt Seiten als Bilder und zählt sie", async () => {
     const doc = await PDFDocument.create();
     doc.addPage().setRotation(degrees(90));
     doc.addPage();
     const q = await hoch(new Uint8Array(await doc.save()), "bilder.pdf");
-    expect(await (await als(`/api/dokumente/${q.id}/seiten`)).json()).toEqual({ anzahl: 2 });
+    // A4 in pdf-lib: 595,28 × 841,89 pt; die erste Seite liegt gedreht quer
+    expect(await (await als(`/api/dokumente/${q.id}/seiten`)).json()).toEqual({
+      anzahl: 2,
+      groessen: [
+        { breite: expect.closeTo(841.89, 1), hoehe: expect.closeTo(595.28, 1) },
+        { breite: expect.closeTo(595.28, 1), hoehe: expect.closeTo(841.89, 1) },
+      ],
+    });
     const bild = await als(`/api/dokumente/${q.id}/seiten/2`);
     expect(bild.status).toBe(200);
-    expect(bild.headers.get("content-type")).toBe("image/jpeg");
+    // Eine leere Seite ist als PNG kleiner als als JPEG
+    expect(bild.headers.get("content-type")).toBe("image/png");
     expect((await als(`/api/dokumente/${q.id}/seiten/3`)).status).toBe(404);
     expect((await als(`/api/dokumente/${q.id}/seiten/abc`)).status).toBe(400);
   });
 
-  it.skipIf(!rasterVerfuegbar())(
-    "rendert nur wenige Seiten zugleich; darüber 503 statt beliebig vieler Prozesse",
-    async () => {
-      const q = await hoch(await pdf(1), "viele.pdf");
-      // Jeder Aufruf lädt das ganze PDF (bis 100 MB) und startet pdftoppm; ohne Grenze stapeln sich Prozesse und Speicher
-      const antworten = await Promise.all(Array.from({ length: 80 }, () => als(`/api/dokumente/${q.id}/seiten/1`)));
-      const status = antworten.map((r) => r.status);
-      expect(status.filter((s) => s === 200).length).toBeGreaterThan(0);
-      const abgelehnt = antworten.filter((r) => r.status === 503);
-      expect(abgelehnt.length).toBeGreaterThan(0);
-      expect(abgelehnt[0]!.headers.get("retry-after")).toBe("5");
-      expect(status.every((s) => s === 200 || s === 503)).toBe(true);
-    },
-  );
+  it("rendert nur wenige Seiten zugleich; darüber 503 statt einer endlosen Schlange", async () => {
+    const q = await hoch(await pdf(1), "viele.pdf");
+    // Die Aufträge laufen in einem Arbeitsprozess nacheinander; ohne Grenze je Person füllte einer die ganze Schlange
+    const antworten = await Promise.all(Array.from({ length: 80 }, () => als(`/api/dokumente/${q.id}/seiten/1`)));
+    const status = antworten.map((r) => r.status);
+    expect(status.filter((s) => s === 200).length).toBeGreaterThan(0);
+    const abgelehnt = antworten.filter((r) => r.status === 503);
+    expect(abgelehnt.length).toBeGreaterThan(0);
+    expect(abgelehnt[0]!.headers.get("retry-after")).toBe("5");
+    expect(status.every((s) => s === 200 || s === 503)).toBe(true);
+  });
 });

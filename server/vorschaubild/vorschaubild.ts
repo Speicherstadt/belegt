@@ -2,7 +2,8 @@ import { eq, sql } from "drizzle-orm";
 import { vorschaubilder } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { speicherbar } from "../inhalt/erechnung.ts";
-import { BILDER, rasterVerfuegbar, seitenzahl, vorschaubild } from "./raster.ts";
+import { voruebergehend } from "../pdf/leser.ts";
+import { BILDER, seitenzahl, vorschaubild } from "./raster.ts";
 
 /*
  * Vorschaubilder für Liste und Kacheln, erzeugt im Worker: die erste Seite eines PDFs, ein verkleinertes JPEG oder PNG
@@ -17,13 +18,13 @@ const nichtErreichbar = (meldung: string) => Object.assign(new Error(meldung), {
 
 /**
  * Erzeugt Vorschaubilder für Dokumente ohne, die nicht gelöscht sind. Ein Fehler der Datei wird festgehalten, damit sie
- * nicht in jedem Lauf wieder scheitert; fehlt der Speicher kurz, endet der Lauf ohne Eintrag. Ohne pdftoppm: nichts.
+ * nicht in jedem Lauf wieder scheitert; fehlt der Speicher kurz oder ist der Leser für PDFs gerade nicht zu haben, endet
+ * der Lauf ohne Eintrag.
  */
 export async function vorschaubilderErzeugen(
   { db, speicher }: Umgebung,
   { stapel = 10, zeitlimit }: { stapel?: number; zeitlimit?: number } = {},
 ) {
-  if (!rasterVerfuegbar()) return { erzeugt: 0, fehler: 0 };
   const typen = sql`array[${sql.join(
     ["application/pdf", ...BILDER].map((t) => sql`${t}`),
     sql`, `,
@@ -55,10 +56,11 @@ export async function vorschaubilderErzeugen(
       const typ = d.ansicht ? "application/pdf" : d.mime_type;
       bild = await vorschaubild(quelle, typ, zeitlimit);
       // Die Seitenzahl nebenbei; fehlt sie, bleibt das Bild trotzdem
-      if (typ === "application/pdf") seiten = await seitenzahl(quelle, zeitlimit).catch(() => null);
+      if (typ === "application/pdf") seiten = await seitenzahl(quelle).catch(() => null);
       if (bild.byteLength > MAX_VORSCHAUBILD) throw new Error("Vorschaubild zu groß");
     } catch (err) {
-      if (err instanceof Error && "nichtErreichbar" in err) return { erzeugt, fehler, meldung: err.message };
+      if (err instanceof Error && ("nichtErreichbar" in err || voruebergehend(err)))
+        return { erzeugt, fehler, meldung: err.message };
       const meldung = speicherbar(
         (err instanceof Error ? err.message : "Kein Vorschaubild").split("\n")[0]!.slice(0, 300),
       );
@@ -75,7 +77,7 @@ export async function vorschaubilderErzeugen(
   return { erzeugt, fehler };
 }
 
-/** Das Vorschaubild eines Dokuments als JPEG, null ohne (noch nicht erzeugt, nicht möglich) */
+/** Das Vorschaubild eines Dokuments (PNG oder JPEG, siehe bildTyp), null ohne (noch nicht erzeugt, nicht möglich) */
 export async function vorschaubildZu(db: Umgebung["db"], dokumentId: string): Promise<Uint8Array | null> {
   const [v] = await db
     .select({ bild: vorschaubilder.bild })

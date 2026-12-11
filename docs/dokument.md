@@ -18,26 +18,40 @@ Hauptknopf „Einordnen und weiter“: Er ordnet das Dokument ein und öffnet gl
 zurück in den Eingang. Enter in einem Feld löst aus dem Eingang „Einordnen und weiter“ aus. Aus dem Archiv bleibt
 „Einordnen“ die Hauptaktion, „Einordnen und weiter“ steht daneben, wenn es ein nächstes Dokument gibt.
 
+## Vorschau { #vorschau }
+
+Die Seite eines Dokuments und die schnelle Vorschau aus den Kacheln zeigen ein PDF als **Seitenbilder**: Der Server
+rastert jede Seite und liefert dazu ihren Text mit der Lage jedes Worts. Der Browser legt den Text unsichtbar über das
+Bild, so lässt er sich markieren, kopieren und mit der Suche des Browsers finden. Eine Seite lädt erst, wenn sie in
+Sichtweite kommt; ab 20 Seiten zeigt „Weitere Seiten zeigen“ die nächsten. Genauso erscheinen die
+[Ansicht](eingang.md#ansicht-von-office-dateien) einer Office-Datei und das
+[durchsuchbare PDF](#durchsuchbares-pdf) eines Scans.
+
+Das PDF selbst erreicht den Browser dabei nicht, es gibt es nur noch als Download. Gelesen wird es auf dem Server in
+einem eigenen Arbeitsprozess mit Zeit- und Speichergrenze ([`betrieb.md`](betrieb.md#pdfs-lesen)). Lässt sich ein PDF
+nicht zeigen, steht statt der Seiten der Grund: Es ist mit einem Passwort geschützt, beschädigt, zu groß (über 64 MB),
+oder das Rastern braucht zu viel Zeit oder Speicher. Das Original bleibt davon unberührt und lässt sich herunterladen.
+
 ## Vorschaubilder
 
 Eingang und Archiv zeigen vor dem Namen ein kleines Bild der ersten Seite; „Kacheln“ zeigt die Dokumente als größere
 Bilder nebeneinander, mit den Tags auf dem Bild, Korrespondent, Typ und den Knöpfen „Öffnen“, „Vorschau“ (PDF und Bilder, in einem Dialog) und „Herunterladen“; Treffer einer Suche sind im Namen markiert; „Kompakt“ zeigt kleinere Kacheln ohne Knöpfe, damit mehr auf einen Blick passt; „Liste“ wieder als Tabelle. Die Wahl merkt sich der Browser.
 
-Der Worker erzeugt die Bilder kurz nach dem Eingang mit `pdftoppm` (Poppler, im Image enthalten): aus PDFs, aus JPEG
+Der Worker erzeugt die Bilder kurz nach dem Eingang: aus PDFs, aus JPEG
 und PNG und bei Office-Dateien aus ihrer [Ansicht](eingang.md#ansicht-von-office-dateien). Mails, Textdateien, WebP,
 TIFF und HEIC bekommen keins, dort steht das Kürzel des Formats. Ein Vorschaubild ist wie die Ansicht aus dem Original
-abgeleitet, 300 Pixel breit und höchstens viermal so hoch (eine längere Seite zeigt ihren oberen Teil), und geht mit der Löschung mit; maßgeblich bleibt das Original. Bei PDFs und Office-Dateien zählt der Worker dabei die Seiten mit; die Kacheln zeigen sie (bei Dokumenten, deren Vorschaubild schon vor dieser Funktion entstand, fehlt die Zahl).
+abgeleitet, 300 Pixel breit und höchstens viermal so hoch (eine längere Seite wird dafür schmaler), ein PNG oder, bei Fotos und Scans, ein JPEG, und geht mit der Löschung mit; maßgeblich bleibt das Original. Bei PDFs und Office-Dateien zählt der Worker dabei die Seiten mit; die Kacheln zeigen sie (bei Dokumenten, deren Vorschaubild schon vor dieser Funktion entstand, fehlt die Zahl).
 
 ## Durchsuchbares PDF
 
 Für Scans, also Bilder (JPEG, PNG, WebP) und PDFs ohne Textebene, erzeugt der Worker nach der
 [Texterkennung](eingang.md#text-und-e-rechnungen) ein durchsuchbares PDF: jede Seite als Bild, der erkannte Text unsichtbar darüber,
-sodass er sich im PDF-Leser suchen und markieren lässt. Die Seite des Dokuments zeigt dann diese Fassung mit dem
+sodass er sich suchen und markieren lässt. Die Seite des Dokuments zeigt dann die Seiten dieser Fassung mit dem
 Hinweis, dass sie aus dem Original erzeugt ist, und bietet „Durchsuchbares PDF herunterladen“ neben „Original
 herunterladen“.
 
 Die Fassung ist ein PDF/A-2b (ISO 19005-2) mit sRGB-Farbprofil, XMP-Metadaten und eingebetteter Schrift (bei der
-Entwicklung mit veraPDF geprüft). Tesseract schreibt Bild und Text, gescannte PDFs rastert `pdftoppm` vorher mit 300 dpi; so kommt nichts
+Entwicklung mit veraPDF geprüft). Tesseract schreibt Bild und Text, gescannte PDFs rastert Belegt vorher mit 300 dpi; so kommt nichts
 aus dem Original hinein, was PDF/A verbietet. Das Original bleibt unverändert und maßgeblich, nur es steht im
 [Z3-Export](pruefung.md#datenträger-für-die-betriebsprüfung-z3). Wie Ansicht und Vorschaubild ist die Fassung
 abgeleitet, nicht versiegelt und geht mit der Löschung mit.
@@ -65,7 +79,7 @@ Seiten und Drehungen. Aus einem gelöschten Dokument lässt sich nichts mehr abl
 Quelle verknüpft, auch wenn diese später gelöscht wird.
 
 Bearbeiten darf nur der Inhaber, und nur PDFs. Ein PDF, das sich nicht lesen lässt (kaputt, verschlüsselt, länger als
-zwei Minuten), bleibt, wie es ist, und Belegt sagt es. Die Seitenbilder brauchen `pdftoppm`.
+zwei Minuten), bleibt, wie es ist, und Belegt sagt es.
 
 ## Notizen
 

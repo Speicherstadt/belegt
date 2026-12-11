@@ -14,11 +14,13 @@ import { Notes } from "../components/Notes.tsx";
 import { OpenWith } from "../components/OpenWith.tsx";
 import { PageEditor } from "../components/PageEditor.tsx";
 import { EmptyState, PageHeader } from "../components/PageHeader.tsx";
+import { PdfPages } from "../components/PdfPages.tsx";
 import { SealBadge } from "../components/SealBadge.tsx";
 import { ShareLinks } from "../components/ShareLinks.tsx";
 import { Similar } from "../components/Similar.tsx";
-import { ansichtUrl, api, archivfassungUrl, dateiUrl, nachweisUrl } from "../lib/api.ts";
+import { api, archivfassungUrl, dateiUrl, nachweisUrl } from "../lib/api.ts";
 import { ausEingang, listeLesen, nachbarn } from "../lib/blaettern.ts";
+import { vorschauVon } from "../lib/vorschau.ts";
 import { m } from "../paraglide/messages.js";
 
 const REITER = ["einordnung", "notizen", "weiteres", "verlauf"] as const;
@@ -82,19 +84,9 @@ export function DocumentPage() {
   const d = dok.data;
   const geloescht = !!d.loeschung?.bestaetigtAm;
   const offen = !d.einordnung;
-  // Bei Scans die durchsuchbare Fassung: Text lässt sich darin suchen und markieren
-  const vorschau = geloescht
-    ? null
-    : d.archivfassung
-      ? "archivfassung"
-      : d.mimeType === "application/pdf"
-        ? "pdf"
-        : d.mimeType.startsWith("image/") && d.mimeType !== "image/heic"
-          ? "bild"
-          : d.ansicht
-            ? "ansicht"
-            : null;
-  const rahmen = "h-[calc(100vh-14rem)] min-h-96 w-full rounded bg-white";
+  const vorschau = geloescht ? null : vorschauVon(d);
+  // Die Seiten scrollen in ihrem Bereich, damit die Vorschau neben den Reitern stehen bleibt
+  const rahmen = "h-[calc(100vh-14rem)] min-h-96 rounded";
 
   const inhalt: Record<Reiter, ReactNode> = {
     einordnung: (
@@ -209,25 +201,21 @@ export function DocumentPage() {
           aria-label={m.doc_preview()}
           className="min-w-0 rounded-lg border border-border bg-subtle p-3 lg:sticky lg:top-4"
         >
-          {vorschau === "pdf" && <iframe title={m.doc_preview()} src={dateiUrl(d.id, true)} className={rahmen} />}
-          {vorschau === "bild" && (
+          {vorschau?.art === "seiten" && (
+            <>
+              {vorschau.fassung === "ansicht" && <p className="m-0 mb-3 text-muted text-sm">{m.doc_derived_view()}</p>}
+              {vorschau.fassung === "archivfassung" && (
+                <p className="m-0 mb-3 text-muted text-sm">{m.doc_searchable_view()}</p>
+              )}
+              <PdfPages key={d.id} dokumentId={d.id} fassung={vorschau.fassung} className={rahmen} />
+            </>
+          )}
+          {vorschau?.art === "bild" && (
             <img
               src={dateiUrl(d.id, true)}
               alt={d.dateiname ?? m.unnamed()}
               className="mx-auto max-h-[calc(100vh-14rem)]"
             />
-          )}
-          {vorschau === "ansicht" && (
-            <>
-              <p className="m-0 mb-3 text-muted text-sm">{m.doc_derived_view()}</p>
-              <iframe title={m.doc_preview()} src={ansichtUrl(d.id)} className={rahmen} />
-            </>
-          )}
-          {vorschau === "archivfassung" && (
-            <>
-              <p className="m-0 mb-3 text-muted text-sm">{m.doc_searchable_view()}</p>
-              <iframe title={m.doc_preview()} src={archivfassungUrl(d.id)} className={rahmen} />
-            </>
           )}
           {!vorschau && <p className="m-0 text-muted text-sm">{m.doc_no_preview()}</p>}
         </section>
