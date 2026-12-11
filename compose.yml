@@ -278,6 +278,7 @@ configs:
       }
 
 networks:
+  # Subnetze vergibt Docker; einen eigenen Bereich festlegen: docs/betrieb.md, „Netze der Container“
   default:
   vorschau:
     internal: true
