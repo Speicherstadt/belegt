@@ -23,7 +23,7 @@ zurück in den Eingang. Enter in einem Feld löst aus dem Eingang „Einordnen u
 Die Seite eines Dokuments und die schnelle Vorschau aus den Kacheln zeigen ein PDF als **Seitenbilder**: Der Server
 rastert jede Seite und liefert dazu ihren Text mit der Lage jedes Worts. Der Browser legt den Text unsichtbar über das
 Bild, so lässt er sich markieren, kopieren und mit der Suche des Browsers finden. Eine Seite lädt erst, wenn sie in
-Sichtweite kommt; ab 20 Seiten zeigt „Weitere Seiten zeigen“ die nächsten. Genauso erscheinen die
+Sichtweite kommt; nach je 20 Seiten zeigt „Weitere Seiten zeigen“ die nächsten. Genauso erscheinen die
 [Ansicht](eingang.md#ansicht-von-office-dateien) einer Office-Datei und das
 [durchsuchbare PDF](#durchsuchbares-pdf) eines Scans.
 

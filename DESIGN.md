@@ -520,7 +520,7 @@ Vorschau, nie in einem `iframe` und nie in der PDF-Anzeige des Browsers.
   bekommt, damit Pfeil- und Bildtasten ihn bewegen. Jedes Bild hat den Alternativtext „Seite 3 von 12“.
 - **Text:** liegt unsichtbar über dem Bild und lässt sich markieren und kopieren; die Markierung ist ein
   durchscheinendes Blau (`rgb(0 0 255 / 0.25)`), in beiden Themes gleich, weil sie auf dem weißen Blatt liegt.
-- **Laden:** Bild und Text erst, wenn das Blatt in Sichtweite kommt; ab 20 Seiten der Nebenknopf „Weitere Seiten
+- **Laden:** Bild und Text erst, wenn das Blatt in Sichtweite kommt; nach je 20 Seiten der Nebenknopf „Weitere Seiten
   zeigen (… übrig)“. Keine Werkzeugleiste: Zoomen übernimmt der Browser, das PDF gibt es über „Original herunterladen“.
 - **Fehler:** Lässt sich das PDF nicht zeigen (Passwort, beschädigt, zu groß, Zeit oder Speicher), steht statt der
   Blätter eine eingebettete [Meldung in drei Teilen](#meldung-in-drei-teilen): der Grund, dass das Original unverändert
