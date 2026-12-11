@@ -63,7 +63,7 @@ Der Workflow „PR-Regeln“ aus der Werkbank prüft jeden Pull Request, auch En
 | Funktion über der Grenze neu oder gewachsen, alte große Datei wächst deutlich, Doku-Seite zu lang | Hinweis |
 | Fachlich heikle Pfade (`heikel`): Merge erst nach „OK“ des Maintainers | Hinweis |
 | Pull Request von außen: Selbstprüfung und unabhängiges Review mitbringen | Hinweis |
-| Höchstens 400 Zeilen je Datei (außer den alten in `.checks/large-files.txt`), keine Importzyklen, jeder Text der Oberfläche in beiden Sprachen | `bun run lint` in der CI: Fehler |
+| Höchstens 400 Zeilen je Datei (außer den alten in `.checks/large-files.txt`), keine Importzyklen, jeder Text der Oberfläche in beiden Sprachen, kein neues `let` außerhalb der Tests (außer den alten in `.checks/let.txt`) | `bun run lint` in der CI: Fehler |
 
 Vor dem Push meldet `bun <werkbank>/werkzeug/pr-regeln/pruefen.ts --titel "…" --beschreibung <datei>` dasselbe in unter einer Sekunde (Skill `beitrag`).
 
