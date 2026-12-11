@@ -9,6 +9,7 @@
     "modules": ["server/*", "src/*"]
   },
   "let": {
+    "include": ["src/**/*.{ts,tsx,js}", "server/**/*.ts", "shared/**/*.ts", "scripts/**/*.ts"],
     "exclude": [
       "**/*.test.*",
       "**/*.spec.*",
