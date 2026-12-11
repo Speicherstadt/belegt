@@ -1545,7 +1545,7 @@
   "extension_title": "Verlängerte Aufbewahrung",
   "extension_none": "Aufbewahrt wird bis zum Fristende am {datum}. Läuft etwa ein Vertrag länger, kannst du das Dokument darüber hinaus behalten; die Frist selbst ändert sich nicht.",
   "extension_until": "Mindestens bis {datum}. Gelöscht werden kann das Dokument erst danach.",
-  "extension_open": "Bis auf Weiteres. Gelöscht werden kann das Dokument erst, wenn du einen Tag festlegst oder die Verlängerung entfernst.",
+  "extension_open": "Bis auf Weiteres. Gelöscht werden kann das Dokument erst, wenn du die Verlängerung entfernst oder ein Tag, den du festlegst, vorbei ist.",
   "extension_add": "Aufbewahrung verlängern",
   "extension_change": "Verlängerung ändern",
   "extension_remove": "Verlängerung entfernen",
