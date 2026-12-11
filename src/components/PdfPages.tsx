@@ -100,8 +100,9 @@ function Page({
           className="block size-full select-none"
         />
       )}
+      {/* Über der Textebene, die nach dem Bild ins Blatt kommt: sonst fängt sie jeden Klick auf den Knopf ab */}
       {kaputt && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center text-sm">
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 p-4 text-center text-sm">
           <p className="m-0">{m.pdf_page_error({ nr: String(nr) })}</p>
           <ErneutVersuchen
             onClick={() => {
