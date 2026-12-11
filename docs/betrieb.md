@@ -321,7 +321,7 @@ PDF und endet nach einer Minute ohne Arbeit:
 | Größe des PDFs | 64 MiB | 128 MiB |
 | Größe eines Seitenbilds | 16 Millionen Bildpunkte | 50 Millionen Bildpunkte |
 
-Reißt ein PDF eine Grenze, wird der Prozess beendet und das nächste PDF bekommt einen neuen. Die Vorschau nennt dann
+Reißt ein PDF die Zeit- oder Speichergrenze, wird der Prozess beendet und das nächste PDF bekommt einen neuen. Die Vorschau nennt dann
 den Grund, der Worker hält ihn am Dokument fest und versucht es nicht wieder; alles andere läuft weiter. Den Speicher
 misst Belegt alle 100 ms: Ein Prozess kann die Grenze kurz überschreiten (gemessen bis zum Anderthalbfachen), bevor er
 beendet wird. Plane für Server und Worker zusammen also etwa 3 GiB für diese Prozesse ein, wenn große Scans kommen.
