@@ -147,6 +147,11 @@ jobs:
       - name: Caddyfile gültig
         run: docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - run: docker compose up -d --wait --wait-timeout 180
+      - name: Optionales SMB-Profil
+        run: |
+          sh deploy/smb/compose-pruefen.sh
+          dienste=$(docker compose --profile smb ps --status running --services)
+          if grep -qx smb <<< "$dienste"; then exit 1; fi
       - name: Server, Oberfläche und Worker antworten
         run: |
           curl -fsS http://localhost:3000/healthz
@@ -191,6 +196,11 @@ jobs:
           # Aufgenommenes entfernt der Worker; übrig bleibt nur der leere Unterordner
           for i in $(seq 1 10); do test -z "$(find eingang -type f)" && break; sleep 1; done
           test -z "$(find eingang -type f)"
+      - name: SMB für Scanner
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q smbclient
+          sh deploy/smb/integration-pruefen.sh
       # Backup-Container mit echtem restic: sichern, Test-Restore mit der Prüfung von Belegt, Stand in backup_status
       - name: Backup und Test-Restore
         run: |
@@ -205,6 +215,6 @@ jobs:
           docker compose exec -T postgres psql -U belegt_app -d belegt -XAtc "SELECT count(*) FROM backup_status"
           if docker compose exec -T postgres psql -U belegt_app -d belegt -XAtc "INSERT INTO backup_status (art, ok) VALUES ('backup', true)"; then exit 1; fi
       - if: failure()
-        run: docker compose --profile backup --profile ftp logs
+        run: docker compose --profile backup --profile ftp --profile smb logs
       - if: always()
-        run: docker compose --profile backup --profile ftp down -v
+        run: docker compose --profile backup --profile ftp --profile smb down -v

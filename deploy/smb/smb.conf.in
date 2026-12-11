@@ -1,0 +1,30 @@
+[global]
+    server role = standalone server
+    security = user
+    map to guest = Never
+    restrict anonymous = 2
+    server min protocol = @PROTOKOLL@
+    ntlm auth = @NTLM@
+    smb ports = 445
+    disable netbios = yes
+    unix extensions = no
+    smb3 unix extensions = no
+    load printers = no
+    disable spoolss = yes
+    printcap name = /dev/null
+
+[@FREIGABE@]
+    path = /eingang
+    valid users = @BENUTZER@
+    guest ok = no
+    browseable = no
+    read only = no
+    follow symlinks = no
+    wide links = no
+    nt acl support = no
+    # Fehlerdateien sind nur für die Person am Host zugänglich.
+    veto files = /fehler/
+    create mask = 0600
+    force create mode = 0600
+    directory mask = 0700
+    force directory mode = 0700

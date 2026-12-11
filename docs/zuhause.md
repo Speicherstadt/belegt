@@ -146,5 +146,5 @@ Daten.
 
 ## Scanner im LAN
 
-Ein Netzwerkscanner liefert per FTP direkt im Heimnetz an, nicht über den Tunnel: siehe [Scannen](scannen.md). Die
-FTP-Ports bleiben am Router zu.
+Ein Netzwerkscanner liefert per FTP oder SMB direkt im Heimnetz an, nicht über den Tunnel: siehe [Scannen](scannen.md).
+Die Ports für FTP und SMB bleiben am Router zu.

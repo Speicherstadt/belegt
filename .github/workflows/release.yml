@@ -110,6 +110,26 @@ jobs:
       contents: write
       packages: write
 
+  # SMB für Netzwerkscanner (deploy/smb), mit denselben Tags wie die App
+  docker-smb:
+    needs: [tested, checks]
+    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' }}
+    uses: firsttris/workflows/.github/workflows/docker-release.yml@5011fb6bf2b7423d211ecffa82218ba067fb5fed # main
+    with:
+      image: tristanteu/belegt-smb
+      description: "SMB für Netzwerkscanner: schreibt in den Eingangsordner von Belegt, nur im eigenen Netz"
+      context: deploy/smb
+      dockerfile: deploy/smb/Containerfile
+      ghcr: true
+      ghcr-image: speicherstadt/belegt-smb
+      readme: deploy/smb/README.md
+      github-release: false
+    secrets:
+      DOCKER_PAT: ${{ secrets.DOCKER_PAT }}
+    permissions:
+      contents: write
+      packages: write
+
   # Eine fertige Version schließt die Issues, die seit der vorigen mit `Umgesetzt #…` gemergt wurden (Werkbank)
   issues-schliessen:
     needs: docker

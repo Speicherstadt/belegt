@@ -233,6 +233,32 @@ services:
     volumes:
       - ./eingang:/eingang
 
+  # SMB für Netzwerkscanner (Profil smb, docs/scannen.md). Dieselbe Host-Seite wie beim Worker einhängen.
+  smb:
+    build:
+      context: deploy/smb
+      dockerfile: Containerfile
+    image: belegt-smb:lokal
+    profiles: [smb]
+    restart: unless-stopped
+    networks: [scanner]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, NET_BIND_SERVICE, SETGID, SETUID]
+    environment:
+      SMB_BENUTZER: ${SMB_BENUTZER:-scanner}
+      SMB_PASSWORT: ${SMB_PASSWORT:-}
+      SMB_SHARE: ${SMB_SHARE:-scan}
+      SMB_PROTOCOL: ${SMB_PROTOCOL:-SMB2}
+    ports:
+      - "${SMB_BIND_ADRESSE:-127.0.0.1}:${SMB_PORT:-445}:445"
+    volumes:
+      - type: bind
+        source: ./eingang
+        target: /eingang
+        bind:
+          create_host_path: false
+
   # Sprachmodell für Vorschläge, nur mit: docker compose --profile ki up -d; KI_URL=http://ollama:11434 in .env
   ollama:
     image: docker.io/ollama/ollama:latest
@@ -279,6 +305,7 @@ configs:
 
 networks:
   default:
+  scanner:
   vorschau:
     internal: true
   validator:

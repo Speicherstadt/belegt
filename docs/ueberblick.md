@@ -19,7 +19,7 @@ Belegt kennt drei Arten der Aufbewahrung:
 | Bereich | Was Belegt kann |
 | --- | --- |
 | [Eingang und Suche](eingang.md) | Hochladen, Mails per IMAP, JMAP, Microsoft 365, Google, SMTP-Journal, MBOX, EML und PST; Volltext mit Text aus PDFs, Office-Dateien und Texterkennung für Scans |
-| [Scannen](scannen.md) | Eingangsordner für Netzwerkscanner, FTP-Dienst für „Scan to FTP“, Trennblätter für Stapel |
+| [Scannen](scannen.md) | Eingangsordner für Netzwerkscanner, FTP- und SMB-Dienst, Trennblätter für Stapel |
 | [Umzug](umzug.md) | Dokumente aus Paperless-ngx über die API oder aus einem Export, mit Tags, Dokumenttypen, Feldern und Notizen, jedes Original gegen seine Prüfsumme geprüft |
 | [Ordnung](ordnung.md) | Tags, Dokumenttypen und eigene Felder (Betrag, Datum, Auswahl …) mit Filter, Suche und gespeicherten Ansichten, jede Änderung im Verlauf |
 | [Dokument](dokument.md) | Vorschaubilder, durchsuchbares PDF für Scans, Seiten drehen, entfernen und teilen als neues Dokument, Notizen, ähnliche Dokumente |

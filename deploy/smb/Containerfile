@@ -1,0 +1,11 @@
+# Belegt – SMB für Netzwerkscanner. Samba und der Worker teilen den Eingangsordner (docs/scannen.md).
+FROM docker.io/library/debian:trixie-slim
+# Nur smbd startet. Tini sammelt beendete Kindprozesse ein und leitet Signale weiter.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends samba tini \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /run/samba && groupadd -g 1000 belegt-smb
+COPY smb.conf.in /usr/local/share/smb.conf.in
+COPY --chmod=755 start.sh /usr/local/bin/start.sh
+EXPOSE 445
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/start.sh"]
