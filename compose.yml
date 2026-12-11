@@ -285,7 +285,7 @@ networks:
   validator:
     internal: true
   # Caddy und Server; Caddy hat die feste Adresse aus BELEGT_TRUSTED_PROXIES, alle anderen bekommen eine aus ip_range,
-  # das Gateway (.1) ist nicht vertrauenswürdig. Kollidiert 172.31.250.0/29: docs/betrieb.md, „Netze der Container“.
+  # das Gateway ist nicht vertrauenswürdig. Kollidiert 172.31.250.0/29: docs/betrieb.md, „Netze der Container“.
   proxy:
     ipam:
       config:
