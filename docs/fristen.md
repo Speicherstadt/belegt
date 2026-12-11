@@ -72,9 +72,8 @@ zuerst „bis auf Weiteres“ und trägst nach dem Vertragsende den Tag ein, den
 
 Die Verlängerung verlängert nur. Entstehung, Art und Fristende bleiben, wie sie sind, denn die Frist beginnt nach
 § 147 Abs. 4 AO mit dem Schluss des Jahres, in dem das Dokument entstanden, empfangen oder abgesandt worden ist, nicht
-mit dem Ende eines Vertrags. Der Tag muss deshalb nach dem Fristende liegen, und gelöscht werden kann erst, wenn Frist
-und Verlängerung beide vorbei sind. Du kannst die Verlängerung ändern oder entfernen; danach gilt wieder die Frist,
-nie weniger. Jede Änderung ist versiegelt und steht mit Person und Zeitpunkt im Verlauf des Dokuments.
+mit dem Ende eines Vertrags. Der Tag muss deshalb nach dem Fristende liegen. Du kannst die
+Verlängerung ändern oder entfernen; danach gilt wieder die Frist, nie weniger. Jede Änderung ist versiegelt und steht mit Person und Zeitpunkt im Verlauf des Dokuments.
 
 Frei Abgelegtes hat keine Frist, die sich verlängern ließe: Ordne es dafür als „Freiwillig mit Frist“ ein. Solange
 eine Verlängerung gilt, zählt das Dokument nicht als löschbar, und die Startseite und die Benachrichtigung über
