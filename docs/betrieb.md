@@ -44,7 +44,7 @@ Jeden Wert einzeln erzeugen. Die ersten vier braucht jede Installation, die übr
 | `POSTGRES_PASSWORD` | nur Buchstaben und Ziffern, steht in `MIGRATION_DATABASE_URL` | `openssl rand -hex 24` | Eigentümer `belegt` der Datenbank, für die Migrationen |
 | `APP_DB_PASSWORD` | nur Buchstaben und Ziffern, steht in `DATABASE_URL` | `openssl rand -hex 24` | App-Rolle `belegt_app` ([Getrennte Datenbankrollen](#getrennte-datenbankrollen)) |
 | `BETTER_AUTH_SECRET` | mindestens 32 Zeichen | `openssl rand -hex 32` | Sitzungen; verschlüsselt TOTP-Geheimnisse und Backup-Codes |
-| `BELEGT_SCHLUESSEL` | 32 Bytes base64 (44 Zeichen) | `openssl rand -base64 32` | verschlüsselt Postfach-Passwörter, Webhook-Geheimnisse und Kopfzeilen von Workflows in der Datenbank |
+| `BELEGT_SCHLUESSEL` | 32 Bytes base64 (44 Zeichen) | `openssl rand -base64 32` | verschlüsselt Passwörter und Refresh-Tokens der Postfächer, Paperless-Tokens, Webhook-Geheimnisse und Kopfzeilen von Workflows in der Datenbank |
 | `S3_SCHLUESSEL` | 32 Bytes base64, nicht derselbe wie `BELEGT_SCHLUESSEL`; mehrere mit Komma | `openssl rand -base64 32` | Originale im S3-Bucket ([S3](#dateien-in-s3-mit-object-lock)) |
 | `RESTIC_PASSWORD` | beliebig | `openssl rand -base64 32` | Sicherung mit restic ([Sichern](#sichern)) |
 | `FTP_PASSWORT` | mindestens 8 Zeichen | `openssl rand -hex 12` | FTP für Netzwerkscanner ([Scannen](scannen.md)) |
