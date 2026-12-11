@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Anlaesse } from "../benachrichtigungen/einstellungen.ts";
+import { meldungenSammeln } from "../benachrichtigungen/anlaesse.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 
@@ -216,5 +218,56 @@ describe.skipIf(!testDatenbankUrl)("Verlängerte Aufbewahrung gegen Postgres", (
     expect((await verlaengern(id, { art: "unbefristet" }, kanzlei)).status).toBe(403);
     expect((await verlaengern("00000000-0000-4000-8000-000000000000", { art: "unbefristet" })).status).toBe(404);
     expect((await laden(id)).verlaengerung).toBeNull();
+  });
+  /** Heute und andere Tage in Deutschland (JJJJ-MM-TT), unabhängig von der Zeitzone des Rechners */
+  const berlin = (versatz = 0) => {
+    const tag = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
+    return new Date(Date.parse(`${tag}T00:00:00Z`) + versatz * 86_400_000).toISOString().slice(0, 10);
+  };
+
+  it("gilt bis einschließlich zum letzten Tag in Deutschland, auch bei anderer Zeitzone der Sitzung", async () => {
+    // Gesetzliche Frist seit dem 31.12.2020 abgelaufen; „mindestens bis heute“ hält heute noch fest
+    const id = await dokument("beleg", "2012-05-10");
+    expect((await verlaengern(id, { art: "bis", bis: berlin(0) })).status).toBe(201);
+    expect(await loeschbar()).not.toContain(id);
+    const antrag = await als(inhaber)(`/api/dokumente/${id}/loeschung`, { method: "POST" });
+    expect(antrag.status).toBe(409);
+    expect((await antrag.json()).fehler).toMatch(`verlängert bis ${berlin(0)}`);
+    for (const zone of ["Pacific/Kiritimati", "Pacific/Pago_Pago"])
+      await expect(
+        t.sql.begin(async (tx) => {
+          await tx.unsafe(`set local time zone '${zone}'`);
+          await tx`insert into loeschungen (dokument_id, beantragt_von) values (${id}, 'x')`;
+        }),
+      ).rejects.toThrow(/verlängert bis/);
+    // Endete die Verlängerung gestern, darf heute gelöscht werden
+    expect((await verlaengern(id, { art: "bis", bis: berlin(-1) })).status).toBe(201);
+    expect(await loeschbar()).toContain(id);
+    expect((await als(inhaber)(`/api/dokumente/${id}/loeschung`, { method: "POST" })).status).toBe(201);
+  });
+
+  it("zählt auf der Startseite und in der Benachrichtigung das verlängerte Ende", async () => {
+    const anzahl = async () => (await (await als(inhaber)("/api/start")).json()).fristen.anzahl as number;
+    const anlaesse = Anlaesse.parse({});
+    for (const a of Object.values(anlaesse)) a.an = false;
+    anlaesse.fristen.an = true;
+    const gemeldet = async () => {
+      const [m] = await meldungenSammeln(t.db, anlaesse, { jetzt: new Date(), heute: berlin(0) });
+      return Number(m?.betreff.match(/(\d+) Frist/)?.[1] ?? 0);
+    };
+    const id = await dokument();
+    await als(inhaber)(
+      `/api/dokumente/${id}/einordnung`,
+      json({ art: "freiwillig", entstanden: "2024-03-01", freiwilligBis: berlin(20) }),
+    );
+    const [start, mail] = [await anzahl(), await gemeldet()];
+    // Verlängert über 90 Tage hinaus: Die Frist endet weder bald noch in den nächsten 30 Tagen
+    await verlaengern(id, { art: "bis", bis: berlin(200) });
+    expect(await anzahl()).toBe(start - 1);
+    expect(await gemeldet()).toBe(mail - 1);
+    // Verlängert auf in 60 Tagen: bald auf der Startseite, aber nicht in der Mail über die nächsten 30 Tage
+    await verlaengern(id, { art: "bis", bis: berlin(60) });
+    expect(await anzahl()).toBe(start);
+    expect(await gemeldet()).toBe(mail - 1);
   });
 });
