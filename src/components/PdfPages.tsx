@@ -106,6 +106,8 @@ function Page({
           <p className="m-0">{m.pdf_page_error({ nr: String(nr) })}</p>
           <ErneutVersuchen
             onClick={() => {
+              // Der Knopf verschwindet mit dem neuen Versuch: Der Fokus bleibt im Bereich der Seiten (WCAG 2.4.3)
+              blatt.current?.closest("section")?.focus();
               setKaputt(false);
               setVersuch((v) => v + 1);
             }}
