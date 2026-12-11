@@ -42,11 +42,11 @@ const knopf = "flex h-9 items-center rounded-md border border-border px-3 font-m
 
 type Doc = Awaited<ReturnType<typeof api.dokument>>;
 
-/** Verlängerte Aufbewahrung im Reiter „Einordnung“; eine neue Verlängerung setzt das Formular zurück */
+/** Verlängerte Aufbewahrung im Reiter „Einordnung“; neu eingehängt nur für ein anderes Dokument, damit der Fokus bleibt */
 function Extension({ d }: { d: Doc }) {
   return (
     <RetentionExtension
-      key={d.verlaengerung?.erstelltAm ?? "ohne"}
+      key={d.id}
       dokumentId={d.id}
       einordnung={d.einordnung}
       verlaengerung={d.verlaengerung ?? null}

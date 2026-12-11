@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { canWrite } from "../../shared/roles.ts";
 import { api, type Einordnung, type Verlaengerung } from "../lib/api.ts";
 import { tag } from "../lib/format.ts";
@@ -14,6 +14,24 @@ export function extensionActive(v: Verlaengerung | null | undefined): boolean {
 
 const knopf = "h-9 rounded-md border border-border px-3 font-medium text-sm hover:bg-subtle";
 const feld = "h-9 rounded-md border border-border bg-bg px-3 font-normal aria-invalid:border-danger";
+
+type Ziel = "stand" | "einstieg" | "formular";
+
+/**
+ * Wohin der Fokus nach dem Wechsel zwischen Stand und Formular geht: Der fokussierte Knopf verschwindet dabei, der
+ * Fokus fiele sonst auf <body> (WCAG 2.4.3). Gesetzt wird er nach dem Rendern, wenn das Ziel da ist.
+ */
+function useFokusNach() {
+  const stand = useRef<HTMLParagraphElement>(null);
+  const einstieg = useRef<HTMLButtonElement>(null);
+  const gewaehlt = useRef<HTMLInputElement>(null);
+  const [fokus, setFokus] = useState<{ ziel: Ziel; n: number } | null>(null);
+  useEffect(() => {
+    if (fokus) ({ stand, einstieg, formular: gewaehlt })[fokus.ziel].current?.focus();
+  }, [fokus]);
+  const fokusNach = (ziel: Ziel) => setFokus((f) => ({ ziel, n: (f?.n ?? 0) + 1 }));
+  return { stand, einstieg, gewaehlt, fokusNach };
+}
 
 /**
  * Verlängerte Aufbewahrung auf der Dokumentseite: Stand und, für den Inhaber, das Formular auf Klick. Sie verlängert
@@ -34,12 +52,15 @@ export function RetentionExtension({
   const [art, setArt] = useState<"bis" | "unbefristet">(verlaengerung?.unbefristet ? "unbefristet" : "bis");
   const [zuFrueh, setZuFrueh] = useState(false);
   const datum = useRef<HTMLInputElement>(null);
+  const { stand, einstieg, gewaehlt, fokusNach } = useFokusNach();
   const id = useId();
   const speichern = useMutation({
     mutationFn: (eingabe: Parameters<typeof api.verlaengern>[1]) => api.verlaengern(dokumentId, eingabe),
-    onSuccess: async () => {
-      setOffen(false);
+    onSuccess: async (neu) => {
       await queryClient.invalidateQueries();
+      setArt(neu.unbefristet ? "unbefristet" : "bis");
+      setOffen(false);
+      fokusNach("stand");
     },
   });
   const fristBis = einordnung?.fristBis ?? null;
@@ -64,7 +85,7 @@ export function RetentionExtension({
       <h2 id={`${id}-titel`} className="m-0 font-semibold text-base">
         {m.extension_title()}
       </h2>
-      <p className={`m-0 text-sm ${verlaengerung ? "" : "text-muted"}`}>
+      <p ref={stand} tabIndex={-1} className={`m-0 text-sm ${verlaengerung ? "" : "text-muted"}`}>
         {verlaengerung?.unbefristet
           ? m.extension_open()
           : verlaengerung?.bis
@@ -80,11 +101,13 @@ export function RetentionExtension({
           )}
           {fristBis && (
             <button
+              ref={einstieg}
               type="button"
               onClick={() => {
                 speichern.reset();
                 setZuFrueh(false);
                 setOffen(true);
+                fokusNach("formular");
               }}
               className={knopf}
             >
@@ -95,54 +118,32 @@ export function RetentionExtension({
       )}
       {schreiben && offen && fristBis && (
         <form onSubmit={absenden} noValidate className="flex flex-col gap-3">
-          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0 text-sm">
-            <legend className="mb-2 p-0 font-medium">{m.extension_how()}</legend>
-            <label className="flex items-center gap-2">
-              <input type="radio" name="art" checked={art === "bis"} onChange={() => setArt("bis")} />
-              {m.extension_option_until()}
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="art"
-                checked={art === "unbefristet"}
-                onChange={() => {
-                  setArt("unbefristet");
-                  setZuFrueh(false);
-                }}
-              />
-              {m.extension_option_open()}
-            </label>
-          </fieldset>
+          <ArtWahl
+            art={art}
+            gewaehlt={gewaehlt}
+            onChange={(a) => {
+              setArt(a);
+              setZuFrueh(false);
+            }}
+          />
           {art === "bis" && (
-            <div className="flex flex-col gap-1.5 text-sm">
-              <label htmlFor={`${id}-bis`} className="font-medium">
-                {m.extension_date()}
-              </label>
-              <input
-                ref={datum}
-                id={`${id}-bis`}
-                name="bis"
-                type="date"
-                defaultValue={verlaengerung?.bis ?? ""}
-                aria-invalid={zuFrueh || undefined}
-                aria-describedby={`${id}-${zuFrueh ? "fehler" : "hilfe"}`}
-                onChange={() => setZuFrueh(false)}
-                className={`${feld} self-start`}
-              />
-              {zuFrueh ? (
-                <p id={`${id}-fehler`} role="alert" className="m-0 text-danger">
-                  {m.extension_date_error({ datum: tag(fristBis) })}
-                </p>
-              ) : (
-                <p id={`${id}-hilfe`} className="m-0 text-muted">
-                  {m.extension_date_hint({ datum: tag(fristBis) })}
-                </p>
-              )}
-            </div>
+            <TagFeld
+              datum={datum}
+              fristBis={fristBis}
+              bis={verlaengerung?.bis ?? null}
+              zuFrueh={zuFrueh}
+              onChange={() => setZuFrueh(false)}
+            />
           )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setOffen(false)} className={knopf}>
+            <button
+              type="button"
+              onClick={() => {
+                setOffen(false);
+                fokusNach("einstieg");
+              }}
+              className={knopf}
+            >
               {m.form_cancel()}
             </button>
             <button
@@ -161,5 +162,82 @@ export function RetentionExtension({
         </p>
       )}
     </section>
+  );
+}
+
+/** Mindestens bis zu einem Tag oder bis auf Weiteres; gewaehlt zeigt auf das gewählte Feld (Fokus beim Öffnen) */
+function ArtWahl({
+  art,
+  gewaehlt,
+  onChange,
+}: {
+  art: "bis" | "unbefristet";
+  gewaehlt: RefObject<HTMLInputElement | null>;
+  onChange: (art: "bis" | "unbefristet") => void;
+}) {
+  const optionen = [
+    ["bis", m.extension_option_until()],
+    ["unbefristet", m.extension_option_open()],
+  ] as const;
+  return (
+    <fieldset className="m-0 flex flex-col gap-2 border-0 p-0 text-sm">
+      <legend className="mb-2 p-0 font-medium">{m.extension_how()}</legend>
+      {optionen.map(([wert, text]) => (
+        <label key={wert} className="flex items-center gap-2">
+          <input
+            ref={art === wert ? gewaehlt : undefined}
+            type="radio"
+            name="art"
+            checked={art === wert}
+            onChange={() => onChange(wert)}
+          />
+          {text}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** Der Tag, bis zu dem mindestens aufbewahrt wird; die Meldung am Feld, wenn er nicht nach dem Fristende liegt */
+function TagFeld({
+  datum,
+  fristBis,
+  bis,
+  zuFrueh,
+  onChange,
+}: {
+  datum: RefObject<HTMLInputElement | null>;
+  fristBis: string;
+  bis: string | null;
+  zuFrueh: boolean;
+  onChange: () => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5 text-sm">
+      <label htmlFor={`${id}-bis`} className="font-medium">
+        {m.extension_date()}
+      </label>
+      <input
+        ref={datum}
+        id={`${id}-bis`}
+        name="bis"
+        type="date"
+        defaultValue={bis ?? ""}
+        aria-invalid={zuFrueh || undefined}
+        aria-describedby={`${id}-${zuFrueh ? "fehler" : "hilfe"}`}
+        onChange={onChange}
+        className={`${feld} self-start`}
+      />
+      {zuFrueh ? (
+        <p id={`${id}-fehler`} role="alert" className="m-0 text-danger">
+          {m.extension_date_error({ datum: tag(fristBis) })}
+        </p>
+      ) : (
+        <p id={`${id}-hilfe`} className="m-0 text-muted">
+          {m.extension_date_hint({ datum: tag(fristBis) })}
+        </p>
+      )}
+    </div>
   );
 }
