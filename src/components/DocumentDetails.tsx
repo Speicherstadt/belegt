@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Ereignis } from "../lib/api.ts";
 import { api } from "../lib/api.ts";
-import { groesse, zeitpunkt } from "../lib/format.ts";
+import { groesse, tag, zeitpunkt } from "../lib/format.ts";
 import { m } from "../paraglide/messages.js";
 import { operationLabel } from "./Derivations.tsx";
 import { Explain } from "./WasIstDas.tsx";
@@ -21,6 +21,10 @@ function ereignis(e: Ereignis): string {
   if (e.tabelle === "seals") return m.event_seal();
   if (e.tabelle === "einordnungen")
     return e.detail ? m.event_classified_party({ name: e.detail }) : m.event_classified();
+  if (e.tabelle === "verlaengerungen") {
+    if (!e.detail) return m.event_extension_removed();
+    return e.detail === "unbefristet" ? m.event_extended_open() : m.event_extended_until({ datum: tag(e.detail) });
+  }
   const name = e.detail ?? "–";
   if (e.tabelle === "dokument_tags")
     return e.aktion === "DELETE" ? m.event_tag_removed({ name }) : m.event_tag_added({ name });

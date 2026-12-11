@@ -1,7 +1,8 @@
 ---
 title: "Fristen und Löschen"
 description: >-
-  Aufbewahrungsfristen nach § 147 AO in Belegt, Sperren und das Löschen nach Fristende mit einer zweiten Person.
+  Aufbewahrungsfristen nach § 147 AO in Belegt, verlängerte Aufbewahrung je Dokument, Sperren und das Löschen nach
+  Fristende mit einer zweiten Person.
 ---
 
 # Fristen
@@ -55,6 +56,32 @@ aus, und Belegt trägt das Fristende ein: Entstehung plus so viele Monate (gibt 
 letzte Tag des Monats). Das Ende lässt sich danach noch ändern. Vorlagen gelten nur für „freiwillig“; die Frist der
 übrigen Arten bleibt die gesetzliche. Anlegen und löschen darf der Inhaber, jede Änderung steht im Audit-Log.
 
+## Aufbewahrung verlängern { #verlaengern }
+
+Manche Dokumente brauchst du länger, als ihre Frist reicht: einen Darlehens-, Miet- oder Leasingvertrag etwa, solange
+er läuft und einige Jahre danach. Auf der Seite des Dokuments legt der Inhaber unter „Verlängerte Aufbewahrung“ fest,
+dass es **mindestens bis** zu einem Tag oder **bis auf Weiteres** bleibt. Bei einem laufenden Vertrag wählst du
+zuerst „bis auf Weiteres“ und trägst nach dem Vertragsende den Tag ein, den deine Steuerberatung nennt.
+
+| | Beispiel: Darlehensvertrag |
+| --- | --- |
+| Entstanden | 09.06.2023 |
+| Fristende als Buchungsbeleg (unverändert) | 31.12.2031 |
+| Vertragsende | 09.06.2033 |
+| Verlängert, mindestens bis | 31.12.2041 |
+
+Die Verlängerung verlängert nur. Entstehung, Art und Fristende bleiben, wie sie sind, denn die Frist beginnt nach
+§ 147 Abs. 4 AO mit dem Schluss des Jahres, in dem das Dokument entstanden, empfangen oder abgesandt worden ist, nicht
+mit dem Ende eines Vertrags. Der Tag muss deshalb nach dem Fristende liegen, und gelöscht werden kann erst, wenn Frist
+und Verlängerung beide vorbei sind. Du kannst die Verlängerung ändern oder entfernen; danach gilt wieder die Frist,
+nie weniger. Jede Änderung ist versiegelt und steht mit Person und Zeitpunkt im Verlauf des Dokuments.
+
+Frei Abgelegtes hat keine Frist, die sich verlängern ließe: Ordne es dafür als „Freiwillig mit Frist“ ein. Solange
+eine Verlängerung gilt, zählt das Dokument nicht als löschbar, und die Startseite und die Benachrichtigung über
+endende Fristen nennen ihr Ende statt des Fristendes. Listen, Export und Schnittstelle zeigen weiter das Fristende der
+Einordnung. Mit S3 und Object Lock sperrt Belegt die Datei wie bisher bis zum Fristende: Eine Verlängerung lässt sich
+ändern, eine Sperre im Speicher nicht.
+
 ## Sperren
 
 Eine Sperre hält alle Dokumente, die in ihrem Zeitraum entstanden sind, auch nach Fristende fest, etwa während einer
@@ -64,14 +91,14 @@ gesperrt ist und was gelöscht werden dürfte.
 
 ## Löschen
 
-Ist die Frist abgelaufen und liegt keine Sperre über dem Dokument, beantragt der Inhaber auf der Seite des Dokuments
+Ist die Frist abgelaufen, gilt keine [Verlängerung](#verlaengern) mehr und liegt keine Sperre über dem Dokument, beantragt der Inhaber auf der Seite des Dokuments
 die Löschung. Eine zweite Person (die Steuerberatung) bestätigt sie unter Fristen › Übersicht › Offene Löschungen; wer beantragt
 hat, kann nicht selbst bestätigen. Wer allein arbeitet, lädt dafür unter Zugänge die Steuerberatung ein. Vor dem
 endgültigen Schritt fragt Belegt nach (bei „Löschung bestätigen“ mit Häkchen). Frei Abgelegtes löscht der Inhaber mit
 „Jetzt löschen“ nach einer Rückfrage sofort; war es je anders eingeordnet, gilt der normale Antrag mit zweiter Person.
 
 Ob gelöscht werden darf, prüft Postgres bei Antrag und Bestätigung selbst: Einordnung vorhanden, Frist abgelaufen
-(Tag in Deutschland) oder frei, keine offene Sperre, zwei Personen. Nach der Bestätigung ist die Datei entfernt, außer
+(Tag in Deutschland) oder frei, keine Verlängerung, die noch gilt, keine offene Sperre, zwei Personen. Nach der Bestätigung ist die Datei entfernt, außer
 ein anderes Dokument hat denselben Inhalt; der aus ihr gelesene Text und die Kopfdaten einer E-Rechnung sind es
 immer, auch in der Suche. Die Zeile mit Hash, Angaben und Verlauf bleibt als Löschnachweis,
 versiegelt; das Dokument lässt sich danach nicht mehr einordnen. Im Archiv zeigt der Filter „Gelöscht“ diese

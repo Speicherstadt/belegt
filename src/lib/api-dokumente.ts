@@ -76,6 +76,13 @@ export interface Einordnung {
   erstelltAm: string;
 }
 
+/** Verlängerte Aufbewahrung über das Fristende hinaus: bis zu einem Tag oder bis auf Weiteres */
+export interface Verlaengerung {
+  bis: string | null;
+  unbefristet: boolean;
+  erstelltAm: string;
+}
+
 export interface Loeschung {
   id: string;
   dokumentId: string;
@@ -198,6 +205,8 @@ export const dokumenteApi = {
       Dokument &
         Ordnung & {
           einordnung: Einordnung | null;
+          /** null ohne Verlängerung oder nach dem Entfernen; fehlt in älteren Aufnahmen der Demo */
+          verlaengerung?: Verlaengerung | null;
           /** Je anders als „frei“ eingeordnet: „Jetzt löschen“ gilt dann nicht, es braucht einen Antrag */
           vormalsAnders: boolean;
           loeschung: Loeschung | null;
@@ -230,6 +239,8 @@ export const dokumenteApi = {
     id: string,
     eingabe: { art: Art; entstanden: string; freiwilligBis?: string; titel?: string; korrespondent?: string },
   ) => aufruf<Einordnung>(`/api/dokumente/${id}/einordnung`, json(eingabe)),
+  verlaengern: (id: string, eingabe: { art: "bis"; bis: string } | { art: "unbefristet" | "keine" }) =>
+    aufruf<Verlaengerung>(`/api/dokumente/${id}/verlaengerung`, json(eingabe)),
   loeschungBeantragen: (id: string) => aufruf<Loeschung>(`/api/dokumente/${id}/loeschung`, { method: "POST" }),
   loeschungen: () => aufruf<Loeschung[]>("/api/loeschungen"),
   loeschungBestaetigen: (id: string) => aufruf<Loeschung>(`/api/loeschungen/${id}/bestaetigen`, { method: "POST" }),

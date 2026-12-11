@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useMemo } from "react";
-import { canWrite } from "../../shared/roles.ts";
+import { canWrite, type Role } from "../../shared/roles.ts";
 import { Classification } from "../components/Classification.tsx";
 import { Deletion } from "../components/Deletion.tsx";
 import { Derivations } from "../components/Derivations.tsx";
@@ -14,6 +14,7 @@ import { Notes } from "../components/Notes.tsx";
 import { OpenWith } from "../components/OpenWith.tsx";
 import { PageEditor } from "../components/PageEditor.tsx";
 import { EmptyState, PageHeader } from "../components/PageHeader.tsx";
+import { extensionActive, RetentionExtension } from "../components/RetentionExtension.tsx";
 import { SealBadge } from "../components/SealBadge.tsx";
 import { ShareLinks } from "../components/ShareLinks.tsx";
 import { Similar } from "../components/Similar.tsx";
@@ -38,6 +39,37 @@ const tipptGerade = (e: KeyboardEvent) =>
   (e.target instanceof HTMLElement && !!e.target.closest("input, textarea, select, [contenteditable]"));
 
 const knopf = "flex h-9 items-center rounded-md border border-border px-3 font-medium text-sm hover:bg-subtle";
+
+type Doc = Awaited<ReturnType<typeof api.dokument>>;
+
+/** Verlängerte Aufbewahrung im Reiter „Einordnung“; eine neue Verlängerung setzt das Formular zurück */
+function Extension({ d }: { d: Doc }) {
+  return (
+    <RetentionExtension
+      key={d.verlaengerung?.erstelltAm ?? "ohne"}
+      dokumentId={d.id}
+      einordnung={d.einordnung}
+      verlaengerung={d.verlaengerung ?? null}
+    />
+  );
+}
+
+/** Reiter „Weiteres“: teilen, weitergeben, Ableitungen, ähnliche Dokumente und die Löschung */
+function MoreTab({ d, role, geloescht }: { d: Doc; role: Role | undefined; geloescht: boolean }) {
+  // Solange eine Verlängerung gilt, gibt es nichts zu beantragen (der Server lehnte es ab); ein Antrag bleibt sichtbar
+  const verlaengert = extensionActive(d.verlaengerung) && !d.loeschung;
+  return (
+    <>
+      {!geloescht && role === "inhaber" && <ShareLinks key={d.id} dokumentId={d.id} />}
+      {(role === "inhaber" || role === "steuerberatung") && <Forwardings dokumentId={d.id} />}
+      <Derivations dokumentId={d.id} schreiben={!geloescht && canWrite(role)} />
+      {!geloescht && <Similar dokumentId={d.id} />}
+      {!verlaengert && (
+        <Deletion dokumentId={d.id} einordnung={d.einordnung} vormalsAnders={d.vormalsAnders} loeschung={d.loeschung} />
+      )}
+    </>
+  );
+}
 
 /**
  * Ein Dokument: links die Vorschau, groß und beim Scrollen stehend; rechts Reiter für Einordnung, Notizen, Weiteres und
@@ -118,6 +150,7 @@ export function DocumentPage() {
             schnell={schnell && offen}
           />
         )}
+        {!geloescht && <Extension d={d} />}
         <DocumentOrdnung
           dokumentId={d.id}
           ordnung={{ tags: d.tags, dokumenttyp: d.dokumenttyp, korrespondent: d.korrespondent, felder: d.felder }}
@@ -131,15 +164,7 @@ export function DocumentPage() {
     notizen: ich.data && ich.data.role !== "pruefer" && (
       <Notes dokumentId={d.id} ich={ich.data} geloescht={geloescht} />
     ),
-    weiteres: (
-      <>
-        {!geloescht && ich.data?.role === "inhaber" && <ShareLinks key={d.id} dokumentId={d.id} />}
-        {(ich.data?.role === "inhaber" || ich.data?.role === "steuerberatung") && <Forwardings dokumentId={d.id} />}
-        <Derivations dokumentId={d.id} schreiben={!geloescht && canWrite(ich.data?.role)} />
-        {!geloescht && <Similar dokumentId={d.id} />}
-        <Deletion dokumentId={d.id} einordnung={d.einordnung} vormalsAnders={d.vormalsAnders} loeschung={d.loeschung} />
-      </>
-    ),
+    weiteres: <MoreTab d={d} role={ich.data?.role} geloescht={geloescht} />,
     verlauf: <DocumentDetails d={d} />,
   };
   const reiterSichtbar = REITER.filter((r) => r !== "notizen" || (ich.data && ich.data.role !== "pruefer"));
