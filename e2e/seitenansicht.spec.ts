@@ -233,3 +233,21 @@ test("„Erneut versuchen“ auf einem Blatt lässt sich anklicken, auch wenn de
   await knopf.click({ timeout: 5000 });
   await geladen(blatt.getByRole("img", { name: "Seite 1 von 1" }));
 });
+
+test("nach „Erneut versuchen“ auf einem Blatt bleibt der Fokus im Bereich der Seiten", async ({ page }, info) => {
+  const name = `fokus-${info.project.name}.pdf`;
+  const link = await hochladen(page, name, await pdf("Fokus", 1));
+  const id = (await link.getAttribute("href"))!.split("/").pop()!;
+  const bild = new RegExp(`/api/dokumente/${id}/seiten/1\\?breite=`);
+  await page.route(bild, (r) => r.fulfill({ status: 500, body: "" }));
+  await link.click();
+  const seiten = page.getByRole("region", { name: "Seiten des Dokuments" });
+  const knopf = seiten.getByRole("button", { name: "Erneut versuchen" });
+  await expect(knopf).toBeVisible();
+  await page.unroute(bild);
+  await knopf.focus();
+  // Der Knopf verschwindet mit dem neuen Versuch: Der Fokus darf nicht an den Anfang der Seite fallen (WCAG 2.4.3)
+  await page.keyboard.press("Enter");
+  await geladen(seiten.getByRole("img", { name: "Seite 1 von 1" }));
+  await expect(seiten).toBeFocused();
+});
