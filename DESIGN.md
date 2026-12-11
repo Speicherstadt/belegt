@@ -526,7 +526,7 @@ Vorschau, nie in einem `iframe` und nie in der PDF-Anzeige des Browsers.
 - **Fehler:** Lässt sich das PDF nicht zeigen (Passwort, beschädigt, zu groß, Zeit oder Speicher), steht statt der
   Blätter eine eingebettete [Meldung in drei Teilen](#meldung-in-drei-teilen): der Grund, dass das Original unverändert
   im Archiv liegt, und „Datei herunterladen“; liegt es nicht am PDF (zu viel los, Arbeitsprozess beendet), „Erneut versuchen“. Scheitert ein
-  einzelnes Blatt, steht der Satz mit „Erneut versuchen“ auf dem Blatt. Fehlt die Datei oder passt ihr Hash nicht
+  einzelnes Blatt, steht der Satz mit „Erneut versuchen“ auf dem Blatt; der Klick gibt den Fokus an den Bereich. Fehlt die Datei oder passt ihr Hash nicht
   mehr (409), sagt die Meldung genau das und nie, das Original sei unverändert.
 
 ### Tooltip, Pagination, Fortschritt (Vorschlag)
