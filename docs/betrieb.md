@@ -311,10 +311,10 @@ WebAssembly, ohne ein weiteres Programm im Image. Von der Umgebung der App sieht
 also weder die Adresse der Datenbank noch einen Schlüssel. Der Browser bekommt Seitenbilder und Text, nie das PDF
 ([Vorschau](dokument.md#vorschau)).
 
-Es gibt zwei solche Prozesse, damit die Vorschau nicht hinter einem Stapel Scans wartet. Jeder startet mit dem ersten
-PDF und endet nach einer Minute ohne Arbeit:
+Es gibt zwei Arten solcher Prozesse, damit die Vorschau nicht hinter einem Stapel Scans wartet. Jeder startet mit dem
+ersten PDF und endet nach einer Minute ohne Arbeit:
 
-| | Server (Vorschau) | Worker (Volltext, Vorschaubilder, Texterkennung, Trennblätter) |
+| | Vorschau (Server) | Hintergrund (Worker: Volltext, Vorschaubilder, Texterkennung, Trennblätter; Server: Teilen beim Hochladen) |
 | --- | --- | --- |
 | Zeit je Auftrag | 20 Sekunden | 2 Minuten |
 | Arbeitsspeicher | 512 MiB | 1,5 GiB |
@@ -324,7 +324,9 @@ PDF und endet nach einer Minute ohne Arbeit:
 Reißt ein PDF die Zeit- oder Speichergrenze, wird der Prozess beendet und das nächste PDF bekommt einen neuen. Die Vorschau nennt dann
 den Grund, der Worker hält ihn am Dokument fest und versucht es nicht wieder; alles andere läuft weiter. Den Speicher
 misst Belegt alle 100 ms: Ein Prozess kann die Grenze kurz überschreiten (gemessen bis zum Anderthalbfachen), bevor er
-beendet wird. Plane für Server und Worker zusammen also etwa 3 GiB für diese Prozesse ein, wenn große Scans kommen.
+beendet wird. Teilt der Server einen hochgeladenen Stapel (`POST /api/dokumente?trennen=1`), startet er dafür einen
+eigenen Prozess mit den Grenzen des Hintergrunds; dann laufen bis zu drei. Plane für diese Prozesse also etwa 3 GiB ein,
+wenn große Scans kommen, und gut 5 GiB, wenn auch Stapel über die Schnittstelle geteilt werden.
 Der Arbeitsprozess braucht `bun` und `/bin/sh`; beides bringt das Image mit.
 
 ## Texterkennung
