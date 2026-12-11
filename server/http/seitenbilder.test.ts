@@ -1,3 +1,4 @@
+import { type PageImage, PdfError, type PdfReader } from "@speicherstadt/pdf";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ansichtenErzeugen } from "../ansicht/ansicht.ts";
@@ -221,3 +222,101 @@ describe.skipIf(!testDatenbankUrl)("Speichergrenze des Lesers, gegen Postgres", 
     }
   });
 });
+
+/**
+ * Ein Leser ohne Arbeitsprozess, der Bilder erst liefert, wenn frei() aufgerufen ist, und einmal mit fehler scheitern
+ * kann: So lässt sich zählen, welche Aufträge ihn erreichen
+ */
+function steuerbarerLeser() {
+  const wartend: (() => void)[] = [];
+  const zustand = { auftraege: 0, offen: false, fehler: null as PdfError | null };
+  const bild: PageImage = { bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]), type: "image/png", width: 200, height: 1 };
+  const leser: PdfReader = {
+    info: async () => ({ pages: 1, sizes: [{ width: 600, height: 800 }] }),
+    pageImage: async () => {
+      zustand.auftraege++;
+      const fehler = zustand.fehler;
+      zustand.fehler = null;
+      if (fehler) throw fehler;
+      if (!zustand.offen) await new Promise<void>((r) => wartend.push(r));
+      return bild;
+    },
+    pageText: async () => ({ width: 600, height: 800, lines: [], truncated: false }),
+    close: () => {},
+  };
+  const frei = () => {
+    zustand.offen = true;
+    for (const r of wartend.splice(0)) r();
+  };
+  return { leser, zustand, frei };
+}
+
+const bisZu = async (bedingung: () => boolean) => {
+  for (let i = 0; i < 500 && !bedingung(); i++) await new Promise((r) => setTimeout(r, 10));
+  expect(bedingung()).toBe(true);
+};
+
+describe.skipIf(!testDatenbankUrl)(
+  "Grenzen der Seitenbilder je Person und Merker, gegen Postgres",
+  { timeout: 60_000 },
+  () => {
+    it("Angriff: Eine Person hat höchstens 60 Aufträge offen; die Aufträge anderer kommen trotzdem an", async () => {
+      const { leser, zustand, frei } = steuerbarerLeser();
+      const t = await testApp({ pdfLeser: leser });
+      try {
+        const anna = (await t.registrieren("anna@example.org")).cookie;
+        const f = new FormData();
+        f.append("datei", new File([new Uint8Array(await pdf("Grenze"))], "grenze.pdf"));
+        const d = (await (await t.anfrage("/api/dokumente", { method: "POST", body: f }, anna)).json()) as {
+          id: string;
+        };
+        const bert = await zugangAnlegen(t, anna, "bert@example.org", {
+          rolle: "mitarbeiter",
+          recht: "lesen",
+          sichtbereich: {},
+        });
+
+        const vonAnna = Array.from({ length: 61 }, () => t.anfrage(`/api/dokumente/${d.id}/seiten/1`, {}, anna));
+        await bisZu(() => zustand.auftraege >= 60);
+        const vonBert = t.anfrage(`/api/dokumente/${d.id}/seiten/1`, {}, bert);
+        await bisZu(() => zustand.auftraege > 60 && zustand.auftraege >= 61);
+        frei();
+
+        const status = (await Promise.all(vonAnna)).map((r) => r.status);
+        expect(status.filter((s) => s === 200)).toHaveLength(60);
+        const abgelehnt = (await Promise.all(vonAnna)).filter((r) => r.status === 503);
+        expect(abgelehnt).toHaveLength(1);
+        expect(abgelehnt[0]!.headers.get("retry-after")).toBe("5");
+        expect((await vonBert).status).toBe(200);
+      } finally {
+        await t.aufraeumen();
+      }
+    });
+
+    it("Was mit 503 und Retry-After abgelehnt ist, geht beim nächsten Versuch wieder an den Leser", async () => {
+      const { leser, zustand, frei } = steuerbarerLeser();
+      frei();
+      const t = await testApp({ pdfLeser: leser });
+      try {
+        const anna = (await t.registrieren("anna@example.org")).cookie;
+        const f = new FormData();
+        f.append("datei", new File([new Uint8Array(await pdf("Absturz"))], "absturz.pdf"));
+        const d = (await (await t.anfrage("/api/dokumente", { method: "POST", body: f }, anna)).json()) as {
+          id: string;
+        };
+
+        // Der Arbeitsprozess endet einmal unerwartet (etwa vom System beendet); der Server sagt: gleich noch einmal
+        zustand.fehler = new PdfError("crashed");
+        const erst = await t.anfrage(`/api/dokumente/${d.id}/seiten/1`, {}, anna);
+        expect(erst.status).toBe(503);
+        expect(erst.headers.get("retry-after")).toBe("5");
+
+        const dann = await t.anfrage(`/api/dokumente/${d.id}/seiten/1`, {}, anna);
+        expect(dann.status).toBe(200);
+        expect(zustand.auftraege).toBe(2);
+      } finally {
+        await t.aufraeumen();
+      }
+    });
+  },
+);

@@ -34,3 +34,15 @@ describe("Merker für gescheiterte Aufträge", () => {
     expect(merker.bekannt(["c"])).toBe("timeout");
   });
 });
+
+describe("Merker in der Vorschau", () => {
+  it("hält einen Fehler ohne eigene Dauer zehn Minuten fest, danach nicht mehr", () => {
+    let jetzt = 0;
+    const merker = fehlerMerker({ jetzt: () => jetzt });
+    merker.merken("seite", "timeout");
+    jetzt = 10 * 60_000 - 1;
+    expect(merker.bekannt(["seite"])).toBe("timeout");
+    jetzt = 10 * 60_000 + 1;
+    expect(merker.bekannt(["seite"])).toBeNull();
+  });
+});
