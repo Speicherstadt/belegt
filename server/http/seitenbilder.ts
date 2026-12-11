@@ -114,10 +114,12 @@ export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
     } catch (err) {
       if (err === DATEI_FEHLT) return ablehnung(409, "Die Datei fehlt oder wurde verändert");
       if (!istPdfFehler(err)) throw err;
-      // Passwort, beschädigt, zu groß gelten für das ganze Dokument; Zeit und Speicher für diesen einen Auftrag
+      // Passwort, beschädigt, zu groß gelten für das ganze Dokument; Zeit und Speicher für diesen einen Auftrag. Was
+      // mit 503 („gleich noch einmal“) antwortet, bleibt ungemerkt: Der nächste Versuch soll den Leser erreichen
+      const antwort = ausPdfFehler(err.code);
       const ganz = err.code === "unreadable" || err.code === "password" || err.code === "too-large";
-      merker.merken(ganz ? quelle.key : schluessel, err.code);
-      return ausPdfFehler(err.code);
+      if (antwort.status !== 503) merker.merken(ganz ? quelle.key : schluessel, err.code);
+      return antwort;
     } finally {
       const rest = (laufend.get(person) ?? 1) - 1;
       if (rest > 0) laufend.set(person, rest);
