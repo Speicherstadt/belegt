@@ -25,11 +25,8 @@ curl -o .env https://raw.githubusercontent.com/Speicherstadt/belegt/main/deploy/
 chmod 600 .env
 ```
 
-In `.env` die Geheimnisse eintragen, etwa mit `openssl rand -hex 24` und `openssl rand -base64 32`:
-`POSTGRES_PASSWORD` und `APP_DB_PASSWORD` (nur Buchstaben und Ziffern, sie stehen in den Adressen darunter),
-`BETTER_AUTH_SECRET` (mindestens 32 Zeichen) und `BELEGT_SCHLUESSEL` (32 Bytes base64; damit sind Postfach-Passwörter
-und Webhook-Geheimnisse verschlüsselt). `BELEGT_URL` ist die Adresse, unter der Belegt
-erreichbar ist (hinter einem Reverse Proxy mit HTTPS die öffentliche).
+In `.env` die [Geheimnisse](#geheimnisse) eintragen, mindestens die ersten vier. `BELEGT_URL` ist die Adresse, unter
+der Belegt erreichbar ist (hinter einem Reverse Proxy mit HTTPS die öffentliche).
 
 ```bash
 docker compose up -d
@@ -37,6 +34,24 @@ docker compose up -d
 
 Beim ersten Start schreibt der Server einen Einrichtungscode ins Log (`docker compose logs server`). Mit ihm legst du
 unter `BELEGT_URL` das erste Konto an, den Inhaber; der Code gilt bis zum nächsten Neustart.
+
+### Geheimnisse { #geheimnisse }
+
+Jeden Wert einzeln erzeugen. Die ersten vier braucht jede Installation, die übrigen nur mit der jeweiligen Funktion.
+
+| Schlüssel | Format | Befehl | Wofür |
+| --- | --- | --- | --- |
+| `POSTGRES_PASSWORD` | nur Buchstaben und Ziffern, steht in `MIGRATION_DATABASE_URL` | `openssl rand -hex 24` | Eigentümer `belegt` der Datenbank, für die Migrationen |
+| `APP_DB_PASSWORD` | nur Buchstaben und Ziffern, steht in `DATABASE_URL` | `openssl rand -hex 24` | App-Rolle `belegt_app` ([Getrennte Datenbankrollen](#getrennte-datenbankrollen)) |
+| `BETTER_AUTH_SECRET` | mindestens 32 Zeichen | `openssl rand -hex 32` | Sitzungen; verschlüsselt TOTP-Geheimnisse und Backup-Codes |
+| `BELEGT_SCHLUESSEL` | 32 Bytes base64 (44 Zeichen) | `openssl rand -base64 32` | verschlüsselt Postfach-Passwörter, Webhook-Geheimnisse und Kopfzeilen von Workflows in der Datenbank |
+| `S3_SCHLUESSEL` | 32 Bytes base64, nicht derselbe wie `BELEGT_SCHLUESSEL`; mehrere mit Komma | `openssl rand -base64 32` | Originale im S3-Bucket ([S3](#dateien-in-s3-mit-object-lock)) |
+| `RESTIC_PASSWORD` | beliebig | `openssl rand -base64 32` | Sicherung mit restic ([Sichern](#sichern)) |
+| `FTP_PASSWORT` | mindestens 8 Zeichen | `openssl rand -hex 12` | FTP für Netzwerkscanner ([Scannen](scannen.md)) |
+
+Was davon zusätzlich an einen zweiten Ort gehört, steht unter [Sichern](#sichern). Die übrigen Geheimnisse in
+`compose.env.example` (`*_CLIENT_SECRET`, `S3_ZUGANG_GEHEIMNIS`, `MAIL_SMTP_PASSWORT`, `AWS_SECRET_ACCESS_KEY`) vergibt
+der jeweilige Anbieter.
 
 ## HTTPS
 
