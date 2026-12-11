@@ -7,5 +7,20 @@
   },
   "cycles": {
     "modules": ["server/*", "src/*"]
+  },
+  "let": {
+    "exclude": [
+      "**/*.test.*",
+      "**/*.spec.*",
+      "**/e2e/**",
+      "**/tests/**",
+      "**/test/**",
+      "**/*.gen.ts",
+      "**/*.d.ts",
+      "**/paraglide/**",
+      "**/node_modules/**",
+      "server/**/test-*.ts",
+      "server/**/*-test.ts"
+    ]
   }
 }
