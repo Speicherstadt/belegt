@@ -177,3 +177,34 @@ test("fehlt die Datei oder passt ihr Hash nicht mehr, behauptet die Meldung nich
   await expect(meldung).not.toContainText("unverändert");
   await axeHellUndDunkel(page);
 });
+
+test("nach „Weitere Seiten zeigen“ bleibt der Fokus im Bereich der Seiten, auch wenn der Knopf verschwindet", async ({
+  page,
+}, info) => {
+  const name = `lang-${info.project.name}.pdf`;
+  await (await hochladen(page, name, await pdf("Lang", 21))).click();
+  const seiten = page.getByRole("region", { name: "Seiten des Dokuments" });
+  const mehr = seiten.getByRole("button", { name: "Weitere Seiten zeigen (1 übrig)" });
+  await mehr.focus();
+  await page.keyboard.press("Enter");
+  await expect(seiten.getByTestId("pdf-seite")).toHaveCount(21);
+  await expect(mehr).toHaveCount(0);
+  await expect(seiten).toBeFocused();
+});
+
+test("„Erneut versuchen“ auf einem Blatt ist auch im dunklen Theme dunkel auf dem weißen Blatt", async ({
+  page,
+}, info) => {
+  const name = `blatt-${info.project.name}.pdf`;
+  const link = await hochladen(page, name, await pdf("Blatt", 1));
+  const id = (await link.getAttribute("href"))!.split("/").pop()!;
+  await page.route(new RegExp(`/api/dokumente/${id}/seiten/1\\?breite=`), (r) => r.fulfill({ status: 500, body: "" }));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await link.click();
+  const knopf = page.getByTestId("pdf-seite").getByRole("button", { name: "Erneut versuchen" });
+  await expect(knopf).toBeVisible();
+  // Das Blatt ist in beiden Themes weiß (DESIGN.md, Seitenansicht): der Knopf darauf hat die Farben des hellen Themes
+  expect(await knopf.evaluate((k) => getComputedStyle(k).backgroundColor)).toBe("rgb(24, 24, 27)");
+  await knopf.focus();
+  expect(await knopf.evaluate((k) => getComputedStyle(k).outlineColor)).toBe("rgb(9, 9, 11)");
+});
