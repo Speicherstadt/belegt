@@ -130,6 +130,7 @@ export function PdfPages({
   className?: string;
 }) {
   const [gezeigt, setGezeigt] = useState(SCHRITT);
+  const bereich = useRef<HTMLElement>(null);
   const seiten = useQuery({
     queryKey: ["seiten", dokumentId, fassung],
     queryFn: () => api.seiten(dokumentId, fassung),
@@ -160,6 +161,7 @@ export function PdfPages({
   const nummern = Array.from({ length: Math.min(anzahl, gezeigt) }, (_, i) => i + 1);
   return (
     <section
+      ref={bereich}
       aria-label={m.pdf_pages_label()}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: ein scrollbarer Bereich muss per Tastatur erreichbar sein (axe: scrollable-region-focusable)
       tabIndex={0}
@@ -178,7 +180,11 @@ export function PdfPages({
       {anzahl > gezeigt && (
         <button
           type="button"
-          onClick={() => setGezeigt((g) => g + SCHRITT)}
+          onClick={() => {
+            // Zeigt der Klick die letzten Seiten, verschwindet der Knopf: Der Fokus bleibt dann im Bereich (WCAG 2.4.3)
+            if (anzahl <= gezeigt + SCHRITT) bereich.current?.focus();
+            setGezeigt((g) => g + SCHRITT);
+          }}
           className="h-10 pointer-coarse:h-11 shrink-0 self-center rounded-md border border-border bg-bg px-4 font-medium text-sm hover:bg-subtle"
         >
           {m.pdf_more_pages({ anzahl: String(anzahl - gezeigt) })}
