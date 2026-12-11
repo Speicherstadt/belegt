@@ -91,7 +91,8 @@ Arten fest:
   ```
 
 - **Nur für Belegt** in einer Datei `compose.override.yml` neben `compose.yml`. Compose liest sie von selbst dazu, und
-  ein neues `compose.yml` beim Update lässt sie unberührt. Für `vorschau` und `validator` genauso:
+  ein neues `compose.yml` beim Update lässt sie unberührt. Für `vorschau` und `validator` genauso, mit je eigenem
+  Subnetz (etwa `10.123.1.0/24` und `10.123.2.0/24`), sonst lehnt Docker das zweite Netz ab:
 
   ```yaml
   networks:
