@@ -110,8 +110,22 @@ docker compose --profile '*' down
 docker compose up -d   # mit den Profilen wie sonst, etwa --profile https
 ```
 
-Kollidiert `proxy`, ändern sich Subnetz, Adresse von Caddy und `BELEGT_TRUSTED_PROXIES` zusammen (Kommentar in
-`compose.yml`).
+Kollidiert `proxy`, ändern sich Subnetz, Adresse von Caddy und `BELEGT_TRUSTED_PROXIES` zusammen: Subnetz und
+Adresse von Caddy ebenfalls in `compose.override.yml`, `BELEGT_TRUSTED_PROXIES` in `.env`:
+
+```yaml
+services:
+  caddy:
+    networks:
+      proxy:
+        ipv4_address: 10.124.0.2
+networks:
+  proxy:
+    ipam:
+      config:
+        - subnet: 10.124.0.0/29
+          ip_range: 10.124.0.4/30
+```
 
 ## Getrennte Datenbankrollen
 
