@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Anlaesse } from "../benachrichtigungen/einstellungen.ts";
 import { meldungenSammeln } from "../benachrichtigungen/anlaesse.ts";
+import { Anlaesse } from "../benachrichtigungen/einstellungen.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 
