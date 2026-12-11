@@ -132,8 +132,8 @@ bleibt die Datei bis zum Ende ihrer Sperre liegen; Belegt liefert sie nicht mehr
 Entfernen stündlich wieder.
 
 **Clientseitig verschlüsseln:** Liegt der Bucket bei einem externen Anbieter (etwa wegen Gesundheitsdaten nach Art. 9
-DSGVO oder Berufsgeheimnissen), setzt du ab leerem Bucket `S3_SCHLUESSEL` (32 Bytes base64 aus `openssl rand -base64 32`,
-getrennt von `BELEGT_SCHLUESSEL`). Belegt verschlüsselt dann jedes Original vor dem Hochladen mit AES-256-GCM und einem
+DSGVO oder Berufsgeheimnissen), setzt du ab leerem Bucket `S3_SCHLUESSEL` ([Format und Befehl](#geheimnisse)).
+Belegt verschlüsselt dann jedes Original vor dem Hochladen mit AES-256-GCM und einem
 eigenen Datenschlüssel je Objekt; der Klartext-SHA-256 bleibt die Kennung in Datenbank, Siegeln und Prüfung, die
 S3-Prüfsumme sichert den Chiffretext. Object Lock, Prüfung und Test-Restore arbeiten unverändert weiter. Für einen neuen
 Schlüssel stellst du ihn mit Komma vor die bisherigen (`S3_SCHLUESSEL=<neu>,<alt>`): neue Objekte werden mit dem ersten
@@ -153,7 +153,7 @@ mit Replikation in einen zweiten), dazu `.env`: Ohne `BELEGT_SCHLUESSEL` lassen 
 Webhook-Geheimnisse, ohne `S3_SCHLUESSEL` verschlüsselte Originale im S3-Bucket nicht mehr entschlüsseln.
 
 Das übernimmt der Backup-Container (`tristanteu/belegt-backup`, aus `deploy/backup`): `RESTIC_PASSWORD` in `.env`
-setzen (`openssl rand -base64 32`, an einem zweiten Ort aufbewahren), dann
+setzen ([Befehl](#geheimnisse), an einem zweiten Ort aufbewahren), dann
 
 ```bash
 docker compose --profile backup up -d
