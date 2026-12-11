@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Navigate } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { darfBearbeiten } from "../shared/rollen.ts";
+import { canEdit } from "../shared/roles.ts";
 import { DropUpload } from "./components/DropUpload.tsx";
 import { ServerAntwortetNicht } from "./components/Fehlerseiten.tsx";
 import { GlobalSearch } from "./components/GlobalSearch.tsx";
@@ -116,7 +116,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {ich.data.zweiFaktorEinrichten ? <AccountPage /> : children}
         </div>
       </main>
-      {!ich.data.zweiFaktorEinrichten && darfBearbeiten(ich.data) && (
+      {!ich.data.zweiFaktorEinrichten && canEdit(ich.data) && (
         <div inert={menue}>
           <DropUpload />
         </div>

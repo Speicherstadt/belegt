@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { type Feldtyp, GRENZE } from "../../shared/ordnung.ts";
+import { type FieldType, VALUE_LIMIT } from "../../shared/organization.ts";
 
 /*
  * Abbildung von Paperless-ngx auf Belegt, gleich für API und Export (rein, ohne Datenbank). Die Feldtypen stehen in
@@ -19,7 +19,7 @@ export interface PaperlessFeld {
 
 /** Wie ein Paperless-Feld in Belegt ankommt; hinweis, wenn es nicht eins zu eins geht */
 export interface Feldabbildung {
-  typ: Feldtyp;
+  typ: FieldType;
   optionen: string[];
   hinweis: string | null;
 }
@@ -85,7 +85,8 @@ export function centAusPaperless(wert: unknown, standardWaehrung: string | null)
   const w = waehrung ?? (standardWaehrung || "EUR");
   if (w !== "EUR") return { grund: `andere Währung als Euro: ${t}` };
   const ziffern = `${euro}${cent.padEnd(2, "0")}`.replace(/^0+(?=\d)/, "");
-  if (ziffern.length > String(GRENZE).length || Number(ziffern) > GRENZE) return { grund: `Betrag zu groß: ${t}` };
+  if (ziffern.length > String(VALUE_LIMIT).length || Number(ziffern) > VALUE_LIMIT)
+    return { grund: `Betrag zu groß: ${t}` };
   const n = Number(ziffern);
   return { cent: minus && n !== 0 ? -n : n };
 }
@@ -94,7 +95,7 @@ export function centAusPaperless(wert: unknown, standardWaehrung: string | null)
 export type Abgebildet = { wert: string | number | boolean } | { notiz: string } | null;
 
 /** Der Wert eines Paperless-Feldes für das Feld in Belegt mit dem Typ ziel */
-export function wertAbbilden(f: PaperlessFeld, ziel: Feldtyp, wert: unknown): Abgebildet {
+export function wertAbbilden(f: PaperlessFeld, ziel: FieldType, wert: unknown): Abgebildet {
   if (wert === null || wert === undefined || wert === "" || (Array.isArray(wert) && wert.length === 0)) return null;
   const notiz = (grund?: string) => ({ notiz: `${f.name}: ${anzeige(wert)}${grund ? ` (${grund})` : ""}` });
   if (f.typ === "select") {

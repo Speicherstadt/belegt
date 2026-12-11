@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { RECHTE, ROLLEN, type Sichtbereich } from "../../shared/rollen.ts";
+import { PERMISSIONS, ROLES, type Scope } from "../../shared/roles.ts";
 
 /* Tabellen für Better Auth (Kern), wie in Haben, mit der Rolle am Zugang */
 
@@ -28,13 +28,13 @@ export const user = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     /** Vorgabe ist die mit den wenigsten Rechten; Inhaber wird nur das erste Konto (Hook in server/auth.ts) */
-    role: text("role", { enum: ROLLEN }).notNull().default("pruefer"),
+    role: text("role", { enum: ROLES }).notNull().default("pruefer"),
     /** Nur für Prüfer: der freigegebene Zeitraum (Z1); außerhalb sieht der Zugang nichts */
     zeitraumVon: date("zeitraum_von"),
     zeitraumBis: date("zeitraum_bis"),
     /** Nur für Mitarbeiter: lesen oder bearbeiten, und welche Dokumente (server/zugang/sicht.ts) */
-    recht: text("recht", { enum: RECHTE }),
-    sichtbereich: jsonb("sichtbereich").$type<Sichtbereich>(),
+    recht: text("recht", { enum: PERMISSIONS }),
+    sichtbereich: jsonb("sichtbereich").$type<Scope>(),
     /** Der Inhaber hat den Zugang entzogen; danach meldet er sich nicht mehr an */
     entzogenAm: timestamp("entzogen_am", { withTimezone: true }),
     /** TOTP ist eingerichtet und bestätigt (Plugin twoFactor von Better Auth) */
@@ -117,11 +117,11 @@ export const einladungen = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     tokenHash: text("token_hash").notNull().unique(),
-    rolle: text("rolle", { enum: ROLLEN }).notNull(),
+    rolle: text("rolle", { enum: ROLES }).notNull(),
     zeitraumVon: date("zeitraum_von"),
     zeitraumBis: date("zeitraum_bis"),
-    recht: text("recht", { enum: RECHTE }),
-    sichtbereich: jsonb("sichtbereich").$type<Sichtbereich>(),
+    recht: text("recht", { enum: PERMISSIONS }),
+    sichtbereich: jsonb("sichtbereich").$type<Scope>(),
     erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
     gueltigBis: timestamp("gueltig_bis", { withTimezone: true }).notNull(),
     eingeloestAm: timestamp("eingeloest_am", { withTimezone: true }),

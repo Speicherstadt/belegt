@@ -1,4 +1,4 @@
-import { anzahl } from "../../shared/zahl.ts";
+import { countLabel } from "../../shared/count.ts";
 
 /** Eine Zeile für Menschen: was geprüft ist, oder die ersten Befunde */
 export function alsText(e: {
@@ -10,9 +10,9 @@ export function alsText(e: {
   dateienGeprueft: number;
 }): string {
   if (!e.ok)
-    return `${anzahl(e.befunde.length, "Befund", "Befunde")}: ${e.befunde
+    return `${countLabel(e.befunde.length, "Befund", "Befunde")}: ${e.befunde
       .slice(0, 3)
       .map((b) => `${b.tabelle} ${b.zeile ?? b.seq ?? ""}: ${b.befund}`)
       .join("; ")}`;
-  return `${anzahl(e.dokumente, "Dokument", "Dokumente")}, ${e.siegel} Siegel und ${anzahl(e.protokoll, "Eintrag", "Einträge")} der Kette geprüft, ${e.dateienGeprueft === 1 ? "1 Original gegen seinen" : `${e.dateienGeprueft} Originale gegen ihren`} Hash geprüft`;
+  return `${countLabel(e.dokumente, "Dokument", "Dokumente")}, ${e.siegel} Siegel und ${countLabel(e.protokoll, "Eintrag", "Einträge")} der Kette geprüft, ${e.dateienGeprueft === 1 ? "1 Original gegen seinen" : `${e.dateienGeprueft} Originale gegen ihren`} Hash geprüft`;
 }

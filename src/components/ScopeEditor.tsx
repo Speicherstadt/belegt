@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import type { Recht, Sichtbereich } from "../../shared/rollen.ts";
+import type { Permission, Scope } from "../../shared/roles.ts";
 import { api } from "../lib/api.ts";
 import { m } from "../paraglide/messages.js";
 
-export const LEERER_SICHTBEREICH: Sichtbereich = {
+export const LEERER_SICHTBEREICH: Scope = {
   tags: [],
   dokumenttypen: [],
   korrespondenten: [],
@@ -12,8 +12,8 @@ export const LEERER_SICHTBEREICH: Sichtbereich = {
 };
 
 export interface MitarbeiterWahl {
-  recht: Recht;
-  sichtbereich: Sichtbereich;
+  recht: Permission;
+  sichtbereich: Scope;
 }
 
 /** Namen zu den IDs eines Sichtbereichs, für die Zusammenfassung */
@@ -32,7 +32,7 @@ export function useNamen() {
 }
 
 /** Der Sichtbereich in einem Satz, wie in docs/zugaenge.md beschrieben */
-export function sichtbereichText(b: Sichtbereich, name: Map<string, string>): string {
+export function sichtbereichText(b: Scope, name: Map<string, string>): string {
   const liste = (ids: string[]) => ids.map((id) => `„${name.get(id) ?? "?"}“`).join(m.scope_or());
   const teile = [
     b.tags.length ? m.scope_text_tags({ liste: liste(b.tags) }) : "",
@@ -87,14 +87,14 @@ function Auswahl({
 export function ScopeEditor({ wert, aendern }: { wert: MitarbeiterWahl; aendern: (w: MitarbeiterWahl) => void }) {
   const namen = useNamen();
   const b = wert.sichtbereich;
-  const setze = (teil: Partial<Sichtbereich>) => aendern({ ...wert, sichtbereich: { ...b, ...teil } });
+  const setze = (teil: Partial<Scope>) => aendern({ ...wert, sichtbereich: { ...b, ...teil } });
   return (
     <div className="flex flex-col gap-3">
       <label className="flex flex-col gap-1.5 self-start font-medium text-sm">
         {m.scope_right()}
         <select
           value={wert.recht}
-          onChange={(e) => aendern({ ...wert, recht: e.target.value as Recht })}
+          onChange={(e) => aendern({ ...wert, recht: e.target.value as Permission })}
           className="h-9 rounded-md border border-border bg-bg px-3 font-normal"
         >
           <option value="lesen">{m.scope_right_read()}</option>

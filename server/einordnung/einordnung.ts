@@ -1,20 +1,26 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { ARTEN, type Aufbewahrungsart, type Frist, fristende, gesetzlicheJahre } from "../../shared/fristen.ts";
+import {
+  RETENTION_KINDS,
+  type RetentionKind,
+  type RetentionPeriod,
+  retentionEnd,
+  statutoryYears,
+} from "../../shared/retention.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { einordnungen, sperren } from "../db/schema.ts";
 import { imSichtbereichBleiben, NEUER_KORRESPONDENT, nurFuerInhaber, type Sicht } from "../zugang/sicht.ts";
 import { korrespondentMitNamen, korrespondentSetzen, korrespondentVorhanden } from "./korrespondent-setzen.ts";
 
-export { ARTEN };
+export { RETENTION_KINDS as ARTEN };
 
-const GESETZLICH: Aufbewahrungsart[] = ["buecher", "zoll", "beleg", "geschaeftsbrief", "sonstige"];
+const GESETZLICH: RetentionKind[] = ["buecher", "zoll", "beleg", "geschaeftsbrief", "sonstige"];
 
 const Datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const EinordnungEingabe = z.object({
-  art: z.enum(ARTEN),
+  art: z.enum(RETENTION_KINDS),
   entstanden: Datum,
   freiwilligBis: Datum.optional(),
   titel: z.string().trim().max(300).optional(),
@@ -29,7 +35,7 @@ export type FristVorschauEingabe = z.infer<typeof FristVorschauEingabe>;
 export type Einordnung = typeof einordnungen.$inferSelect;
 
 /**
- * Ordnet ein Dokument ein: Die Frist rechnet shared/fristen.ts (§ 147 AO), gespeichert wird sie mit, damit sie
+ * Ordnet ein Dokument ein: Die Frist rechnet shared/retention.ts (§ 147 AO), gespeichert wird sie mit, damit sie
  * versiegelt ist und sich abfragen lässt. Eine neue Einordnung ersetzt die alte nicht, sie kommt dazu. Ein
  * Korrespondent kommt in die Liste (vorhandene Schreibweise ohne Groß- und Kleinschreibung, sonst neu) und wird dem
  * Dokument zugeordnet; die Einordnung hält seinen Namen fest, wie er beim Einordnen hieß. Ohne Korrespondent bleibt
@@ -62,7 +68,7 @@ export async function einordnenIn(
 ): Promise<Einordnung> {
   // Institute unter Aufsicht bewahren Buchungsbelege zehn Jahre auf (Art. 97 § 19a Abs. 3 EGAO)
   const [betrieb] = await tx.execute<{ aufsicht: boolean }>(sql`select aufsicht from einstellungen where id = 1`);
-  const frist = fristende(eingabe.art, eingabe.entstanden, {
+  const frist = retentionEnd(eingabe.art, eingabe.entstanden, {
     freiwilligBis: eingabe.freiwilligBis,
     aufsicht: betrieb?.aufsicht ?? false,
   });
@@ -88,7 +94,7 @@ export async function einordnenIn(
   return neu!;
 }
 
-export type FristVorschau = Frist & { jahre: number | null; gesperrt?: boolean };
+export type FristVorschau = RetentionPeriod & { jahre: number | null; gesperrt?: boolean };
 
 /**
  * Was beim Einordnen herauskäme, ohne etwas zu speichern: Frist, Jahre und, wenn `sperrenPruefen`, ob `entstanden`
@@ -102,8 +108,8 @@ export async function fristVorschau(
 ): Promise<FristVorschau> {
   const [betrieb] = await db.execute<{ aufsicht: boolean }>(sql`select aufsicht from einstellungen where id = 1`);
   const aufsicht = betrieb?.aufsicht ?? false;
-  const frist = fristende(eingabe.art, eingabe.entstanden, { freiwilligBis: eingabe.freiwilligBis, aufsicht });
-  const jahre = gesetzlicheJahre(eingabe.art, { aufsicht });
+  const frist = retentionEnd(eingabe.art, eingabe.entstanden, { freiwilligBis: eingabe.freiwilligBis, aufsicht });
+  const jahre = statutoryYears(eingabe.art, { aufsicht });
   if (!sperrenPruefen) return { ...frist, jahre };
   const [zeile] = await db.execute<{ gesperrt: boolean }>(
     sql`select exists (select 1 from sperren s where s.aufgehoben_am is null and ${eingabe.entstanden}::date between s.von and s.bis) as gesperrt`,

@@ -1,6 +1,6 @@
 import { inArray } from "drizzle-orm";
 import { z } from "zod";
-import type { Feldtyp, Feldwert } from "../../shared/ordnung.ts";
+import type { FieldType, FieldValue } from "../../shared/organization.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumenttypen, korrespondenten, tags } from "../db/schema.ts";
 import { felderListen, feldwertAus, feldwertSpalten, konflikt } from "./ordnung.ts";
@@ -27,7 +27,7 @@ export interface AufgeloesterVorschlag {
   tags: { id: string; name: string; farbe: string }[];
   dokumenttyp: { id: string; name: string } | null;
   korrespondent: { id: string; name: string } | null;
-  felder: { feldId: string; name: string; typ: Feldtyp; wert: Feldwert }[];
+  felder: { feldId: string; name: string; typ: FieldType; wert: FieldValue }[];
 }
 
 /** Prüft einen Vorschlag beim Anlegen einer Regel und gibt ihn mit gespeicherten Werten zurück (Betrag in Cent) */

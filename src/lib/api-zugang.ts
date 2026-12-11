@@ -1,4 +1,4 @@
-import type { Recht, Rolle, Sichtbereich } from "../../shared/rollen.ts";
+import type { Permission, Role, Scope } from "../../shared/roles.ts";
 import { geteilteVerwerfen } from "../pwa/teilen.ts";
 import { aufruf, json } from "./api-aufruf.ts";
 
@@ -7,12 +7,12 @@ import { aufruf, json } from "./api-aufruf.ts";
 export interface Ich {
   id: string;
   email: string;
-  role: Rolle;
+  role: Role;
   /** Nur beim Prüfer: der freigegebene Zeitraum */
   zeitraum?: { von: string; bis: string };
   /** Nur beim Mitarbeiter: Recht und Sichtbereich */
-  recht?: Recht;
-  sichtbereich?: Sichtbereich;
+  recht?: Permission;
+  sichtbereich?: Scope;
   /** Die Pflicht zum zweiten Faktor gilt, und diese Sitzung hat keinen: erst auf der Seite Konto einrichten */
   zweiFaktorEinrichten?: boolean;
 }
@@ -21,17 +21,17 @@ export interface Ich {
 export type NeuerZugang =
   | { rolle: "steuerberatung" }
   | { rolle: "pruefer"; zeitraum: { von: string; bis: string } }
-  | { rolle: "mitarbeiter"; recht: Recht; sichtbereich: Sichtbereich };
+  | { rolle: "mitarbeiter"; recht: Permission; sichtbereich: Scope };
 
 export interface Zugaenge {
   zugaenge: {
     id: string;
     email: string;
-    rolle: Rolle;
+    rolle: Role;
     zeitraumVon: string | null;
     zeitraumBis: string | null;
-    recht: Recht | null;
-    sichtbereich: Sichtbereich | null;
+    recht: Permission | null;
+    sichtbereich: Scope | null;
     entzogenAm: string | null;
     erstelltAm: string;
     zweiFaktor: { totp: boolean; passkeys: number };
@@ -40,11 +40,11 @@ export interface Zugaenge {
   }[];
   einladungen: {
     id: string;
-    rolle: Rolle;
+    rolle: Role;
     zeitraumVon: string | null;
     zeitraumBis: string | null;
-    recht: Recht | null;
-    sichtbereich: Sichtbereich | null;
+    recht: Permission | null;
+    sichtbereich: Scope | null;
     erstelltAm: string;
     gueltigBis: string;
     eingeloestAm: string | null;
@@ -101,7 +101,7 @@ export const zugangApi = {
       headers: { "content-type": "application/json", "x-belegt-einrichtungscode": code },
     }),
   einladung: (token: string) =>
-    aufruf<{ rolle: Rolle; zeitraumVon: string | null; zeitraumBis: string | null; recht?: Recht }>(
+    aufruf<{ rolle: Role; zeitraumVon: string | null; zeitraumBis: string | null; recht?: Permission }>(
       `/api/einladung/${encodeURIComponent(token)}`,
     ),
   einladungAnnehmen: (token: string, email: string, passwort: string) =>
@@ -111,7 +111,7 @@ export const zugangApi = {
     }),
   zugaenge: () => aufruf<Zugaenge>("/api/zugaenge"),
   einladen: (zugang: NeuerZugang) => aufruf<{ id: string; pfad: string }>("/api/einladungen", json(zugang)),
-  mitarbeiterAendern: (id: string, recht: Recht, sichtbereich: Sichtbereich) =>
+  mitarbeiterAendern: (id: string, recht: Permission, sichtbereich: Scope) =>
     aufruf<unknown>(`/api/zugaenge/${encodeURIComponent(id)}`, { ...json({ recht, sichtbereich }), method: "PATCH" }),
   entziehen: (id: string) => aufruf<unknown>(`/api/zugaenge/${encodeURIComponent(id)}/entziehen`, { method: "POST" }),
   /** Die Antwort nennt den Pfad des Links einmal */

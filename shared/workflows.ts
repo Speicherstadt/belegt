@@ -1,20 +1,20 @@
-import { type Bedingung, type Merkmale as RegelMerkmale, trifft } from "./regeln.ts";
+import { type Condition, conditionMatches, type MailAttributes as RegelMerkmale } from "./rules.ts";
 
 /*
  * Workflows (docs/workflows.md): Auslöser → Bedingungen → Aktionen. Hier steht, wann ein Workflow auf ein Dokument
  * zutrifft, ohne Datenbank; ausgeführt wird im Worker (server/workflows/). Absender, Domain, Betreff und Anhangtyp
- * prüft dieselbe Logik wie bei den Regeln (shared/regeln.ts). Alle gesetzten Bedingungen müssen zutreffen; ein
+ * prüft dieselbe Logik wie bei den Regeln (shared/rules.ts). Alle gesetzten Bedingungen müssen zutreffen; ein
  * Workflow ohne Bedingung trifft jedes Dokument seines Auslösers.
  */
 
-export const AUSLOESER = ["eingang", "eingeordnet"] as const;
-export type Ausloeser = (typeof AUSLOESER)[number];
+export const WORKFLOW_TRIGGERS = ["eingang", "eingeordnet"] as const;
+export type WorkflowTrigger = (typeof WORKFLOW_TRIGGERS)[number];
 
-export const WORKFLOW_QUELLEN = ["upload", "mail", "ordner", "api", "abgeleitet", "import"] as const;
+export const WORKFLOW_SOURCES = ["upload", "mail", "ordner", "api", "abgeleitet", "import"] as const;
 
-export interface WorkflowBedingungen extends Bedingung {
+export interface WorkflowConditions extends Condition {
   /** Eine der Quellen des Dokuments */
-  quellen?: (typeof WORKFLOW_QUELLEN)[number][];
+  quellen?: (typeof WORKFLOW_SOURCES)[number][];
   dateinameEnthaelt?: string;
   /** Teil des gelesenen Texts (PDF, Office, Texterkennung) oder des Texts einer Mail; wartet, bis er gelesen ist */
   textEnthaelt?: string;
@@ -32,7 +32,7 @@ export interface WorkflowBedingungen extends Bedingung {
   unterordner?: string;
 }
 
-export interface DokumentMerkmale {
+export interface DocumentAttributes {
   quelle: string;
   dateiname: string | null;
   mimeType: string;
@@ -52,7 +52,7 @@ const klein = (t: string | null | undefined) => (t ?? "").toLowerCase();
 const enthaelt = (in_: string | null | undefined, teil: string) => klein(in_).includes(teil.toLowerCase());
 
 /** Ob ein Workflow mit diesen Bedingungen den Text des Dokuments braucht (dann wartet er, bis er gelesen ist) */
-export const brauchtText = (b: WorkflowBedingungen) => !!b.textEnthaelt?.trim();
+export const needsText = (b: WorkflowConditions) => !!b.textEnthaelt?.trim();
 
 function mimePasst(muster: string, typ: string): boolean {
   const m = muster.trim().toLowerCase();
@@ -66,8 +66,8 @@ const unterordnerAus = (herkunft: string | null) =>
   herkunft === "system:ordner" ? "" : (/^system:ordner:(.*)$/.exec(herkunft ?? "")?.[1] ?? null);
 
 /** Ob alle gesetzten Bedingungen auf das Dokument zutreffen */
-export function bedingungenErfuellt(b: WorkflowBedingungen, m: DokumentMerkmale): boolean {
-  if (b.quellen?.length && !b.quellen.includes(m.quelle as (typeof WORKFLOW_QUELLEN)[number])) return false;
+export function conditionsMet(b: WorkflowConditions, m: DocumentAttributes): boolean {
+  if (b.quellen?.length && !b.quellen.includes(m.quelle as (typeof WORKFLOW_SOURCES)[number])) return false;
   if (b.dateinameEnthaelt && !enthaelt(m.dateiname, b.dateinameEnthaelt)) return false;
   if (b.textEnthaelt && !enthaelt(m.text, b.textEnthaelt)) return false;
   if (b.mimeTyp && !mimePasst(b.mimeTyp, m.mimeType)) return false;
@@ -84,7 +84,7 @@ export function bedingungenErfuellt(b: WorkflowBedingungen, m: DokumentMerkmale)
     if (pfad === null || (klein(pfad) !== ziel && !klein(pfad).startsWith(`${ziel}/`))) return false;
   }
   // Absender, Domain, Betreff und Anhangtyp wie bei den Regeln: ohne Mail ist der Dateiname der Betreff
-  const regel: Bedingung = {
+  const regel: Condition = {
     absender: b.absender,
     domain: b.domain,
     betreffEnthaelt: b.betreffEnthaelt,
@@ -96,7 +96,7 @@ export function bedingungenErfuellt(b: WorkflowBedingungen, m: DokumentMerkmale)
       betreff: m.mail?.betreff ?? m.dateiname ?? "",
       anhangTypen: m.mail ? m.mail.anhangTypen : [m.mimeType],
     };
-    if (!trifft(regel, merkmale)) return false;
+    if (!conditionMatches(regel, merkmale)) return false;
   }
   return true;
 }

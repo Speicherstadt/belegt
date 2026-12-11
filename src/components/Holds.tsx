@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { darfSchreiben } from "../../shared/rollen.ts";
+import { canWrite } from "../../shared/roles.ts";
 import { api } from "../lib/api.ts";
 import { tag, zeitpunkt } from "../lib/format.ts";
 import { m } from "../paraglide/messages.js";
@@ -17,7 +17,7 @@ export function Holds() {
   const neu = async () => queryClient.invalidateQueries();
   const anlegen = useMutation({ mutationFn: api.sperreAnlegen, onSuccess: neu });
   const aufheben = useMutation({ mutationFn: api.sperreAufheben, onSuccess: neu });
-  const schreiben = darfSchreiben(ich.data?.role);
+  const schreiben = canWrite(ich.data?.role);
   const [offen, setOffen] = useState(false);
 
   function absenden(e: FormEvent<HTMLFormElement>) {

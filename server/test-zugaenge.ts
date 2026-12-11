@@ -1,4 +1,4 @@
-import type { Sichtbereich } from "../shared/rollen.ts";
+import type { Scope } from "../shared/roles.ts";
 import type { testApp } from "./test-app.ts";
 
 /*
@@ -12,7 +12,7 @@ export async function zugangAnlegen(
   zugang:
     | { rolle: "steuerberatung" }
     | { rolle: "pruefer"; zeitraum: { von: string; bis: string } }
-    | { rolle: "mitarbeiter"; recht: "lesen" | "bearbeiten"; sichtbereich: Partial<Sichtbereich> },
+    | { rolle: "mitarbeiter"; recht: "lesen" | "bearbeiten"; sichtbereich: Partial<Scope> },
 ): Promise<string> {
   const res = await t.anfrage(
     "/api/einladungen",

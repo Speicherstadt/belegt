@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { type Ausloeser, bedingungenErfuellt, brauchtText, type DokumentMerkmale } from "../../shared/workflows.ts";
+import { conditionsMet, type DocumentAttributes, needsText, type WorkflowTrigger } from "../../shared/workflows.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { notizen, webhookEreignisse, weitergaben, workflowLaeufe } from "../db/schema.ts";
@@ -30,7 +30,7 @@ const geloescht = sql`exists (select 1 from loeschungen l where l.dokument_id = 
 interface Ereignis {
   id: number;
   dokumentId: string;
-  ausloeser: Ausloeser;
+  ausloeser: WorkflowTrigger;
   zeitpunkt: Date;
 }
 
@@ -64,7 +64,7 @@ async function textBereit(db: Datenbank, dokumentId: string, ocr: boolean): Prom
 }
 
 /** Was die Bedingungen prüfen; den Text nur, wenn eine ihn braucht */
-async function merkmale(db: Datenbank | Tx, dokumentId: string, mitText: boolean): Promise<DokumentMerkmale | null> {
+async function merkmale(db: Datenbank | Tx, dokumentId: string, mitText: boolean): Promise<DocumentAttributes | null> {
   const [d] = await db.execute<{
     quelle: string;
     dateiname: string | null;
@@ -224,7 +224,7 @@ export async function workflowsAusfuehren(
     const offen = aktive.filter(
       (w) => w.ausloeser === e.ausloeser && w.erstelltAm <= e.zeitpunkt && !gelaufen.has(w.id),
     );
-    const mitText = offen.some((w) => brauchtText(w.bedingungen));
+    const mitText = offen.some((w) => needsText(w.bedingungen));
     if (mitText && !(await textBereit(db, e.dokumentId, ocr))) {
       zaehler.wartet++;
       continue;
@@ -237,8 +237,8 @@ export async function workflowsAusfuehren(
         continue;
       }
       // Je Workflow neu, denn ein früherer kann Tags oder den Dokumenttyp geändert haben
-      const m = await merkmale(db, e.dokumentId, brauchtText(w.bedingungen));
-      if (!m || !bedingungenErfuellt(w.bedingungen, m)) {
+      const m = await merkmale(db, e.dokumentId, needsText(w.bedingungen));
+      if (!m || !conditionsMet(w.bedingungen, m)) {
         await protokollieren(db, w, { ...lauf, ereignisId: e.id, ergebnis: "trifft_nicht" });
         continue;
       }

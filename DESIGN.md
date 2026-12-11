@@ -396,7 +396,7 @@ Ein Tag ist eine Badge mit Rand wie die Outline-Badge von shadcn/ui (`TagChip`):
 die Farbe hilft trotzdem beim Wiederfinden. Der Name steht immer daneben.
 
 Vorschlag: Der Punkt hat je Modus einen Mittelton, `punkt: { hell, dunkel }` neben `hintergrund` und `schrift` in
-`shared/ordnung.ts`; heute ist er hell fast schwarz und dunkel pastell, sodass Rot, Orange und Gelb kaum zu trennen
+`shared/organization.ts`; heute ist er hell fast schwarz und dunkel pastell, sodass Rot, Orange und Gelb kaum zu trennen
 sind. Alle Töne erreichen mindestens 3 : 1 gegen `--bg` und `--subtle` ihres Modus (knappster Wert: Orange hell auf
 `--subtle`, 3,24 : 1).
 

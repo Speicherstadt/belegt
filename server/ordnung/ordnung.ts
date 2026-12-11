@@ -1,14 +1,21 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
-  ALGORITHMEN,
-  MAX_ABGLEICH_TEXT,
-  MAX_UNSCHARF_TEXT,
-  regexGueltig,
-  unscharfKurzGenug,
-} from "../../shared/abgleich.ts";
-import { ARTEN } from "../../shared/fristen.ts";
-import { betragAusText, FARBNAMEN, type Farbe, FELDTYPEN, type Feldtyp, GRENZE } from "../../shared/ordnung.ts";
+  isFuzzyShortEnough,
+  isValidRegex,
+  MATCH_ALGORITHMS,
+  MAX_FUZZY_TEXT,
+  MAX_MATCHING_TEXT,
+} from "../../shared/matching.ts";
+import {
+  COLOR_NAMES,
+  type Color,
+  FIELD_TYPES,
+  type FieldType,
+  parseAmount,
+  VALUE_LIMIT,
+} from "../../shared/organization.ts";
+import { RETENTION_KINDS } from "../../shared/retention.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumentDokumenttypen, dokumentTags, dokumenttypen, felder, feldwerte, tags } from "../db/schema.ts";
@@ -22,18 +29,18 @@ import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 const Name = z.string().trim().min(1).max(100);
 
 /**
- * Zuordnungsregel (shared/abgleich.ts); ein regulärer Ausdruck kommt mit seinem Text und muss sich übersetzen lassen
+ * Zuordnungsregel (shared/matching.ts); ein regulärer Ausdruck kommt mit seinem Text und muss sich übersetzen lassen
  */
 export const Abgleich = z.object({
-  abgleich: z.enum(ALGORITHMEN).optional(),
-  abgleichText: z.string().max(MAX_ABGLEICH_TEXT).optional(),
+  abgleich: z.enum(MATCH_ALGORITHMS).optional(),
+  abgleichText: z.string().max(MAX_MATCHING_TEXT).optional(),
   grossKleinEgal: z.boolean().optional(),
 });
 const abgleichGueltig = (a: z.infer<typeof Abgleich>) =>
-  a.abgleich !== "regex" || (a.abgleichText !== undefined && regexGueltig(a.abgleichText.trim()));
+  a.abgleich !== "regex" || (a.abgleichText !== undefined && isValidRegex(a.abgleichText.trim()));
 const REGEX_UNGUELTIG = { message: "Kein gültiger regulärer Ausdruck", path: ["abgleichText"] };
 export const UNSCHARF_ZU_LANG = {
-  message: `Für „unscharf“ höchstens ${MAX_UNSCHARF_TEXT} Zeichen`,
+  message: `Für „unscharf“ höchstens ${MAX_FUZZY_TEXT} Zeichen`,
   path: ["abgleichText"],
 };
 /** Ob eine Änderung etwas an der Zuordnungsregel ändert */
@@ -41,28 +48,28 @@ export const aendertAbgleich = (a: z.infer<typeof Abgleich>) =>
   a.abgleich !== undefined || a.abgleichText !== undefined || a.grossKleinEgal !== undefined;
 
 export const TagEingabe = z
-  .object({ name: Name, farbe: z.enum(FARBNAMEN as [Farbe, ...Farbe[]]).default("grau"), ...Abgleich.shape })
+  .object({ name: Name, farbe: z.enum(COLOR_NAMES as [Color, ...Color[]]).default("grau"), ...Abgleich.shape })
   .refine(abgleichGueltig, REGEX_UNGUELTIG)
-  .refine(unscharfKurzGenug, UNSCHARF_ZU_LANG);
+  .refine(isFuzzyShortEnough, UNSCHARF_ZU_LANG);
 export const TagAenderung = z
-  .object({ name: Name.optional(), farbe: z.enum(FARBNAMEN as [Farbe, ...Farbe[]]).optional(), ...Abgleich.shape })
+  .object({ name: Name.optional(), farbe: z.enum(COLOR_NAMES as [Color, ...Color[]]).optional(), ...Abgleich.shape })
   .refine((t) => t.name !== undefined || t.farbe !== undefined || aendertAbgleich(t), {
     message: "Name, Farbe oder Zuordnung",
   })
   .refine(abgleichGueltig, REGEX_UNGUELTIG)
-  .refine(unscharfKurzGenug, UNSCHARF_ZU_LANG);
+  .refine(isFuzzyShortEnough, UNSCHARF_ZU_LANG);
 
 export const DokumenttypEingabe = z
-  .object({ name: Name, vorgabeArt: z.enum(ARTEN).nullable().default(null), ...Abgleich.shape })
+  .object({ name: Name, vorgabeArt: z.enum(RETENTION_KINDS).nullable().default(null), ...Abgleich.shape })
   .refine(abgleichGueltig, REGEX_UNGUELTIG)
-  .refine(unscharfKurzGenug, UNSCHARF_ZU_LANG);
+  .refine(isFuzzyShortEnough, UNSCHARF_ZU_LANG);
 export const DokumenttypAenderung = z
-  .object({ name: Name.optional(), vorgabeArt: z.enum(ARTEN).nullable().optional(), ...Abgleich.shape })
+  .object({ name: Name.optional(), vorgabeArt: z.enum(RETENTION_KINDS).nullable().optional(), ...Abgleich.shape })
   .refine((t) => t.name !== undefined || t.vorgabeArt !== undefined || aendertAbgleich(t), {
     message: "Name, Vorgabe-Art oder Zuordnung",
   })
   .refine(abgleichGueltig, REGEX_UNGUELTIG)
-  .refine(unscharfKurzGenug, UNSCHARF_ZU_LANG);
+  .refine(isFuzzyShortEnough, UNSCHARF_ZU_LANG);
 
 const Optionen = z
   .array(z.string().trim().min(1).max(100))
@@ -70,7 +77,7 @@ const Optionen = z
   .refine((o) => new Set(o.map((x) => x.toLowerCase())).size === o.length, { message: "Optionen doppelt" });
 
 export const FeldEingabe = z
-  .object({ name: Name, typ: z.enum(FELDTYPEN), optionen: Optionen.default([]) })
+  .object({ name: Name, typ: z.enum(FIELD_TYPES), optionen: Optionen.default([]) })
   .refine((f) => (f.typ === "auswahl") === f.optionen.length > 0, {
     message: "Optionen gibt es genau bei auswahl, dort mindestens eine",
   });
@@ -80,7 +87,7 @@ export const FeldAenderung = z
 
 export type Tag = typeof tags.$inferSelect;
 export type Dokumenttyp = typeof dokumenttypen.$inferSelect;
-export type Feld = Omit<typeof felder.$inferSelect, "typ"> & { typ: Feldtyp };
+export type Feld = Omit<typeof felder.$inferSelect, "typ"> & { typ: FieldType };
 
 /** Fehler, den die Oberfläche verständlich zeigen kann (409); keine Klasse, nur ein Error mit Kennung */
 export const konflikt = (meldung: string) => Object.assign(new Error(meldung), { konflikt: true as const });
@@ -299,7 +306,7 @@ export interface Spalten {
 
 const leer: Spalten = { wertText: null, wertZahl: null, wertDatum: null, wertBool: null };
 
-const Ganzzahl = z.number().int().min(-GRENZE).max(GRENZE);
+const Ganzzahl = z.number().int().min(-VALUE_LIMIT).max(VALUE_LIMIT);
 const echtesDatum = (t: string) => {
   const d = new Date(`${t}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === t;
@@ -313,7 +320,7 @@ export const Datum = z
 export const Betrag = z.union([
   Ganzzahl,
   z.string().transform((t, ctx) => {
-    const cent = betragAusText(t);
+    const cent = parseAmount(t);
     if (cent === null) {
       ctx.addIssue({ code: "custom", message: "Kein Betrag, erwartet etwa 1.234,56" });
       return z.NEVER;

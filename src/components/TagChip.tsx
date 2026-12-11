@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { FARBEN } from "../../shared/ordnung.ts";
+import { COLORS } from "../../shared/organization.ts";
 import type { TagKurz } from "../lib/api.ts";
 import { m } from "../paraglide/messages.js";
 
@@ -9,7 +9,7 @@ import { m } from "../paraglide/messages.js";
  * er auf beiden Gründen sichtbar bleibt. Mit onEntfernen ein Knopf zum Entfernen.
  */
 export function TagChip({ tag, onEntfernen }: { tag: TagKurz; onEntfernen?: () => void }) {
-  const farbe = FARBEN[tag.farbe] ?? FARBEN.grau;
+  const farbe = COLORS[tag.farbe] ?? COLORS.grau;
   return (
     <span
       style={{ "--punkt-hell": farbe.schrift, "--punkt-dunkel": farbe.hintergrund } as CSSProperties}

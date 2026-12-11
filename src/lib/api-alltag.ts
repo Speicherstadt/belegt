@@ -5,7 +5,7 @@ import { aufruf, json } from "./api-aufruf.ts";
 export interface GespeicherteAnsicht {
   id: string;
   name: string;
-  /** Suchparameter der Archivliste (shared/archivansicht.ts) */
+  /** Suchparameter der Archivliste (shared/archive-view.ts) */
   parameter: Record<string, string>;
   fuerAlle: boolean;
   reihenfolge: number;

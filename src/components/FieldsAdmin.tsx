@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { FELDTYPEN, type Feldtyp } from "../../shared/ordnung.ts";
+import { FIELD_TYPES, type FieldType } from "../../shared/organization.ts";
 import { api, type Feld } from "../lib/api.ts";
 import { FELDTYP_LABEL } from "../lib/ordnung.ts";
 import { m } from "../paraglide/messages.js";
@@ -114,7 +114,7 @@ function FeldZeile({ feld, schreiben }: { feld: Feld; schreiben: boolean }) {
 export function FieldsAdmin({ schreiben, filter = "" }: { schreiben: boolean; filter?: string }) {
   const queryClient = useQueryClient();
   const liste = useQuery({ queryKey: ["felder"], queryFn: api.felder });
-  const [typ, setTyp] = useState<Feldtyp>("text");
+  const [typ, setTyp] = useState<FieldType>("text");
   const anlegen = useMutation({ mutationFn: api.feldAnlegen, onSuccess: () => queryClient.invalidateQueries() });
 
   function absenden(e: FormEvent<HTMLFormElement>) {
@@ -152,8 +152,8 @@ export function FieldsAdmin({ schreiben, filter = "" }: { schreiben: boolean; fi
           </label>
           <label className="flex flex-col gap-1.5 font-medium">
             {m.order_field_type()}
-            <select value={typ} onChange={(e) => setTyp(e.target.value as Feldtyp)} className={feldKlasse}>
-              {FELDTYPEN.map((t) => (
+            <select value={typ} onChange={(e) => setTyp(e.target.value as FieldType)} className={feldKlasse}>
+              {FIELD_TYPES.map((t) => (
                 <option key={t} value={t}>
                   {FELDTYP_LABEL[t]()}
                 </option>

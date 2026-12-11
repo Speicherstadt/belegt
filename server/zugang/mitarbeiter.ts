@@ -1,4 +1,4 @@
-import type { Recht } from "../../shared/rollen.ts";
+import type { Permission } from "../../shared/roles.ts";
 import { EIGENES_KONTO } from "./konto.ts";
 
 /*
@@ -33,7 +33,7 @@ const BEARBEITEN = [
 /** Eigene gespeicherte Ansichten und Kacheln der Startseite pflegt jede Rolle; sie zeigen nur, was sie ohnehin sieht */
 const EIGENE_ANSICHTEN = /^\/api\/(ansichten(\/[^/]+)?|start\/kacheln)$/;
 
-export function mitarbeiterDarf(recht: Recht, methode: string, pfad: string): boolean {
+export function mitarbeiterDarf(recht: Permission, methode: string, pfad: string): boolean {
   if (EIGENE_ANSICHTEN.test(pfad) || EIGENES_KONTO.test(pfad)) return true;
   if (methode === "GET" || methode === "HEAD")
     return LESEN.some((r) => r.test(pfad)) || (recht === "bearbeiten" && BEARBEITEN_LESEN.some((r) => r.test(pfad)));

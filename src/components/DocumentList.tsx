@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { type ArchivAnsicht, LEERE_ANSICHT } from "../../shared/archivansicht.ts";
-import { darfBearbeiten, darfSchreiben } from "../../shared/rollen.ts";
+import { type ArchiveView, EMPTY_VIEW } from "../../shared/archive-view.ts";
+import { canEdit, canWrite } from "../../shared/roles.ts";
 import { api, type Doppelt, type Gruppe } from "../lib/api.ts";
 import { listeMerken } from "../lib/blaettern.ts";
 import { filterParameter } from "../lib/ordnung.ts";
@@ -61,8 +61,8 @@ export function DocumentList({
   feste?: Gruppe;
   /** Knopf „Foto aufnehmen“ (Eingang) */
   kamera?: boolean;
-  ansicht: ArchivAnsicht;
-  setAnsicht: (a: ArchivAnsicht) => void;
+  ansicht: ArchiveView;
+  setAnsicht: (a: ArchiveView) => void;
 }) {
   const { suche, proSeite, sortierung } = ansicht;
   const gruppe = feste ?? ansicht.gruppe;
@@ -104,8 +104,8 @@ export function DocumentList({
   const [auswahl, setAuswahl] = useState<Set<string>>(new Set());
   const [sammelMeldung, setSammelMeldung] = useState<string | null>(null);
   // Mails einlesen und PDFs zusammenfügen nur der Inhaber; hochladen und sammeln auch Mitarbeiter mit bearbeiten
-  const schreiben = darfSchreiben(ich.data?.role);
-  const bearbeiten = darfBearbeiten(ich.data);
+  const schreiben = canWrite(ich.data?.role);
+  const bearbeiten = canEdit(ich.data);
   // Gewählt ist nur, was die Liste gerade zeigt; ein anderer Filter oder eine andere Seite nimmt nichts Unsichtbares mit
   const gewaehlteEintraege = (liste.data ?? []).filter((d) => auswahl.has(d.id));
   const ausgewaehlt = gewaehlteEintraege.map((d) => d.id);
@@ -332,7 +332,7 @@ export function DocumentList({
                 // Der Knopf verschwindet mit dem Zurücksetzen; der Fokus soll nicht auf body fallen
                 suchEingabe.current?.focus();
                 setAnsicht({
-                  ...LEERE_ANSICHT,
+                  ...EMPTY_VIEW,
                   sortierung: ansicht.sortierung,
                   proSeite: ansicht.proSeite,
                   darstellung: ansicht.darstellung,

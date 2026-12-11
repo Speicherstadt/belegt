@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Minus, Plus } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { FARBEN, type Farbe } from "../../shared/ordnung.ts";
+import { COLORS, type Color } from "../../shared/organization.ts";
 import { ApiFehler, api, type Eintrag, type OrdnungAenderung } from "../lib/api.ts";
 import { m } from "../paraglide/messages.js";
 
@@ -77,8 +77,8 @@ export function AuswahlListe({
   const fehler =
     setzen.error instanceof ApiFehler && setzen.error.ergebnis ? m.bulk_rolled_back() : setzen.error?.message;
 
-  const eintrag = (id: string | null, name: string, farbe?: Farbe) => {
-    const palette = farbe ? (FARBEN[farbe] ?? FARBEN.grau) : null;
+  const eintrag = (id: string | null, name: string, farbe?: Color) => {
+    const palette = farbe ? (COLORS[farbe] ?? COLORS.grau) : null;
     const z = zustand(gewaehlt, art, id);
     const Zeichen = z === "ja" ? Check : z === "teils" ? Minus : null;
     return (
@@ -130,7 +130,7 @@ export function AuswahlListe({
       />
       <ul className="m-0 flex max-h-64 list-none flex-col overflow-y-auto p-0 pt-1">
         {art !== "tags" && !text && eintrag(null, keiner)}
-        {gefiltert.map((e) => eintrag(e.id, e.name, "farbe" in e ? (e.farbe as Farbe) : undefined))}
+        {gefiltert.map((e) => eintrag(e.id, e.name, "farbe" in e ? (e.farbe as Color) : undefined))}
         {neu && (
           <li>
             <button

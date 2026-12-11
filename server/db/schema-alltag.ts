@@ -23,7 +23,7 @@ import { dokumente } from "./schema.ts";
  */
 
 /**
- * Eine gespeicherte Ansicht: Suche und Filter des Archivs als Suchparameter (shared/archivansicht.ts). Gehört der
+ * Eine gespeicherte Ansicht: Suche und Filter des Archivs als Suchparameter (shared/archive-view.ts). Gehört der
  * Person, die sie anlegt (besitzer ist die ID des Zugangs); fuer_alle zeigt sie auch den anderen Zugängen außer dem
  * Prüfer, das darf nur der Inhaber.
  */

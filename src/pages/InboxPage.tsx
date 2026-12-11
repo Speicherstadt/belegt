@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { LEERE_ANSICHT } from "../../shared/archivansicht.ts";
+import { EMPTY_VIEW } from "../../shared/archive-view.ts";
 import { DocumentList } from "../components/DocumentList.tsx";
 import { PageHeader } from "../components/PageHeader.tsx";
 import { listeLesen } from "../lib/blaettern.ts";
@@ -11,7 +11,7 @@ import { m } from "../paraglide/messages.js";
  * bis 7 für die Art, Enter ordnet ein und geht weiter), bis der Eingang leer ist
  */
 export function InboxPage() {
-  const [ansicht, setAnsicht] = useState(LEERE_ANSICHT);
+  const [ansicht, setAnsicht] = useState(EMPTY_VIEW);
   const navigate = useNavigate();
   const schnellStarten = () => {
     const erstes = listeLesen()?.ids[0];

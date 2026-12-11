@@ -1,14 +1,14 @@
-import type { Algorithmus } from "../../shared/abgleich.ts";
-import type { Farbe, Feldtyp, Feldwert } from "../../shared/ordnung.ts";
-import type { Datumsart, Zeitraum } from "../../shared/zeitraum.ts";
+import type { DateKind, DateRange } from "../../shared/date-range.ts";
+import type { MatchAlgorithm } from "../../shared/matching.ts";
+import type { Color, FieldType, FieldValue } from "../../shared/organization.ts";
 import { ApiFehler, aufruf, json } from "./api-aufruf.ts";
 import type { Art } from "./api-dokumente.ts";
 
 /* Tags, Dokumenttypen, Korrespondenten, eigene Felder und die Sammelbearbeitung (docs/api.md) */
 
-/** Zuordnungsregel an Tag, Dokumenttyp oder Korrespondent (shared/abgleich.ts) */
+/** Zuordnungsregel an Tag, Dokumenttyp oder Korrespondent (shared/matching.ts) */
 export interface Abgleich {
-  abgleich: Algorithmus;
+  abgleich: MatchAlgorithm;
   abgleichText: string;
   grossKleinEgal: boolean;
 }
@@ -16,7 +16,7 @@ export interface Abgleich {
 export interface TagKurz {
   id: string;
   name: string;
-  farbe: Farbe;
+  farbe: Color;
 }
 
 export interface Tag extends TagKurz, Abgleich {
@@ -39,7 +39,7 @@ export interface Korrespondent extends Abgleich {
 export interface Feld {
   id: string;
   name: string;
-  typ: Feldtyp;
+  typ: FieldType;
   optionen: string[];
 }
 
@@ -48,7 +48,7 @@ export interface Ordnung {
   tags: TagKurz[];
   dokumenttyp: { id: string; name: string; vorgabeArt: Art | null } | null;
   korrespondent: { id: string; name: string } | null;
-  felder: { feldId: string; name: string; typ: Feldtyp; wert: Feldwert }[];
+  felder: { feldId: string; name: string; typ: FieldType; wert: FieldValue }[];
 }
 
 /** Änderung an Tags, Dokumenttyp und Feldwerten (POST /api/dokumente/:id/ordnung) */
@@ -57,7 +57,7 @@ export interface OrdnungAenderung {
   tagsWeg?: string[];
   dokumenttyp?: string | null;
   korrespondent?: string | null;
-  felder?: { feldId: string; wert: Feldwert | null }[];
+  felder?: { feldId: string; wert: FieldValue | null }[];
 }
 
 /** Einordnung in der Sammelbearbeitung; entstanden „eingang“ nimmt den Tag des Eingangs jedes Dokuments */
@@ -84,9 +84,9 @@ export interface ListenFilter {
   /** ID eines Korrespondenten, „ohne“ oder leer */
   korrespondent: string;
   feld: { feldId: string; art: "gesetzt" | "enthaelt" | "bereich"; text: string; von: string; bis: string } | null;
-  /** Zeitraum nach Entstehung oder Eingang (shared/zeitraum.ts) */
-  datumArt: Datumsart;
-  zeitraum: Zeitraum;
+  /** Zeitraum nach Entstehung oder Eingang (shared/date-range.ts) */
+  datumArt: DateKind;
+  zeitraum: DateRange;
   datumVon: string;
   datumBis: string;
 }
@@ -96,7 +96,7 @@ export interface OrdnungsVorschlag {
   tags: TagKurz[];
   dokumenttyp: { id: string; name: string } | null;
   korrespondent?: { id: string; name: string } | null;
-  felder: { feldId: string; name: string; typ: Feldtyp; wert: Feldwert }[];
+  felder: { feldId: string; name: string; typ: FieldType; wert: FieldValue }[];
 }
 
 export const ordnungApi = {
@@ -114,8 +114,8 @@ export const ordnungApi = {
     }
   },
   tags: () => aufruf<Tag[]>("/api/tags"),
-  tagAnlegen: (t: { name: string; farbe: Farbe } & Partial<Abgleich>) => aufruf<Tag>("/api/tags", json(t)),
-  tagAendern: (id: string, t: { name?: string; farbe?: Farbe } & Partial<Abgleich>) =>
+  tagAnlegen: (t: { name: string; farbe: Color } & Partial<Abgleich>) => aufruf<Tag>("/api/tags", json(t)),
+  tagAendern: (id: string, t: { name?: string; farbe?: Color } & Partial<Abgleich>) =>
     aufruf<Tag>(`/api/tags/${id}`, { ...json(t), method: "PATCH" }),
   tagLoeschen: (id: string) => aufruf<unknown>(`/api/tags/${id}`, { method: "DELETE" }),
   dokumenttypen: () => aufruf<Dokumenttyp[]>("/api/dokumenttypen"),
@@ -134,7 +134,7 @@ export const ordnungApi = {
   zusammenfuehren: (id: string, ziel: string) =>
     aufruf<Korrespondent>(`/api/korrespondenten/${id}/zusammenfuehren`, json({ ziel })),
   felder: () => aufruf<Feld[]>("/api/felder"),
-  feldAnlegen: (f: { name: string; typ: Feldtyp; optionen: string[] }) => aufruf<Feld>("/api/felder", json(f)),
+  feldAnlegen: (f: { name: string; typ: FieldType; optionen: string[] }) => aufruf<Feld>("/api/felder", json(f)),
   feldAendern: (id: string, f: { name?: string; optionen?: string[] }) =>
     aufruf<Feld>(`/api/felder/${id}`, { ...json(f), method: "PATCH" }),
   feldLoeschen: (id: string) => aufruf<unknown>(`/api/felder/${id}`, { method: "DELETE" }),

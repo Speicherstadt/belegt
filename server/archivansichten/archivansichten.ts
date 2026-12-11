@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { parameterNormalisieren } from "../../shared/archivansicht.ts";
+import { normalizeParams } from "../../shared/archive-view.ts";
 import type { Angemeldet } from "../auth.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
@@ -103,7 +103,7 @@ export async function ansichtAnlegen(
       .values({
         besitzer: nutzer.id,
         name: eingabe.name,
-        parameter: parameterNormalisieren(eingabe.parameter),
+        parameter: normalizeParams(eingabe.parameter),
         fuerAlle: eingabe.fuerAlle,
         reihenfolge: (letzte?.n ?? -1) + 1,
       })
@@ -125,7 +125,7 @@ export async function ansichtAendern(
       .update(gespeicherteAnsichten)
       .set({
         ...(a.name !== undefined ? { name: a.name } : {}),
-        ...(a.parameter !== undefined ? { parameter: parameterNormalisieren(a.parameter) } : {}),
+        ...(a.parameter !== undefined ? { parameter: normalizeParams(a.parameter) } : {}),
         ...(a.fuerAlle !== undefined ? { fuerAlle: a.fuerAlle } : {}),
         geaendertAm: new Date(),
       })

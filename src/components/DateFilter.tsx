@@ -1,9 +1,9 @@
-import { DATUMSARTEN, ZEITRAEUME, type Zeitraum } from "../../shared/zeitraum.ts";
+import { DATE_KINDS, DATE_RANGES, type DateRange } from "../../shared/date-range.ts";
 import type { ListenFilter } from "../lib/api.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse } from "./FieldInput.tsx";
 
-const ZEITRAUM_LABEL: Record<Zeitraum, () => string> = {
+const ZEITRAUM_LABEL: Record<DateRange, () => string> = {
   "": () => m.date_filter_any(),
   "7t": () => m.date_filter_7d(),
   "30t": () => m.date_filter_30d(),
@@ -24,10 +24,10 @@ export function DateFilter({ filter, onChange }: { filter: ListenFilter; onChang
         {m.date_filter_period()}
         <select
           value={filter.zeitraum}
-          onChange={(e) => onChange({ ...filter, zeitraum: e.target.value as Zeitraum })}
+          onChange={(e) => onChange({ ...filter, zeitraum: e.target.value as DateRange })}
           className={feldKlasse}
         >
-          {ZEITRAEUME.map((z) => (
+          {DATE_RANGES.map((z) => (
             <option key={z} value={z}>
               {ZEITRAUM_LABEL[z]()}
             </option>
@@ -42,7 +42,7 @@ export function DateFilter({ filter, onChange }: { filter: ListenFilter; onChang
             onChange={(e) => onChange({ ...filter, datumArt: e.target.value as ListenFilter["datumArt"] })}
             className={feldKlasse}
           >
-            {DATUMSARTEN.map((a) => (
+            {DATE_KINDS.map((a) => (
               <option key={a} value={a}>
                 {a === "entstanden" ? m.date_filter_created() : m.date_filter_received()}
               </option>

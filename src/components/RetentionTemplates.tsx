@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { darfSchreiben } from "../../shared/rollen.ts";
+import { canWrite } from "../../shared/roles.ts";
 import { api } from "../lib/api.ts";
 import { m } from "../paraglide/messages.js";
 import { Ausklappbar, verwaltungsKarte } from "./Ausklappbar.tsx";
@@ -18,7 +18,7 @@ export function RetentionTemplates() {
   const neu = () => queryClient.invalidateQueries({ queryKey: ["fristvorlagen"] });
   const anlegen = useMutation({ mutationFn: api.fristvorlageAnlegen, onSuccess: neu });
   const loeschen = useMutation({ mutationFn: api.fristvorlageLoeschen, onSuccess: neu });
-  const schreiben = darfSchreiben(ich.data?.role);
+  const schreiben = canWrite(ich.data?.role);
 
   function absenden(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

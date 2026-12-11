@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import { z } from "zod";
-import { RECHTE } from "../../shared/rollen.ts";
+import { PERMISSIONS } from "../../shared/roles.ts";
 
 export { akteur, heute, MAX_UPLOAD, VERSION } from "../grundlagen.ts";
 
@@ -65,7 +65,7 @@ export const Id = z.uuid();
 export const nurInhaber = (n: Angemeldet) => n.role === "inhaber" && !n.token;
 
 export const Zeitraum = z.object({ von: z.iso.date(), bis: z.iso.date() });
-/** Sichtbereich eines Mitarbeiters (shared/rollen.ts); fehlende Listen sind leer */
+/** Sichtbereich eines Mitarbeiters (shared/roles.ts); fehlende Listen sind leer */
 const Ids = z.array(z.uuid()).max(200).default([]);
 export const SichtbereichEingabe = z.object({
   tags: Ids,
@@ -74,7 +74,7 @@ export const SichtbereichEingabe = z.object({
   ohneTags: Ids,
   ohneOrdnung: z.boolean().default(false),
 });
-export const MitarbeiterEingabe = z.object({ recht: z.enum(RECHTE), sichtbereich: SichtbereichEingabe });
+export const MitarbeiterEingabe = z.object({ recht: z.enum(PERMISSIONS), sichtbereich: SichtbereichEingabe });
 export const ZugangEingabe = z.discriminatedUnion("rolle", [
   z.object({ rolle: z.literal("steuerberatung") }),
   z.object({ rolle: z.literal("pruefer"), zeitraum: Zeitraum }),

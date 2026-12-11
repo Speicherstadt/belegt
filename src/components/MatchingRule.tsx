@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { ALGORITHMEN, type Algorithmus } from "../../shared/abgleich.ts";
+import { MATCH_ALGORITHMS, type MatchAlgorithm } from "../../shared/matching.ts";
 import type { Abgleich } from "../lib/api.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse } from "./FieldInput.tsx";
 
-export const ALGORITHMUS_LABEL: Record<Algorithmus, () => string> = {
+export const ALGORITHMUS_LABEL: Record<MatchAlgorithm, () => string> = {
   keiner: () => m.match_none(),
   irgendein_wort: () => m.match_any(),
   alle_woerter: () => m.match_all(),
@@ -27,7 +27,7 @@ export function regelText(a: Abgleich): string {
  * gibt es nur bei einem Algorithmus, der Text braucht.
  */
 export function MatchingRule({ id, wert }: { id: string; wert?: Abgleich }) {
-  const [algorithmus, setAlgorithmus] = useState<Algorithmus>(wert?.abgleich ?? "automatisch");
+  const [algorithmus, setAlgorithmus] = useState<MatchAlgorithm>(wert?.abgleich ?? "automatisch");
   const mitText = algorithmus !== "keiner" && algorithmus !== "automatisch";
   // Der Hinweis steht als eigene Zeile am Ende des Formulars: Im Fieldset machte er es höher als die Felder daneben,
   // und items-end der Formularzeile setzte Felder und Knöpfe darum versetzt
@@ -41,11 +41,11 @@ export function MatchingRule({ id, wert }: { id: string; wert?: Abgleich }) {
             id={`${id}-abgleich`}
             name="abgleich"
             value={algorithmus}
-            onChange={(e) => setAlgorithmus(e.target.value as Algorithmus)}
+            onChange={(e) => setAlgorithmus(e.target.value as MatchAlgorithm)}
             aria-describedby={`${id}-hinweis`}
             className={feldKlasse}
           >
-            {ALGORITHMEN.map((a) => (
+            {MATCH_ALGORITHMS.map((a) => (
               <option key={a} value={a}>
                 {ALGORITHMUS_LABEL[a]()}
               </option>
@@ -81,7 +81,7 @@ export function MatchingRule({ id, wert }: { id: string; wert?: Abgleich }) {
 
 /** Die Regel aus einem Formular mit MatchingRule */
 export function regelAus(f: FormData): Abgleich {
-  const abgleich = String(f.get("abgleich") ?? "automatisch") as Algorithmus;
+  const abgleich = String(f.get("abgleich") ?? "automatisch") as MatchAlgorithm;
   const mitText = abgleich !== "keiner" && abgleich !== "automatisch";
   return {
     abgleich,

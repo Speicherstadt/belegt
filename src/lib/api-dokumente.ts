@@ -1,4 +1,4 @@
-import type { Sortierung } from "../../shared/archivansicht.ts";
+import type { SortOrder } from "../../shared/archive-view.ts";
 import { apiAdresse } from "./adresse.ts";
 import { ApiFehler, antwort, aufruf, json } from "./api-aufruf.ts";
 import type { Ordnung, OrdnungsVorschlag, TagKurz } from "./api-ordnung.ts";
@@ -185,7 +185,7 @@ export const dokumenteApi = {
     filter = "",
     seite = 1,
     proSeite = PRO_SEITE,
-    sortierung: Sortierung = "neu",
+    sortierung: SortOrder = "neu",
   ) => {
     const res = await antwort(
       `/api/dokumente?suche=${encodeURIComponent(suche)}&gruppe=${gruppe}&seite=${seite}&proSeite=${proSeite}&sortierung=${sortierung}${filter}`,

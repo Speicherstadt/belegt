@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { Sichtbereich } from "../../shared/rollen.ts";
+import type { Scope } from "../../shared/roles.ts";
 import type { Datenbank } from "../db/client.ts";
 import { listen as zugaengeListen } from "../zugang/einladungen.ts";
 import { pflichtLaden, staende, type ZweiFaktorStand } from "../zugang/zwei-faktor.ts";
@@ -34,7 +34,7 @@ export async function anmeldungBeschreiben(db: Datenbank): Promise<string> {
 const tag = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(d);
 
 /** Der Sichtbereich eines Mitarbeiters in Worten, mit den heutigen Namen von Tags, Typen und Korrespondenten */
-export function sichtbereichText(b: Sichtbereich, namen: Map<string, string>): string {
+export function sichtbereichText(b: Scope, namen: Map<string, string>): string {
   const liste = (ids: string[]) => ids.map((id) => `„${namen.get(id) ?? "gelöscht"}“`).join(" oder ");
   const teile = [
     b.tags.length ? `Tag ${liste(b.tags)}` : "",

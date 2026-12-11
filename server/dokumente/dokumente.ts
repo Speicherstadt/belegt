@@ -1,6 +1,6 @@
 import type { Dateispeicher } from "@speicherstadt/gobd-kern/dateispeicher";
 import { eq, sql } from "drizzle-orm";
-import type { Sortierung } from "../../shared/archivansicht.ts";
+import type { SortOrder } from "../../shared/archive-view.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { archivnummern, dokumente, dokumentTags, einlieferungen } from "../db/schema.ts";
@@ -164,8 +164,8 @@ export async function anzahl(db: Datenbank, abfrage: ListenAbfrage): Promise<num
   return Number(z?.n ?? 0);
 }
 
-/** ORDER BY je Sortierung (shared/archivansicht.ts); zuletzt immer nach Eingang, damit Seiten stabil bleiben */
-const REIHENFOLGE: Record<Sortierung, ReturnType<typeof sql>> = {
+/** ORDER BY je Sortierung (shared/archive-view.ts); zuletzt immer nach Eingang, damit Seiten stabil bleiben */
+const REIHENFOLGE: Record<SortOrder, ReturnType<typeof sql>> = {
   neu: sql`d.eingegangen_am desc, d.id desc`,
   alt: sql`d.eingegangen_am asc, d.id asc`,
   titel: sql`lower(coalesce(e.titel, d.dateiname, '')) asc, d.eingegangen_am desc, d.id desc`,
@@ -189,7 +189,7 @@ export async function listen(
     versatz = 0,
     sortierung = "neu",
     ...abfrage
-  }: ListenAbfrage & { limit?: number; versatz?: number; sortierung?: Sortierung },
+  }: ListenAbfrage & { limit?: number; versatz?: number; sortierung?: SortOrder },
 ): Promise<Eintrag[]> {
   const zeilen = await db.execute<{
     id: string;

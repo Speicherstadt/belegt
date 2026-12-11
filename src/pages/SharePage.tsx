@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { darfBearbeiten } from "../../shared/rollen.ts";
+import { canEdit } from "../../shared/roles.ts";
 import { EmptyState, PageHeader } from "../components/PageHeader.tsx";
 import { UploadDuplicates } from "../components/UploadDuplicates.tsx";
 import { api, type Doppelt } from "../lib/api.ts";
@@ -37,7 +37,7 @@ export function SharePage() {
     },
   });
   const verwerfen = useMutation({ mutationFn: fertig });
-  const schreiben = darfBearbeiten(ich.data);
+  const schreiben = canEdit(ich.data);
   const liste = dateien.data ?? [];
 
   return (

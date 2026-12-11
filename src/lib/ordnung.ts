@@ -1,10 +1,10 @@
-import { betragAusText, type Feldtyp, type Feldwert } from "../../shared/ordnung.ts";
-import { zeitraumGrenzen } from "../../shared/zeitraum.ts";
+import { dateRangeBounds } from "../../shared/date-range.ts";
+import { type FieldType, type FieldValue, parseAmount } from "../../shared/organization.ts";
 import { m } from "../paraglide/messages.js";
 import type { Feld, ListenFilter } from "./api.ts";
 import { betrag, tag } from "./format.ts";
 
-export const FELDTYP_LABEL: Record<Feldtyp, () => string> = {
+export const FELDTYP_LABEL: Record<FieldType, () => string> = {
   text: () => m.field_type_text(),
   zahl: () => m.field_type_number(),
   betrag: () => m.field_type_amount(),
@@ -15,7 +15,7 @@ export const FELDTYP_LABEL: Record<Feldtyp, () => string> = {
 };
 
 /** Ein Feldwert zum Lesen: Betrag mit Euro, Datum nach der Sprache, ja oder nein */
-export function feldwertText(typ: Feldtyp, wert: Feldwert): string {
+export function feldwertText(typ: FieldType, wert: FieldValue): string {
   if (typ === "betrag" && typeof wert === "number") return betrag(wert, "EUR");
   if (typ === "datum" && typeof wert === "string") return tag(wert);
   if (typ === "ja_nein") return wert ? m.yes() : m.no();
@@ -40,7 +40,7 @@ export const LEERER_FILTER: ListenFilter = {
  * Grenze eines Bereichs, wie sie der Server liest: Beträge als Cent, denn nur Ziffern hieße dort Cent („100“ wären
  * 1,00 €). Was kein Betrag ist, geht unverändert hin; der Server lehnt es ab
  */
-const grenze = (feld: Feld, text: string) => (feld.typ === "betrag" ? String(betragAusText(text) ?? text) : text);
+const grenze = (feld: Feld, text: string) => (feld.typ === "betrag" ? String(parseAmount(text) ?? text) : text);
 
 /** Parameter für GET /api/dokumente aus dem Filter der Liste */
 export function filterParameter(f: ListenFilter, felder: Feld[]): string {
@@ -61,7 +61,7 @@ export function filterParameter(f: ListenFilter, felder: Feld[]): string {
       if (f.feld.bis.trim()) p.set(`${name}.bis`, grenze(feld, f.feld.bis.trim()));
     }
   }
-  const { von, bis } = zeitraumGrenzen(f.zeitraum, { von: f.datumVon, bis: f.datumBis });
+  const { von, bis } = dateRangeBounds(f.zeitraum, { von: f.datumVon, bis: f.datumBis });
   if (von) p.set(`${f.datumArt}Von`, von);
   if (bis) p.set(`${f.datumArt}Bis`, bis);
   const text = p.toString();
@@ -69,7 +69,7 @@ export function filterParameter(f: ListenFilter, felder: Feld[]): string {
 }
 
 /** Welche Filter ein Feld kennt: Text enthält bei Text, Auswahl und Link, von–bis bei Betrag, Zahl und Datum */
-export const feldFilterArten = (typ: Feldtyp): ("gesetzt" | "enthaelt" | "bereich")[] =>
+export const feldFilterArten = (typ: FieldType): ("gesetzt" | "enthaelt" | "bereich")[] =>
   ["text", "auswahl", "link"].includes(typ)
     ? ["gesetzt", "enthaelt"]
     : ["betrag", "zahl", "datum"].includes(typ)

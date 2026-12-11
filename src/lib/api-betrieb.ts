@@ -1,5 +1,5 @@
 import type { AngabenZumBetrieb, Verfahrensdoku } from "@speicherstadt/gobd-kern/verfahrensdoku";
-import type { Feldwert } from "../../shared/ordnung.ts";
+import type { FieldValue } from "../../shared/organization.ts";
 import { antwort, aufruf, json } from "./api-aufruf.ts";
 import type { Art } from "./api-dokumente.ts";
 import type { OrdnungsVorschlag } from "./api-ordnung.ts";
@@ -178,7 +178,7 @@ export const betriebApi = {
       tags: string[];
       dokumenttyp: string | null;
       korrespondent?: string | null;
-      felder: { feldId: string; wert: Feldwert }[];
+      felder: { feldId: string; wert: FieldValue }[];
     };
   }) => aufruf<Regel>("/api/regeln", json(r)),
   regelSchalten: (id: string, aktiv: boolean) =>

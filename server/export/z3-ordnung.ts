@@ -1,6 +1,6 @@
 import type { BeschriebeneTabelle } from "@speicherstadt/gobd-kern/beschreibung";
 import { sql } from "drizzle-orm";
-import { betragAlsText } from "../../shared/ordnung.ts";
+import { formatAmount } from "../../shared/organization.ts";
 import type { Datenbank } from "../db/client.ts";
 
 /*
@@ -78,7 +78,7 @@ export async function feldZeilen(db: Datenbank, ids: string[]): Promise<(string 
     z.typ,
     z.wert_text,
     z.typ === "zahl" && z.wert_zahl !== null ? Number(z.wert_zahl) : null,
-    z.typ === "betrag" && z.wert_zahl !== null ? betragAlsText(Number(z.wert_zahl)) : null,
+    z.typ === "betrag" && z.wert_zahl !== null ? formatAmount(Number(z.wert_zahl)) : null,
     z.wert_datum,
     z.wert_bool === null ? null : z.wert_bool ? "ja" : "nein",
   ]);

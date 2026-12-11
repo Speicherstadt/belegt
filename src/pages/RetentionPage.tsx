@@ -1,4 +1,4 @@
-import { type Aufbewahrungsart, gesetzlicheJahre } from "../../shared/fristen.ts";
+import { type RetentionKind, statutoryYears } from "../../shared/retention.ts";
 import { DueSoon } from "../components/DueSoon.tsx";
 import { Holds } from "../components/Holds.tsx";
 import { OpenDeletions } from "../components/OpenDeletions.tsx";
@@ -8,7 +8,7 @@ import { Reiterleiste, useBereich } from "../components/Reiter.tsx";
 import { RetentionTemplates } from "../components/RetentionTemplates.tsx";
 import { m } from "../paraglide/messages.js";
 
-const ARTEN: { art: Aufbewahrungsart; label: () => string; grundlage: (() => string) | null }[] = [
+const ARTEN: { art: RetentionKind; label: () => string; grundlage: (() => string) | null }[] = [
   { art: "buecher", label: () => m.kind_books(), grundlage: () => m.basis_books() },
   { art: "zoll", label: () => m.kind_customs(), grundlage: () => m.basis_customs() },
   { art: "beleg", label: () => m.kind_receipt(), grundlage: () => m.basis_receipt() },
@@ -18,8 +18,8 @@ const ARTEN: { art: Aufbewahrungsart; label: () => string; grundlage: (() => str
   { art: "frei", label: () => m.kind_free(), grundlage: null },
 ];
 
-function frist(art: Aufbewahrungsart): string {
-  const jahre = gesetzlicheJahre(art);
+function frist(art: RetentionKind): string {
+  const jahre = statutoryYears(art);
   if (jahre !== null) return m.period_years({ years: String(jahre) });
   return art === "freiwillig" ? m.period_chosen() : m.period_none();
 }

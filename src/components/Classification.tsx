@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
-import { bisNachMonaten } from "../../shared/fristvorlage.ts";
-import { darfBearbeiten } from "../../shared/rollen.ts";
+import { endAfterMonths } from "../../shared/retention-template.ts";
+import { canEdit } from "../../shared/roles.ts";
 import { type Art, api, type Einordnung, type OrdnungsVorschlag } from "../lib/api.ts";
 import { artLabel } from "../lib/arten.ts";
 import { tag } from "../lib/format.ts";
@@ -56,19 +56,19 @@ export function Classification({
     queryKey: ["vorschlag", dokumentId],
     queryFn: () => api.vorschlag(dokumentId),
     // Vorschläge gibt es nur für den, der einordnen darf
-    enabled: !einordnung && darfBearbeiten(ich.data),
+    enabled: !einordnung && canEdit(ich.data),
   });
   // Vorhandene Korrespondenten zur Auswahl; ein neuer Name legt beim Einordnen einen an
   const korrespondenten = useQuery({
     queryKey: ["korrespondenten"],
     queryFn: api.korrespondenten,
-    enabled: darfBearbeiten(ich.data),
+    enabled: canEdit(ich.data),
   });
   // Eigene Fristvorlagen füllen bei „freiwillig mit Frist“ das Fristende aus
   const vorlagen = useQuery({
     queryKey: ["fristvorlagen"],
     queryFn: api.fristvorlagen,
-    enabled: darfBearbeiten(ich.data) && art === "freiwillig",
+    enabled: canEdit(ich.data) && art === "freiwillig",
   });
   const sperre = useSendeSperre();
   const speichern = useMutation({
@@ -141,7 +141,7 @@ export function Classification({
       ) : (
         <p className="m-0 text-muted text-sm">{m.classify_none()}</p>
       )}
-      {darfBearbeiten(ich.data) && einordnung && !offen && (
+      {canEdit(ich.data) && einordnung && !offen && (
         <button
           type="button"
           onClick={() => setOffen(true)}
@@ -150,7 +150,7 @@ export function Classification({
           {m.classify_change()}
         </button>
       )}
-      {darfBearbeiten(ich.data) && offen && dokumenttyp?.vorgabeArt && (
+      {canEdit(ich.data) && offen && dokumenttyp?.vorgabeArt && (
         <p className="m-0 flex flex-wrap items-center gap-2 rounded-md border border-border bg-subtle p-2 text-sm">
           {m.suggest_doctype({ art: artLabel(dokumenttyp.vorgabeArt), typ: dokumenttyp.name })}
           <button
@@ -162,7 +162,7 @@ export function Classification({
           </button>
         </p>
       )}
-      {darfBearbeiten(ich.data) && offen && vorschlag.data?.vorschlag && (
+      {canEdit(ich.data) && offen && vorschlag.data?.vorschlag && (
         <p className="m-0 flex flex-wrap items-center gap-2 rounded-md border border-border bg-subtle p-2 text-sm">
           {vorschlag.data.vorschlag.art
             ? m.suggest_label({
@@ -185,13 +185,13 @@ export function Classification({
           </button>
         </p>
       )}
-      {darfBearbeiten(ich.data) && offen && vorschlag.data?.zuordnung && (
+      {canEdit(ich.data) && offen && vorschlag.data?.zuordnung && (
         <RuleMatchSuggestion zuordnung={vorschlag.data.zuordnung} onUebernehmen={(o) => ordnen.mutate(o)} />
       )}
-      {darfBearbeiten(ich.data) && offen && vorschlag.data?.gelernt && (
+      {canEdit(ich.data) && offen && vorschlag.data?.gelernt && (
         <LearnedSuggestion gelernt={vorschlag.data.gelernt} onArt={setArt} onOrdnung={(o) => ordnen.mutate(o)} />
       )}
-      {darfBearbeiten(ich.data) && offen && vorschlag.data?.erechnung && !vorgabe && (
+      {canEdit(ich.data) && offen && vorschlag.data?.erechnung && !vorgabe && (
         <p className="m-0 flex flex-wrap items-center gap-2 rounded-md border border-border bg-subtle p-2 text-sm">
           {m.suggest_einvoice({
             nummer: vorschlag.data.erechnung.nummer ?? "–",
@@ -214,7 +214,7 @@ export function Classification({
           </button>
         </p>
       )}
-      {darfBearbeiten(ich.data) && offen && vorschlag.data?.import && !vorgabe && (
+      {canEdit(ich.data) && offen && vorschlag.data?.import && !vorgabe && (
         <p className="m-0 flex flex-wrap items-center gap-2 rounded-md border border-border bg-subtle p-2 text-sm">
           {m.suggest_import({
             herkunft: vorschlag.data.import.herkunft,
@@ -242,7 +242,7 @@ export function Classification({
           </button>
         </p>
       )}
-      {darfBearbeiten(ich.data) && offen && vorschlag.data?.ki && !vorgabe && (
+      {canEdit(ich.data) && offen && vorschlag.data?.ki && !vorgabe && (
         <div className="flex flex-col gap-2 rounded-md border border-border bg-subtle p-2 text-sm">
           <p className="m-0">
             {m.suggest_ki({ art: artLabel(vorschlag.data.ki.art), modell: vorschlag.data.ki.modell })}{" "}
@@ -267,7 +267,7 @@ export function Classification({
           </button>
         </div>
       )}
-      {darfBearbeiten(ich.data) && offen && (
+      {canEdit(ich.data) && offen && (
         <form ref={formular} key={formKey} onSubmit={absenden} onChange={aenderung} className="flex flex-col gap-3">
           {schnell && <p className="m-0 rounded-md bg-subtle px-3 py-2 text-muted text-xs">{m.quick_mode_keys()}</p>}
           <ArtFeld art={art} onArt={setArt} className={feld} />
@@ -291,7 +291,7 @@ export function Classification({
                   const form = e.currentTarget.form;
                   const entstanden = form?.elements.namedItem("entstanden") as HTMLInputElement | null;
                   const bis = form?.elements.namedItem("freiwilligBis") as HTMLInputElement | null;
-                  const ende = v && entstanden ? bisNachMonaten(entstanden.value, v.monate) : null;
+                  const ende = v && entstanden ? endAfterMonths(entstanden.value, v.monate) : null;
                   if (ende && bis) {
                     bis.value = ende;
                     merke("freiwilligBis", ende);

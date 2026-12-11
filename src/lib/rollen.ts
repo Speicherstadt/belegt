@@ -1,8 +1,8 @@
-import type { Rolle } from "../../shared/rollen.ts";
+import type { Role } from "../../shared/roles.ts";
 import { m } from "../paraglide/messages.js";
 import type { Ich, Zugaenge } from "./api-zugang.ts";
 
-export function rolleLabel(rolle: Rolle): string {
+export function rolleLabel(rolle: Role): string {
   return {
     inhaber: m.role_inhaber,
     steuerberatung: m.role_steuerberatung,

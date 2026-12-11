@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ansichtAus } from "../../shared/archivansicht.ts";
+import { viewFromParams } from "../../shared/archive-view.ts";
 import { api, type GespeicherteAnsicht } from "./api.ts";
 import { filterParameter } from "./ordnung.ts";
 
@@ -8,7 +8,7 @@ import { filterParameter } from "./ordnung.ts";
  * und teilen sich so den Cache: eine Anfrage je Ansicht
  */
 export function useAnsichtTreffer(ansicht: GespeicherteAnsicht) {
-  const a = ansichtAus(ansicht.parameter);
+  const a = viewFromParams(ansicht.parameter);
   const felder = useQuery({ queryKey: ["felder"], queryFn: api.felder, enabled: !!a.feld });
   const parameter = filterParameter(a, felder.data ?? []);
   return useQuery({

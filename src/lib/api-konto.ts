@@ -1,5 +1,5 @@
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
-import type { Rolle } from "../../shared/rollen.ts";
+import type { Role } from "../../shared/roles.ts";
 import { aufruf, json } from "./api-aufruf.ts";
 
 /*
@@ -52,9 +52,9 @@ export const kontoApi = {
     const antwort = await startAuthentication({ optionsJSON: optionen });
     return aufruf<unknown>("/api/auth/passkey/verify-authentication", json({ response: antwort }));
   },
-  zweiFaktorPflicht: () => aufruf<{ pflicht: Rolle[] }>("/api/zwei-faktor"),
-  zweiFaktorPflichtSetzen: (rollen: Rolle[]) =>
-    aufruf<{ pflicht: Rolle[] }>("/api/zwei-faktor", { ...json({ rollen }), method: "PUT" }),
+  zweiFaktorPflicht: () => aufruf<{ pflicht: Role[] }>("/api/zwei-faktor"),
+  zweiFaktorPflichtSetzen: (rollen: Role[]) =>
+    aufruf<{ pflicht: Role[] }>("/api/zwei-faktor", { ...json({ rollen }), method: "PUT" }),
   zweiFaktorZuruecksetzen: (id: string) =>
     aufruf<unknown>(`/api/zugaenge/${encodeURIComponent(id)}/zwei-faktor-zuruecksetzen`, { method: "POST" }),
 };

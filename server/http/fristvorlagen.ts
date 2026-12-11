@@ -28,7 +28,7 @@ export function fristvorlagenRouten(app: App, umgebung: AppUmgebung) {
       const sperrenPruefen = nutzer.role !== "mitarbeiter" && !nutzer.token;
       return c.json(await fristVorschau(umgebung.db, eingabe.data, { sperrenPruefen }));
     } catch (err) {
-      // Wie bei der Einordnung: Meldungen von fristende sind für Menschen, Datenbankfehler gehen nie nach außen
+      // Wie bei der Einordnung: Meldungen von retentionEnd sind für Menschen, Datenbankfehler gehen nie nach außen
       if (err instanceof Error && !("code" in err) && !("cause" in err && err.cause))
         return c.json({ fehler: err.message }, 400);
       throw err;

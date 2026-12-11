@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import type { Sortierung } from "../../shared/archivansicht.ts";
+import type { SortOrder } from "../../shared/archive-view.ts";
 import { dateiUrl, type Eintrag } from "../lib/api.ts";
 import { artLabel } from "../lib/arten.ts";
 import { groesse, tag, zeitpunkt } from "../lib/format.ts";
@@ -39,11 +39,11 @@ function SortKopf({
   sortieren,
 }: {
   label: string;
-  auf: Sortierung;
-  ab?: Sortierung;
+  auf: SortOrder;
+  ab?: SortOrder;
   rechts: boolean;
-  sortierung?: Sortierung;
-  sortieren?: (s: Sortierung) => void;
+  sortierung?: SortOrder;
+  sortieren?: (s: SortOrder) => void;
 }) {
   const aktiv = sortierung === auf || (!!ab && sortierung === ab);
   // „neu“ heißt absteigend, alles andere aufsteigend (Titel A–Z, Frist die nächste zuerst)
@@ -133,10 +133,10 @@ export function DocumentTable({
   auswahl: Auswahl;
   suche?: string;
   /** Mit sortieren lassen sich Name, Aufbewahrung und Eingang per Klick auf den Spaltenkopf sortieren */
-  sortierung?: Sortierung;
-  sortieren?: (s: Sortierung) => void;
+  sortierung?: SortOrder;
+  sortieren?: (s: SortOrder) => void;
 }) {
-  const kopf = (label: string, auf: Sortierung, ab?: Sortierung, rechts = false) => (
+  const kopf = (label: string, auf: SortOrder, ab?: SortOrder, rechts = false) => (
     <SortKopf label={label} auf={auf} ab={ab} rechts={rechts} sortierung={sortierung} sortieren={sortieren} />
   );
   return (

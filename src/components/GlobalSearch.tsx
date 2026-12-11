@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type ArchivAnsicht, ansichtZuParametern, LEERE_ANSICHT } from "../../shared/archivansicht.ts";
+import { type ArchiveView, EMPTY_VIEW, viewToParams } from "../../shared/archive-view.ts";
 import { api } from "../lib/api.ts";
 import { tag as tagText } from "../lib/format.ts";
 import { m } from "../paraglide/messages.js";
@@ -67,7 +67,7 @@ export function GlobalSearch() {
     setText("");
   };
   // Suchparameter des Archivs für eine Ansicht mit nur dieser Angabe
-  const archiv = (teil: Partial<ArchivAnsicht>) => ansichtZuParametern({ ...LEERE_ANSICHT, ...teil });
+  const archiv = (teil: Partial<ArchiveView>) => viewToParams({ ...EMPTY_VIEW, ...teil });
   const treffer = {
     dokumente: (dokumente.data?.eintraege ?? []).slice(0, HOECHSTENS),
     tags: (tags.data ?? []).filter((t) => passt(t.name, suche)).slice(0, HOECHSTENS),

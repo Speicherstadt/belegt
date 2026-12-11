@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, CircleCheck } from "lucide-react";
 import type { ReactNode } from "react";
-import { darfBearbeiten, darfSchreiben } from "../../../shared/rollen.ts";
+import { canEdit, canWrite } from "../../../shared/roles.ts";
 import type { Ich, Start } from "../../lib/api.ts";
 import { m } from "../../paraglide/messages.js";
 
@@ -17,7 +17,7 @@ export type Schritt = "hochladen" | "einordnen" | "erledigt";
  * also nie etwas im Eingang. Beim Mitarbeiter zählt der Server schon im Sichtbereich.
  */
 export function naechsterSchritt(start: Pick<Start, "gesamt" | "eingang">, ich: Ich): Schritt | null {
-  if (!darfBearbeiten(ich)) return null;
+  if (!canEdit(ich)) return null;
   if (start.gesamt === 0) return "hochladen";
   return start.eingang > 0 ? "einordnen" : "erledigt";
 }
@@ -72,7 +72,7 @@ export function NaechsterSchritt({ start, ich }: { start: Start; ich: Ich }) {
           </Link>
         )}
       </section>
-      {schritt === "hochladen" && darfSchreiben(ich.role) && <AndereWege />}
+      {schritt === "hochladen" && canWrite(ich.role) && <AndereWege />}
     </div>
   );
 }

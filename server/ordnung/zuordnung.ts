@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { Feldtyp } from "../../shared/ordnung.ts";
+import type { FieldType } from "../../shared/organization.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import {
@@ -65,7 +65,7 @@ export interface Ordnung {
   dokumenttyp: { id: string; name: string; vorgabeArt: string | null } | null;
   /** Korrespondent aus der Liste, mit seinem heutigen Namen */
   korrespondent: { id: string; name: string } | null;
-  felder: { feldId: string; name: string; typ: Feldtyp; wert: string | number | boolean }[];
+  felder: { feldId: string; name: string; typ: FieldType; wert: string | number | boolean }[];
 }
 
 /** Tags, Dokumenttyp, Korrespondent und Feldwerte eines Dokuments */
@@ -142,7 +142,7 @@ async function vorbereiten(tx: Tx, a: Aenderung) {
 
 export type Ergebnis = { id: string; ok: true; eingeordnet: boolean } | { id: string; ok: false; fehler: string };
 
-/** Fehler eines Dokuments als Text: Meldungen der Trigger (check_violation) und von fristende, nie SQL */
+/** Fehler eines Dokuments als Text: Meldungen der Trigger (check_violation) und von retentionEnd, nie SQL */
 function meldung(err: unknown): string {
   const e = err as { code?: string; message?: string; cause?: { code?: string; message?: string } };
   const quelle = e?.code ? e : e?.cause;

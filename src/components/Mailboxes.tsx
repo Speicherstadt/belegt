@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CircleCheck, CircleX } from "lucide-react";
 import { type Ref, type RefObject, useEffect, useRef, useState } from "react";
-import { darfSchreiben } from "../../shared/rollen.ts";
+import { canWrite } from "../../shared/roles.ts";
 import { type ApiFehler, api, type Quelle } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
 import { m } from "../paraglide/messages.js";
@@ -232,7 +232,7 @@ export function Mailboxes() {
   const titel = useRef<HTMLHeadingElement>(null);
   const p = usePostfaecher();
   const inhaber = p.ich.data?.role === "inhaber";
-  const schreiben = darfSchreiben(p.ich.data?.role);
+  const schreiben = canWrite(p.ich.data?.role);
 
   return (
     <section aria-labelledby="postfaecher" className={verwaltungsKarte}>

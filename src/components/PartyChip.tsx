@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { ansichtZuParametern, LEERE_ANSICHT } from "../../shared/archivansicht.ts";
+import { EMPTY_VIEW, viewToParams } from "../../shared/archive-view.ts";
 import { m } from "../paraglide/messages.js";
 
 /** Archiv, gefiltert auf einen Korrespondenten */
-export const archivSuche = (id: string) => ansichtZuParametern({ ...LEERE_ANSICHT, korrespondent: id });
+export const archivSuche = (id: string) => viewToParams({ ...EMPTY_VIEW, korrespondent: id });
 
 /** Korrespondent als Chip; ein Klick zeigt alle seine Dokumente im Archiv */
 export function PartyChip({ korrespondent }: { korrespondent: { id: string; name: string } }) {

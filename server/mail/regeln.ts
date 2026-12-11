@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { type Regel, type Vorschlag, vorschlagen } from "../../shared/regeln.ts";
+import { type Rule, type Suggestion, suggest } from "../../shared/rules.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { regeln } from "../db/schema.ts";
@@ -84,18 +84,18 @@ export async function aktivSetzen(db: Datenbank, id: string, aktiv: boolean, akt
 export async function vorschlag(
   db: Datenbank,
   dokumentId: string,
-): Promise<(Vorschlag & { ordnung: AufgeloesterVorschlag | null }) | null> {
+): Promise<(Suggestion & { ordnung: AufgeloesterVorschlag | null }) | null> {
   const dokument = await laden(db, dokumentId);
   if (!dokument) return null;
   const mail = await mailZuDokument(db, dokumentId);
   const zeilen = (await listen(db)).filter((r) => r.aktiv);
-  const aktive: Regel[] = zeilen.map((r) => ({
+  const aktive: Rule[] = zeilen.map((r) => ({
     id: r.id,
     name: r.name,
-    wenn: r.bedingung as Regel["wenn"],
-    dann: r.art as Regel["dann"],
+    wenn: r.bedingung as Rule["wenn"],
+    dann: r.art as Rule["dann"],
   }));
-  const v = vorschlagen(aktive, {
+  const v = suggest(aktive, {
     absender: mail?.von ?? null,
     betreff: mail?.betreff ?? dokument.dateiname ?? "",
     anhangTypen: mail ? mail.anhaenge.map((a) => a.mimeType) : [dokument.mimeType],

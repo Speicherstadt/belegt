@@ -6,7 +6,7 @@ import { Worker } from "node:worker_threads";
  * gäbe es nur als native Abhängigkeit. Deshalb läuft jeder Ausdruck in einem eigenen Thread (node:worker_threads, in
  * Bun und Node gleich); antwortet er nicht innerhalb des Zeitlimits, wird der Thread beendet und der Ausdruck trifft
  * nicht, wie bei Paperless-ngx (src/documents/regex.py, safe_regex_search mit 0,1 Sekunden). Dazu begrenzen die Länge
- * des Ausdrucks (shared/abgleich.ts) und des Texts den Aufwand.
+ * des Ausdrucks (shared/matching.ts) und des Texts den Aufwand.
  */
 
 /** Zeitlimit je Ausdruck in Millisekunden, wie MATCH_REGEX_TIMEOUT_SECONDS in Paperless-ngx */

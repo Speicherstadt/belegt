@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { darfBearbeiten } from "../../shared/rollen.ts";
+import { canEdit } from "../../shared/roles.ts";
 import { api, type Ich } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
 import { m } from "../paraglide/messages.js";
@@ -57,7 +57,7 @@ export function Notes({ dokumentId, ich, geloescht }: { dokumentId: string; ich:
           </li>
         ))}
       </ul>
-      {!geloescht && (ich.role !== "mitarbeiter" || darfBearbeiten(ich)) && (
+      {!geloescht && (ich.role !== "mitarbeiter" || canEdit(ich)) && (
         <form
           className="flex flex-col gap-2"
           onSubmit={(e) => {

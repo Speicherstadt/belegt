@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useMemo } from "react";
-import { darfSchreiben } from "../../shared/rollen.ts";
+import { canWrite } from "../../shared/roles.ts";
 import { Classification } from "../components/Classification.tsx";
 import { Deletion } from "../components/Deletion.tsx";
 import { Derivations } from "../components/Derivations.tsx";
@@ -135,7 +135,7 @@ export function DocumentPage() {
       <>
         {!geloescht && ich.data?.role === "inhaber" && <ShareLinks key={d.id} dokumentId={d.id} />}
         {(ich.data?.role === "inhaber" || ich.data?.role === "steuerberatung") && <Forwardings dokumentId={d.id} />}
-        <Derivations dokumentId={d.id} schreiben={!geloescht && darfSchreiben(ich.data?.role)} />
+        <Derivations dokumentId={d.id} schreiben={!geloescht && canWrite(ich.data?.role)} />
         {!geloescht && <Similar dokumentId={d.id} />}
         <Deletion dokumentId={d.id} einordnung={d.einordnung} vormalsAnders={d.vormalsAnders} loeschung={d.loeschung} />
       </>
@@ -253,9 +253,7 @@ export function DocumentPage() {
           </div>
         </div>
       </div>
-      {!geloescht && d.mimeType === "application/pdf" && darfSchreiben(ich.data?.role) && (
-        <PageEditor dokumentId={d.id} />
-      )}
+      {!geloescht && d.mimeType === "application/pdf" && canWrite(ich.data?.role) && <PageEditor dokumentId={d.id} />}
     </div>
   );
 }

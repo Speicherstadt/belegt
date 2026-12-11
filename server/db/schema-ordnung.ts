@@ -18,7 +18,7 @@ import {
 import { dokumente } from "./schema.ts";
 
 /*
- * Zuordnungsregeln (shared/abgleich.ts) an Korrespondenten, Tags und Dokumenttypen: Algorithmus, Text und Groß- und
+ * Zuordnungsregeln (shared/matching.ts) an Korrespondenten, Tags und Dokumenttypen: Algorithmus, Text und Groß- und
  * Kleinschreibung. Vorgabe „automatisch“: Belegt lernt aus den eigenen Einordnungen und schlägt nur vor.
  */
 const abgleichSpalten = () => ({
@@ -36,12 +36,12 @@ const abgleichPruefungen = (tabelle: string, t: { abgleich: AnyPgColumn; abgleic
 ];
 
 /*
- * Ordnung neben der GoBD-Art (shared/ordnung.ts): Tags, Dokumenttypen und eigene Felder. Metadaten, nicht das
+ * Ordnung neben der GoBD-Art (shared/organization.ts): Tags, Dokumenttypen und eigene Felder. Metadaten, nicht das
  * Original: änderbar, aber jede Änderung steht mit Akteur im Audit-Log. Für ein gelöschtes Dokument lehnt Postgres
  * neue Zuordnungen ab; vorhandene bleiben als Teil des Löschnachweises.
  */
 
-/** Tag, vom Inhaber angelegt; Name ohne Groß- und Kleinschreibung eindeutig, Farbe aus FARBEN */
+/** Tag, vom Inhaber angelegt; Name ohne Groß- und Kleinschreibung eindeutig, Farbe aus COLORS */
 export const tags = pgTable(
   "tags",
   {

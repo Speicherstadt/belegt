@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
-import { darfSchreiben } from "../../shared/rollen.ts";
+import { canWrite } from "../../shared/roles.ts";
 import { CorrespondentsAdmin } from "../components/CorrespondentsAdmin.tsx";
 import { DoctypesAdmin } from "../components/DoctypesAdmin.tsx";
 import { feldKlasse } from "../components/FieldInput.tsx";
@@ -26,7 +26,7 @@ const BEREICH_LABEL: Record<Bereich, () => string> = {
  */
 export function OrderPage() {
   const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
-  const schreiben = darfSchreiben(ich.data?.role);
+  const schreiben = canWrite(ich.data?.role);
   const search = useSearch({ strict: false }) as { bereich?: string };
   const bereich: Bereich = BEREICHE.includes(search.bereich as Bereich)
     ? (search.bereich as Bereich)

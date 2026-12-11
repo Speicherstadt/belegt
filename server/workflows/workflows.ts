@@ -1,6 +1,6 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AUSLOESER, WORKFLOW_QUELLEN } from "../../shared/workflows.ts";
+import { WORKFLOW_SOURCES, WORKFLOW_TRIGGERS } from "../../shared/workflows.ts";
 import { verschluesseln } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
@@ -21,7 +21,7 @@ const Datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const Bedingungen = z
   .object({
-    quellen: z.array(z.enum(WORKFLOW_QUELLEN)).max(6).optional(),
+    quellen: z.array(z.enum(WORKFLOW_SOURCES)).max(6).optional(),
     dateinameEnthaelt: Text(200).optional(),
     betreffEnthaelt: Text(200).optional(),
     absender: Text(320).optional(),
@@ -139,7 +139,7 @@ export type Bedingungen = z.infer<typeof Bedingungen>;
 
 export const WorkflowEingabe = z.object({
   name: Text(100),
-  ausloeser: z.enum(AUSLOESER),
+  ausloeser: z.enum(WORKFLOW_TRIGGERS),
   bedingungen: Bedingungen.default({}),
   aktionen: z.array(Aktion).min(1).max(20),
   anhalten: z.boolean().default(false),

@@ -1,6 +1,6 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { type Abgleich, type Algorithmus, trifft } from "../../shared/abgleich.ts";
+import { type MatchAlgorithm, type MatchingRule, matchesText } from "../../shared/matching.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumenttypen, korrespondenten, tags, zuordnungVorschlaege } from "../db/schema.ts";
 import { ocrVerfuegbar } from "../inhalt/ocr.ts";
@@ -14,7 +14,7 @@ import { regexSuchen } from "./regex.ts";
  * eine Regel, löscht Postgres die Vorschläge der Dokumente im Eingang (Trigger aus 0040), und der Worker wertet neu aus.
  */
 
-interface Objekt extends Abgleich {
+interface Objekt extends MatchingRule {
   id: string;
   name: string;
 }
@@ -34,7 +34,7 @@ export interface Regelwerk {
   tags: Objekt[];
 }
 
-const MIT_REGEL: Algorithmus[] = ["irgendein_wort", "alle_woerter", "exakt", "regex", "unscharf"];
+const MIT_REGEL: MatchAlgorithm[] = ["irgendein_wort", "alle_woerter", "exakt", "regex", "unscharf"];
 
 /** Korrespondenten, Dokumenttypen und Tags mit einer Regel (ohne „keiner“ und „automatisch“), nach Namen */
 export async function regelwerk(db: Datenbank): Promise<Regelwerk> {
@@ -56,7 +56,7 @@ export async function regelwerk(db: Datenbank): Promise<Regelwerk> {
 
 /** Ob die Regel eines Objekts auf den Text passt; regulär mit Zeitlimit, ein Fehler trifft nicht */
 async function passt(o: Objekt, text: string, uebersprungen: string[]): Promise<boolean> {
-  const sofort = trifft(o, text);
+  const sofort = matchesText(o, text);
   if (sofort !== null) return sofort;
   if (o.abgleich !== "regex" || !o.abgleichText.trim()) return false;
   const r = await regexSuchen(o.abgleichText.trim(), text, { grossKleinEgal: o.grossKleinEgal });
@@ -150,7 +150,7 @@ export async function zuordnungVorschlagZu(
   };
 }
 
-const ALGORITHMUS_TEXT: Record<Algorithmus, string> = {
+const ALGORITHMUS_TEXT: Record<MatchAlgorithm, string> = {
   keiner: "keine",
   irgendein_wort: "irgendein Wort aus",
   alle_woerter: "alle Wörter aus",

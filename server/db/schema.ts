@@ -181,7 +181,7 @@ export const mailAnhaenge = pgTable(
   (t) => [index("mail_anhaenge_mail").on(t.mailDokumentId)],
 );
 
-/** Regeln für Vorschläge beim Einordnen (shared/regeln.ts); Änderungen stehen im Audit-Log */
+/** Regeln für Vorschläge beim Einordnen (shared/rules.ts); Änderungen stehen im Audit-Log */
 export const regeln = pgTable(
   "regeln",
   {

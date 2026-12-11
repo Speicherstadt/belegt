@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { darfSchreiben } from "../../shared/rollen.ts";
+import { canWrite } from "../../shared/roles.ts";
 import { EmptyState, PageHeader } from "../components/PageHeader.tsx";
 import { WorkflowForm } from "../components/workflows/WorkflowForm.tsx";
 import { WorkflowList } from "../components/workflows/WorkflowList.tsx";
@@ -31,7 +31,7 @@ export function WorkflowsPage() {
   const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
   const liste = useQuery({ queryKey: ["workflows"], queryFn: api.workflows });
   const [neu, setNeu] = useState(false);
-  const schreiben = darfSchreiben(ich.data?.role);
+  const schreiben = canWrite(ich.data?.role);
   const leer = liste.data?.length === 0;
   return (
     <div className="flex flex-col gap-6">

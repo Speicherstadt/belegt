@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
-import type { Recht, Sichtbereich } from "../../shared/rollen.ts";
+import type { Permission, Scope } from "../../shared/roles.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { einladungen, passwortLinks, session, user } from "../db/schema.ts";
@@ -35,7 +35,7 @@ export interface Zeitraum {
 export type Zugang =
   | { rolle: "steuerberatung"; zeitraum?: undefined; recht?: undefined; sichtbereich?: undefined }
   | { rolle: "pruefer"; zeitraum: Zeitraum; recht?: undefined; sichtbereich?: undefined }
-  | { rolle: "mitarbeiter"; zeitraum?: undefined; recht: Recht; sichtbereich: Sichtbereich };
+  | { rolle: "mitarbeiter"; zeitraum?: undefined; recht: Permission; sichtbereich: Scope };
 
 export async function einladen(
   db: Datenbank,
@@ -64,7 +64,7 @@ export async function einladen(
 export async function offen(
   db: Datenbank,
   token: string,
-): Promise<{ rolle: string; zeitraumVon: string | null; zeitraumBis: string | null; recht?: Recht } | null> {
+): Promise<{ rolle: string; zeitraumVon: string | null; zeitraumBis: string | null; recht?: Permission } | null> {
   const [e] = await db
     .select({
       rolle: einladungen.rolle,
@@ -149,7 +149,7 @@ export async function listen(db: Datenbank) {
 export async function mitarbeiterAendern(
   db: Datenbank,
   id: string,
-  { recht, sichtbereich }: { recht: Recht; sichtbereich: Sichtbereich },
+  { recht, sichtbereich }: { recht: Permission; sichtbereich: Scope },
   akteur: string,
 ): Promise<boolean> {
   const zeilen = await mitAkteur(db, akteur, (tx) =>

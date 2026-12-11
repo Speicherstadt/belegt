@@ -54,7 +54,8 @@ Board auf GitHub), `release`, `fehler-eingrenzen` (Ursache eines Fehlers über e
 
 ## Arbeitsweise
 
-- Deutsch für Kommentare, Doku, Commits, Pull Requests und alles, was Nutzer sehen; Bezeichner auf Englisch.
+- Deutsch für Kommentare, Doku, Commits, Pull Requests und alles, was Nutzer sehen; Bezeichner auf Englisch
+  ([Glossar der Bezeichner](docs/bezeichner.md)).
 - Funktional, keine Klassen; Dateien über ~400 Zeilen und Funktionen über ~80 Zeilen werden geteilt.
 - Bun, nicht Node, npm oder pnpm: `bun run test` startet Vitest, `bun test` wäre Buns eigener Runner.
 - Der GoBD-Kern kommt als Paket `@speicherstadt/gobd-kern` aus `Speicherstadt/bausteine`, nicht als Kopie im Code.

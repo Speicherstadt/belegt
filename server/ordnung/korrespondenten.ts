@@ -1,6 +1,6 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { regexGueltig, unscharfKurzGenug } from "../../shared/abgleich.ts";
+import { isFuzzyShortEnough, isValidRegex } from "../../shared/matching.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumentKorrespondenten, korrespondenten, regeln, workflows } from "../db/schema.ts";
@@ -27,18 +27,18 @@ export { korrespondentMitNamen, korrespondentSetzen } from "../einordnung/korres
 const Name = z.string().trim().min(1).max(300);
 
 const regexPasst = (a: z.infer<typeof Abgleich>) =>
-  a.abgleich !== "regex" || (a.abgleichText !== undefined && regexGueltig(a.abgleichText.trim()));
+  a.abgleich !== "regex" || (a.abgleichText !== undefined && isValidRegex(a.abgleichText.trim()));
 const REGEX_UNGUELTIG = { message: "Kein gültiger regulärer Ausdruck", path: ["abgleichText"] };
 
 export const KorrespondentEingabe = z
   .object({ name: Name, ...Abgleich.shape })
   .refine(regexPasst, REGEX_UNGUELTIG)
-  .refine(unscharfKurzGenug, UNSCHARF_ZU_LANG);
+  .refine(isFuzzyShortEnough, UNSCHARF_ZU_LANG);
 export const KorrespondentAenderung = z
   .object({ name: Name.optional(), ...Abgleich.shape })
   .refine((k) => k.name !== undefined || aendertAbgleich(k), { message: "Name oder Zuordnung" })
   .refine(regexPasst, REGEX_UNGUELTIG)
-  .refine(unscharfKurzGenug, UNSCHARF_ZU_LANG);
+  .refine(isFuzzyShortEnough, UNSCHARF_ZU_LANG);
 export const Zusammenfuehrung = z.object({ ziel: z.uuid() });
 
 export type { Korrespondent };

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
-import type { Feldtyp } from "../../shared/ordnung.ts";
+import type { FieldType } from "../../shared/organization.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumentDokumenttypen, felder, feldwerte, importEintraege, importZuordnungen, notizen } from "../db/schema.ts";
@@ -53,7 +53,7 @@ type Art = (typeof importZuordnungen.$inferSelect)["zielArt"];
 
 interface Zielfeld {
   id: string;
-  typ: Feldtyp;
+  typ: FieldType;
   optionen: string[];
 }
 

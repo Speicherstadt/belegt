@@ -6,7 +6,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthMiddleware } from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
 import { genericOAuth, twoFactor } from "better-auth/plugins";
-import type { Recht, Rolle, Sichtbereich } from "../shared/rollen.ts";
+import type { Permission, Role, Scope } from "../shared/roles.ts";
 import type { Datenbank } from "./db/client.ts";
 import * as schema from "./db/schema.ts";
 import { eingerichtet } from "./db/status.ts";
@@ -164,7 +164,7 @@ export function createAuth({
                   return {
                     data: {
                       ...user,
-                      role: zugang.rolle satisfies Rolle,
+                      role: zugang.rolle satisfies Role,
                       zeitraumVon: zugang.zeitraum?.von ?? null,
                       zeitraumBis: zugang.zeitraum?.bis ?? null,
                       recht: zugang.recht ?? null,
@@ -175,7 +175,7 @@ export function createAuth({
                 // Der eindeutige Index user_inhaber_single verhindert zwei Inhaber auch bei gleichzeitiger Einrichtung
                 if (await eingerichtet(db))
                   throw verboten("Belegt ist bereits eingerichtet. Weitere Zugänge gibt es nur per Einladung.");
-                return { data: { ...user, role: "inhaber" satisfies Rolle } };
+                return { data: { ...user, role: "inhaber" satisfies Role } };
               },
             },
           },
@@ -191,12 +191,12 @@ export type Auth = ReturnType<typeof createAuth>;
 export interface Angemeldet {
   id: string;
   email: string;
-  role: Rolle;
+  role: Role;
   /** Nur beim Prüfer: was er sehen darf */
   zeitraum?: { von: string; bis: string };
   /** Nur beim Mitarbeiter: was er sehen darf und ob er darin bearbeitet (server/zugang/sicht.ts) */
-  sichtbereich?: Sichtbereich;
-  recht?: Recht;
+  sichtbereich?: Scope;
+  recht?: Permission;
   /** Die Pflicht zum zweiten Faktor gilt, und diese Sitzung hat keinen: erst einrichten (server/zugang/zwei-faktor.ts) */
   zweiFaktorEinrichten?: boolean;
   /** Nur bei einem Programm mit API-Token */

@@ -1,6 +1,6 @@
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { SORTIERUNGEN } from "../../shared/archivansicht.ts";
+import { SORT_ORDERS } from "../../shared/archive-view.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
@@ -126,7 +126,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const seite = Seite.safeParse(c.req.query("seite") ?? "1");
     if (!seite.success) return c.json({ fehler: "Ungültige Seite" }, 400);
     const gruppe = Gruppe.catch("alle").parse(c.req.query("gruppe") ?? "alle");
-    const sortierung = z.enum(SORTIERUNGEN).safeParse(c.req.query("sortierung") ?? "neu");
+    const sortierung = z.enum(SORT_ORDERS).safeParse(c.req.query("sortierung") ?? "neu");
     if (!sortierung.success) return c.json({ fehler: "Ungültige Sortierung" }, 400);
     const parameter = c.req.queries();
     const felder = Object.keys(parameter).some((k) => k.startsWith("feld.")) ? await felderListen(umgebung.db) : [];
@@ -204,7 +204,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       // Ein Trigger lehnt ab (etwa: schon gelöscht); seine Meldung ist für Menschen geschrieben
       const meldung = regelVerletzt(err);
       if (meldung) return c.json({ fehler: meldung }, 409);
-      // fristende lehnt etwa einen Tag ab, den es nicht gibt, oder freiwillig ohne Datum; Datenbankfehler (mit cause
+      // retentionEnd lehnt etwa einen Tag ab, den es nicht gibt, oder freiwillig ohne Datum; Datenbankfehler (mit cause
       // oder code) gehen nie mit ihrem Text an den Aufrufer, sie könnten SQL enthalten
       if (err instanceof Error && !("code" in err) && !("cause" in err && err.cause))
         return c.json({ fehler: err.message }, 400);

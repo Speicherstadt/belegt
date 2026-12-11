@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { FARBNAMEN, type Farbe } from "../../shared/ordnung.ts";
+import { COLOR_NAMES, type Color } from "../../shared/organization.ts";
 import { api, type Tag } from "../lib/api.ts";
 import { ausgeschlossenBei } from "../lib/rollen.ts";
 import { m } from "../paraglide/messages.js";
@@ -8,7 +8,7 @@ import { feldKlasse } from "./FieldInput.tsx";
 import { MatchingRule, regelAus, regelText } from "./MatchingRule.tsx";
 import { TagChip } from "./TagChip.tsx";
 
-export const FARBE_LABEL: Record<Farbe, () => string> = {
+export const FARBE_LABEL: Record<Color, () => string> = {
   grau: () => m.color_gray(),
   rot: () => m.color_red(),
   orange: () => m.color_orange(),
@@ -20,10 +20,10 @@ export const FARBE_LABEL: Record<Farbe, () => string> = {
   rosa: () => m.color_pink(),
 };
 
-function FarbAuswahl({ id, name, wert }: { id: string; name: string; wert?: Farbe }) {
+function FarbAuswahl({ id, name, wert }: { id: string; name: string; wert?: Color }) {
   return (
     <select id={id} name={name} defaultValue={wert ?? "grau"} className={feldKlasse}>
-      {FARBNAMEN.map((f) => (
+      {COLOR_NAMES.map((f) => (
         <option key={f} value={f}>
           {FARBE_LABEL[f]()}
         </option>
@@ -53,7 +53,7 @@ function TagZeile({ tag, schreiben }: { tag: Tag; schreiben: boolean }) {
   function absenden(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    aendern.mutate({ name: String(f.get("name")), farbe: String(f.get("farbe")) as Farbe, ...regelAus(f) });
+    aendern.mutate({ name: String(f.get("name")), farbe: String(f.get("farbe")) as Color, ...regelAus(f) });
   }
 
   return (
@@ -138,7 +138,7 @@ export function TagsAdmin({ schreiben, filter = "" }: { schreiben: boolean; filt
     const form = e.currentTarget;
     const f = new FormData(form);
     anlegen.mutate(
-      { name: String(f.get("name")), farbe: String(f.get("farbe")) as Farbe },
+      { name: String(f.get("name")), farbe: String(f.get("farbe")) as Color },
       { onSuccess: () => form.reset() },
     );
   }

@@ -22,7 +22,7 @@
  */
 
 /** Was eine Unterlage ist; bestimmt die Frist */
-export type Aufbewahrungsart =
+export type RetentionKind =
   /** § 147 Abs. 1 Nr. 1 AO */
   | "buecher"
   /** § 147 Abs. 1 Nr. 4a AO */
@@ -39,7 +39,7 @@ export type Aufbewahrungsart =
   | "frei";
 
 /** Alle Arten, in der Reihenfolge, in der die Schnittstelle sie annimmt */
-export const ARTEN = [
+export const RETENTION_KINDS = [
   "buecher",
   "zoll",
   "beleg",
@@ -47,15 +47,15 @@ export const ARTEN = [
   "sonstige",
   "freiwillig",
   "frei",
-] as const satisfies readonly Aufbewahrungsart[];
+] as const satisfies readonly RetentionKind[];
 
-export interface Steuerpflichtiger {
+export interface Taxpayer {
   /** Kredit- oder Wertpapierinstitut oder unter Versicherungsaufsicht (Art. 97 § 19a Abs. 3 EGAO) */
   aufsicht?: boolean;
 }
 
 /** Jahre nach § 147 Abs. 3 AO; null, wenn keine gesetzliche Frist gilt */
-export function gesetzlicheJahre(art: Aufbewahrungsart, wer: Steuerpflichtiger = {}): number | null {
+export function statutoryYears(art: RetentionKind, wer: Taxpayer = {}): number | null {
   switch (art) {
     case "buecher":
     case "zoll":
@@ -86,7 +86,7 @@ function jahrVon(datum: string): number {
   return jahr;
 }
 
-export interface Frist {
+export interface RetentionPeriod {
   /** Letzter Tag der Aufbewahrung (JJJJ-MM-TT); null: keine Sperre */
   bis: string | null;
   /** Gesetzliche Frist (Hinweis auf die Ablaufhemmung nach § 147 Abs. 3 Satz 5 AO nötig) oder selbst gewählt */
@@ -97,11 +97,11 @@ export interface Frist {
  * Fristende einer Unterlage. `entstanden` ist der Tag, an dem sie entstanden, empfangen oder abgesandt wurde
  * (§ 147 Abs. 4 AO), bei Büchern der Tag der letzten Eintragung. Bei freiwilliger Aufbewahrung gilt `freiwilligBis`.
  */
-export function fristende(
-  art: Aufbewahrungsart,
+export function retentionEnd(
+  art: RetentionKind,
   entstanden: string,
-  optionen: Steuerpflichtiger & { freiwilligBis?: string } = {},
-): Frist {
+  optionen: Taxpayer & { freiwilligBis?: string } = {},
+): RetentionPeriod {
   const jahr = jahrVon(entstanden);
   if (art === "frei") return { bis: null, grund: "keine" };
   if (art === "freiwillig") {
@@ -110,14 +110,14 @@ export function fristende(
     if (optionen.freiwilligBis < entstanden) throw new Error("Das Datum liegt vor der Entstehung der Unterlage");
     return { bis: optionen.freiwilligBis, grund: "freiwillig" };
   }
-  const jahre = gesetzlicheJahre(art, optionen)!;
+  const jahre = statutoryYears(art, optionen)!;
   // Das Format hat vier Stellen für das Jahr; ein fünfstelliges Fristende würde als Datum falsch gelesen
   if (jahr + jahre > 9999) throw new Error("Das Datum liegt zu weit in der Zukunft: Belegt rechnet bis 9999");
   return { bis: `${jahr + jahre}-12-31`, grund: "gesetz" };
 }
 
 /** Ob eine Löschung am Tag `heute` in Frage kommt: erst nach dem letzten Tag der Frist */
-export function loeschbar(frist: Frist, heute: string): boolean {
+export function isDeletable(frist: RetentionPeriod, heute: string): boolean {
   jahrVon(heute);
   return frist.bis === null || heute > frist.bis;
 }

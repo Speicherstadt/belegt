@@ -1,5 +1,5 @@
 import { createOriginCheck } from "@speicherstadt/auth-security/origin";
-import { darfSchreiben, type Rolle } from "../../shared/rollen.ts";
+import { canWrite, type Role } from "../../shared/roles.ts";
 import type { Angemeldet } from "../auth.ts";
 import {
   einladen,
@@ -69,7 +69,7 @@ export function zugangRouten(app: App, umgebung: AppUmgebung) {
     }
     const sitzung = await auth.api.getSession({ headers: c.req.raw.headers });
     if (!sitzung) return c.json({ fehler: "Nicht angemeldet" }, 401);
-    const u = sitzung.user as { role?: Rolle; zeitraumVon?: unknown; zeitraumBis?: unknown };
+    const u = sitzung.user as { role?: Role; zeitraumVon?: unknown; zeitraumBis?: unknown };
     const role = u.role ?? "pruefer";
     // Recht, Sichtbereich und Entzug gelten sofort, deshalb frisch aus der Datenbank und nicht aus der Sitzung
     const frisch = role === "inhaber" ? null : await zugangLaden(umgebung.db, sitzung.user.id);
@@ -116,7 +116,7 @@ export function zugangRouten(app: App, umgebung: AppUmgebung) {
     if (nutzer.role === "mitarbeiter") {
       if (!nutzer.recht || !mitarbeiterDarf(nutzer.recht, c.req.method, c.req.path))
         return c.json({ fehler: "Nicht für diesen Zugang" }, 403);
-    } else if (schreibt && !darfSchreiben(nutzer.role) && !zweitePerson && !kopie && !notiz && !ansicht)
+    } else if (schreibt && !canWrite(nutzer.role) && !zweitePerson && !kopie && !notiz && !ansicht)
       return c.json({ fehler: "Diese Rolle darf nur lesen" }, 403);
     if (schreibt && !pruefeHerkunft(c.req.raw).ok) {
       return c.json({ fehler: "Anfrage von einer fremden Seite" }, 403);

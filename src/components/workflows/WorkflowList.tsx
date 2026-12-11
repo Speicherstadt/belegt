@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { darfSchreiben } from "../../../shared/rollen.ts";
+import { canWrite } from "../../../shared/roles.ts";
 import { api, type Workflow } from "../../lib/api.ts";
 import { m } from "../../paraglide/messages.js";
 import { AUSLOESER_LABEL, aktionText, bedingungenText } from "./labels.ts";
@@ -21,7 +21,7 @@ export function WorkflowList() {
   });
   const loeschen = useMutation({ mutationFn: api.workflowLoeschen, onSuccess: neu });
   const ordnen = useMutation({ mutationFn: api.workflowsOrdnen, onSuccess: neu });
-  const schreiben = darfSchreiben(ich.data?.role);
+  const schreiben = canWrite(ich.data?.role);
   const workflows = liste.data ?? [];
   const verschieben = (i: number, um: -1 | 1) => {
     const ids = workflows.map((w) => w.id);

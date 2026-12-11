@@ -5,7 +5,7 @@ import {
   tagInDeutschland,
   type VerfahrensdokuAbschnitt,
 } from "@speicherstadt/gobd-kern/verfahrensdoku";
-import { anzahl } from "../../shared/zahl.ts";
+import { countLabel } from "../../shared/count.ts";
 import type { Kettenpruefung } from "../pruefung/kette.ts";
 
 /**
@@ -64,7 +64,7 @@ export function unveraenderbarkeit({
     "Aufrufen lässt sie sich unter „Prüfung“; dort vergleicht sie auf Wunsch auch jede Datei mit ihrem Hash.",
     `Der Worker prüft Kette, Kopf und Siegel einmal am Tag und hält jeden Lauf mit Zeitpunkt, Ergebnis, Befunden und Zahl der Einträge in einer Tabelle fest, die nur anwächst; die Startseite zeigt den letzten Lauf, meldet er Befunde, geht eine Benachrichtigung hinaus, und der Inhaber kann einen Lauf sofort starten. ${
       letzterLauf
-        ? `Der letzte gespeicherte Lauf vom ${tagInDeutschland(new Date(letzterLauf.geprueftAm))} meldete ${letzterLauf.ok ? "keine Befunde" : anzahl(letzterLauf.befunde, "Befund", "Befunde")}.`
+        ? `Der letzte gespeicherte Lauf vom ${tagInDeutschland(new Date(letzterLauf.geprueftAm))} meldete ${letzterLauf.ok ? "keine Befunde" : countLabel(letzterLauf.befunde, "Befund", "Befunde")}.`
         : "Ein gespeicherter Lauf liegt noch nicht vor."
     }`,
     stempel

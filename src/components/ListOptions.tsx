@@ -1,18 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import {
-  type ArchivAnsicht,
-  ansichtZuParametern,
-  PRO_SEITE_WAHL,
-  SORTIERUNGEN,
-  type Sortierung,
-} from "../../shared/archivansicht.ts";
+  type ArchiveView,
+  PAGE_SIZE_OPTIONS,
+  SORT_ORDERS,
+  type SortOrder,
+  viewToParams,
+} from "../../shared/archive-view.ts";
 import { api } from "../lib/api.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse } from "./FieldInput.tsx";
 import { SavedViews } from "./SavedViews.tsx";
 
-export const SORTIERUNG_LABEL: Record<Sortierung, () => string> = {
+export const SORTIERUNG_LABEL: Record<SortOrder, () => string> = {
   neu: () => m.sort_newest(),
   alt: () => m.sort_oldest(),
   titel: () => m.sort_title(),
@@ -24,13 +24,7 @@ const gleich = (a: Record<string, string>, b: Record<string, string>) =>
   JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
 /** Sortierung, Einträge je Seite und die gespeicherten Ansichten unter den Filtern des Archivs */
-export function ListOptions({
-  ansicht,
-  setAnsicht,
-}: {
-  ansicht: ArchivAnsicht;
-  setAnsicht: (a: ArchivAnsicht) => void;
-}) {
+export function ListOptions({ ansicht, setAnsicht }: { ansicht: ArchiveView; setAnsicht: (a: ArchiveView) => void }) {
   const queryClient = useQueryClient();
   const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
   const ansichten = useQuery({ queryKey: ["ansichten"], queryFn: api.ansichten });
@@ -42,7 +36,7 @@ export function ListOptions({
       void queryClient.invalidateQueries({ queryKey: ["ansichten"] });
     },
   });
-  const parameter = ansichtZuParametern(ansicht);
+  const parameter = viewToParams(ansicht);
   const aktuelle = ansichten.data?.find((a) => gleich(a.parameter, parameter));
 
   function absenden(e: FormEvent<HTMLFormElement>) {
@@ -58,10 +52,10 @@ export function ListOptions({
           {m.sort_label()}
           <select
             value={ansicht.sortierung}
-            onChange={(e) => setAnsicht({ ...ansicht, sortierung: e.target.value as Sortierung })}
+            onChange={(e) => setAnsicht({ ...ansicht, sortierung: e.target.value as SortOrder })}
             className={feldKlasse}
           >
-            {SORTIERUNGEN.map((s) => (
+            {SORT_ORDERS.map((s) => (
               <option key={s} value={s}>
                 {SORTIERUNG_LABEL[s]()}
               </option>
@@ -75,7 +69,7 @@ export function ListOptions({
             onChange={(e) => setAnsicht({ ...ansicht, proSeite: Number(e.target.value) })}
             className={feldKlasse}
           >
-            {PRO_SEITE_WAHL.map((n) => (
+            {PAGE_SIZE_OPTIONS.map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>

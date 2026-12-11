@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ROLLEN, type Rolle } from "../../shared/rollen.ts";
+import { ROLES, type Role } from "../../shared/roles.ts";
 import { api } from "../lib/api.ts";
 import { rolleLabel } from "../lib/rollen.ts";
 import { m } from "../paraglide/messages.js";
@@ -9,7 +9,7 @@ import { m } from "../paraglide/messages.js";
 export function TwoFactorPolicy() {
   const queryClient = useQueryClient();
   const pflicht = useQuery({ queryKey: ["zwei-faktor"], queryFn: api.zweiFaktorPflicht });
-  const [rollen, setRollen] = useState<Rolle[]>([]);
+  const [rollen, setRollen] = useState<Role[]>([]);
   useEffect(() => {
     if (pflicht.data) setRollen(pflicht.data.pflicht);
   }, [pflicht.data]);
@@ -33,7 +33,7 @@ export function TwoFactorPolicy() {
       >
         <fieldset className="m-0 flex flex-wrap gap-4 border-0 p-0">
           <legend className="sr-only">{m.access_2fa_policy()}</legend>
-          {ROLLEN.map((r) => (
+          {ROLES.map((r) => (
             <label key={r} className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import type { Feldwert } from "../../shared/ordnung.ts";
-import { darfSchreiben } from "../../shared/rollen.ts";
+import type { FieldValue } from "../../shared/organization.ts";
+import { canWrite } from "../../shared/roles.ts";
 import { type Art, api, type Feld } from "../lib/api.ts";
 import { ARTEN, artLabel } from "../lib/arten.ts";
 import { m } from "../paraglide/messages.js";
@@ -35,14 +35,14 @@ export function Rules() {
     mutationFn: ({ id, aktiv }: { id: string; aktiv: boolean }) => api.regelSchalten(id, aktiv),
     onSuccess: neu,
   });
-  const schreiben = darfSchreiben(ich.data?.role);
+  const schreiben = canWrite(ich.data?.role);
 
   function absenden(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
     const text = (k: string) => String(f.get(k) ?? "").trim() || undefined;
-    const werte: { feldId: string; wert: Feldwert }[] = [];
+    const werte: { feldId: string; wert: FieldValue }[] = [];
     for (const z of zeilen) {
       const feld = feldZu(z.feldId);
       if (!feld) continue;

@@ -1,11 +1,11 @@
-import type { Aufbewahrungsart } from "./fristen.ts";
+import type { RetentionKind } from "./retention.ts";
 
 /*
  * Regeln schlagen beim Einordnen eine Art vor („Mails von @telekom.de sind Belege“). Ein Vorschlag ist nur ein
  * Vorschlag: Bestätigt wird er von einem Menschen oder ausdrücklich per Regel, und erst die Bestätigung setzt die Frist.
  */
 
-export interface Bedingung {
+export interface Condition {
   /** Absenderadresse genau (ohne Groß- und Kleinschreibung) */
   absender?: string;
   /** Domain des Absenders, auch Subdomains: „telekom.de“ trifft „rechnung.telekom.de“ */
@@ -16,27 +16,27 @@ export interface Bedingung {
   anhangTyp?: string;
 }
 
-export interface Regel {
+export interface Rule {
   id: string;
   name: string;
-  wenn: Bedingung;
+  wenn: Condition;
   /** null: die Regel schlägt nur Tags, Dokumenttyp oder Feldwerte vor */
-  dann: Aufbewahrungsart | null;
+  dann: RetentionKind | null;
 }
 
-export interface Merkmale {
+export interface MailAttributes {
   absender: string | null;
   betreff: string;
   anhangTypen: string[];
 }
 
-export interface Vorschlag {
-  art: Aufbewahrungsart | null;
+export interface Suggestion {
+  art: RetentionKind | null;
   regel: { id: string; name: string };
 }
 
 /** Ob alle Bedingungen einer Regel zutreffen; auch für die Bedingungen von Workflows (shared/workflows.ts) */
-export function trifft(b: Bedingung, m: Merkmale): boolean {
+export function conditionMatches(b: Condition, m: MailAttributes): boolean {
   const absender = m.absender?.toLowerCase() ?? "";
   const domain = absender.split("@")[1] ?? "";
   // Eine leere Bedingung trifft nichts, sonst ordnete eine versehentlich leere Regel alles ein
@@ -52,7 +52,7 @@ export function trifft(b: Bedingung, m: Merkmale): boolean {
 }
 
 /** Vorschlag der ersten Regel, deren Bedingungen alle zutreffen; null, wenn keine passt */
-export function vorschlagen(regeln: Regel[], m: Merkmale): Vorschlag | null {
-  const regel = regeln.find((r) => trifft(r.wenn, m));
+export function suggest(regeln: Rule[], m: MailAttributes): Suggestion | null {
+  const regel = regeln.find((r) => conditionMatches(r.wenn, m));
   return regel ? { art: regel.dann, regel: { id: regel.id, name: regel.name } } : null;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FARBEN } from "../../shared/ordnung.ts";
+import { COLORS } from "../../shared/organization.ts";
 import type { ListenFilter, Tag } from "../lib/api.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse } from "./FieldInput.tsx";
@@ -8,7 +8,7 @@ const punkt = (t: Tag) => (
   <span
     aria-hidden="true"
     className="size-2.5 shrink-0 rounded-full border border-black/20"
-    style={{ backgroundColor: FARBEN[t.farbe]?.hintergrund }}
+    style={{ backgroundColor: COLORS[t.farbe]?.hintergrund }}
   />
 );
 

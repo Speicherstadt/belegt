@@ -75,7 +75,7 @@ const seiten = [
 
 /**
  * Suchparameter bleiben einfache Texte (?gruppe=pflicht&tags=a,b), damit eine Adresse lesbar und eine gespeicherte
- * Ansicht ein gewöhnlicher Link ist (shared/archivansicht.ts); die Vorgabe des Routers schriebe JSON hinein
+ * Ansicht ein gewöhnlicher Link ist (shared/archive-view.ts); die Vorgabe des Routers schriebe JSON hinein
  */
 const parseSearch = (suche: string) => Object.fromEntries(new URLSearchParams(suche));
 const stringifySearch = (werte: Record<string, unknown>) => {

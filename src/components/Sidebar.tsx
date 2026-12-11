@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { ansichtAus, ansichtSuche } from "../../shared/archivansicht.ts";
+import { viewFromParams, viewSearch } from "../../shared/archive-view.ts";
 import { useAnsichtTreffer } from "../lib/ansichtTreffer.ts";
 import { api, type GespeicherteAnsicht, type Ich } from "../lib/api.ts";
 import { m } from "../paraglide/messages.js";
@@ -116,7 +116,8 @@ export function Sidebar({
     ort.pathname === "/archiv"
       ? ansichten.data?.find(
           (a) =>
-            ansichtSuche(ansichtAus(a.parameter)) === ansichtSuche(ansichtAus(ort.search as Record<string, string>)),
+            viewSearch(viewFromParams(a.parameter)) ===
+            viewSearch(viewFromParams(ort.search as Record<string, string>)),
         )
       : undefined;
   const konten = useQuery({ queryKey: ["konten"], queryFn: api.konten, enabled: !!oidc && !eingebettet });

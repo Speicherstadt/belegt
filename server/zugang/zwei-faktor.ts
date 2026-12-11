@@ -1,6 +1,6 @@
 import { count, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { ROLLEN, type Rolle } from "../../shared/rollen.ts";
+import { ROLES, type Role } from "../../shared/roles.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { anmeldungEinstellungen, passkey, session, twoFactor, user } from "../db/schema.ts";
@@ -30,19 +30,19 @@ export function anmeldewegAus(pfad: string | undefined): Anmeldeweg {
 /** Eine Sitzung mit zweitem Faktor oder über den OIDC-Anbieter, der dann für die Anmeldung zuständig ist */
 export const mitZweitemFaktor = (weg: unknown) => weg === "zwei_faktor" || weg === "passkey" || weg === "oidc";
 
-export const PflichtEingabe = z.object({ rollen: z.array(z.enum(ROLLEN)).max(ROLLEN.length) });
+export const PflichtEingabe = z.object({ rollen: z.array(z.enum(ROLES)).max(ROLES.length) });
 
 /** Rollen, für die ein zweiter Faktor Pflicht ist */
-export async function pflichtLaden(db: Datenbank): Promise<Rolle[]> {
+export async function pflichtLaden(db: Datenbank): Promise<Role[]> {
   const [e] = await db
     .select({ rollen: anmeldungEinstellungen.zweiFaktorPflicht })
     .from(anmeldungEinstellungen)
     .where(eq(anmeldungEinstellungen.id, 1));
-  return (e?.rollen ?? []).filter((r): r is Rolle => (ROLLEN as readonly string[]).includes(r));
+  return (e?.rollen ?? []).filter((r): r is Role => (ROLES as readonly string[]).includes(r));
 }
 
-export async function pflichtSetzen(db: Datenbank, rollen: Rolle[], akteur: string): Promise<Rolle[]> {
-  const sortiert = ROLLEN.filter((r) => rollen.includes(r));
+export async function pflichtSetzen(db: Datenbank, rollen: Role[], akteur: string): Promise<Role[]> {
+  const sortiert = ROLES.filter((r) => rollen.includes(r));
   await mitAkteur(db, akteur, (tx) =>
     tx
       .insert(anmeldungEinstellungen)
@@ -56,7 +56,7 @@ export async function pflichtSetzen(db: Datenbank, rollen: Rolle[], akteur: stri
 }
 
 /** Ob ein Zugang erst einen zweiten Faktor einrichten muss, bevor er etwas anderes aufruft */
-export const einrichtungNoetig = (pflicht: Rolle[], rolle: Rolle, anmeldeweg: unknown) =>
+export const einrichtungNoetig = (pflicht: Role[], rolle: Role, anmeldeweg: unknown) =>
   pflicht.includes(rolle) && !mitZweitemFaktor(anmeldeweg);
 
 export interface ZweiFaktorStand {

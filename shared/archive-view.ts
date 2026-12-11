@@ -6,9 +6,9 @@
  * Tags mit Komma getrennt; Unbekanntes oder Ungültiges fällt auf die Vorgabe zurück, statt die Seite zu brechen.
  */
 
-import { DATUMSARTEN, type Datumsart, ZEITRAEUME, type Zeitraum } from "./zeitraum.ts";
+import { DATE_KINDS, DATE_RANGES, type DateKind, type DateRange } from "./date-range.ts";
 
-export const GRUPPEN = [
+export const LIST_GROUPS = [
   "alle",
   "offen",
   "pflicht",
@@ -18,17 +18,17 @@ export const GRUPPEN = [
   "geloescht",
   "erechnung_ungueltig",
 ] as const;
-export type ListenGruppe = (typeof GRUPPEN)[number];
+export type ListGroup = (typeof LIST_GROUPS)[number];
 
 /** neu: zuletzt eingegangen zuerst (Vorgabe); alt: zuerst eingegangen; titel: nach Titel oder Dateiname; entstanden:
  * Tag der Entstehung, neueste zuerst; frist: Fristende, das nächste zuerst */
-export const SORTIERUNGEN = ["neu", "alt", "titel", "entstanden", "frist"] as const;
-export type Sortierung = (typeof SORTIERUNGEN)[number];
+export const SORT_ORDERS = ["neu", "alt", "titel", "entstanden", "frist"] as const;
+export type SortOrder = (typeof SORT_ORDERS)[number];
 
-export const PRO_SEITE_WAHL = [25, 50, 100] as const;
-export const PRO_SEITE_VORGABE = 50;
+export const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
+export const DEFAULT_PAGE_SIZE = 50;
 
-export interface FeldFilterZustand {
+export interface FieldFilterState {
   feldId: string;
   art: "gesetzt" | "enthaelt" | "bereich";
   text: string;
@@ -36,9 +36,9 @@ export interface FeldFilterZustand {
   bis: string;
 }
 
-export interface ArchivAnsicht {
+export interface ArchiveView {
   suche: string;
-  gruppe: ListenGruppe;
+  gruppe: ListGroup;
   tags: string[];
   tagModus: "alle" | "einer";
   /** Ausgeschlossene Tags: Dokumente mit einem davon fallen weg */
@@ -49,21 +49,21 @@ export interface ArchivAnsicht {
   dokumenttyp: string;
   /** ID eines Korrespondenten, „ohne“ oder leer für alle */
   korrespondent: string;
-  feld: FeldFilterZustand | null;
+  feld: FieldFilterState | null;
   /** Welcher Tag gefiltert wird: Entstehung (Vorgabe) oder Eingang */
-  datumArt: Datumsart;
+  datumArt: DateKind;
   /** Schnellwahl oder „eigen“; leer ohne Datumsfilter */
-  zeitraum: Zeitraum;
+  zeitraum: DateRange;
   /** Nur beim eigenen Zeitraum, JJJJ-MM-TT */
   datumVon: string;
   datumBis: string;
-  sortierung: Sortierung;
+  sortierung: SortOrder;
   /** null: was der Browser sich gemerkt hat */
   darstellung: "liste" | "kacheln" | "kompakt" | null;
   proSeite: number;
 }
 
-export const LEERE_ANSICHT: ArchivAnsicht = {
+export const EMPTY_VIEW: ArchiveView = {
   suche: "",
   gruppe: "alle",
   tags: [],
@@ -79,7 +79,7 @@ export const LEERE_ANSICHT: ArchivAnsicht = {
   datumBis: "",
   sortierung: "neu",
   darstellung: null,
-  proSeite: PRO_SEITE_VORGABE,
+  proSeite: DEFAULT_PAGE_SIZE,
 };
 
 const TAG = /^\d{4}-\d{2}-\d{2}$/;
@@ -90,7 +90,7 @@ const aus = <T extends string>(liste: readonly T[], wert: string | undefined, vo
 const kurz = (wert: string | undefined, laenge: number) => (wert ?? "").slice(0, laenge);
 
 /** Liest die Ansicht aus Suchparametern; was fehlt oder nicht passt, ist die Vorgabe */
-export function ansichtAus(p: Record<string, string | undefined>): ArchivAnsicht {
+export function viewFromParams(p: Record<string, string | undefined>): ArchiveView {
   const tags = [
     ...new Set(
       (p.tags ?? "")
@@ -111,10 +111,10 @@ export function ansichtAus(p: Record<string, string | undefined>): ArchivAnsicht
   const korrespondent = p.korrespondent ?? "";
   const feldId = (p.feld ?? "").toLowerCase();
   const proSeite = Number(p.proSeite);
-  const zeitraum = aus(ZEITRAEUME, p.zeitraum, "");
+  const zeitraum = aus(DATE_RANGES, p.zeitraum, "");
   return {
     suche: kurz(p.suche, 500),
-    gruppe: aus(GRUPPEN, p.gruppe, "alle"),
+    gruppe: aus(LIST_GROUPS, p.gruppe, "alle"),
     tags,
     tagModus: tags.length > 1 ? aus(["alle", "einer"] as const, p.tagModus, "alle") : "alle",
     tagsNicht,
@@ -130,19 +130,19 @@ export function ansichtAus(p: Record<string, string | undefined>): ArchivAnsicht
           bis: kurz(p.feldBis, 40),
         }
       : null,
-    datumArt: aus(DATUMSARTEN, p.datum, "entstanden"),
+    datumArt: aus(DATE_KINDS, p.datum, "entstanden"),
     zeitraum,
     datumVon: zeitraum === "eigen" ? tagOderLeer(p.datumVon) : "",
     datumBis: zeitraum === "eigen" ? tagOderLeer(p.datumBis) : "",
-    sortierung: aus(SORTIERUNGEN, p.sortierung, "neu"),
+    sortierung: aus(SORT_ORDERS, p.sortierung, "neu"),
     darstellung:
       p.darstellung === "liste" || p.darstellung === "kacheln" || p.darstellung === "kompakt" ? p.darstellung : null,
-    proSeite: PRO_SEITE_WAHL.includes(proSeite as 25) ? proSeite : PRO_SEITE_VORGABE,
+    proSeite: PAGE_SIZE_OPTIONS.includes(proSeite as 25) ? proSeite : DEFAULT_PAGE_SIZE,
   };
 }
 
 /** Die Suchparameter einer Ansicht, nur was von der Vorgabe abweicht, in fester Reihenfolge */
-export function ansichtZuParametern(a: ArchivAnsicht): Record<string, string> {
+export function viewToParams(a: ArchiveView): Record<string, string> {
   const p: Record<string, string> = {};
   if (a.suche.trim()) p.suche = a.suche.trim();
   if (a.gruppe !== "alle") p.gruppe = a.gruppe;
@@ -171,15 +171,15 @@ export function ansichtZuParametern(a: ArchivAnsicht): Record<string, string> {
   }
   if (a.sortierung !== "neu") p.sortierung = a.sortierung;
   if (a.darstellung) p.darstellung = a.darstellung;
-  if (a.proSeite !== PRO_SEITE_VORGABE) p.proSeite = String(a.proSeite);
+  if (a.proSeite !== DEFAULT_PAGE_SIZE) p.proSeite = String(a.proSeite);
   return p;
 }
 
 /** Bringt beliebige Parameter in die feste Form (für das Speichern einer Ansicht) */
-export const parameterNormalisieren = (p: Record<string, string | undefined>) => ansichtZuParametern(ansichtAus(p));
+export const normalizeParams = (p: Record<string, string | undefined>) => viewToParams(viewFromParams(p));
 
 /** Suchteil einer Adresse (?…) zur Ansicht, leer ohne Abweichung von der Vorgabe */
-export function ansichtSuche(a: ArchivAnsicht): string {
-  const text = new URLSearchParams(ansichtZuParametern(a)).toString();
+export function viewSearch(a: ArchiveView): string {
+  const text = new URLSearchParams(viewToParams(a)).toString();
   return text ? `?${text}` : "";
 }
