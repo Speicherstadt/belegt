@@ -160,3 +160,20 @@ test("ein beschädigtes PDF zeigt eine Meldung, im Dialog wie auf der Seite des 
     await page.getByRole("button", { name: "Liste" }).click();
   }
 });
+
+test("fehlt die Datei oder passt ihr Hash nicht mehr, behauptet die Meldung nicht, das Original sei unverändert", async ({
+  page,
+}, info) => {
+  const name = `fehlt-${info.project.name}.pdf`;
+  const link = await hochladen(page, name, await pdf("Fehlt", 1));
+  const id = (await link.getAttribute("href"))!.split("/").pop()!;
+  // So antwortet der Server, wenn die Datei im Speicher fehlt oder ihr Hash nicht mehr stimmt (seitenbilder.ts)
+  await page.route(new RegExp(`/api/dokumente/${id}/seiten(\\?.*)?$`), (r) =>
+    r.fulfill({ status: 409, json: { fehler: "Die Datei fehlt oder wurde verändert" } }),
+  );
+  await link.click();
+  const meldung = page.getByRole("region", { name: "Vorschau" }).getByRole("alert");
+  await expect(meldung).toContainText("Die Datei dieses Dokuments fehlt oder wurde verändert");
+  await expect(meldung).not.toContainText("unverändert");
+  await axeHellUndDunkel(page);
+});
