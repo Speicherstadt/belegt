@@ -205,6 +205,9 @@ test("„Erneut versuchen“ auf einem Blatt ist auch im dunklen Theme dunkel au
   await expect(knopf).toBeVisible();
   // Das Blatt ist in beiden Themes weiß (DESIGN.md, Seitenansicht): der Knopf darauf hat die Farben des hellen Themes
   expect(await knopf.evaluate((k) => getComputedStyle(k).backgroundColor)).toBe("rgb(24, 24, 27)");
-  await knopf.focus();
+  // Mit der Tastatur, damit :focus-visible greift: vom Bereich der Seiten aus der nächste Tab-Halt
+  await page.getByRole("region", { name: "Seiten des Dokuments" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(knopf).toBeFocused();
   expect(await knopf.evaluate((k) => getComputedStyle(k).outlineColor)).toBe("rgb(9, 9, 11)");
 });
