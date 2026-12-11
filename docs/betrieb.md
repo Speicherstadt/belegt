@@ -110,8 +110,8 @@ docker compose --profile '*' down
 docker compose up -d   # mit den Profilen wie sonst, etwa --profile https
 ```
 
-Kollidiert `proxy`, ändern sich Subnetz, Adresse von Caddy und `BELEGT_TRUSTED_PROXIES` zusammen: Subnetz und
-Adresse von Caddy ebenfalls in `compose.override.yml`, `BELEGT_TRUSTED_PROXIES` in `.env`:
+Kollidiert `proxy`, kommen Subnetz und Adresse von Caddy ebenfalls in `compose.override.yml` und dieselbe Adresse als
+`BELEGT_TRUSTED_PROXIES=10.124.0.2` in `.env` (nur diese Adresse, nicht das Subnetz):
 
 ```yaml
 services:
