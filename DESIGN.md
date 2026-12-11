@@ -515,17 +515,19 @@ Ein PDF erscheint als Seitenbilder (`PdfPages.tsx`), in der Vorschau des Dokumen
 Vorschau, nie in einem `iframe` und nie in der PDF-Anzeige des Browsers.
 
 - **Blatt:** weiß mit schwarzem Text in beiden Themes (es ist das Dokument, nicht die Oberfläche), im Seitenverhältnis
-  der Seite, mit leichtem Schatten, ohne Rand; 12 px Abstand zwischen den Blättern, auf `--subtle`.
+  der Seite, mit leichtem Schatten, ohne Rand; 12 px Abstand zwischen den Blättern, auf `--subtle`. Was auf dem Blatt
+  steht (Knopf, Fokusring), nimmt die Farben des hellen Themes (`data-blatt` in `styles.css`).
 - **Bereich:** Die Blätter scrollen in einem eigenen Bereich mit Namen („Seiten des Dokuments“), der den Fokus
   bekommt, damit Pfeil- und Bildtasten ihn bewegen. Jedes Bild hat den Alternativtext „Seite 3 von 12“.
 - **Text:** liegt unsichtbar über dem Bild und lässt sich markieren und kopieren; die Markierung ist ein
   durchscheinendes Blau (`rgb(0 0 255 / 0.25)`), in beiden Themes gleich, weil sie auf dem weißen Blatt liegt.
 - **Laden:** Bild und Text erst, wenn das Blatt in Sichtweite kommt; nach je 20 Seiten der Nebenknopf „Weitere Seiten
-  zeigen (… übrig)“. Keine Werkzeugleiste: Zoomen übernimmt der Browser, das PDF gibt es über „Original herunterladen“.
+  zeigen (… übrig)“; zeigt er die letzten, geht der Fokus an den Bereich. Keine Werkzeugleiste: Zoomen übernimmt der Browser, das PDF gibt es über „Original herunterladen“.
 - **Fehler:** Lässt sich das PDF nicht zeigen (Passwort, beschädigt, zu groß, Zeit oder Speicher), steht statt der
   Blätter eine eingebettete [Meldung in drei Teilen](#meldung-in-drei-teilen): der Grund, dass das Original unverändert
   im Archiv liegt, und „Datei herunterladen“; ist nur gerade zu viel los, „Erneut versuchen“. Scheitert ein
-  einzelnes Blatt, steht der Satz mit „Erneut versuchen“ auf dem Blatt.
+  einzelnes Blatt, steht der Satz mit „Erneut versuchen“ auf dem Blatt. Fehlt die Datei oder passt ihr Hash nicht
+  mehr (409), sagt die Meldung genau das und nie, das Original sei unverändert.
 
 ### Tooltip, Pagination, Fortschritt (Vorschlag)
 
