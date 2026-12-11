@@ -73,22 +73,6 @@ export async function trennerInBildern(ordner: string, bilder: string[], code: s
   return trenner;
 }
 
-/** Seiten (ab 0), auf denen ein Code mit genau diesem Text steht; die Seitenbilder liegen kurz in einem Ordner unter basis */
-export async function trennerSuchen(
-  pdf: Uint8Array,
-  code: string,
-  zeitlimit: number,
-  basis = tmpdir(),
-): Promise<number[]> {
-  const ordner = await mkdtemp(join(basis, "belegt-trennen-"));
-  try {
-    const bilder = await seitenRastern(pdf, ordner, { frist: Date.now() + zeitlimit });
-    return bilder ? await trennerInBildern(ordner, bilder, code) : [];
-  } finally {
-    await rm(ordner, { recursive: true, force: true });
-  }
-}
-
 /** Ein neues PDF je Teil; ohne neue Metadaten, damit dasselbe Teil immer dieselben Bytes (und denselben Hash) hat */
 export async function pdfTeilen(pdf: Uint8Array, teile: number[][]): Promise<Uint8Array[]> {
   const quelle = await PDFDocument.load(pdf, { updateMetadata: false });
@@ -101,28 +85,11 @@ export async function pdfTeilen(pdf: Uint8Array, teile: number[][]): Promise<Uin
   return ergebnis;
 }
 
-/** Teilt einen Stapel, ganz in diesem Prozess; null, wenn er kein Trennblatt oder mehr als MAX_SEITEN Seiten hat */
-export async function stapelTeilen(
-  pdf: Uint8Array,
-  code: string,
-  zeitlimit = 5 * 60_000,
-  basis = tmpdir(),
-): Promise<Uint8Array[] | null> {
-  const ordner = await mkdtemp(join(basis, "belegt-trennen-"));
-  try {
-    const bilder = await seitenRastern(pdf, ordner, { frist: Date.now() + zeitlimit });
-    if (!bilder) return null;
-    const teile = teilbereiche(bilder.length, await trennerInBildern(ordner, bilder, code));
-    return teile ? await pdfTeilen(pdf, teile) : null;
-  } finally {
-    await rm(ordner, { recursive: true, force: true });
-  }
-}
-
 const KIND = fileURLToPath(new URL("./trennen-kind.ts", import.meta.url));
 
 /**
- * stapelTeilen mit Zeitlimit, ohne dass dieser Prozess das PDF selbst auseinandernimmt: Die Seiten rastert der Leser
+ * Teilt einen Stapel mit Zeitlimit, ohne dass dieser Prozess das PDF selbst auseinandernimmt; null, wenn er kein
+ * Trennblatt oder mehr als MAX_SEITEN Seiten hat. Die Seiten rastert der Leser
  * für PDFs in seinem Arbeitsprozess; die Codes liest und die Teile schreibt (pdf-lib) ein eigener Bun-Prozess, der nach
  * dem Zeitlimit beendet wird. Seitenbilder und Teile liegen in einem eigenen Ordner, der danach weggeräumt wird.
  */

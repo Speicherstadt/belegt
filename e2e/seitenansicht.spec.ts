@@ -27,11 +27,23 @@ async function pdf(text: string, seiten: number) {
   return Buffer.from(await doc.save());
 }
 
+/** Was ein Test hochgeladen hat; danach abgelegt, damit es den Eingang der Tests danach nicht füllt */
+const hochgeladen: string[] = [];
+test.afterEach(async ({ page }) => {
+  const ids = hochgeladen.splice(0);
+  if (!ids.length) return;
+  const sammeln = await page.request.post("/api/dokumente/sammeln", {
+    data: { ids, einordnung: { art: "frei", entstanden: "eingang", nurOffene: true } },
+  });
+  expect(sammeln.ok()).toBe(true);
+});
+
 async function hochladen(page: Page, name: string, buffer: Buffer) {
   await page.goto("/archiv");
   await page.getByTestId("upload").setInputFiles({ name, mimeType: "application/pdf", buffer });
   const link = page.getByRole("link", { name, exact: true });
   await expect(link).toBeVisible();
+  hochgeladen.push((await link.getAttribute("href"))!.split("/").pop()!);
   return link;
 }
 

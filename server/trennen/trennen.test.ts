@@ -9,16 +9,7 @@ import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { seitenPng } from "../test-seitenbild.ts";
 import { TRENNBLATT_CODE, trennblattPdf } from "./trennblatt.ts";
-import {
-  begrenzt,
-  dateiTeilen,
-  MAX_SEITEN,
-  stapelTeilen,
-  teilbereiche,
-  teilenImKind,
-  teilName,
-  trennerSuchen,
-} from "./trennen.ts";
+import { begrenzt, dateiTeilen, MAX_SEITEN, teilbereiche, teilenImKind, teilName } from "./trennen.ts";
 
 describe("teilbereiche", () => {
   it("teilt an den Trennblättern und lässt sie weg", () => {
@@ -102,20 +93,20 @@ describe("Trennblätter", { timeout: 60_000 }, () => {
   });
 
   it("teilt einen Stapel am Trennblatt in zwei PDFs mit 1 und 2 Seiten", async () => {
-    const teile = await stapelTeilen(mitTrenner, TRENNBLATT_CODE);
+    const teile = await teilenImKind(mitTrenner, TRENNBLATT_CODE);
     expect(teile).toHaveLength(2);
     expect(await seitenzahl(teile![0]!)).toBe(1);
     expect(await seitenzahl(teile![1]!)).toBe(2);
   });
 
-  it("teilt im eigenen Prozess genauso, und dasselbe Teil hat immer dieselben Bytes", async () => {
-    const imKind = await teilenImKind(mitTrenner, TRENNBLATT_CODE);
-    expect(imKind).toEqual(await stapelTeilen(mitTrenner, TRENNBLATT_CODE));
+  it("teilt jedes Mal gleich: Dasselbe Teil hat immer dieselben Bytes", async () => {
+    const teile = await teilenImKind(mitTrenner, TRENNBLATT_CODE);
+    expect(teile).toEqual(await teilenImKind(mitTrenner, TRENNBLATT_CODE));
   });
 
   it("teilt nicht ohne Trennblatt, nicht an einem anderen Code und nicht, was kein PDF ist", async () => {
-    expect(await stapelTeilen(await stapel(), TRENNBLATT_CODE)).toBeNull();
-    expect(await stapelTeilen(await stapel(await trennblattPdf("ANDERER-CODE")), TRENNBLATT_CODE)).toBeNull();
+    expect(await teilenImKind(await stapel(), TRENNBLATT_CODE)).toBeNull();
+    expect(await teilenImKind(await stapel(await trennblattPdf("ANDERER-CODE")), TRENNBLATT_CODE)).toBeNull();
     expect(await dateiTeilen(new TextEncoder().encode("kein PDF"), "x.txt", { code: TRENNBLATT_CODE })).toBeNull();
   });
 
@@ -124,11 +115,11 @@ describe("Trennblätter", { timeout: 60_000 }, () => {
     const scan = await PDFDocument.create();
     const bild = await scan.embedPng(await seitenPng(await trennblattPdf(), 1654));
     scan.addPage([595, 842]).drawImage(bild, { x: 20, y: 30, width: 555, height: 785 });
-    expect(await stapelTeilen(await stapel(await scan.save()), TRENNBLATT_CODE)).toHaveLength(2);
+    expect(await teilenImKind(await stapel(await scan.save()), TRENNBLATT_CODE)).toHaveLength(2);
   });
 
   it("liest einen eigenen Code aus TRENNBLATT_CODE", async () => {
-    const teile = await stapelTeilen(await stapel(await trennblattPdf("FIRMA-TRENNER")), "FIRMA-TRENNER");
+    const teile = await teilenImKind(await stapel(await trennblattPdf("FIRMA-TRENNER")), "FIRMA-TRENNER");
     expect(teile).toHaveLength(2);
   });
 
@@ -136,13 +127,14 @@ describe("Trennblätter", { timeout: 60_000 }, () => {
     const doc = await PDFDocument.load(mitTrenner);
     const [blatt] = await doc.copyPages(await PDFDocument.load(await stapel()), [0]);
     for (let i = 0; i < MAX_SEITEN; i++) doc.addPage(i === 0 ? blatt : [100, 100]);
-    expect(await stapelTeilen(await doc.save(), TRENNBLATT_CODE)).toBeNull();
+    expect(await teilenImKind(await doc.save(), TRENNBLATT_CODE)).toBeNull();
   });
 
   it("rendert riesige Seiten verkleinert, statt minutenlang zu rechnen", async () => {
     const doc = await PDFDocument.create();
     for (let i = 0; i < 10; i++) doc.addPage([3000, 3000]).drawCircle({ x: 1500, y: 1500, size: 1400 });
-    await expect(trennerSuchen(await doc.save(), TRENNBLATT_CODE, 10_000)).resolves.toEqual([]);
+    // Kein Trennblatt darin: nichts zu teilen, aber in der Zeit durch
+    await expect(teilenImKind(await doc.save(), TRENNBLATT_CODE, 10_000)).resolves.toBeNull();
   });
 
   it("bricht ein kaputtes PDF im Kind ab, statt den Worker aufzuhalten", async () => {
@@ -246,7 +238,7 @@ describe("Trennblätter", { timeout: 60_000 }, () => {
       expect(res.headers.get("content-type")).toBe("application/pdf");
       expect(res.headers.get("content-disposition")).toContain("attachment");
       const pdf = new Uint8Array(await res.arrayBuffer());
-      expect(await stapelTeilen(await stapel(pdf), TRENNBLATT_CODE)).toHaveLength(2);
+      expect(await teilenImKind(await stapel(pdf), TRENNBLATT_CODE)).toHaveLength(2);
       expect((await t.anfrage("/api/trennblatt.pdf")).status).toBe(401);
     });
   });
