@@ -518,7 +518,7 @@ Vorschau, nie in einem `iframe` und nie in der PDF-Anzeige des Browsers.
   der Seite, mit leichtem Schatten, ohne Rand; 12 px Abstand zwischen den Blättern, auf `--subtle`. Was auf dem Blatt
   steht (Knopf, Fokusring), nimmt die Farben des hellen Themes (`data-blatt` in `styles.css`).
 - **Leiste:** über dem Bereich, eine Gruppe mit Namen („Ansicht“): links „Seite x von n“ (`text-sm`, `--muted`,
-  Tabellenziffern; die Seite, deren Oberkante über der Mitte des Sichtbaren liegt), rechts als Symbolknöpfe (`size-8`,
+  Tabellenziffern; die letzte Seite, deren Oberkante über der Mitte des Sichtbaren liegt), rechts als Symbolknöpfe (`size-8`,
   am Touchscreen 44 px) „Herauszoomen“ (`Minus`), die Stufe in Prozent (ein Klick passt auf die Breite ein; bei 100 %
   ohne Wirkung, aber in voller Farbe, weil sie die Stufe zeigt), „Heranzoomen“ (`Plus`) und „Drehen“ (`RotateCw`).
   Am Ende der Stufen sind sie `aria-disabled` statt `disabled` und blass: Sie behalten den Fokus.
