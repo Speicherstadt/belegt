@@ -14,7 +14,7 @@
         "@speicherstadt/gobd-kern": "https://github.com/Speicherstadt/bausteine/releases/download/gobd-kern-v0.3.6/gobd-kern.tgz",
         "@speicherstadt/mail": "https://github.com/Speicherstadt/bausteine/releases/download/mail-v0.2.13/mail.tgz",
         "@speicherstadt/mcp": "https://github.com/Speicherstadt/bausteine/releases/download/mcp-v0.1.15/mcp.tgz",
-        "@speicherstadt/pdf": "https://github.com/Speicherstadt/bausteine/releases/download/pdf-v0.1.20/pdf.tgz",
+        "@speicherstadt/pdf": "https://github.com/Speicherstadt/bausteine/releases/download/pdf-v0.1.23/pdf.tgz",
         "@tanstack/react-query": "^5.108.4",
         "@tanstack/react-router": "^1.170.46",
         "aws4fetch": "^1.0.20",
@@ -403,7 +403,7 @@
 
     "@speicherstadt/mcp": ["@speicherstadt/mcp@https://github.com/Speicherstadt/bausteine/releases/download/mcp-v0.1.15/mcp.tgz", { "dependencies": { "@modelcontextprotocol/server": "2.4.0" } }, "sha512-a79qlYejM64fRc0ByNfMtgr/Qa2F8f8awjn6mUCGnQDcs0SUwh0Ri8p3w0X90ygx32iYXoicYCZgxA49TqHskg=="],
 
-    "@speicherstadt/pdf": ["@speicherstadt/pdf@https://github.com/Speicherstadt/bausteine/releases/download/pdf-v0.1.20/pdf.tgz", { "dependencies": { "mupdf": "1.28.6" } }, "sha512-hoS3tW6bxe6bSmVGYjnMjqjuREIAewLwKRfrXCQcuRLcYjKpQMW9GF++xiFnLl5YtjpZObypXfdUEpyNdwaQxg=="],
+    "@speicherstadt/pdf": ["@speicherstadt/pdf@https://github.com/Speicherstadt/bausteine/releases/download/pdf-v0.1.23/pdf.tgz", { "dependencies": { "mupdf": "1.28.6" } }, "sha512-auOk1GTwOmkYi5jzoTXqXI4+R6flDq8qtgrJzbZpboCiDU9Wbbdp+gZ3YJH1MCUDruaGTuPg/EJJfL2CZdsRMQ=="],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 

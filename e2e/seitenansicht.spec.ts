@@ -252,6 +252,63 @@ test("nach „Erneut versuchen“ auf einem Blatt bleibt der Fokus im Bereich de
   await expect(seiten).toBeFocused();
 });
 
+test("die Leiste zeigt die aktuelle Seite, zoomt in Stufen und dreht die Ansicht", async ({ page }, info) => {
+  const name = `leiste-${info.project.name}.pdf`;
+  await (await hochladen(page, name, await pdf("Kontoauszug", 4))).click();
+  const vorschau = page.getByRole("region", { name: "Vorschau" });
+  const leiste = vorschau.getByRole("group", { name: "Ansicht" });
+  const seiten = vorschau.getByRole("region", { name: "Seiten des Dokuments" });
+  const erste = seiten.getByTestId("pdf-seite").first();
+  await geladen(erste.getByRole("img", { name: "Seite 1 von 4" }));
+  await expect(leiste).toContainText("Seite 1 von 4");
+
+  // Die Zahl folgt dem Rollen: die Seite, deren Oberkante über der Mitte des Sichtbaren liegt
+  await seiten
+    .getByTestId("pdf-seite")
+    .nth(2)
+    .evaluate((el: HTMLElement) => {
+      const bereich = el.closest("section")!;
+      bereich.scrollTop = el.offsetTop - bereich.clientHeight / 2 + 10;
+    });
+  await expect(leiste).toContainText("Seite 3 von 4");
+
+  // Heranzoomen macht die Blätter breiter als den Bereich; die Mitte des Sichtbaren bleibt auf Seite 3
+  const breite = (await erste.boundingBox())!.width;
+  await leiste.getByRole("button", { name: "Heranzoomen" }).click();
+  await expect(leiste.getByRole("button", { name: "125 %, auf Breite einpassen" })).toBeVisible();
+  await expect.poll(async () => (await erste.boundingBox())!.width).toBeCloseTo(breite * 1.25, 0);
+  await expect(leiste).toContainText("Seite 3 von 4");
+  // Ein Klick auf die Stufe passt wieder auf die Breite ein
+  await leiste.getByRole("button", { name: "125 %, auf Breite einpassen" }).click();
+  await expect.poll(async () => (await erste.boundingBox())!.width).toBeCloseTo(breite, 0);
+
+  // Bis ans Ende der Stufen: Der Knopf bleibt fokussiert und tut nichts mehr
+  const kleiner = leiste.getByRole("button", { name: "Herauszoomen" });
+  await kleiner.click();
+  await kleiner.click();
+  await expect(kleiner).toHaveAttribute("aria-disabled", "true");
+  await expect(kleiner).toBeFocused();
+  await expect(leiste.getByRole("button", { name: "50 %, auf Breite einpassen" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(leiste.getByRole("button", { name: "50 %, auf Breite einpassen" })).toBeVisible();
+  await leiste.getByRole("button", { name: "50 %, auf Breite einpassen" }).click();
+
+  // Drehen legt die Seite quer: Die Fläche ist breiter als hoch, das Blatt darin um 90 Grad gedreht
+  await leiste.getByRole("button", { name: "Drehen" }).click();
+  await expect
+    .poll(async () => {
+      const kasten = (await erste.boundingBox())!;
+      return kasten.width / kasten.height;
+    })
+    .toBeCloseTo(842 / 595, 1);
+  const wort = erste.locator(".pdf-text-word", { hasText: "Kontoauszug" });
+  await expect(wort).toBeVisible();
+  // Gedreht steht das Wort senkrecht: sein Kasten ist höher als breit
+  const kasten = (await wort.boundingBox())!;
+  expect(kasten.height).toBeGreaterThan(kasten.width);
+  await axeHellUndDunkel(page);
+});
+
 test("Angriff: Nach dem Abmelden zeigt derselbe Browser Bild und Text einer Seite nicht mehr aus seinem Cache", async ({
   page,
   context,

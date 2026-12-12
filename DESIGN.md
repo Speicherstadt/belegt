@@ -517,12 +517,23 @@ Vorschau, nie in einem `iframe` und nie in der PDF-Anzeige des Browsers.
 - **Blatt:** weiß mit schwarzem Text in beiden Themes (es ist das Dokument, nicht die Oberfläche), im Seitenverhältnis
   der Seite, mit leichtem Schatten, ohne Rand; 12 px Abstand zwischen den Blättern, auf `--subtle`. Was auf dem Blatt
   steht (Knopf, Fokusring), nimmt die Farben des hellen Themes (`data-blatt` in `styles.css`).
+- **Leiste:** über dem Bereich, eine Gruppe mit Namen („Ansicht“): links „Seite x von n“ (`text-sm`, `--muted`,
+  Tabellenziffern; die letzte Seite, deren Oberkante über der Mitte des Sichtbaren liegt), rechts als Knöpfe
+  (`h-8 min-w-8`, am Touchscreen 44 px) „Herauszoomen“ (`Minus`), die Stufe in Prozent (ein Klick passt auf die Breite
+  ein; bei 100 % ohne Wirkung, aber in voller Farbe, weil sie die Stufe zeigt), „Heranzoomen“ (`Plus`) und „Drehen“
+  (`RotateCw`).
+  Am Ende der Stufen sind sie `aria-disabled` statt `disabled` und blass: Sie behalten den Fokus.
+- **Zoom und Drehen:** feste Stufen von 50 bis 400 % (`ZOOM_STEPS` aus `@speicherstadt/pdf/view`), 100 % ist die
+  Breite des Bereichs; ab 125 % rollt er auch waagrecht. Gedreht wird in Vierteln und nur die Ansicht. Bei beidem
+  bleibt die Mitte des Sichtbaren stehen; am Anfang bleibt der Anfang, damit der Kopf des Dokuments zu lesen ist. Das
+  Bild in der passenden Breite laden danach nur Blätter nahe am Sichtbaren; die übrigen drehen und zoomen ihr bisheriges
+  Bild mit.
 - **Bereich:** Die Blätter scrollen in einem eigenen Bereich mit Namen („Seiten des Dokuments“), der den Fokus
   bekommt, damit Pfeil- und Bildtasten ihn bewegen. Jedes Bild hat den Alternativtext „Seite 3 von 12“.
 - **Text:** liegt unsichtbar über dem Bild und lässt sich markieren und kopieren; die Markierung ist ein
   durchscheinendes Blau (`rgb(0 0 255 / 0.25)`), in beiden Themes gleich, weil sie auf dem weißen Blatt liegt.
 - **Laden:** Bild und Text erst, wenn das Blatt in Sichtweite kommt; nach je 20 Seiten der Nebenknopf „Weitere Seiten
-  zeigen (… übrig)“; zeigt er die letzten, geht der Fokus an den Bereich. Keine Werkzeugleiste: Zoomen übernimmt der Browser, das PDF gibt es über „Original herunterladen“.
+  zeigen (… übrig)“; zeigt er die letzten, geht der Fokus an den Bereich. Das PDF selbst gibt es über „Original herunterladen“.
 - **Fehler:** Lässt sich das PDF nicht zeigen (Passwort, beschädigt, zu groß, Zeit oder Speicher), steht statt der
   Blätter eine eingebettete [Meldung in drei Teilen](#meldung-in-drei-teilen): der Grund, dass das Original unverändert
   im Archiv liegt, und „Datei herunterladen“; liegt es nicht am PDF (zu viel los, Arbeitsprozess beendet), „Erneut versuchen“. Scheitert ein
