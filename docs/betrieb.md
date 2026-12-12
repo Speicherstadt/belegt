@@ -1,7 +1,7 @@
 ---
 title: "Installation und Betrieb"
 description: >-
-  Belegt mit Docker Compose betreiben: Start, S3 mit Object Lock, Sicherung, Aktualisieren und Texterkennung.
+  Belegt mit Docker Compose betreiben: Start, Netze, S3 mit Object Lock, Sicherung, Aktualisieren und Texterkennung.
 ---
 
 # Betrieb
@@ -62,6 +62,71 @@ der rechteste Eintrag, der selbst kein solcher Proxy ist. Compose setzt dafür d
 Verbindung, und hinter einem Proxy teilen sich dann alle einen Zähler.
 
 Belegt zu Hause, Caddy auf einem VPS und dazwischen ein Tunnel: [Zu Hause betreiben](zuhause.md).
+
+## Netze der Container { #netze }
+
+Compose legt für Belegt eigene Netze an. Nur `proxy` hat ein festes Subnetz (`172.31.250.0/29`, für Caddy); `default`,
+`vorschau` und `validator` nimmt Docker aus seinen Standardbereichen (`172.17.0.0` bis `172.31.255.255`, danach
+`192.168.0.0/16`). Netze hinter einem Router oder VPN kennt Docker dabei nicht. Überschneidet sich etwa ein
+WireGuard-Netz mit einem Docker-Netz, schickt der Rechner Antworten in das Docker-Netz statt in den Tunnel und ist über
+das VPN nicht mehr erreichbar. Welche Subnetze Belegt hat:
+
+```bash
+docker network inspect -f '{{.Name}} {{range .IPAM.Config}}{{.Subnet}}{{end}}' \
+  belegt_default belegt_vorschau belegt_validator belegt_proxy
+```
+
+Belegt gibt kein Subnetz vor, denn auch ein festes könnte kollidieren. Einen freien Bereich legst du auf eine von zwei
+Arten fest:
+
+- **Für alle Netze auf dem Rechner** in `/etc/docker/daemon.json`, danach Docker neu starten (`systemctl restart
+  docker`). Neue Netze bekommen dann je ein `/24` aus dem Bereich:
+
+  ```json
+  {
+    "default-address-pools": [
+      { "base": "10.123.0.0/16", "size": 24 }
+    ]
+  }
+  ```
+
+- **Nur für Belegt** in einer Datei `compose.override.yml` neben `compose.yml`. Compose liest sie von selbst dazu, und
+  ein neues `compose.yml` beim Update lässt sie unberührt. Für `vorschau` und `validator` genauso, mit je eigenem
+  Subnetz (etwa `10.123.1.0/24` und `10.123.2.0/24`), sonst lehnt Docker das zweite Netz ab:
+
+  ```yaml
+  networks:
+    default:
+      ipam:
+        config:
+          - subnet: 10.123.0.0/24
+  ```
+
+Bestehende Netze behalten ihr Subnetz, bis Compose sie neu anlegt. `down` entfernt Container und Netze aller Profile,
+die Volumes mit Datenbank und Dokumenten bleiben:
+
+```bash
+docker compose --profile '*' down
+docker compose up -d   # mit den Profilen wie sonst, etwa --profile https
+```
+
+Kollidiert `proxy`, kommen Subnetz und Adresse von Caddy ebenfalls in `compose.override.yml`, mit dem Profil `https`
+dieselbe Adresse als `BELEGT_TRUSTED_PROXIES=10.124.0.2` in `.env` (nur diese Adresse, nicht das Subnetz; ein eigener
+Proxy behält seinen Eintrag):
+
+```yaml
+services:
+  caddy:
+    networks:
+      proxy:
+        ipv4_address: 10.124.0.2
+networks:
+  proxy:
+    ipam:
+      config:
+        - subnet: 10.124.0.0/29
+          ip_range: 10.124.0.4/30
+```
 
 ## Getrennte Datenbankrollen
 
