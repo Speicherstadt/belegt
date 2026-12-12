@@ -33,6 +33,17 @@ describe("Merker für gescheiterte Aufträge", () => {
     expect(merker.bekannt(["b"])).toBe("timeout");
     expect(merker.bekannt(["c"])).toBe("timeout");
   });
+
+  it("zählt, zum wievielten Mal derselbe Schlüssel innerhalb der Dauer gemerkt wird", () => {
+    let jetzt = 0;
+    const merker = fehlerMerker({ dauerMs: 100, jetzt: () => jetzt });
+    expect(merker.merken("a", "timeout")).toBe(1);
+    expect(merker.merken("a", "memory")).toBe(2);
+    expect(merker.merken("b", "timeout")).toBe(1);
+    expect(merker.merken("a", "busy")).toBe(0);
+    jetzt = 201;
+    expect(merker.merken("a", "timeout")).toBe(1);
+  });
 });
 
 describe("Merker in der Vorschau", () => {

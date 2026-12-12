@@ -277,9 +277,12 @@ describe.skipIf(!testDatenbankUrl)(
         });
 
         const vonAnna = Array.from({ length: 61 }, () => t.anfrage(`/api/dokumente/${d.id}/seiten/1`, {}, anna));
-        await bisZu(() => zustand.auftraege >= 60);
+        // Sechzig sind offen (einer beim Leser, die anderen in Annas Reihe), erst dann wird der nächste abgelehnt
+        expect((await Promise.race(vonAnna)).status).toBe(503);
+        expect(zustand.auftraege).toBe(1);
         const vonBert = t.anfrage(`/api/dokumente/${d.id}/seiten/1`, {}, bert);
-        await bisZu(() => zustand.auftraege > 60 && zustand.auftraege >= 61);
+        // Der Auftrag von Bert erreicht den Leser, während die von Anna noch warten
+        await bisZu(() => zustand.auftraege >= 2);
         frei();
 
         const status = (await Promise.all(vonAnna)).map((r) => r.status);

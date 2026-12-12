@@ -26,7 +26,7 @@ export function fehlerMerker({
   max?: number;
   jetzt?: () => number;
 } = {}) {
-  const gemerkt = new Map<string, { code: PdfErrorCode; bis: number }>();
+  const gemerkt = new Map<string, { code: PdfErrorCode; bis: number; anzahl: number }>();
   return {
     /** Woran einer dieser Aufträge zuletzt scheiterte; null, wenn nichts gemerkt oder die Dauer um ist */
     bekannt(schluessel: string[]): PdfErrorCode | null {
@@ -37,15 +37,19 @@ export function fehlerMerker({
       }
       return null;
     },
-    merken(schluessel: string, code: PdfErrorCode) {
-      if (!BLEIBEND.has(code)) return;
+    /** Hält den Fehler fest; das Ergebnis sagt, zum wievielten Mal innerhalb der Dauer (0: nicht gemerkt) */
+    merken(schluessel: string, code: PdfErrorCode): number {
+      if (!BLEIBEND.has(code)) return 0;
+      const bisher = gemerkt.get(schluessel);
+      const anzahl = bisher && bisher.bis >= jetzt() ? bisher.anzahl + 1 : 1;
       gemerkt.delete(schluessel);
-      gemerkt.set(schluessel, { code, bis: jetzt() + dauerMs });
+      gemerkt.set(schluessel, { code, bis: jetzt() + dauerMs, anzahl });
       // Eine Map behält die Reihenfolge des Einfügens: Der erste Schlüssel ist der älteste
       for (const aeltester of gemerkt.keys()) {
         if (gemerkt.size <= max) break;
         gemerkt.delete(aeltester);
       }
+      return anzahl;
     },
   };
 }

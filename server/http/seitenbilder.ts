@@ -7,7 +7,8 @@ import type { Angemeldet } from "../auth.ts";
 import { laden } from "../dokumente/dokumente.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
 import { istPdfFehler, oberflaechenLeser, pdfMeldung } from "../pdf/leser.ts";
-import { fehlerMerker } from "../pdf/merker.ts";
+import { type FehlerMerker, fehlerMerker } from "../pdf/merker.ts";
+import { reihenJePerson } from "../pdf/reihe.ts";
 import { type App, type AppUmgebung, Id } from "./gemeinsam.ts";
 
 /*
@@ -28,6 +29,11 @@ const Fassung = z.enum(["original", "archivfassung", "ansicht"]).default("origin
 
 /** So viele Aufträge einer Person dürfen zugleich laufen oder warten; der Leser arbeitet einen nach dem anderen ab */
 const MAX_JE_PERSON = 60;
+/**
+ * So viele Aufträge eines Dokuments dürfen an der Zeit- oder Speichergrenze scheitern, bevor das für das ganze Dokument
+ * gilt: Ein PDF, dessen Seiten alle ewig rechnen, hielte den Leser sonst mit jeder Seite, Breite und jedem Text neu auf
+ */
+const MAX_GRENZEN_JE_DOKUMENT = 3;
 
 type Anfrage = Context<{ Variables: { nutzer: Angemeldet } }>;
 type Ablehnung = { status: 400 | 404 | 409 | 410 | 422 | 503; fehler: string; code?: PdfErrorCode };
@@ -50,10 +56,21 @@ function ausPdfFehler(code: PdfErrorCode): Ablehnung {
   return ablehnung(422, pdfMeldung(code), code);
 }
 
+/**
+ * Hält fest, woran ein Auftrag scheiterte; was mit 503 („gleich noch einmal“) antwortet, kommt nicht hierher. Passwort,
+ * beschädigt, zu groß gelten für das ganze Dokument; Zeit und Speicher für diesen einen Auftrag, vom dritten solchen
+ * Auftrag an auch für das Dokument: Jeder kostet den Leser sonst wieder die volle Zeit.
+ */
+function grenzfallMerken(merker: FehlerMerker, dokument: string, schluessel: string, code: PdfErrorCode) {
+  const ganz = code === "unreadable" || code === "password" || code === "too-large";
+  merker.merken(ganz ? dokument : schluessel, code);
+  if (!ganz && merker.merken(`${dokument}:grenzen`, code) >= MAX_GRENZEN_JE_DOKUMENT) merker.merken(dokument, code);
+}
+
 export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
   const leser: PdfReader = umgebung.pdfLeser ?? oberflaechenLeser;
   const merker = fehlerMerker();
-  const laufend = new Map<string, number>();
+  const reihen = reihenJePerson(MAX_JE_PERSON);
 
   const antworten = (c: Anfrage, a: Ablehnung) =>
     c.json({ fehler: a.fehler, ...(a.code ? { code: a.code } : {}) }, a.status, {
@@ -92,8 +109,30 @@ export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
   }
 
   /**
-   * Führt einen Auftrag am Leser aus. Was an diesem Dokument schon gescheitert ist, scheitert sofort wieder (Merker);
-   * wer schon MAX_JE_PERSON Aufträge offen hat, bekommt 503, damit eine Person nicht die ganze Schlange füllt.
+   * Ein Auftrag am Leser, wenn die Person an der Reihe ist. Was bis dahin an diesem Dokument gescheitert ist, scheitert
+   * sofort wieder (Merker), ohne den Leser zu erreichen.
+   */
+  async function ausfuehren<T>(
+    quelle: PdfSource,
+    schluessel: string,
+    arbeit: (quelle: PdfSource) => Promise<T>,
+  ): Promise<T | Ablehnung> {
+    const bekannt = merker.bekannt([quelle.key, schluessel]);
+    if (bekannt) return ausPdfFehler(bekannt);
+    try {
+      return await arbeit(quelle);
+    } catch (err) {
+      if (err === DATEI_FEHLT) return ablehnung(409, "Die Datei fehlt oder wurde verändert");
+      if (!istPdfFehler(err)) throw err;
+      const antwort = ausPdfFehler(err.code);
+      if (antwort.status !== 503) grenzfallMerken(merker, quelle.key, schluessel, err.code);
+      return antwort;
+    }
+  }
+
+  /**
+   * Stellt einen Auftrag in die Reihe der Person (server/pdf/reihe.ts): Vor dem Auftrag einer anderen Person steht beim
+   * Leser höchstens einer von ihr. Wer schon MAX_JE_PERSON Aufträge offen hat, bekommt 503.
    */
   async function lesen<T>(
     c: Anfrage,
@@ -105,26 +144,7 @@ export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
     const schluessel = `${quelle.key}:${auftrag}`;
     const bekannt = merker.bekannt([quelle.key, schluessel]);
     if (bekannt) return ausPdfFehler(bekannt);
-    const person = c.get("nutzer").id;
-    const offen = laufend.get(person) ?? 0;
-    if (offen >= MAX_JE_PERSON) return ausPdfFehler("busy");
-    laufend.set(person, offen + 1);
-    try {
-      return await arbeit(quelle);
-    } catch (err) {
-      if (err === DATEI_FEHLT) return ablehnung(409, "Die Datei fehlt oder wurde verändert");
-      if (!istPdfFehler(err)) throw err;
-      // Passwort, beschädigt, zu groß gelten für das ganze Dokument; Zeit und Speicher für diesen einen Auftrag. Was
-      // mit 503 („gleich noch einmal“) antwortet, bleibt ungemerkt: Der nächste Versuch soll den Leser erreichen
-      const antwort = ausPdfFehler(err.code);
-      const ganz = err.code === "unreadable" || err.code === "password" || err.code === "too-large";
-      if (antwort.status !== 503) merker.merken(ganz ? quelle.key : schluessel, err.code);
-      return antwort;
-    } finally {
-      const rest = (laufend.get(person) ?? 1) - 1;
-      if (rest > 0) laufend.set(person, rest);
-      else laufend.delete(person);
-    }
+    return reihen.einreihen(c.get("nutzer").id, () => ausfuehren(quelle, schluessel, arbeit)) ?? ausPdfFehler("busy");
   }
 
   app.get("/api/dokumente/:id/seiten", async (c) => {
