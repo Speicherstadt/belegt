@@ -28,6 +28,7 @@ export * from "./schema-erechnung.ts";
 export * from "./schema-import.ts";
 export * from "./schema-ordnung.ts";
 export * from "./schema-postfach.ts";
+export * from "./schema-retention-extension.ts";
 export * from "./schema-weitergabe.ts";
 
 /*

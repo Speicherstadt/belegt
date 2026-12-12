@@ -292,7 +292,7 @@ export interface Ereignis {
 }
 
 /**
- * Was das Audit-Log zu einem Dokument verzeichnet: seine Zeile, seine Einordnungen, Tags, Dokumenttyp, Korrespondent
+ * Was das Audit-Log zu einem Dokument verzeichnet: seine Zeile, seine Einordnungen und Verlängerungen, Tags, Dokumenttyp, Korrespondent
  * und Feldwerte,
  * Ableitungen in beide Richtungen, Notizen (ohne Text; nicht für Prüfer) und sein Siegel, in der Reihenfolge der Kette
  */
@@ -316,6 +316,9 @@ export async function verlauf(
            case a.table_name
              -- Der Korrespondent, wie ihn die versiegelte Einordnung festhält, auch nach Umbenennen in der Liste
              when 'einordnungen' then a.new_value ->> 'korrespondent'
+             -- Der Tag einer Verlängerung; ohne ihn sagt new_value ->> 'unbefristet', ob sie gilt oder aufgehoben ist
+             when 'verlaengerungen' then coalesce(a.new_value ->> 'bis',
+                                                  case when (a.new_value ->> 'unbefristet')::boolean then 'unbefristet' end)
              when 'dokument_tags' then (select t.name from tags t
                                          where t.id::text = coalesce(a.new_value, a.old_value) ->> 'tag_id')
              when 'dokument_dokumenttypen' then (select ty.name from dokumenttypen ty
@@ -328,7 +331,7 @@ export async function verlauf(
            end as detail
       from audit_log a
      where (a.table_name = 'dokumente' and a.row_id = ${id})
-        or (a.table_name = 'einordnungen' and a.new_value ->> 'dokument_id' = ${id})
+        or (a.table_name in ('einordnungen', 'verlaengerungen') and a.new_value ->> 'dokument_id' = ${id})
         or (a.table_name in ('dokument_tags', 'dokument_dokumenttypen', 'dokument_korrespondenten', 'feldwerte')
             and coalesce(a.new_value, a.old_value) ->> 'dokument_id' = ${id})
         -- Eine Ableitung nur, wenn die Sicht auch das andere Dokument sieht

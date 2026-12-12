@@ -30,6 +30,7 @@ const ROUTEN: Record<string, "offen" | "dokument" | "sicht" | "verboten"> = {
 
   "GET /api/dokumente/:id": "dokument",
   "POST /api/dokumente/:id/einordnung": "dokument",
+  "POST /api/dokumente/:id/verlaengerung": "dokument",
   "POST /api/dokumente/:id/loeschung": "dokument",
   "GET /api/dokumente/:id/datei": "dokument",
   "GET /api/dokumente/:id/ansicht": "dokument",

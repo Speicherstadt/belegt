@@ -115,10 +115,11 @@ nichts; das darf nur der Inhaber. Was er selbst hochlädt, sieht er, bis es eine
 Sichtbereich wie für alle anderen Dokumente. Lädt er eine Datei hoch, die schon im Archiv liegt, erfährt er bei einem Dokument
 außerhalb seines Sichtbereichs nur, dass sie vorliegt, ohne Archivnummer.
 
-Nie: Löschung beantragen oder bestätigen, Sperren, Fristen, Prüfung, Z3-Export, Seiten bearbeiten, teilen per Link,
-„Öffnen mit …“, Mails importieren, Tags und andere Listen anlegen oder ändern, Regeln, Workflows, Quellen, Import aus
-Paperless-ngx, Einstellungen, Zugänge, API-Tokens, Webhooks und MCP. Das eigene Konto (zweiter Faktor) pflegt jede Rolle. API-Tokens gehören dem Inhaber und sehen alle
-Dokumente; Mitarbeiter bekommen keine.
+Nie: Löschung beantragen oder bestätigen, Aufbewahrung verlängern, Sperren, Fristen, Prüfung, Z3-Export, Seiten
+bearbeiten, teilen per Link, „Öffnen mit …“, Mails importieren, Tags und andere Listen anlegen oder ändern, Regeln,
+Workflows, Quellen, Import aus Paperless-ngx, Einstellungen, Zugänge, API-Tokens, Webhooks und MCP. Das eigene Konto
+(zweiter Faktor) pflegt jede Rolle. API-Tokens gehören dem Inhaber und sehen alle Dokumente; Mitarbeiter bekommen
+keine.
 
 ## Wie Belegt das durchsetzt
 

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { backupStand } from "../betrieb/backup.ts";
 import type { Datenbank } from "../db/client.ts";
+import { keptUntil } from "../einordnung/retention-extension.ts";
 import { letztePruefung } from "../pruefung/kette.ts";
 import type { Anlaesse, Anlass } from "./einstellungen.ts";
 
@@ -162,7 +163,7 @@ async function loeschung(db: Datenbank): Promise<Meldung[]> {
 }
 
 /**
- * Wöchentlich: Fristen, die in den nächsten 30 Tagen enden; Zustand ist die Kalenderwoche. Gesetzliche Fristen enden
+ * Wöchentlich: Fristen, die in den nächsten 30 Tagen enden (mit Verlängerung deren Ende); Zustand ist die Kalenderwoche. Gesetzliche Fristen enden
  * zum Löschen hin, freiwillige (etwa Garantie oder Kündigung) sind eine Erinnerung; die Mail nennt beide getrennt
  */
 async function fristen(db: Datenbank, { heute }: Lage): Promise<Meldung[]> {
@@ -171,7 +172,7 @@ async function fristen(db: Datenbank, { heute }: Lage): Promise<Meldung[]> {
       join archivnummern a on a.dokument_id = d.id
       join lateral (select x.frist_bis, x.art from einordnungen x where x.dokument_id = d.id
                      order by x.erstellt_am desc, x.id desc limit 1) e on true
-     where not ${geloescht} and e.frist_bis between ${heute}::date and ${heute}::date + 30
+     where not ${geloescht} and ${keptUntil} between ${heute}::date and ${heute}::date + 30
      order by a.nummer`);
   const gesamt = zeilen.length;
   if (!gesamt) return [];

@@ -50,6 +50,7 @@ diese Seite einmal fest. Umgestellt ist bisher `shared/`; `server/`, `src/` und 
 | Sortierung | `SortOrder` | `SORT_ORDERS`. |
 | Sperre | `hold` | Ein gesperrtes Dokument: `held`. Oberfläche: „Hold“. |
 | Steuerpflichtiger | `taxpayer` | `Taxpayer`. |
+| Verlängerung (der Aufbewahrung) | `extension` | `RetentionExtension`, `extendRetention`; bis wann ein Dokument damit bleibt: `keptUntil`. Oberfläche: „Extended retention“. |
 | Verfahrensdokumentation | `procedureDocumentation` | Oberfläche: „Procedure documentation“. |
 | Workflow | `workflow` | Quellen eines Dokuments: `WORKFLOW_SOURCES`. |
 | Zahl mit Wort („2 Dokumente“) | `countLabel` | |

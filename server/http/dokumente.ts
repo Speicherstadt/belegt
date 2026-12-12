@@ -6,7 +6,6 @@ import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassun
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, sha256Von, type Vorhanden, vorhandenes } from "../dokumente/doppelt.ts";
 import {
-  aktuelle,
   EinordnungEingabe,
   einordnen,
   Gruppe,
@@ -16,6 +15,7 @@ import {
   sperrenListen,
   uebersicht,
 } from "../einordnung/einordnung.ts";
+import { retentionState } from "../einordnung/retention-extension.ts";
 import { pruefungZu } from "../erechnung/pruefung.ts";
 import { auswahlZip, ZIP_MAX_BYTES, ZIP_MAX_DOKUMENTE } from "../export/auswahl.ts";
 import { inhaltZu } from "../inhalt/inhalt.ts";
@@ -181,7 +181,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     return c.json({
       ...dokument,
-      einordnung: await aktuelle(umgebung.db, dokument.id),
+      ...(await retentionState(umgebung.db, dokument.id)),
       vormalsAnders: await vormalsAnders(umgebung.db, dokument.id),
       loeschung: await fuerDokument(umgebung.db, dokument.id),
       ansicht: await hatAnsicht(umgebung.db, dokument.id),
