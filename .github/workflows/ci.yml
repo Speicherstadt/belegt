@@ -56,7 +56,7 @@ jobs:
       # Texterkennung und Postgres-19-Client (für deploy/backup/skripte.test.ts gegen postgres:19)
       - run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q tesseract-ocr tesseract-ocr-deu poppler-utils postgresql-common
+          sudo apt-get install -y -q tesseract-ocr tesseract-ocr-deu postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -q postgresql-client-19
       - run: bun install --frozen-lockfile
@@ -95,9 +95,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      # Vorschaubilder und Seitenbilder rendert pdftoppm, durchsuchbare PDFs von Scans Tesseract; ohne sie fehlen sie in
-      # der Oberfläche
-      - run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr tesseract-ocr-deu poppler-utils
+      # Durchsuchbare PDFs von Scans erzeugt Tesseract; ohne es fehlen sie in der Oberfläche
+      - run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr tesseract-ocr-deu
       - run: bun install --frozen-lockfile
       # Chromium aus dem Cache, je Playwright-Version; die Systembibliotheken kommen bei jedem Lauf
       - id: playwright
@@ -154,7 +153,8 @@ jobs:
           curl -fsS http://localhost:3000/archiv | grep -q '<html'
           docker compose ps --status running --services | grep -qx worker
           docker compose exec -T server tesseract --list-langs | grep -qx deu
-          docker compose exec -T server pdftoppm -v
+          # Der Leser für PDFs startet im Image seinen Arbeitsprozess und liest ein PDF
+          docker compose exec -T server bun server/pdf/selbsttest.ts
       - name: Server und Worker arbeiten als App-Rolle, die keine Trigger abschalten kann
         run: |
           q() { docker compose exec -T postgres psql -U "$1" -d belegt -XAtc "$2"; }

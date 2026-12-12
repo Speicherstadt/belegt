@@ -192,3 +192,23 @@ body {
   color: var(--fg);
   font-family: var(--font-sans);
 }
+
+/*
+ * Seitenansicht (src/components/PdfPages.tsx): Der Text liegt unsichtbar über dem Bild der Seite. Die Markierung ist
+ * durchscheinend, damit der Text des Bildes sichtbar bleibt, und ein festes Blau wie in pdf.js: Die Systemfarbe
+ * Highlight ist auf macOS in dieser Stärke kaum zu sehen (README von @speicherstadt/pdf).
+ */
+.pdf-text-layer ::selection {
+  color: transparent;
+  background: rgb(0 0 255 / 0.25);
+}
+
+/*
+ * Das Blatt ist in beiden Themes weiß (DESIGN.md, Seitenansicht): Was darauf steht, etwa „Erneut versuchen“, nimmt die
+ * Farben des hellen Themes, sonst wäre der Knopf im dunklen weiß auf Weiß und der Fokusring unsichtbar.
+ */
+[data-blatt] {
+  --fg: #09090b;
+  --primary: #18181b;
+  --onprimary: #fafafa;
+}

@@ -32,6 +32,8 @@ const AUFNAHME: Aufnahme = {
   antworten: {
     "/api/ich": { status: 200, json: { role: "inhaber" } },
     "/api/dokumente/d2/datei?ansicht=1": { status: 200, typ: "application/pdf", datei: "abc.pdf" },
+    "/api/dokumente/d2/seiten/1?breite=900": { status: 200, typ: "image/png", datei: "seite.png" },
+    "/api/dokumente/d2/seiten/1?breite=900&fassung=ansicht": { status: 200, typ: "image/png", datei: "ansicht.png" },
   },
 };
 
@@ -102,5 +104,15 @@ describe("Server der Demo", () => {
     expect(await res.text()).toBe("PDF");
     expect(server.adresse("/api/dokumente/d2/datei?ansicht=1")).toBe("/assets/abc.pdf");
     expect(server.adresse("/api/dokumente/d9/datei")).toBe("/api/dokumente/d9/datei");
+  });
+
+  it("zeigt Seitenbilder in jeder Breite mit dem einen aufgenommenen Bild (900 px)", () => {
+    // Die Vorschau nennt dem Browser vier Breiten (srcset); die Aufnahme hat je Seite nur eine
+    expect(server.adresse("/api/dokumente/d2/seiten/1?breite=900")).toBe("/assets/seite.png");
+    expect(server.adresse("/api/dokumente/d2/seiten/1?breite=1800")).toBe("/assets/seite.png");
+    expect(server.adresse("/api/dokumente/d2/seiten/1?breite=600&fassung=ansicht")).toBe("/assets/ansicht.png");
+    // Nicht aufgenommen: Die Adresse bleibt, die Demo zeigt dort nichts
+    expect(server.adresse("/api/dokumente/d2/seiten/2?breite=600")).toBe("/api/dokumente/d2/seiten/2?breite=600");
+    expect(server.adresse("/api/dokumente/d2/datei?breite=600")).toBe("/api/dokumente/d2/datei?breite=600");
   });
 });

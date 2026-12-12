@@ -7,10 +7,7 @@ const SUCHE = "Volltext in Dokumenten, Mails und Anhängen oder ASN";
 async function ohneVerstoesse(page: Page) {
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
-    const axe = await new AxeBuilder({ page })
-      .exclude("iframe")
-      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-      .analyze();
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
     expect(axe.violations, colorScheme).toEqual([]);
   }
 }

@@ -5,8 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
 import { degrees, PDFDocument, StandardFonts } from "pdf-lib";
 
-const axe = (page: Page) =>
-  new AxeBuilder({ page }).exclude("iframe").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
 
 async function axeHellUndDunkel(page: Page) {
   for (const colorScheme of ["light", "dark"] as const) {
@@ -67,7 +66,7 @@ test("Seite drehen legt ein neues Dokument mit Verweis auf das Original an", asy
   const name = `drehen-${info.project.name}.pdf`;
   const id = await hochladen(page, name, await pdf("Drehen", 2));
   await page.getByRole("link", { name, exact: true }).click();
-  const seiten = page.getByRole("region", { name: "Seiten" });
+  const seiten = page.getByRole("region", { name: "Seiten", exact: true });
   await expect(seiten).toContainText("Das Original bleibt unverändert");
   await expect(seiten.getByRole("img", { name: "Seite 2" })).toBeVisible();
   await seiten.getByRole("button", { name: "Seite 2 drehen" }).click();
@@ -125,7 +124,7 @@ test("Zusammenfügen über die Mehrfachauswahl, in gewählter Reihenfolge", asyn
   await page.getByRole("tab", { name: "Weiteres" }).click();
   const ableitungen = page.getByRole("region", { name: "Ableitungen" });
   await expect(ableitungen.getByRole("link")).toHaveText([erstes, zweites]);
-  await expect(page.getByRole("region", { name: "Seiten" }).getByRole("img")).toHaveCount(3);
+  await expect(page.getByRole("region", { name: "Seiten", exact: true }).getByRole("img")).toHaveCount(3);
 });
 
 test("Mehrere Dokumente als ZIP herunterladen", async ({ page }, info) => {

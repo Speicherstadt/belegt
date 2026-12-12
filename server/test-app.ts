@@ -28,6 +28,7 @@ export async function testApp({
   objektsperre,
   clientIp,
   mail,
+  pdfLeser,
   ohneSchluessel = false,
 }: Pick<
   AppUmgebung,
@@ -41,6 +42,7 @@ export async function testApp({
   | "objektsperre"
   | "clientIp"
   | "mail"
+  | "pdfLeser"
 > & {
   begrenzen?: boolean;
   oidc?: OidcKonfig;
@@ -76,6 +78,7 @@ export async function testApp({
     objektsperre,
     clientIp,
     mail,
+    pdfLeser,
     speicherOrdner: verzeichnis,
   });
 

@@ -13,7 +13,7 @@ const docx = (name: string) =>
     }),
   );
 
-test("eine Word-Datei zeigt ihre Ansicht als PDF und sagt, dass das Original maßgeblich ist", async ({
+test("eine Word-Datei zeigt die Seiten ihrer Ansicht und sagt, dass das Original maßgeblich ist", async ({
   page,
 }, info) => {
   const name = `angebot-${info.project.name}.docx`;
@@ -27,12 +27,16 @@ test("eine Word-Datei zeigt ihre Ansicht als PDF und sagt, dass das Original ma�
   await link.click();
   const vorschau = page.getByRole("region", { name: "Vorschau" });
   await expect(vorschau).toContainText("Ansicht als PDF, aus dem Original erzeugt.");
-  await expect(vorschau.locator("iframe")).toHaveAttribute("src", `/api/dokumente/${id}/ansicht`);
+  // Die Seiten der Ansicht als Bilder, nicht das PDF in einem Frame
+  await expect(vorschau.locator("iframe")).toHaveCount(0);
+  const seite = vorschau.getByRole("img", { name: /^Seite 1 von \d+$/ });
+  await expect(seite).toHaveAttribute("src", `/api/dokumente/${id}/seiten/1?breite=900&fassung=ansicht`);
+  await expect.poll(() => seite.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await expect(page.getByRole("link", { name: "Original herunterladen" })).toHaveAttribute(
     "href",
     `/api/dokumente/${id}/datei`,
   );
-  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).exclude("iframe").analyze();
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(axe.violations).toEqual([]);
 });
 

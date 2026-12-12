@@ -1,31 +1,28 @@
-import { spawnSync } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { PdfReader } from "@speicherstadt/pdf";
 import { PDFDocument } from "pdf-lib";
 import { dateityp } from "../dokumente/dateityp.ts";
 import { ausfuehren } from "../inhalt/ocr.ts";
 import type { Teil } from "../ordner/ordner.ts";
+import { arbeitsLeser, bildEndung, breiteFuerLaengste, eingedeutscht, fristPruefen, quelleAus } from "../pdf/leser.ts";
 import { codesLesen } from "./barcode.ts";
 
 /*
- * Gescannte Stapel an Trennblättern teilen: jede Seite mit pdftoppm als Bild, Barcodes darin mit zxing-wasm, dann
- * die Seiten zwischen zwei Trennblättern mit pdf-lib als eigenes PDF. Der Stapel ist nur das Transportmittel; jedes
- * Teil wird als eigenes Original aufgenommen, die Trennblätter fallen weg.
+ * Gescannte Stapel an Trennblättern teilen: jede Seite über den Leser für PDFs (server/pdf/leser.ts) als Bild,
+ * Barcodes darin mit zxing-wasm, dann die Seiten zwischen zwei Trennblättern mit pdf-lib als eigenes PDF. Der Stapel
+ * ist nur das Transportmittel; jedes Teil wird als eigenes Original aufgenommen, die Trennblätter fallen weg.
  */
 
 /**
  * Größe der Seitenbilder zum Suchen der Codes: die längste Seite höchstens 1800 Pixel, etwa A4 mit 150 dpi. Ein
  * gedrucktes Trennblatt liest sich damit sicher, und eine riesige Seite (wenige KB im PDF) kostet nicht Minuten.
  */
-const PIXEL = "1800";
+const PIXEL = 1800;
 /** Ein Stapel mit mehr Seiten wird nicht geteilt, sondern unverändert aufgenommen */
 export const MAX_SEITEN = 200;
-
-let verfuegbar: boolean | undefined;
-/** Ob pdftoppm installiert ist; ohne wird nicht geteilt */
-export const trennenVerfuegbar = () => (verfuegbar ??= spawnSync("pdftoppm", ["-v"], { stdio: "ignore" }).status === 0);
 
 /**
  * Seiten (ab 0) zwischen den Trennblättern, ohne die Trennblätter und ohne leere Teile. Ohne Trennblatt oder wenn
@@ -44,44 +41,36 @@ export function teilbereiche(seiten: number, trenner: Iterable<number>): number[
 }
 
 /**
- * Seiten (ab 0), auf denen ein Code mit genau diesem Text steht. Die Seitenbilder liegen in einem Ordner unter basis;
- * im Kind ist das der Ordner von teilenImKind, der auch nach einem Abbruch weggeräumt wird
+ * Rastert jede Seite in den Ordner und nennt die Bilder in der Reihenfolge der Seiten; null, wenn der Stapel mehr als
+ * MAX_SEITEN Seiten hat. Das PDF liest dabei nur der Arbeitsprozess des Lesers.
  */
-export async function trennerSuchen(
+export async function seitenRastern(
   pdf: Uint8Array,
-  code: string,
-  zeitlimit: number,
-  basis = tmpdir(),
-): Promise<number[]> {
-  const ordner = await mkdtemp(join(basis, "belegt-trennen-"));
-  try {
-    await writeFile(join(ordner, "stapel.pdf"), pdf);
-    await ausfuehren(
-      "pdftoppm",
-      [
-        "-scale-to",
-        PIXEL,
-        "-l",
-        String(MAX_SEITEN),
-        "-gray",
-        "-png",
-        join(ordner, "stapel.pdf"),
-        join(ordner, "seite"),
-      ],
-      undefined,
-      zeitlimit,
-    );
-    const trenner: number[] = [];
-    for (const name of await readdir(ordner)) {
-      const nummer = name.match(/^seite-(\d+)\.png$/)?.[1];
-      if (!nummer) continue;
-      const codes = await codesLesen(await readFile(join(ordner, name)));
-      if (codes.some((c) => c.trim() === code)) trenner.push(Number(nummer) - 1);
-    }
-    return trenner.sort((a, b) => a - b);
-  } finally {
-    await rm(ordner, { recursive: true, force: true });
+  ordner: string,
+  { leser = arbeitsLeser, frist }: { leser?: PdfReader; frist?: number } = {},
+): Promise<string[] | null> {
+  const quelle = quelleAus(pdf);
+  const info = await leser.info(quelle);
+  if (info.pages > MAX_SEITEN) return null;
+  const bilder: string[] = [];
+  for (const [i, groesse] of info.sizes.entries()) {
+    fristPruefen(frist);
+    const bild = await leser.pageImage(quelle, i + 1, breiteFuerLaengste(groesse, PIXEL));
+    const name = `seite-${String(i + 1).padStart(3, "0")}.${bildEndung(bild)}`;
+    await writeFile(join(ordner, name), bild.bytes);
+    bilder.push(name);
   }
+  return bilder;
+}
+
+/** Seiten (ab 0), auf deren Bild ein Code mit genau diesem Text steht */
+export async function trennerInBildern(ordner: string, bilder: string[], code: string): Promise<number[]> {
+  const trenner: number[] = [];
+  for (const [i, name] of bilder.entries()) {
+    const codes = await codesLesen(await readFile(join(ordner, name)));
+    if (codes.some((c) => c.trim() === code)) trenner.push(i);
+  }
+  return trenner;
 }
 
 /** Ein neues PDF je Teil; ohne neue Metadaten, damit dasselbe Teil immer dieselben Bytes (und denselben Hash) hat */
@@ -96,35 +85,29 @@ export async function pdfTeilen(pdf: Uint8Array, teile: number[][]): Promise<Uin
   return ergebnis;
 }
 
-/** Teilt einen Stapel; null, wenn er kein Trennblatt oder mehr als MAX_SEITEN Seiten hat */
-export async function stapelTeilen(
-  pdf: Uint8Array,
-  code: string,
-  zeitlimit = 5 * 60_000,
-  basis?: string,
-): Promise<Uint8Array[] | null> {
-  const seiten = (await PDFDocument.load(pdf, { updateMetadata: false })).getPageCount();
-  if (seiten > MAX_SEITEN) return null;
-  const teile = teilbereiche(seiten, await trennerSuchen(pdf, code, zeitlimit, basis));
-  return teile ? pdfTeilen(pdf, teile) : null;
-}
-
 const KIND = fileURLToPath(new URL("./trennen-kind.ts", import.meta.url));
 
 /**
- * stapelTeilen in einem eigenen Bun-Prozess mit Zeitlimit, wie lesenImKind: pdf-lib und das Rendern hängen sonst an
- * einem kaputten PDF fest. Das Kind schreibt die Teile in einen eigenen Ordner.
+ * Teilt einen Stapel mit Zeitlimit, ohne dass dieser Prozess das PDF selbst auseinandernimmt; null, wenn er kein
+ * Trennblatt oder mehr als MAX_SEITEN Seiten hat. Die Seiten rastert der Leser
+ * für PDFs in seinem Arbeitsprozess; die Codes liest und die Teile schreibt (pdf-lib) ein eigener Bun-Prozess, der nach
+ * dem Zeitlimit beendet wird. Seitenbilder und Teile liegen in einem eigenen Ordner, der danach weggeräumt wird.
  */
 export async function teilenImKind(
   pdf: Uint8Array,
   code: string,
   zeitlimit = 10 * 60_000,
 ): Promise<Uint8Array[] | null> {
+  const frist = Date.now() + zeitlimit;
   const ordner = await mkdtemp(join(tmpdir(), "belegt-teile-"));
   try {
-    const { teile } = JSON.parse(await ausfuehren("bun", [KIND, code, ordner], pdf, zeitlimit, { gruppe: true })) as {
-      teile: number;
-    };
+    const bilder = await seitenRastern(pdf, ordner, { frist }).catch((err) => {
+      throw eingedeutscht(err);
+    });
+    if (!bilder) return null;
+    const rest = Math.max(1, frist - Date.now());
+    const aus = await ausfuehren("bun", [KIND, code, ordner, ...bilder], pdf, rest, { gruppe: true });
+    const { teile } = JSON.parse(aus) as { teile: number };
     if (!teile) return null;
     const ergebnis: Uint8Array[] = [];
     for (let i = 1; i <= teile; i++) ergebnis.push(new Uint8Array(await readFile(join(ordner, `teil-${i}.pdf`))));
@@ -141,15 +124,15 @@ export function teilName(dateiname: string, nummer: number): string {
 }
 
 /**
- * Teilt eine Datei, wenn sie ein PDF mit Trennblättern ist und pdftoppm da ist; sonst null (unverändert aufnehmen).
- * Wirft, wenn das Teilen scheitert; der Aufrufer nimmt die Datei dann unverändert auf.
+ * Teilt eine Datei, wenn sie ein PDF mit Trennblättern ist; sonst null (unverändert aufnehmen). Wirft, wenn das Teilen
+ * scheitert; der Aufrufer nimmt die Datei dann unverändert auf.
  */
 export async function dateiTeilen(
   bytes: Uint8Array,
   dateiname: string,
   { code, zeitlimit }: { code: string; zeitlimit?: number },
 ): Promise<Teil[] | null> {
-  if (dateityp(bytes) !== "application/pdf" || !trennenVerfuegbar()) return null;
+  if (dateityp(bytes) !== "application/pdf") return null;
   const teile = await teilenImKind(bytes, code, zeitlimit);
   return teile?.map((t, i) => ({ bytes: t, dateiname: teilName(dateiname, i + 1) })) ?? null;
 }

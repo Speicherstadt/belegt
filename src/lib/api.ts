@@ -43,6 +43,7 @@ export type {
   ERechnungsPruefung,
   Ereignis,
   Erklaerung,
+  Fassung,
   GelernterVorschlag,
   GeteilterLink,
   Gruppe,
@@ -54,12 +55,12 @@ export type {
   Verknuepfung,
 } from "./api-dokumente.ts";
 export {
-  ansichtUrl,
   archivfassungUrl,
   dateiUrl,
   exportUrl,
   nachweisUrl,
   PRO_SEITE,
+  SEITEN_BREITEN,
   seiteUrl,
   trennblattUrl,
   vorschaubildUrl,

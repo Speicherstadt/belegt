@@ -15,11 +15,11 @@ RUN bun run build \
  && rm -rf node_modules/pst-extractor/example
 
 FROM docker.io/oven/bun:1.4.5-slim
-# tesseract-ocr mit Deutsch und Englisch: Texterkennung und durchsuchbare PDFs für Scans; poppler-utils: pdftoppm rastert gescannte PDFs für
-# die Texterkennung, die Suche nach Trennblättern und Vorschaubilder, pdfinfo zählt Seiten. Alles läuft als eigener
-# Prozess mit Zeitlimit (server/inhalt/ocr.ts).
+# tesseract-ocr mit Deutsch und Englisch: Texterkennung und durchsuchbare PDFs für Scans, als eigener Prozess mit
+# Zeitlimit (server/inhalt/ocr.ts). PDFs liest kein Programm aus dem Image, sondern @speicherstadt/pdf (MuPDF als
+# WebAssembly aus node_modules) in einem eigenen Arbeitsprozess (server/pdf/leser.ts); er braucht nur bun und /bin/sh.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng poppler-utils tzdata \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng tzdata \
  && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production \
     PORT=3000 \

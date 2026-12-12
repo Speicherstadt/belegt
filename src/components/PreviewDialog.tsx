@@ -1,13 +1,14 @@
 import { useEffect, useRef } from "react";
 import { dateiUrl } from "../lib/api.ts";
 import { m } from "../paraglide/messages.js";
+import { PdfPages } from "./PdfPages.tsx";
 
-/** Ob die Vorschau im Browser geht: PDF und gängige Bilder */
+/** Ob es die schnelle Vorschau gibt: PDF (als Seitenbilder) und gängige Bilder */
 export const hatVorschau = (mimeType: string) =>
   mimeType === "application/pdf" || (mimeType.startsWith("image/") && mimeType !== "image/heic");
 
 /**
- * Schnelle Vorschau aus der Liste: ein Dialog mit dem Original, ohne die Liste zu verlassen. Escape oder „Schließen“
+ * Schnelle Vorschau aus der Liste: ein Dialog mit den Seiten eines PDFs oder dem Bild, ohne die Liste zu verlassen. Escape oder „Schließen“
  * führen zurück, der Fokus geht dann an den Knopf, der ihn geöffnet hat (natives dialog)
  */
 export function PreviewDialog({
@@ -42,7 +43,7 @@ export function PreviewDialog({
           </button>
         </div>
         {dokument.mimeType === "application/pdf" ? (
-          <iframe title={titel} src={dateiUrl(dokument.id, true)} className="min-h-0 w-full flex-1 bg-white" />
+          <PdfPages dokumentId={dokument.id} className="min-h-0 flex-1 bg-subtle p-3" />
         ) : (
           <img
             src={dateiUrl(dokument.id, true)}

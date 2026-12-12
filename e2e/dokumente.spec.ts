@@ -39,11 +39,7 @@ test("ein hochgeladenes Original erscheint im Archiv, mit Verlauf, Nachweis und 
 
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
-    // Die Vorschau im Frame (PDF-Ansicht des Browsers) gehört nicht zu Belegt
-    const axe = await new AxeBuilder({ page })
-      .exclude("iframe")
-      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-      .analyze();
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
     expect(axe.violations, colorScheme).toEqual([]);
   }
 });
@@ -120,10 +116,7 @@ test("dieselbe Datei noch einmal hochgeladen: kein zweites Dokument, Link auf da
   await expect(page.getByRole("link", { name: "nochmal.pdf" })).toHaveCount(0);
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
-    const axe = await new AxeBuilder({ page })
-      .exclude("iframe")
-      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-      .analyze();
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
     expect(axe.violations, colorScheme).toEqual([]);
   }
   await hinweis.getByRole("link", { name: `ASN ${asn} öffnen` }).click();

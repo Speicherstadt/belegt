@@ -303,6 +303,34 @@ das ganze ZIP. Größer als `IMPORT_MAX_GB` (Vorgabe 20) darf es nicht sein. Ein
 Uploads durchlassen, bei nginx etwa `client_max_body_size 20g;` für `/api/paperless/export`. Wie der Umzug geht, steht in
 [Von Paperless-ngx zu Belegt](umzug.md).
 
+## PDFs lesen { #pdfs-lesen }
+
+Fremde PDFs (Uploads, Mail-Anhänge, Scans) sind der größte Angriffsweg auf ein Archiv. Belegt liest sie deshalb nie im
+Prozess von Server oder Worker, sondern mit `@speicherstadt/pdf` in einem eigenen **Arbeitsprozess**: MuPDF als
+WebAssembly, ohne ein weiteres Programm im Image. Von der Umgebung der App sieht dieser Prozess nur `PATH`,
+also weder die Adresse der Datenbank noch einen Schlüssel. Der Browser bekommt Seitenbilder und Text, nie das PDF
+([Vorschau](dokument.md#vorschau)).
+
+Es gibt zwei Arten solcher Prozesse, damit die Vorschau nicht hinter einem Stapel Scans wartet. Jeder startet mit dem
+ersten PDF und endet nach einer Minute ohne Arbeit:
+
+| | Vorschau (Server) | Hintergrund (Worker: Volltext, Vorschaubilder, Texterkennung, Trennblätter; Server: Teilen beim Hochladen) |
+| --- | --- | --- |
+| Zeit je Auftrag | 20 Sekunden | 2 Minuten |
+| Arbeitsspeicher | 512 MiB | 1,5 GiB |
+| Größe des PDFs | 64 MiB | 128 MiB |
+| Größe eines Seitenbilds | 16 Millionen Bildpunkte | 50 Millionen Bildpunkte |
+
+Reißt ein PDF die Zeit- oder Speichergrenze, wird der Prozess beendet und das nächste PDF bekommt einen neuen. Die Vorschau nennt dann
+den Grund, der Worker hält ihn am Dokument fest und versucht es nicht wieder; alles andere läuft weiter. Die Vorschau
+versucht dieselbe Seite zehn Minuten lang nicht wieder und nach drei solchen Seiten das ganze PDF nicht; die Seiten
+einer Person rastert sie nacheinander, damit ein PDF und eine Person die anderen nicht aufhalten. Den Speicher
+misst Belegt alle 100 ms: Ein Prozess kann die Grenze kurz überschreiten (gemessen bis zum Anderthalbfachen), bevor er
+beendet wird. Teilt der Server einen hochgeladenen Stapel (`POST /api/dokumente?trennen=1`), startet er dafür einen
+eigenen Prozess mit den Grenzen des Hintergrunds; dann laufen bis zu drei. Plane für diese Prozesse also etwa 3 GiB ein,
+wenn große Scans kommen, und gut 5 GiB, wenn auch Stapel über die Schnittstelle geteilt werden.
+Der Arbeitsprozess braucht `bun` und `/bin/sh`; beides bringt das Image mit.
+
 ## Texterkennung
 
 Das Image bringt Tesseract mit Deutsch und Englisch mit. Andere Sprachen: Paket `tesseract-ocr-<sprache>` im

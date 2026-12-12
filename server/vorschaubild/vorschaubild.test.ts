@@ -1,15 +1,14 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ansichtenErzeugen } from "../ansicht/ansicht.ts";
-import { ausfuehren } from "../inhalt/ocr.ts";
+import { bildMasse } from "../archivfassung/bildmasse.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
+import { fotoPdf } from "../test-pdf.ts";
+import { seitenbild, seitenPng } from "../test-seitenbild.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
-import { bildAlsPdf, rasterVerfuegbar, seiteAlsJpeg, seitenzahl, vorschaubild } from "./raster.ts";
+import { bildAlsPdf, bildTyp, ersteSeiteAlsBild, seitenzahl, vorschaubild } from "./raster.ts";
 import { vorschaubilderErzeugen } from "./vorschaubild.ts";
 
 async function pdfMit(text: string, seiten = 1) {
@@ -19,36 +18,20 @@ async function pdfMit(text: string, seiten = 1) {
   return new Uint8Array(await doc.save());
 }
 
-/** Ein PNG, gerastert aus einem PDF (pdftoppm), damit der Test keine Bildbibliothek braucht */
-async function png(text: string) {
-  const ordner = await mkdtemp(join(tmpdir(), "belegt-png-"));
-  try {
-    await writeFile(join(ordner, "d.pdf"), await pdfMit(text));
-    await ausfuehren("pdftoppm", ["-r", "50", "-png", "-singlefile", join(ordner, "d.pdf"), join(ordner, "b")]);
-    return new Uint8Array(await readFile(join(ordner, "b.png")));
-  } finally {
-    await rm(ordner, { recursive: true, force: true });
-  }
+/** Ein PNG, gerastert aus einem PDF mit 50 dpi, damit der Test keine Bildbibliothek braucht */
+const png = async (text: string) => seitenPng(await pdfMit(text), 413);
+
+/** Breite und Höhe eines PNG oder JPEG aus seinem Kopf */
+function masse(b: Uint8Array): { breite: number; hoehe: number } {
+  const m = bildMasse(b);
+  if (!m) throw new Error("Weder PNG noch JPEG");
+  return m;
 }
 
-/** Breite und Höhe aus dem SOF-Marker eines JPEG */
-function jpegMasse(b: Uint8Array): { breite: number; hoehe: number } {
-  expect([b[0], b[1]]).toEqual([0xff, 0xd8]);
-  let i = 2;
-  while (i < b.length) {
-    const marker = b[i + 1]!;
-    const laenge = (b[i + 2]! << 8) | b[i + 3]!;
-    if (marker >= 0xc0 && marker <= 0xc2)
-      return { hoehe: (b[i + 5]! << 8) | b[i + 6]!, breite: (b[i + 7]! << 8) | b[i + 8]! };
-    i += 2 + laenge;
-  }
-  throw new Error("Kein SOF");
-}
-
-describe.skipIf(!rasterVerfuegbar())("Seiten als Bild", { timeout: 30_000 }, () => {
-  it("rastert eine Seite 300 px breit im Seitenverhältnis und zählt Seiten", async () => {
+describe("Seiten als Bild", { timeout: 30_000 }, () => {
+  it("rastert die erste Seite 300 px breit im Seitenverhältnis und zählt Seiten", async () => {
     const pdf = await pdfMit("Rechnung", 3);
-    const { breite, hoehe } = jpegMasse(await seiteAlsJpeg(pdf, { seite: 2 }));
+    const { breite, hoehe } = masse((await ersteSeiteAlsBild(pdf)).bytes);
     expect(breite).toBe(300);
     // A4 in pdf-lib: 595,28 × 841,89 pt
     expect(hoehe).toBeGreaterThan(420);
@@ -58,12 +41,12 @@ describe.skipIf(!rasterVerfuegbar())("Seiten als Bild", { timeout: 30_000 }, () 
   });
 
   it("rastert eine sehr lange Seite nur bis zum Vierfachen der Breite (Speicher)", async () => {
-    // Eine Seite 100 × 14400 pt (577 Bytes PDF) wäre 300 px breit 43200 px hoch; bei 5 pt Breite braucht pdftoppm
-    // dafür über 1 GB Speicher, je Aufruf von /seiten/:nr und für jedes Vorschaubild
+    // Eine Seite 100 × 14400 pt (577 Bytes PDF) wäre 300 px breit 43200 px hoch, für jedes Vorschaubild. Der Leser
+    // schneidet nicht ab, deshalb wird die Seite schmaler gerastert: 1200 px hoch sind 8 px Breite
     const doc = await PDFDocument.create();
     doc.addPage([100, 14400]);
-    const { breite, hoehe } = jpegMasse(await seiteAlsJpeg(new Uint8Array(await doc.save())));
-    expect(breite).toBe(300);
+    const { breite, hoehe } = masse((await ersteSeiteAlsBild(new Uint8Array(await doc.save()))).bytes);
+    expect(breite).toBe(8);
     expect(hoehe).toBeLessThanOrEqual(1200);
   });
 
@@ -71,14 +54,16 @@ describe.skipIf(!rasterVerfuegbar())("Seiten als Bild", { timeout: 30_000 }, () 
     const bild = await png("Quittung");
     const pdf = await PDFDocument.load(await bildAlsPdf(bild, "image/png"));
     expect(pdf.getPageCount()).toBe(1);
-    const jpeg = await vorschaubild(bild, "image/png");
-    expect(jpegMasse(jpeg).breite).toBe(300);
-    expect(jpegMasse(await vorschaubild(jpeg, "image/jpeg")).breite).toBe(300);
+    expect(masse(await vorschaubild(bild, "image/png")).breite).toBe(300);
+    // Ein Foto wird als JPEG gerastert; als hochgeladenes JPEG ergibt es wieder ein Bild mit 300 px
+    const jpeg = (await seitenbild(await fotoPdf(), 400)).bytes;
+    expect(bildTyp(jpeg)).toBe("image/jpeg");
+    expect(masse(await vorschaubild(jpeg, "image/jpeg")).breite).toBe(300);
     await expect(vorschaubild(strToU8("RIFF....WEBP"), "image/webp")).rejects.toThrow("Kein Vorschaubild");
   });
 });
 
-describe.skipIf(!testDatenbankUrl || !rasterVerfuegbar())("Vorschaubilder gegen Postgres", { timeout: 30_000 }, () => {
+describe.skipIf(!testDatenbankUrl)("Vorschaubilder gegen Postgres", { timeout: 30_000 }, () => {
   let t: Awaited<ReturnType<typeof testApp>>;
   let cookie: string;
   const als = (pfad: string, init: RequestInit = {}) => t.anfrage(pfad, init, cookie);
@@ -122,10 +107,12 @@ describe.skipIf(!testDatenbankUrl || !rasterVerfuegbar())("Vorschaubilder gegen 
     for (const d of [pdf, bild, docx]) {
       const res = await als(`/api/dokumente/${d.id}/vorschaubild`);
       expect(res.status).toBe(200);
-      expect(res.headers.get("content-type")).toBe("image/jpeg");
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      // Seiten mit wenig Text sind als PNG kleiner und exakt, Fotos und Scans als JPEG; der Kopf nennt, was es ist
+      expect(res.headers.get("content-type")).toBe(bildTyp(bytes));
       expect(res.headers.get("cache-control")).toBe("private, max-age=3600");
       expect(res.headers.get("x-content-type-options")).toBe("nosniff");
-      expect(jpegMasse(new Uint8Array(await res.arrayBuffer())).breite).toBe(300);
+      expect(masse(bytes).breite).toBe(300);
     }
     for (const d of [text, mail]) expect((await als(`/api/dokumente/${d.id}/vorschaubild`)).status).toBe(404);
 

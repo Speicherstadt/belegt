@@ -1,3 +1,4 @@
+import type { PageText } from "@speicherstadt/pdf/text-layer";
 import type { SortOrder } from "../../shared/archive-view.ts";
 import { apiAdresse } from "./adresse.ts";
 import { ApiFehler, antwort, aufruf, json } from "./api-aufruf.ts";
@@ -277,7 +278,14 @@ export const dokumenteApi = {
     aufruf<{ id: string; url: string; gueltigBis: string }>(`/api/dokumente/${id}/links`, json({ tage })),
   linkWiderrufen: (id: string, link: string) =>
     aufruf<{ ok: true }>(`/api/dokumente/${id}/links/${link}/widerrufen`, { method: "POST" }),
-  seiten: (id: string) => aufruf<{ anzahl: number }>(`/api/dokumente/${id}/seiten`),
+  /** Zahl der Seiten eines PDFs und die Größe der ersten 200 in Punkt; fassung wählt Original, Archivfassung oder Ansicht */
+  seiten: (id: string, fassung: Fassung = "original") =>
+    aufruf<{ anzahl: number; groessen?: { breite: number; hoehe: number }[] }>(
+      `/api/dokumente/${id}/seiten${fassungSuche(fassung, "?")}`,
+    ),
+  /** Der Text einer Seite mit der Lage jedes Worts, für die Textebene über dem Seitenbild */
+  seitenText: (id: string, nr: number, fassung: Fassung = "original") =>
+    aufruf<PageText>(`/api/dokumente/${id}/seiten/${nr}/text${fassungSuche(fassung, "?")}`),
   seitenBearbeiten: (id: string, op: SeitenOperation) =>
     aufruf<{ dokumente: Dokument[] }>(`/api/dokumente/${id}/seiten`, json(op)),
   zusammenfuegen: (ids: string[]) => aufruf<Dokument>("/api/dokumente/zusammenfuegen", json({ ids })),
@@ -309,9 +317,23 @@ export const exportUrl = (von: string, bis: string) =>
 export const zipUrl = (ids: string[]) => apiAdresse(`/api/dokumente/zip?ids=${ids.join(",")}`);
 
 export const trennblattUrl = "/api/trennblatt.pdf";
-export const seiteUrl = (id: string, nr: number) => apiAdresse(`/api/dokumente/${id}/seiten/${nr}`);
+/** Welches PDF eines Dokuments: das Original, die durchsuchbare Fassung eines Scans oder die Ansicht einer Office-Datei */
+export type Fassung = "original" | "archivfassung" | "ansicht";
+const fassungSuche = (fassung: Fassung, trenner: "?" | "&") =>
+  fassung === "original" ? "" : `${trenner}fassung=${fassung}`;
+/** Breiten in Pixeln, in denen der Server Seitenbilder für die Vorschau liefert (server/http/seitenbilder.ts) */
+export const SEITEN_BREITEN = [600, 900, 1200, 1800] as const;
+/** Eine Seite als Bild; ohne breite die Miniatur mit 200 px */
+export const seiteUrl = (
+  id: string,
+  nr: number,
+  breite?: (typeof SEITEN_BREITEN)[number],
+  fassung: Fassung = "original",
+) =>
+  apiAdresse(
+    `/api/dokumente/${id}/seiten/${nr}${breite ? `?breite=${breite}${fassungSuche(fassung, "&")}` : fassungSuche(fassung, "?")}`,
+  );
 export const vorschaubildUrl = (id: string) => apiAdresse(`/api/dokumente/${id}/vorschaubild`);
-export const ansichtUrl = (id: string) => apiAdresse(`/api/dokumente/${id}/ansicht`);
 export const archivfassungUrl = (id: string) => apiAdresse(`/api/dokumente/${id}/archivfassung`);
 /** Nachweis über das Original als PDF (Hash, Siegel, Zeitstempel, Prüfung, Verlauf) */
 export const nachweisUrl = (id: string) => apiAdresse(`/api/dokumente/${id}/nachweis.pdf`);

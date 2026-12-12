@@ -1,15 +1,13 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { unzipSync } from "fflate";
 import { PDFArray, PDFDict, PDFDocument, PDFName, type PDFRawStream, StandardFonts } from "pdf-lib";
-import { extractText, getDocumentProxy } from "unpdf";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { inhalteErzeugen } from "../inhalt/inhalt.ts";
-import { ausfuehren, ocrVerfuegbar } from "../inhalt/ocr.ts";
+import { ocrVerfuegbar } from "../inhalt/ocr.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
+import { fotoPdf } from "../test-pdf.ts";
+import { seitenbild, seitenPng, textAus } from "../test-seitenbild.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
 import { archivfassungenErzeugen, archivfassungImKind } from "./archivfassung.ts";
 import { bildMasse } from "./bildmasse.ts";
@@ -25,17 +23,8 @@ async function pdfMit(texte: string[], groesse: [number, number] = [600, 300]) {
   return new Uint8Array(await doc.save());
 }
 
-/** Ein „Scan“: PDF mit Text, als PNG oder JPEG gerastert wie aus einem Scanner */
-async function scan(text: string, art: "png" | "jpeg" = "png"): Promise<Uint8Array> {
-  const ordner = await mkdtemp(join(tmpdir(), "belegt-scan-"));
-  try {
-    await writeFile(join(ordner, "a.pdf"), await pdfMit([text]));
-    await ausfuehren("pdftoppm", ["-r", "200", `-${art}`, "-singlefile", join(ordner, "a.pdf"), join(ordner, "a")]);
-    return new Uint8Array(await readFile(join(ordner, art === "png" ? "a.png" : "a.jpg")));
-  } finally {
-    await rm(ordner, { recursive: true, force: true });
-  }
-}
+/** Ein „Scan“: PDF mit Text, mit 200 dpi als PNG gerastert wie aus einem Scanner */
+const scan = async (text: string): Promise<Uint8Array> => seitenPng(await pdfMit([text]), 1667);
 
 /** Ein gescanntes PDF: je Seite nur ein Bild, keine Textebene */
 async function scanPdf(bilder: Uint8Array[]): Promise<Uint8Array> {
@@ -52,14 +41,8 @@ async function scanPdf(bilder: Uint8Array[]): Promise<Uint8Array> {
   return new Uint8Array(await doc.save());
 }
 
-async function seitenTexte(pdf: Uint8Array): Promise<string[]> {
-  const doc = await getDocumentProxy(new Uint8Array(pdf));
-  try {
-    return (await extractText(doc, { mergePages: false })).text as string[];
-  } finally {
-    await doc.loadingTask.destroy();
-  }
-}
+/** Der Text je Seite, auch der unsichtbare der Textebene */
+const seitenTexte = async (pdf: Uint8Array): Promise<string[]> => (await textAus(pdf)).split("\f");
 
 /** Was PDF/A-2b verlangt und sich ohne veraPDF prüfen lässt (ISO 19005-2 6.1.3, 6.2.3, 6.6.2.1, 6.2.11.4) */
 async function pdfaPruefen(bytes: Uint8Array) {
@@ -182,7 +165,10 @@ describe.skipIf(!ocrVerfuegbar())("Archivfassung (Tesseract)", { timeout: 120_00
   });
 
   it("bettet ein JPEG ein und macht aus einem gescannten PDF eins mit gleich vielen Seiten", async () => {
-    const jpeg = await archivPdf(await scan(TEXT, "jpeg"), "image/jpeg");
+    // Text auf leicht verrauschtem Grund, wie gescanntes Papier: Der Leser rastert das als JPEG (ein Bildpunkt je Punkt)
+    const gescannt = await seitenbild(await fotoPdf({ breite: 1200, hoehe: 600, text: TEXT, schrift: 64 }), 1200);
+    expect(gescannt.type).toBe("image/jpeg");
+    const jpeg = await archivPdf(gescannt.bytes, "image/jpeg");
     expect((await seitenTexte(jpeg.pdf))[0]).toContain(TEXT);
 
     const pdf = await scanPdf([png, await scan("Zweite Seite Kassenbon")]);
@@ -211,7 +197,7 @@ describe.skipIf(!ocrVerfuegbar())("Archivfassung (Tesseract)", { timeout: 120_00
   });
 
   it("rastert die Seite, deren Größe es geprüft hat: den Beschnitt, nicht einen größeren Medienrahmen", async () => {
-    // pdfinfo nennt die Größe des Beschnitts (CropBox); rasterte pdftoppm den Medienrahmen (MediaBox), käme ein
+    // Geprüft wird die Größe des Beschnitts (CropBox); würde der Medienrahmen (MediaBox) gerastert, käme ein
     // Plakat mit 14400 pt Medienrahmen und kleinem Beschnitt an der Grenze vorbei (hier klein, damit der Test schnell ist)
     const doc = await PDFDocument.load(await pdfMit(["Beschnitt"], [600, 600]));
     doc.getPage(0).setCropBox(0, 0, 300, 300);
@@ -266,7 +252,8 @@ describe.skipIf(!ocrVerfuegbar())("Archivfassung (Tesseract)", { timeout: 120_00
         expect(res.status).toBe(200);
         expect(res.headers.get("content-type")).toBe("application/pdf");
         const kopf = res.headers.get("content-disposition") ?? "";
-        expect(kopf).toMatch(/^inline; filename\*=UTF-8''/);
+        // Als Download: Die Vorschau zeigt die Seiten als Bilder, das PDF öffnet der Browser nicht selbst
+        expect(kopf).toMatch(/^attachment; filename\*=UTF-8''/);
         expect(decodeURIComponent(kopf.split("''")[1]!)).toBe(name);
         expect(res.headers.get("x-content-type-options")).toBe("nosniff");
         const pdf = new Uint8Array(await res.arrayBuffer());
