@@ -6,7 +6,7 @@ import { bildMasse } from "../archivfassung/bildmasse.ts";
 import { pdfLeser } from "../pdf/leser.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { bombePdf, passwortPdf } from "../test-pdf.ts";
+import { bombePdf, passwortPdf, speicherPdf } from "../test-pdf.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
 
 /** Ein PDF mit einer Zeile Text je Seite; der Titel macht jedes zu einer eigenen Datei */
@@ -202,13 +202,15 @@ describe.skipIf(!testDatenbankUrl)("Seiten eines PDFs für die Vorschau, gegen P
 // Eine eigene App mit eigener Datenbank: testApp leert die Datenbank dieses Laufs
 describe.skipIf(!testDatenbankUrl)("Speichergrenze des Lesers, gegen Postgres", { timeout: 60_000 }, () => {
   it("Angriff: Ein PDF, das die Speichergrenze reißt, ergibt eine Meldung statt eines vollen Servers", async () => {
-    // Der Arbeitsprozess braucht schon zum Start mehr als 16 MiB: Jedes Dokument reißt diese Grenze
-    const knapp = pdfLeser({ maxMemoryBytes: 16 * 1024 * 1024 });
+    // Eine Dekompressionsbombe: 4 MB, deren Seite beim Lesen über 500 MiB braucht. Die Grenze liegt weit über dem, was
+    // der Arbeitsprozess für ein gewöhnliches PDF braucht (gut 100 MiB), und der Auftrag dauert länger als die 100 ms
+    // zwischen zwei Messungen: Der Test hängt nicht davon ab, wie schnell der Rechner ist
+    const knapp = pdfLeser({ maxMemoryBytes: 256 * 1024 * 1024 });
     const t = await testApp({ pdfLeser: knapp });
     try {
       const cookie = (await t.registrieren("anna@example.org")).cookie;
       const f = new FormData();
-      f.append("datei", new File([new Uint8Array(await pdf("Speicher"))], "speicher.pdf"));
+      f.append("datei", new File([new Uint8Array(await speicherPdf())], "speicher.pdf"));
       const d = (await (await t.anfrage("/api/dokumente", { method: "POST", body: f }, cookie)).json()) as {
         id: string;
       };
