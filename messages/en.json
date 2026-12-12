@@ -1641,7 +1641,5 @@
   "pdf_zoom_in": "Zoom in",
   "pdf_zoom_value": "{prozent}%",
   "pdf_zoom_fit": "{prozent}%, fit to width",
-  "pdf_zoom_fit_hint": "Fit to width",
-  "pdf_rotate": "Rotate",
-  "pdf_rotate_hint": "Rotate the view; the file stays as it is"
+  "pdf_rotate": "Rotate"
 }

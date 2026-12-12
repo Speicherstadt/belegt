@@ -519,7 +519,7 @@ Vorschau, nie in einem `iframe` und nie in der PDF-Anzeige des Browsers.
   steht (Knopf, Fokusring), nimmt die Farben des hellen Themes (`data-blatt` in `styles.css`).
 - **Leiste:** über dem Bereich, eine Gruppe mit Namen („Ansicht“): links „Seite x von n“ (`text-sm`, `--muted`,
   Tabellenziffern; die letzte Seite, deren Oberkante über der Mitte des Sichtbaren liegt, ganz oben aber die erste und
-  ganz unten die letzte), rechts als Knöpfe (`h-8 min-w-8`, am Touchscreen 44 px) „Herauszoomen“ (`Minus`), die Stufe
+  ganz unten die letzte), rechts als Knöpfe (40 × 40, am Touchscreen 44 × 44; die Symbolknöpfe mit dem `aria-label` als Tooltip) „Herauszoomen“ (`Minus`), die Stufe
   in Prozent (ein Klick passt auf die Breite ein; bei 100 % ohne Wirkung, aber in voller Farbe, weil sie die Stufe
   zeigt), „Heranzoomen“ (`Plus`) und „Drehen“ (`RotateCw`).
   Am Ende der Stufen sind sie `aria-disabled` statt `disabled` und blass: Sie behalten den Fokus.

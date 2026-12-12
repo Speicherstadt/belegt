@@ -1563,7 +1563,5 @@
   "pdf_zoom_in": "Heranzoomen",
   "pdf_zoom_value": "{prozent} %",
   "pdf_zoom_fit": "{prozent} %, auf Breite einpassen",
-  "pdf_zoom_fit_hint": "Auf Breite einpassen",
-  "pdf_rotate": "Drehen",
-  "pdf_rotate_hint": "Ansicht drehen; die Datei bleibt, wie sie ist"
+  "pdf_rotate": "Drehen"
 }

@@ -3,7 +3,7 @@ import { Minus, Plus, RotateCw } from "lucide-react";
 import { m } from "../paraglide/messages.js";
 
 const basis =
-  "flex h-8 pointer-coarse:h-11 min-w-8 pointer-coarse:min-w-11 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-fg";
+  "flex h-10 pointer-coarse:h-11 min-w-10 pointer-coarse:min-w-11 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-fg";
 /** Am Ende der Stufen blass; die Stufe selbst bleibt in voller Farbe, sie zeigt den Zoom auch bei 100 % */
 const knopf = `${basis} aria-disabled:opacity-50 aria-disabled:hover:bg-transparent`;
 
@@ -45,6 +45,7 @@ export function PdfToolbar({
           type="button"
           className={knopf}
           aria-label={m.pdf_zoom_out()}
+          title={m.pdf_zoom_out()}
           aria-disabled={kleiner === zoom}
           onClick={() => zoomen(kleiner)}
         >
@@ -54,7 +55,6 @@ export function PdfToolbar({
           type="button"
           className={`${basis} px-2 text-sm tabular-nums`}
           aria-label={m.pdf_zoom_fit({ prozent })}
-          title={m.pdf_zoom_fit_hint()}
           aria-disabled={zoom === 1}
           onClick={() => zoomen(1)}
         >
@@ -64,18 +64,13 @@ export function PdfToolbar({
           type="button"
           className={knopf}
           aria-label={m.pdf_zoom_in()}
+          title={m.pdf_zoom_in()}
           aria-disabled={groesser === zoom}
           onClick={() => zoomen(groesser)}
         >
           <Plus aria-hidden className="size-4" />
         </button>
-        <button
-          type="button"
-          className={knopf}
-          aria-label={m.pdf_rotate()}
-          title={m.pdf_rotate_hint()}
-          onClick={onDrehen}
-        >
+        <button type="button" className={knopf} aria-label={m.pdf_rotate()} title={m.pdf_rotate()} onClick={onDrehen}>
           <RotateCw aria-hidden className="size-4" />
         </button>
       </div>
