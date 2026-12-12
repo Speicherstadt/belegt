@@ -335,6 +335,124 @@ test("am Anfang und am Ende des Bereichs nennt die Leiste die erste und die letz
   await expect(leiste).toContainText("Seite 1 von 4");
 });
 
+test("beim Zoomen und Drehen bleibt die Mitte des Sichtbaren stehen, am Anfang der Anfang", async ({ page }, info) => {
+  const name = `stelle-${info.project.name}.pdf`;
+  await (await hochladen(page, name, await pdf("Mahnung", 6))).click();
+  const vorschau = page.getByRole("region", { name: "Vorschau" });
+  const leiste = vorschau.getByRole("group", { name: "Ansicht" });
+  const seiten = vorschau.getByRole("region", { name: "Seiten des Dokuments" });
+  const heran = leiste.getByRole("button", { name: "Heranzoomen" });
+  await geladen(seiten.getByRole("img", { name: "Seite 1 von 6" }));
+  /** Wo die Mitte des Sichtbaren im Inhalt liegt, als Anteil seiner Höhe */
+  const mitte = () => seiten.evaluate((el: HTMLElement) => (el.scrollTop + el.clientHeight / 2) / el.scrollHeight);
+
+  // Am Anfang bleibt der Anfang: Wer von oben heranzoomt, liest weiter den Kopf der ersten Seite
+  await heran.click();
+  await expect(leiste.getByRole("button", { name: "125 %, auf Breite einpassen" })).toBeVisible();
+  expect(await seiten.evaluate((el: HTMLElement) => el.scrollTop)).toBe(0);
+  await leiste.getByRole("button", { name: "125 %, auf Breite einpassen" }).click();
+  await expect(leiste.getByRole("button", { name: "100 %, auf Breite einpassen" })).toBeVisible();
+
+  // Mitten im Dokument: die Mitte von Seite 4 steht in der Mitte des Sichtbaren, bei 6 Seiten gut 58 % des Inhalts
+  await seiten
+    .getByTestId("pdf-seite")
+    .nth(3)
+    .evaluate((el: HTMLElement) => {
+      const bereich = el.closest("section")!;
+      bereich.scrollTop = el.offsetTop + el.offsetHeight / 2 - bereich.clientHeight / 2;
+    });
+  await expect(leiste).toContainText("Seite 4 von 6");
+  expect(await mitte()).toBeCloseTo(3.5 / 6, 1);
+
+  // Zwei Stufen heran: Der Inhalt ist anderthalbmal so hoch, in der Mitte steht dieselbe Stelle
+  await heran.click();
+  await heran.click();
+  await expect(leiste.getByRole("button", { name: "150 %, auf Breite einpassen" })).toBeVisible();
+  await expect.poll(mitte).toBeCloseTo(3.5 / 6, 2);
+  await expect(leiste).toContainText("Seite 4 von 6");
+
+  // Gedreht liegen die Seiten quer und sind niedriger; in der Mitte steht weiter die Mitte von Seite 4
+  await leiste.getByRole("button", { name: "Drehen" }).click();
+  const vierte = seiten.getByTestId("pdf-seite").nth(3);
+  await expect
+    .poll(async () => {
+      const kasten = (await vierte.boundingBox())!;
+      return kasten.width / kasten.height;
+    })
+    .toBeCloseTo(842 / 595, 1);
+  await expect.poll(mitte).toBeCloseTo(3.5 / 6, 2);
+  await expect(leiste).toContainText("Seite 4 von 6");
+  // Das gedrehte Blatt füllt seine Fläche genau: so breit wie sie und so hoch wie sie
+  const [flaeche, blatt] = [await vierte.boundingBox(), await vierte.locator("[data-blatt]").boundingBox()];
+  expect(blatt!.width).toBeCloseTo(flaeche!.width, 0);
+  expect(blatt!.height).toBeCloseTo(flaeche!.height, 0);
+});
+
+test("Heranzoomen holt das schärfere Bild nur für Blätter nahe am Sichtbaren, die anderen erst, wenn sie näher kommen", async ({
+  page,
+}, info) => {
+  const name = `breiten-${info.project.name}.pdf`;
+  const link = await hochladen(page, name, await pdf("Angebot", 8));
+  const id = (await link.getAttribute("href"))!.split("/").pop()!;
+  await link.click();
+  const vorschau = page.getByRole("region", { name: "Vorschau" });
+  const leiste = vorschau.getByRole("group", { name: "Ansicht" });
+  const seiten = vorschau.getByRole("region", { name: "Seiten des Dokuments" });
+  const erste = seiten.getByRole("img", { name: "Seite 1 von 8" });
+  const letzte = seiten.getByRole("img", { name: "Seite 8 von 8" });
+  const adresse = (bild: Locator) => bild.evaluate((img: HTMLImageElement) => img.currentSrc);
+  await geladen(erste);
+  // Bis ans Ende, damit auch die letzte Seite ihr Bild hat, und zurück an den Anfang: Sie ist dann weit weg
+  await seiten.getByTestId("pdf-seite").nth(7).scrollIntoViewIfNeeded();
+  await geladen(letzte);
+  await seiten.evaluate((el: HTMLElement) => {
+    el.scrollTop = 0;
+  });
+  await expect(leiste).toContainText("Seite 1 von 8");
+  // Der Browser meldet erst mit dem nächsten Bild, was noch nahe am Sichtbaren ist
+  await page.evaluate(
+    () => new Promise((fertig) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(fertig, 0)))),
+  );
+  expect(await adresse(erste)).not.toContain("breite=1800");
+
+  const verlangt: string[] = [];
+  const bild = new RegExp(`/api/dokumente/${id}/seiten/(\\d+)\\?breite=(\\d+)`);
+  page.on("request", (anfrage) => {
+    const treffer = bild.exec(anfrage.url());
+    if (treffer) verlangt.push(`Seite ${treffer[1]} mit ${treffer[2]}`);
+  });
+  const heran = leiste.getByRole("button", { name: "Heranzoomen" });
+  for (const _ of [125, 150, 200, 300]) await heran.click();
+  await expect(leiste.getByRole("button", { name: "300 %, auf Breite einpassen" })).toBeVisible();
+
+  // Dreimal so breit braucht die erste Seite die größte Breite, die der Server anbietet
+  await expect.poll(() => adresse(erste)).toContain("breite=1800");
+  // Die letzte Seite ist weit weg vom Sichtbaren: Der Zoom lädt ihr Bild nicht neu
+  expect(verlangt.filter((v) => v.startsWith("Seite 8 "))).toEqual([]);
+  // Kommt sie näher, folgt auch sie dem Zoom
+  await seiten.getByTestId("pdf-seite").nth(7).scrollIntoViewIfNeeded();
+  await expect.poll(() => adresse(letzte)).toContain("breite=1800");
+});
+
+test("der Hinweis auf einem Blatt, das sich nicht laden lässt, steht auch in der gedrehten Ansicht aufrecht", async ({
+  page,
+}, info) => {
+  const name = `aufrecht-${info.project.name}.pdf`;
+  const link = await hochladen(page, name, await pdf("Aufrecht", 1));
+  const id = (await link.getAttribute("href"))!.split("/").pop()!;
+  await page.route(new RegExp(`/api/dokumente/${id}/seiten/1\\?breite=`), (r) => r.fulfill({ status: 500, body: "" }));
+  await link.click();
+  const vorschau = page.getByRole("region", { name: "Vorschau" });
+  const blatt = vorschau.getByTestId("pdf-seite");
+  const knopf = blatt.getByRole("button", { name: "Erneut versuchen" });
+  await expect(knopf).toBeVisible();
+  await vorschau.getByRole("group", { name: "Ansicht" }).getByRole("button", { name: "Drehen" }).click();
+  // Das Blatt bleibt hochkant stehen, der Knopf ist breiter als hoch: Niemand liest den Hinweis mit schiefem Kopf
+  const [flaeche, kasten] = [await blatt.boundingBox(), await knopf.boundingBox()];
+  expect(flaeche!.width / flaeche!.height).toBeCloseTo(595 / 842, 1);
+  expect(kasten!.width).toBeGreaterThan(kasten!.height);
+});
+
 test("Angriff: Nach dem Abmelden zeigt derselbe Browser Bild und Text einer Seite nicht mehr aus seinem Cache", async ({
   page,
   context,
