@@ -266,7 +266,7 @@ test("die Leiste zeigt die aktuelle Seite, zoomt in Stufen und dreht die Ansicht
   await seiten
     .getByTestId("pdf-seite")
     .nth(2)
-    .evaluate((el) => {
+    .evaluate((el: HTMLElement) => {
       const bereich = el.closest("section")!;
       bereich.scrollTop = el.offsetTop - bereich.clientHeight / 2 + 10;
     });
