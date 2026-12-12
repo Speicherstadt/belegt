@@ -308,3 +308,29 @@ test("die Leiste zeigt die aktuelle Seite, zoomt in Stufen und dreht die Ansicht
   expect(kasten.height).toBeGreaterThan(kasten.width);
   await axeHellUndDunkel(page);
 });
+
+test("am Anfang und am Ende des Bereichs nennt die Leiste die erste und die letzte Seite, auch klein gezoomt", async ({
+  page,
+}, info) => {
+  const name = `leiste-enden-${info.project.name}.pdf`;
+  await (await hochladen(page, name, await pdf("Lieferschein", 4))).click();
+  const vorschau = page.getByRole("region", { name: "Vorschau" });
+  const leiste = vorschau.getByRole("group", { name: "Ansicht" });
+  const seiten = vorschau.getByRole("region", { name: "Seiten des Dokuments" });
+  await geladen(seiten.getByRole("img", { name: "Seite 1 von 4" }));
+  // Klein gezoomt ist ein Blatt niedriger als die Hälfte des Sichtbaren
+  await leiste.getByRole("button", { name: "Herauszoomen" }).click();
+  await leiste.getByRole("button", { name: "Herauszoomen" }).click();
+  await expect(leiste.getByRole("button", { name: "50 %, auf Breite einpassen" })).toBeVisible();
+
+  // Ganz unten steht die letzte Seite vollständig im Bild
+  await seiten.evaluate((el: HTMLElement) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(leiste).toContainText("Seite 4 von 4");
+  // Ganz oben die erste
+  await seiten.evaluate((el: HTMLElement) => {
+    el.scrollTop = 0;
+  });
+  await expect(leiste).toContainText("Seite 1 von 4");
+});
