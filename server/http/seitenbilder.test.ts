@@ -62,7 +62,7 @@ describe.skipIf(!testDatenbankUrl)("Seiten eines PDFs für die Vorschau, gegen P
     // Eine Seite mit wenig Text ist ein PNG; der Kopf nennt den Typ des Bildes, nie den eines PDFs
     expect(bild.headers.get("content-type")).toBe("image/png");
     expect(bild.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(bild.headers.get("cache-control")).toBe("private, max-age=3600");
+    expect(bild.headers.get("cache-control")).toBe("private, no-store");
     expect(bildMasse(new Uint8Array(await bild.arrayBuffer()))).toEqual({ breite: 900, hoehe: 1200 });
     // Ohne Angabe die kleine Breite für die Miniaturen
     const klein = await als(`/api/dokumente/${d.id}/seiten/1`);

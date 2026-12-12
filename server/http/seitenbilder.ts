@@ -43,6 +43,13 @@ const ablehnung = (status: Ablehnung["status"], fehler: string, code?: PdfErrorC
   code,
 });
 
+/**
+ * Bild und Text einer Seite sind der Inhalt des Dokuments: Der Browser behält sie nicht (README des Pakets). Mit einer
+ * Frist (max-age) fragte er den Server so lange nicht mehr und zeigte sie auch nach dem Abmelden, nach dem Entzug des
+ * Zugangs und nach der Löschung noch an
+ */
+const NICHT_MERKEN = "private, no-store";
+
 /** Die Datei fehlt im Speicher oder ihr Hash passt nicht mehr */
 const DATEI_FEHLT = Symbol("Datei fehlt");
 
@@ -165,8 +172,7 @@ export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
     if ("status" in r) return antworten(c, r);
     return c.body(new Uint8Array(r.bytes), 200, {
       "Content-Type": r.type,
-      // Nur im Browser der angemeldeten Person; eine Stunde, damit eine Löschung bald greift
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": NICHT_MERKEN,
       "X-Content-Type-Options": "nosniff",
     });
   });
@@ -177,6 +183,6 @@ export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
     if (!nr.success) return c.json({ fehler: "Ungültige Seite" }, 400);
     const r = await lesen(c, `text:${nr.data}`, (quelle) => leser.pageText(quelle, nr.data));
     if ("status" in r) return antworten(c, r);
-    return c.json(r, 200, { "Cache-Control": "private, max-age=3600" });
+    return c.json(r, 200, { "Cache-Control": NICHT_MERKEN });
   });
 }
