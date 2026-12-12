@@ -1634,5 +1634,14 @@
   "pdf_error_safe_retry": "The original is unchanged in the archive. Try again in a moment.",
   "pdf_error_download": "Download file",
   "pdf_error_missing": "The file of this document is missing or has been changed",
-  "pdf_error_missing_do": "That is why Belegt does not show it. Contact the person who runs Belegt; the seal check shows what is wrong."
+  "pdf_error_missing_do": "That is why Belegt does not show it. Contact the person who runs Belegt; the seal check shows what is wrong.",
+  "pdf_toolbar_label": "View",
+  "pdf_page_status": "Page {aktuell} of {anzahl}",
+  "pdf_zoom_out": "Zoom out",
+  "pdf_zoom_in": "Zoom in",
+  "pdf_zoom_value": "{prozent}%",
+  "pdf_zoom_fit": "{prozent}%, fit to width",
+  "pdf_zoom_fit_hint": "Fit to width",
+  "pdf_rotate": "Rotate",
+  "pdf_rotate_hint": "Rotate the view; the file stays as it is"
 }
