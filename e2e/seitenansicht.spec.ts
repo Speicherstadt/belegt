@@ -251,3 +251,30 @@ test("nach „Erneut versuchen“ auf einem Blatt bleibt der Fokus im Bereich de
   await geladen(seiten.getByRole("img", { name: "Seite 1 von 1" }));
   await expect(seiten).toBeFocused();
 });
+
+test("Angriff: Nach dem Abmelden zeigt derselbe Browser Bild und Text einer Seite nicht mehr aus seinem Cache", async ({
+  page,
+  context,
+}, info) => {
+  const name = `cache-${info.project.name}.pdf`;
+  await (await hochladen(page, name, await pdf("Vertraulich", 1))).click();
+  const seiten = page.getByRole("region", { name: "Seiten des Dokuments" });
+  const bild = seiten.getByRole("img", { name: "Seite 1 von 1" });
+  await geladen(bild);
+  await expect(seiten.locator(".pdf-text-word", { hasText: "Vertraulich" })).toBeAttached();
+  const bildAdresse = await bild.evaluate((img: HTMLImageElement) => img.currentSrc);
+  const textAdresse = bildAdresse.replace(/\?.*$/, "/text");
+
+  // Abgemeldet: Die Sitzung ist weg. Nur das Cookie, nicht die Abmeldung am Server, sie gälte für alle Tests danach
+  const sitzung = await context.cookies();
+  await context.clearCookies();
+  try {
+    // Wer danach am selben Browser sitzt, öffnet die Adressen aus dem Verlauf: Der Server muss gefragt werden und lehnt ab
+    expect((await page.goto(bildAdresse))?.status(), "Seitenbild").toBe(401);
+    const text = await page.goto(textAdresse);
+    expect(text?.status(), "Text der Seite").toBe(401);
+    expect(await text?.text()).not.toContain("Vertraulich");
+  } finally {
+    await context.addCookies(sitzung);
+  }
+});
