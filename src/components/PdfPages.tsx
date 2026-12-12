@@ -239,6 +239,18 @@ function useAnsicht(bereich: RefObject<HTMLElement | null>) {
   };
 }
 
+/**
+ * Die Seite, deren Oberkante über der Mitte des Sichtbaren liegt; ganz oben die erste und ganz unten die letzte. Klein
+ * gezoomt oder quer ist ein Blatt niedriger als die Hälfte des Bereichs, dann käme die Oberkante der letzten nie über
+ * die Mitte, und ganz oben zählte schon die zweite.
+ */
+function aktuelleSeite(el: HTMLElement): number {
+  const oben = Array.from(el.querySelectorAll<HTMLElement>("[data-testid='pdf-seite']"), (seite) => seite.offsetTop);
+  if (el.scrollTop <= 0) return 1;
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 1) return Math.max(oben.length, 1);
+  return currentPage(oben, el.scrollTop, el.clientHeight);
+}
+
 /** Statt der Seiten, wenn sich das PDF nicht zeigen lässt: der Grund und der Download oder ein neuer Versuch */
 function SeitenFehler({ fehler, dokumentId, erneut }: { fehler: unknown; dokumentId: string; erneut: () => void }) {
   const { was, nochmal, fehlt } = fehlerText(fehler);
@@ -297,10 +309,7 @@ export function PdfPages({
   const { anzahl, groessen = [] } = seiten.data;
   const nummern = Array.from({ length: Math.min(anzahl, gezeigt) }, (_, i) => i + 1);
   const aktuelleMessen = () => {
-    const el = bereich.current;
-    if (!el) return;
-    const oben = Array.from(el.querySelectorAll<HTMLElement>("[data-testid='pdf-seite']"), (seite) => seite.offsetTop);
-    setAktuell(currentPage(oben, el.scrollTop, el.clientHeight));
+    if (bereich.current) setAktuell(aktuelleSeite(bereich.current));
   };
   return (
     <div className={`flex flex-col gap-2 ${className}`}>
