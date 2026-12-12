@@ -526,7 +526,8 @@ Vorschau, nie in einem `iframe` und nie in der PDF-Anzeige des Browsers.
 - **Zoom und Drehen:** feste Stufen von 50 bis 400 % (`ZOOM_STEPS` aus `@speicherstadt/pdf/view`), 100 % ist die
   Breite des Bereichs; ab 125 % rollt er auch waagrecht. Gedreht wird in Vierteln und nur die Ansicht. Bei beidem
   bleibt die Mitte des Sichtbaren stehen; am Anfang bleibt der Anfang, damit der Kopf des Dokuments zu lesen ist. Das
-  Bild folgt Zoom und Drehung nur auf Blättern nahe am Sichtbaren in der passenden Breite.
+  Bild in der passenden Breite laden danach nur Blätter nahe am Sichtbaren; die übrigen drehen und zoomen ihr bisheriges
+  Bild mit.
 - **Bereich:** Die Blätter scrollen in einem eigenen Bereich mit Namen („Seiten des Dokuments“), der den Fokus
   bekommt, damit Pfeil- und Bildtasten ihn bewegen. Jedes Bild hat den Alternativtext „Seite 3 von 12“.
 - **Text:** liegt unsichtbar über dem Bild und lässt sich markieren und kopieren; die Markierung ist ein
