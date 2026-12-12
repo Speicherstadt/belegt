@@ -81,6 +81,8 @@ describe.skipIf(!testDatenbankUrl)("Seiten eines PDFs für die Vorschau, gegen P
     const res = await als(`/api/dokumente/${d.id}/seiten/1/text`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("application/json");
+    // Der Text ist der Inhalt des Dokuments wie das Bild: Der Browser behält ihn nicht
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
     const seite = (await res.json()) as Zeilen & { width: number; height: number; truncated: boolean };
     expect([seite.width, seite.height, seite.truncated]).toEqual([600, 800, false]);
     expect(woerter(seite)).toEqual(["Stromrechnung", "Oktober", "Seite", "1"]);
@@ -293,6 +295,36 @@ describe.skipIf(!testDatenbankUrl)(
         expect(abgelehnt).toHaveLength(1);
         expect(abgelehnt[0]!.headers.get("retry-after")).toBe("5");
         expect((await vonBert).status).toBe(200);
+      } finally {
+        await t.aufraeumen();
+      }
+    });
+
+    it("Angriff: Ein PDF, das der Leser als zu groß ablehnt, lädt er einmal, nicht für jede Seite und Breite neu", async () => {
+      const { leser, zustand, frei } = steuerbarerLeser();
+      frei();
+      const t = await testApp({ pdfLeser: leser });
+      try {
+        const anna = (await t.registrieren("anna@example.org")).cookie;
+        const f = new FormData();
+        f.append("datei", new File([new Uint8Array(await pdf("Riesig"))], "riesig.pdf"));
+        const d = (await (await t.anfrage("/api/dokumente", { method: "POST", body: f }, anna)).json()) as {
+          id: string;
+        };
+
+        // Der Leser holt das ganze PDF aus dem Speicher (bis 100 MB), bevor er es als zu groß ablehnt
+        zustand.fehler = new PdfError("too-large");
+        const erst = await t.anfrage(`/api/dokumente/${d.id}/seiten/1?breite=900`, {}, anna);
+        expect(erst.status).toBe(422);
+        expect(await erst.json()).toEqual({ fehler: "Das PDF ist zu groß", code: "too-large" });
+
+        // Das gilt für das ganze Dokument: Andere Seiten und Breiten erreichen den Leser nicht mehr
+        for (const pfad of ["seiten/2?breite=600", "seiten/3?breite=1800", "seiten/1?breite=1200"]) {
+          const wieder = await t.anfrage(`/api/dokumente/${d.id}/${pfad}`, {}, anna);
+          expect(wieder.status, pfad).toBe(422);
+          expect(((await wieder.json()) as { code: string }).code, pfad).toBe("too-large");
+        }
+        expect(zustand.auftraege).toBe(1);
       } finally {
         await t.aufraeumen();
       }
