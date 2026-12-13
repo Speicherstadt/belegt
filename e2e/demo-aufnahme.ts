@@ -37,7 +37,7 @@ const SEITEN = [
   "/benachrichtigungen",
 ];
 const DOKUMENT_REITER = ["einordnung", "notizen", "weiteres", "verlauf"];
-/** So viele Seiten je Dokument nimmt die Demo auf; so viele zeigt die Vorschau, bevor man „Weitere Seiten“ wählt */
+/** So viele Seiten je Dokument nimmt die Demo auf */
 const DEMO_SEITEN = 20;
 
 const ENDUNG: Record<string, string> = {

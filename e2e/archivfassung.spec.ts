@@ -42,7 +42,7 @@ test("ein Scan bekommt ein durchsuchbares PDF; die Seite sagt, dass das Original
   // Die Seiten der Fassung als Bilder; der erkannte Text liegt darüber und lässt sich markieren
   await expect(vorschau.locator("iframe")).toHaveCount(0);
   const seite = vorschau.getByRole("img", { name: "Seite 1 von 1" });
-  await expect(seite).toHaveAttribute("src", `/api/dokumente/${id}/seiten/1?breite=900&fassung=archivfassung`);
+  await expect(seite).toHaveAttribute("src", `/api/dokumente/${id}/seiten/1?breite=1200&fassung=archivfassung`);
   await expect.poll(() => seite.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await expect(vorschau.locator(".pdf-text-word", { hasText: "Quittung" })).toBeAttached();
   await expect(page.getByRole("link", { name: "Original herunterladen" })).toHaveAttribute(

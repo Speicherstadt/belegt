@@ -30,7 +30,7 @@ test("eine Word-Datei zeigt die Seiten ihrer Ansicht und sagt, dass das Original
   // Die Seiten der Ansicht als Bilder, nicht das PDF in einem Frame
   await expect(vorschau.locator("iframe")).toHaveCount(0);
   const seite = vorschau.getByRole("img", { name: /^Seite 1 von \d+$/ });
-  await expect(seite).toHaveAttribute("src", `/api/dokumente/${id}/seiten/1?breite=900&fassung=ansicht`);
+  await expect(seite).toHaveAttribute("src", `/api/dokumente/${id}/seiten/1?breite=1200&fassung=ansicht`);
   await expect.poll(() => seite.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await expect(page.getByRole("link", { name: "Original herunterladen" })).toHaveAttribute(
     "href",
