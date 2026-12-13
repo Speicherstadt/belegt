@@ -1,3 +1,4 @@
+import type { SearchResult } from "@speicherstadt/pdf";
 import type { PageText } from "@speicherstadt/pdf/text-layer";
 import type { SortOrder } from "../../shared/archive-view.ts";
 import { apiAdresse } from "./adresse.ts";
@@ -286,6 +287,9 @@ export const dokumenteApi = {
   /** Der Text einer Seite mit der Lage jedes Worts, für die Textebene über dem Seitenbild */
   seitenText: (id: string, nr: number, fassung: Fassung = "original") =>
     aufruf<PageText>(`/api/dokumente/${id}/seiten/${nr}/text${fassungSuche(fassung, "?")}`),
+  /** Wo ein Text im Dokument steht: je Treffer Seite und Kästen in Punkt, für die Suche der Seitenansicht */
+  seitenSuche: (id: string, text: string, fassung: Fassung = "original") =>
+    aufruf<SearchResult>(`/api/dokumente/${id}/suche?q=${encodeURIComponent(text)}${fassungSuche(fassung, "&")}`),
   seitenBearbeiten: (id: string, op: SeitenOperation) =>
     aufruf<{ dokumente: Dokument[] }>(`/api/dokumente/${id}/seiten`, json(op)),
   zusammenfuegen: (ids: string[]) => aufruf<Dokument>("/api/dokumente/zusammenfuegen", json({ ids })),

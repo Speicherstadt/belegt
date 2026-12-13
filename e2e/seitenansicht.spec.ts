@@ -51,6 +51,12 @@ async function hochladen(page: Page, name: string, buffer: Buffer) {
 const geladen = (bild: Locator) =>
   expect.poll(() => bild.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
+/** Die Leiste nennt die Seite im Feld und dahinter die Zahl der Seiten */
+async function seiteSteht(leiste: Locator, nr: number, anzahl: number) {
+  await expect(leiste.getByRole("textbox", { name: "Seite" })).toHaveValue(String(nr));
+  await expect(leiste).toContainText(`von ${anzahl}`);
+}
+
 test("ein PDF erscheint als Seitenbilder mit Text zum Markieren und Kopieren, ohne Frame", async ({
   page,
   context,
@@ -66,11 +72,11 @@ test("ein PDF erscheint als Seitenbilder mit Text zum Markieren und Kopieren, oh
 
   const erste = seiten.getByRole("img", { name: "Seite 1 von 6" });
   await geladen(erste);
-  expect(await erste.getAttribute("src")).toMatch(/\/api\/dokumente\/[0-9a-f-]+\/seiten\/1\?breite=900$/);
+  expect(await erste.getAttribute("src")).toMatch(/\/api\/dokumente\/[0-9a-f-]+\/seiten\/1\?breite=1200$/);
   expect(await erste.getAttribute("srcset")).toContain("breite=1800 1800w");
 
   // Der Text liegt als Ebene über dem Bild, Wort für Wort an seiner Stelle
-  const blatt = seiten.getByTestId("pdf-seite").first();
+  const blatt = seiten.locator(".pdf-viewer-page").first();
   const wort = blatt.locator(".pdf-text-word", { hasText: "Musterrechnung" });
   await expect(wort).toBeVisible();
   const [bildKasten, wortKasten] = [await erste.boundingBox(), await wort.boundingBox()];
@@ -85,7 +91,7 @@ test("ein PDF erscheint als Seitenbilder mit Text zum Markieren und Kopieren, oh
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("Musterrechnung");
 
   // Eine Seite lädt erst, wenn sie in Sichtweite kommt
-  const letzte = seiten.getByTestId("pdf-seite").nth(5);
+  const letzte = seiten.locator(".pdf-viewer-page").nth(5);
   await expect(letzte.getByRole("img")).toHaveCount(0);
   await letzte.scrollIntoViewIfNeeded();
   await geladen(letzte.getByRole("img", { name: "Seite 6 von 6" }));
@@ -131,7 +137,7 @@ test("ein PDF mit Passwort zeigt statt der Seiten eine Meldung mit dem Grund und
   await expect(meldung).toContainText("Das Original liegt unverändert im Archiv.");
   await expect(meldung.getByRole("link", { name: "Datei herunterladen" })).toHaveAttribute(
     "href",
-    `/api/dokumente/${id}/datei`,
+    new RegExp(`/api/dokumente/${id}/datei$`),
   );
   await expect(page.getByRole("img", { name: /^Seite \d+ von/ })).toHaveCount(0);
   await axeHellUndDunkel(page);
@@ -175,21 +181,97 @@ test("fehlt die Datei oder passt ihr Hash nicht mehr, behauptet die Meldung nich
   const meldung = page.getByRole("region", { name: "Vorschau" }).getByRole("alert");
   await expect(meldung).toContainText("Die Datei dieses Dokuments fehlt oder wurde verändert");
   await expect(meldung).not.toContainText("unverändert");
+  // Die Datei fehlt: Ein Download liefe ins Leere
+  await expect(meldung.getByRole("link")).toHaveCount(0);
+  await expect(meldung.getByRole("button")).toHaveCount(0);
   await axeHellUndDunkel(page);
 });
 
-test("nach „Weitere Seiten zeigen“ bleibt der Fokus im Bereich der Seiten, auch wenn der Knopf verschwindet", async ({
-  page,
-}, info) => {
+test("das Feld der Seite springt auf die getippte Seite, auch ans Ende eines langen PDFs", async ({ page }, info) => {
   const name = `lang-${info.project.name}.pdf`;
   await (await hochladen(page, name, await pdf("Lang", 21))).click();
-  const seiten = page.getByRole("region", { name: "Seiten des Dokuments" });
-  const mehr = seiten.getByRole("button", { name: "Weitere Seiten zeigen (1 übrig)" });
-  await mehr.focus();
-  await page.keyboard.press("Enter");
-  await expect(seiten.getByTestId("pdf-seite")).toHaveCount(21);
-  await expect(mehr).toHaveCount(0);
-  await expect(seiten).toBeFocused();
+  const vorschau = page.getByRole("region", { name: "Vorschau" });
+  const leiste = vorschau.getByRole("group", { name: "Ansicht" });
+  const seiten = vorschau.getByRole("region", { name: "Seiten des Dokuments" });
+  // Jede Seite steht von Anfang an als Fläche da, Bilder laden erst in der Nähe
+  await expect(seiten.locator(".pdf-viewer-page")).toHaveCount(21);
+  await geladen(seiten.getByRole("img", { name: "Seite 1 von 21" }));
+  const feld = leiste.getByRole("textbox", { name: "Seite" });
+  await feld.fill("21");
+  await feld.press("Enter");
+  await geladen(seiten.getByRole("img", { name: "Seite 21 von 21" }));
+  await expect(seiten.getByRole("img", { name: "Seite 21 von 21" })).toBeInViewport();
+  await seiteSteht(leiste, 21, 21);
+  await expect(leiste.getByRole("button", { name: "Nächste Seite" })).toHaveAttribute("aria-disabled", "true");
+  // Über das Ende hinaus: die letzte Seite, und das Feld sagt es
+  await feld.fill("99");
+  await feld.press("Enter");
+  await expect(feld).toHaveValue("21");
+  await expect(feld).toBeFocused();
+  await leiste.getByRole("button", { name: "Vorige Seite" }).click();
+  await seiteSteht(leiste, 20, 21);
+});
+
+test("die Suche findet Text auf allen Seiten, markiert den Treffer und springt zum nächsten", async ({
+  page,
+}, info) => {
+  const name = `suche-${info.project.name}.pdf`;
+  await (await hochladen(page, name, await pdf("Gutschrift", 5))).click();
+  const vorschau = page.getByRole("region", { name: "Vorschau" });
+  const leiste = vorschau.getByRole("group", { name: "Ansicht" });
+  const seiten = vorschau.getByRole("region", { name: "Seiten des Dokuments" });
+  await geladen(seiten.getByRole("img", { name: "Seite 1 von 5" }));
+  const suche = leiste.getByRole("searchbox", { name: "Im Dokument suchen" });
+  // Ohne Rücksicht auf Groß- und Kleinschreibung
+  await suche.fill("blatt 4");
+  await suche.press("Enter");
+  await expect(leiste.getByRole("status")).toHaveText("1 von 1");
+  const treffer = seiten.locator(".pdf-viewer-page").nth(3).locator(".pdf-highlight-current");
+  await expect(treffer).toBeInViewport();
+  await seiteSteht(leiste, 4, 5);
+  // Ein Wort auf jeder Seite: Enter geht zum nächsten, Shift+Enter zurück, am Ende wieder zum ersten
+  await suche.fill("Gutschrift");
+  await suche.press("Enter");
+  await expect(leiste.getByRole("status")).toHaveText("1 von 5");
+  await suche.press("Enter");
+  await expect(leiste.getByRole("status")).toHaveText("2 von 5");
+  await suche.press("Shift+Enter");
+  await suche.press("Shift+Enter");
+  await expect(leiste.getByRole("status")).toHaveText("5 von 5");
+  await expect(seiten.locator(".pdf-viewer-page").nth(4).locator(".pdf-highlight-current")).toBeInViewport();
+  await suche.fill("Lastschrift");
+  await suche.press("Enter");
+  await expect(leiste.getByRole("status")).toHaveText("Keine Treffer");
+  await expect(seiten.locator(".pdf-highlight")).toHaveCount(0);
+  await axeHellUndDunkel(page);
+});
+
+test("„Ganze Seite“ zeigt die aktuelle Seite vollständig, Herunterladen führt zum Original", async ({ page }, info) => {
+  const name = `ganz-${info.project.name}.pdf`;
+  const link = await hochladen(page, name, await pdf("Quittung", 3));
+  const id = (await link.getAttribute("href"))!.split("/").pop()!;
+  await link.click();
+  const vorschau = page.getByRole("region", { name: "Vorschau" });
+  const leiste = vorschau.getByRole("group", { name: "Ansicht" });
+  const seiten = vorschau.getByRole("region", { name: "Seiten des Dokuments" });
+  await geladen(seiten.getByRole("img", { name: "Seite 1 von 3" }));
+  await leiste.getByRole("textbox", { name: "Seite" }).fill("2");
+  await leiste.getByRole("textbox", { name: "Seite" }).press("Enter");
+  await leiste.getByRole("button", { name: "Ganze Seite" }).click();
+  const zweite = seiten.locator(".pdf-viewer-page").nth(1);
+  // Ganz im Bereich der Seiten: oben und unten innerhalb seiner Kanten
+  await expect
+    .poll(async () => {
+      const [blatt, bereich] = [(await zweite.boundingBox())!, (await seiten.boundingBox())!];
+      return blatt.y >= bereich.y - 1 && blatt.y + blatt.height <= bereich.y + bereich.height + 1;
+    })
+    .toBe(true);
+  await seiteSteht(leiste, 2, 3);
+  await expect(leiste.getByRole("link", { name: "Herunterladen" })).toHaveAttribute(
+    "href",
+    new RegExp(`/api/dokumente/${id}/datei$`),
+  );
+  await expect(leiste.getByRole("button", { name: "Drucken" })).toBeVisible();
 });
 
 test("„Erneut versuchen“ auf einem Blatt ist auch im dunklen Theme dunkel auf dem weißen Blatt", async ({
@@ -201,7 +283,7 @@ test("„Erneut versuchen“ auf einem Blatt ist auch im dunklen Theme dunkel au
   await page.route(new RegExp(`/api/dokumente/${id}/seiten/1\\?breite=`), (r) => r.fulfill({ status: 500, body: "" }));
   await page.emulateMedia({ colorScheme: "dark" });
   await link.click();
-  const knopf = page.getByTestId("pdf-seite").getByRole("button", { name: "Erneut versuchen" });
+  const knopf = page.locator(".pdf-viewer-page").getByRole("button", { name: "Erneut versuchen" });
   await expect(knopf).toBeVisible();
   // Das Blatt ist in beiden Themes weiß (DESIGN.md, Seitenansicht): der Knopf darauf hat die Farben des hellen Themes
   expect(await knopf.evaluate((k) => getComputedStyle(k).backgroundColor)).toBe("rgb(24, 24, 27)");
@@ -224,7 +306,7 @@ test("„Erneut versuchen“ auf einem Blatt lässt sich anklicken, auch wenn de
     r.fulfill({ status: 503, headers: { "Retry-After": "5" }, json: { fehler: "Abgestürzt", code: "crashed" } }),
   );
   await link.click();
-  const blatt = page.getByTestId("pdf-seite");
+  const blatt = page.locator(".pdf-viewer-page");
   await expect(blatt.locator(".pdf-text-word", { hasText: "Klick" })).toBeAttached();
   const knopf = blatt.getByRole("button", { name: "Erneut versuchen" });
   await expect(knopf).toBeVisible();
@@ -258,26 +340,26 @@ test("die Leiste zeigt die aktuelle Seite, zoomt in Stufen und dreht die Ansicht
   const vorschau = page.getByRole("region", { name: "Vorschau" });
   const leiste = vorschau.getByRole("group", { name: "Ansicht" });
   const seiten = vorschau.getByRole("region", { name: "Seiten des Dokuments" });
-  const erste = seiten.getByTestId("pdf-seite").first();
+  const erste = seiten.locator(".pdf-viewer-page").first();
   await geladen(erste.getByRole("img", { name: "Seite 1 von 4" }));
-  await expect(leiste).toContainText("Seite 1 von 4");
+  await seiteSteht(leiste, 1, 4);
 
   // Die Zahl folgt dem Rollen: die Seite, deren Oberkante über der Mitte des Sichtbaren liegt
   await seiten
-    .getByTestId("pdf-seite")
+    .locator(".pdf-viewer-page")
     .nth(2)
     .evaluate((el: HTMLElement) => {
-      const bereich = el.closest("section")!;
+      const bereich = el.closest<HTMLElement>(".pdf-viewer-area")!;
       bereich.scrollTop = el.offsetTop - bereich.clientHeight / 2 + 10;
     });
-  await expect(leiste).toContainText("Seite 3 von 4");
+  await seiteSteht(leiste, 3, 4);
 
   // Heranzoomen macht die Blätter breiter als den Bereich; die Mitte des Sichtbaren bleibt auf Seite 3
   const breite = (await erste.boundingBox())!.width;
   await leiste.getByRole("button", { name: "Heranzoomen" }).click();
   await expect(leiste.getByRole("button", { name: "125 %, auf Breite einpassen" })).toBeVisible();
   await expect.poll(async () => (await erste.boundingBox())!.width).toBeCloseTo(breite * 1.25, 0);
-  await expect(leiste).toContainText("Seite 3 von 4");
+  await seiteSteht(leiste, 3, 4);
   // Ein Klick auf die Stufe passt wieder auf die Breite ein
   await leiste.getByRole("button", { name: "125 %, auf Breite einpassen" }).click();
   await expect.poll(async () => (await erste.boundingBox())!.width).toBeCloseTo(breite, 0);
@@ -327,12 +409,12 @@ test("am Anfang und am Ende des Bereichs nennt die Leiste die erste und die letz
   await seiten.evaluate((el: HTMLElement) => {
     el.scrollTop = el.scrollHeight;
   });
-  await expect(leiste).toContainText("Seite 4 von 4");
+  await seiteSteht(leiste, 4, 4);
   // Ganz oben die erste
   await seiten.evaluate((el: HTMLElement) => {
     el.scrollTop = 0;
   });
-  await expect(leiste).toContainText("Seite 1 von 4");
+  await seiteSteht(leiste, 1, 4);
 });
 
 test("beim Zoomen und Drehen bleibt die Mitte des Sichtbaren stehen, am Anfang der Anfang", async ({ page }, info) => {
@@ -355,13 +437,13 @@ test("beim Zoomen und Drehen bleibt die Mitte des Sichtbaren stehen, am Anfang d
 
   // Mitten im Dokument: die Mitte von Seite 4 steht in der Mitte des Sichtbaren, bei 6 Seiten gut 58 % des Inhalts
   await seiten
-    .getByTestId("pdf-seite")
+    .locator(".pdf-viewer-page")
     .nth(3)
     .evaluate((el: HTMLElement) => {
-      const bereich = el.closest("section")!;
+      const bereich = el.closest<HTMLElement>(".pdf-viewer-area")!;
       bereich.scrollTop = el.offsetTop + el.offsetHeight / 2 - bereich.clientHeight / 2;
     });
-  await expect(leiste).toContainText("Seite 4 von 6");
+  await seiteSteht(leiste, 4, 6);
   expect(await mitte()).toBeCloseTo(3.5 / 6, 1);
 
   // Zwei Stufen heran: Der Inhalt ist anderthalbmal so hoch, in der Mitte steht dieselbe Stelle
@@ -369,11 +451,11 @@ test("beim Zoomen und Drehen bleibt die Mitte des Sichtbaren stehen, am Anfang d
   await heran.click();
   await expect(leiste.getByRole("button", { name: "150 %, auf Breite einpassen" })).toBeVisible();
   await expect.poll(mitte).toBeCloseTo(3.5 / 6, 2);
-  await expect(leiste).toContainText("Seite 4 von 6");
+  await seiteSteht(leiste, 4, 6);
 
   // Gedreht liegen die Seiten quer und sind niedriger; in der Mitte steht weiter die Mitte von Seite 4
   await leiste.getByRole("button", { name: "Drehen" }).click();
-  const vierte = seiten.getByTestId("pdf-seite").nth(3);
+  const vierte = seiten.locator(".pdf-viewer-page").nth(3);
   await expect
     .poll(async () => {
       const kasten = (await vierte.boundingBox())!;
@@ -381,9 +463,9 @@ test("beim Zoomen und Drehen bleibt die Mitte des Sichtbaren stehen, am Anfang d
     })
     .toBeCloseTo(842 / 595, 1);
   await expect.poll(mitte).toBeCloseTo(3.5 / 6, 2);
-  await expect(leiste).toContainText("Seite 4 von 6");
+  await seiteSteht(leiste, 4, 6);
   // Das gedrehte Blatt füllt seine Fläche genau: so breit wie sie und so hoch wie sie
-  const [flaeche, blatt] = [await vierte.boundingBox(), await vierte.locator("[data-blatt]").boundingBox()];
+  const [flaeche, blatt] = [await vierte.boundingBox(), await vierte.locator(".pdf-viewer-sheet").boundingBox()];
   expect(blatt!.width).toBeCloseTo(flaeche!.width, 0);
   expect(blatt!.height).toBeCloseTo(flaeche!.height, 0);
 });
@@ -403,12 +485,12 @@ test("Heranzoomen holt das schärfere Bild nur für Blätter nahe am Sichtbaren,
   const adresse = (bild: Locator) => bild.evaluate((img: HTMLImageElement) => img.currentSrc);
   await geladen(erste);
   // Bis ans Ende, damit auch die letzte Seite ihr Bild hat, und zurück an den Anfang: Sie ist dann weit weg
-  await seiten.getByTestId("pdf-seite").nth(7).scrollIntoViewIfNeeded();
+  await seiten.locator(".pdf-viewer-page").nth(7).scrollIntoViewIfNeeded();
   await geladen(letzte);
   await seiten.evaluate((el: HTMLElement) => {
     el.scrollTop = 0;
   });
-  await expect(leiste).toContainText("Seite 1 von 8");
+  await seiteSteht(leiste, 1, 8);
   // Der Browser meldet erst mit dem nächsten Bild, was noch nahe am Sichtbaren ist
   await page.evaluate(
     () => new Promise((fertig) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(fertig, 0)))),
@@ -430,7 +512,7 @@ test("Heranzoomen holt das schärfere Bild nur für Blätter nahe am Sichtbaren,
   // Die letzte Seite ist weit weg vom Sichtbaren: Der Zoom lädt ihr Bild nicht neu
   expect(verlangt.filter((v) => v.startsWith("Seite 8 "))).toEqual([]);
   // Kommt sie näher, folgt auch sie dem Zoom
-  await seiten.getByTestId("pdf-seite").nth(7).scrollIntoViewIfNeeded();
+  await seiten.locator(".pdf-viewer-page").nth(7).scrollIntoViewIfNeeded();
   await expect.poll(() => adresse(letzte)).toContain("breite=1800");
 });
 
@@ -443,7 +525,7 @@ test("der Hinweis auf einem Blatt, das sich nicht laden lässt, steht auch in de
   await page.route(new RegExp(`/api/dokumente/${id}/seiten/1\\?breite=`), (r) => r.fulfill({ status: 500, body: "" }));
   await link.click();
   const vorschau = page.getByRole("region", { name: "Vorschau" });
-  const blatt = vorschau.getByTestId("pdf-seite");
+  const blatt = vorschau.locator(".pdf-viewer-page");
   const knopf = blatt.getByRole("button", { name: "Erneut versuchen" });
   await expect(knopf).toBeVisible();
   await vorschau.getByRole("group", { name: "Ansicht" }).getByRole("button", { name: "Drehen" }).click();

@@ -194,21 +194,40 @@ body {
 }
 
 /*
- * Seitenansicht (src/components/PdfPages.tsx): Der Text liegt unsichtbar über dem Bild der Seite. Die Markierung ist
- * durchscheinend, damit der Text des Bildes sichtbar bleibt, und ein festes Blau wie in pdf.js: Die Systemfarbe
- * Highlight ist auf macOS in dieser Stärke kaum zu sehen (README von @speicherstadt/pdf).
+ * Seitenansicht (src/components/PdfPages.tsx): der Viewer aus @speicherstadt/pdf mit seinen Stilen (viewer.css), hier
+ * in den Farben von Belegt. Die Markierung im Text bleibt das feste Blau des Pakets.
  */
-.pdf-text-layer ::selection {
-  color: transparent;
-  background: rgb(0 0 255 / 0.25);
+.pdf-viewer {
+  --pdf-viewer-focus: var(--fg);
+  --pdf-viewer-surface: var(--bg);
+  --pdf-viewer-backdrop: transparent;
+  --pdf-viewer-border: var(--border);
+  --pdf-viewer-hover: var(--subtle);
+  --pdf-viewer-button-size: var(--control-h);
+  --pdf-viewer-gap: 0.5rem;
+  --pdf-viewer-page-shadow: 0 1px 2px rgb(9 9 11 / 0.1);
+}
+
+.pdf-viewer-area {
+  padding: 0;
 }
 
 /*
  * Das Blatt ist in beiden Themes weiß (DESIGN.md, Seitenansicht): Was darauf steht, etwa „Erneut versuchen“, nimmt die
  * Farben des hellen Themes, sonst wäre der Knopf im dunklen weiß auf Weiß und der Fokusring unsichtbar.
  */
-[data-blatt] {
+.pdf-viewer-sheet {
   --fg: #09090b;
   --primary: #18181b;
   --onprimary: #fafafa;
+  --pdf-viewer-focus: #09090b;
+}
+
+/* Wie die Knöpfe der Meldungen (Meldung.tsx) */
+.pdf-viewer .pdf-viewer-retry {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--onprimary);
+  font-size: 0.875rem;
+  font-weight: 500;
 }

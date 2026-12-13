@@ -511,34 +511,42 @@ den ersten Absendeknopf auslöst. Beide Knöpfe haben `--control-h`. Enter in ei
 
 ### Seitenansicht
 
-Ein PDF erscheint als Seitenbilder (`PdfPages.tsx`), in der Vorschau des Dokuments und im Dialog der schnellen
-Vorschau, nie in einem `iframe` und nie in der PDF-Anzeige des Browsers.
+Ein PDF erscheint als Seitenbilder (`PdfPages.tsx`, der Viewer aus `@speicherstadt/pdf/viewer` mit den Farben von
+Belegt in `styles.css`), in der Vorschau des Dokuments und im Dialog der schnellen Vorschau, nie in einem `iframe`
+und nie in der PDF-Anzeige des Browsers.
 
 - **Blatt:** weiß mit schwarzem Text in beiden Themes (es ist das Dokument, nicht die Oberfläche), im Seitenverhältnis
-  der Seite, mit leichtem Schatten, ohne Rand; 12 px Abstand zwischen den Blättern, auf `--subtle`. Was auf dem Blatt
-  steht (Knopf, Fokusring), nimmt die Farben des hellen Themes (`data-blatt` in `styles.css`).
-- **Leiste:** über dem Bereich, eine Gruppe mit Namen („Ansicht“): links „Seite x von n“ (`text-sm`, `--muted`,
-  Tabellenziffern; die letzte Seite, deren Oberkante über der Mitte des Sichtbaren liegt, ganz oben aber die erste und
-  ganz unten die letzte), rechts als Knöpfe (40 × 40, am Touchscreen 44 × 44; die Symbolknöpfe mit dem `aria-label` als Tooltip) „Herauszoomen“ (`Minus`), die Stufe
-  in Prozent (ein Klick passt auf die Breite ein; bei 100 % ohne Wirkung, aber in voller Farbe, weil sie die Stufe
-  zeigt), „Heranzoomen“ (`Plus`) und „Drehen“ (`RotateCw`).
-  Am Ende der Stufen sind sie `aria-disabled` statt `disabled` und blass: Sie behalten den Fokus.
-- **Zoom und Drehen:** feste Stufen von 50 bis 400 % (`ZOOM_STEPS` aus `@speicherstadt/pdf/view`), 100 % ist die
-  Breite des Bereichs; ab 125 % rollt er auch waagrecht. Gedreht wird in Vierteln und nur die Ansicht. Bei beidem
-  bleibt die Mitte des Sichtbaren stehen; am Anfang bleibt der Anfang, damit der Kopf des Dokuments zu lesen ist. Das
-  Bild in der passenden Breite laden danach nur Blätter nahe am Sichtbaren; die übrigen drehen und zoomen ihr bisheriges
-  Bild mit.
+  der Seite, mit leichtem Schatten, ohne Rand; 12 px Abstand zwischen den Blättern. Was auf dem Blatt steht (Knopf,
+  Fokusring), nimmt die Farben des hellen Themes (`.pdf-viewer-sheet` in `styles.css`).
+- **Leiste:** über dem Bereich, eine Gruppe mit Namen („Ansicht“). Alle Knöpfe 40 × 40, am Touchscreen 44 × 44; die
+  Symbolknöpfe haben das `aria-label` als Tooltip. Von links:
+  - Seite: „Vorige Seite“, ein Feld mit der Nummer der Seite („Seite“; Enter springt hin, über das Ende hinaus zur
+    letzten), „von n“ und „Nächste Seite“. Das Feld zeigt die letzte Seite, deren Oberkante über der Mitte des
+    Sichtbaren liegt, ganz oben aber die erste und ganz unten die letzte.
+  - Zoom: „Herauszoomen“, die Stufe in Prozent (ein Klick passt auf die Breite ein), „Heranzoomen“, „Ganze Seite“
+    (die aktuelle Seite ganz und mittig im Bereich) und „Drehen“.
+  - Suche: ein Suchfeld („Im Dokument suchen“; Enter sucht, noch einmal Enter geht zum nächsten Treffer, Shift+Enter
+    zurück), „3 von 12“ oder „Keine Treffer“ (wird angesagt), „Voriger Treffer“ und „Nächster Treffer“.
+  - „Herunterladen“ (das Original) und „Drucken“ (aus den Seitenbildern).
+  - Am Ende (erste Seite, kleinste Stufe) sind Knöpfe `aria-disabled` statt `disabled` und blass: Sie behalten den
+    Fokus. Ist der Bereich schmal, rücken die Gruppen zusammen und die Suche steht in einer eigenen Zeile.
+- **Zoom und Drehen:** feste Stufen von 50 bis 400 % (`ZOOM_STEPS`), 100 % ist die Breite des Bereichs; ab 125 %
+  rollt er auch waagrecht. Strg oder Cmd mit Mausrad, Pinch und Strg+Plus/Minus/0 zoomen die Blätter statt der ganzen
+  Seite, um die Stelle unter dem Zeiger. Gedreht wird in Vierteln und nur die Ansicht. Bei Knöpfen bleibt die Mitte
+  des Sichtbaren stehen; am Anfang bleibt der Anfang, damit der Kopf des Dokuments zu lesen ist. Das Bild in der
+  passenden Breite laden danach nur Blätter nahe am Sichtbaren.
+- **Suche:** ohne Rücksicht auf Groß- und Kleinschreibung und Akzente, auch über das Zeilenende. Alle Treffer sind
+  gelb hinterlegt, der aktuelle kräftiger und umrandet; die Ansicht rollt ihn in die Mitte.
 - **Bereich:** Die Blätter scrollen in einem eigenen Bereich mit Namen („Seiten des Dokuments“), der den Fokus
   bekommt, damit Pfeil- und Bildtasten ihn bewegen. Jedes Bild hat den Alternativtext „Seite 3 von 12“.
 - **Text:** liegt unsichtbar über dem Bild und lässt sich markieren und kopieren; die Markierung ist ein
   durchscheinendes Blau (`rgb(0 0 255 / 0.25)`), in beiden Themes gleich, weil sie auf dem weißen Blatt liegt.
-- **Laden:** Bild und Text erst, wenn das Blatt in Sichtweite kommt; nach je 20 Seiten der Nebenknopf „Weitere Seiten
-  zeigen (… übrig)“; zeigt er die letzten, geht der Fokus an den Bereich. Das PDF selbst gibt es über „Original herunterladen“.
+- **Laden:** Jedes Blatt steht von Anfang an in seiner Größe da; Bild und Text laden, wenn es in Sichtweite kommt.
 - **Fehler:** Lässt sich das PDF nicht zeigen (Passwort, beschädigt, zu groß, Zeit oder Speicher), steht statt der
-  Blätter eine eingebettete [Meldung in drei Teilen](#meldung-in-drei-teilen): der Grund, dass das Original unverändert
-  im Archiv liegt, und „Datei herunterladen“; liegt es nicht am PDF (zu viel los, Arbeitsprozess beendet), „Erneut versuchen“. Scheitert ein
-  einzelnes Blatt, steht der Satz mit „Erneut versuchen“ auf dem Blatt; der Klick gibt den Fokus an den Bereich. Fehlt die Datei oder passt ihr Hash nicht
-  mehr (409), sagt die Meldung genau das und nie, das Original sei unverändert.
+  Blätter eine eingebettete [Meldung in drei Teilen](#meldung-in-drei-teilen): der Grund, dass das Original
+  unverändert im Archiv liegt, und „Datei herunterladen“; liegt es nicht am PDF (zu viel los, Arbeitsprozess beendet), „Erneut versuchen“. Scheitert ein einzelnes Blatt, steht der Satz
+  mit „Erneut versuchen“ auf dem Blatt; der Klick gibt den Fokus an den Bereich. Fehlt die Datei oder passt ihr Hash
+  nicht mehr (409), sagt die Meldung genau das, nie, das Original sei unverändert, und bietet keinen Download an.
 
 ### Tooltip, Pagination, Fortschritt (Vorschlag)
 
