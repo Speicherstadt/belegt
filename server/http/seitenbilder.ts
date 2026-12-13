@@ -24,6 +24,8 @@ const Breite = z.coerce
   .refine((b): b is (typeof BREITEN)[number] => (BREITEN as readonly number[]).includes(b))
   .default(200);
 const SeitenNummer = z.coerce.number().int().min(1).max(100_000);
+/** Was gesucht wird: reiner Text, so lang wie der Leser ihn annimmt (README des Pakets) */
+const Suchtext = z.string().min(1).max(256);
 /** Welches PDF: das Original, die durchsuchbare Fassung eines Scans oder die Ansicht einer Office-Datei */
 const Fassung = z.enum(["original", "archivfassung", "ansicht"]).default("original");
 
@@ -182,6 +184,19 @@ export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
     const nr = SeitenNummer.safeParse(c.req.param("nr"));
     if (!nr.success) return c.json({ fehler: "Ungültige Seite" }, 400);
     const r = await lesen(c, `text:${nr.data}`, (quelle) => leser.pageText(quelle, nr.data));
+    if ("status" in r) return antworten(c, r);
+    return c.json(r, 200, { "Cache-Control": NICHT_MERKEN });
+  });
+
+  /**
+   * Wo ein Text im Dokument steht: je Treffer die Seite und ein Kasten je Zeile, in Punkt. Gesucht wird ohne Rücksicht
+   * auf Groß- und Kleinschreibung und Akzente in den ersten Seiten (maxPages des Lesers); truncated sagt, dass es mehr
+   * geben kann. Die Treffer sind Inhalt des Dokuments wie sein Text: nicht im Cache des Browsers
+   */
+  app.get("/api/dokumente/:id/suche", async (c) => {
+    const text = Suchtext.safeParse(c.req.query("q"));
+    if (!text.success) return c.json({ fehler: "q: 1 bis 256 Zeichen" }, 400);
+    const r = await lesen(c, `suche:${text.data}`, (quelle) => leser.search(quelle, text.data));
     if ("status" in r) return antworten(c, r);
     return c.json(r, 200, { "Cache-Control": NICHT_MERKEN });
   });

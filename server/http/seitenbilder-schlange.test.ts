@@ -35,6 +35,7 @@ function zaehlenderLeser() {
   };
   const leser: PdfReader = {
     info: async () => ({ pages: 40, sizes: [{ width: 600, height: 800 }] }),
+    search: async () => ({ hits: [], truncated: false }),
     pageImage: async (quelle) => {
       await auftrag(quelle);
       return BILD;

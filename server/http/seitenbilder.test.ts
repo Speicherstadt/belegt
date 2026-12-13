@@ -94,9 +94,34 @@ describe.skipIf(!testDatenbankUrl)("Seiten eines PDFs für die Vorschau, gegen P
     expect((await als(`/api/dokumente/${d.id}/seiten/2/text`)).status).toBe(404);
   });
 
+  it("findet einen Text im Dokument mit Seite und Kasten je Treffer, ohne ihn im Browser zu lassen", async () => {
+    const d = await hoch(await pdf("Wasserrechnung Juni", 3), "wasser.pdf");
+    const res = await als(`/api/dokumente/${d.id}/suche?q=${encodeURIComponent("SEITE")}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    const gefunden = (await res.json()) as {
+      hits: { page: number; boxes: { x: number; y: number }[] }[];
+      truncated: boolean;
+    };
+    // Ohne Rücksicht auf Groß- und Kleinschreibung, auf jeder der drei Seiten einmal
+    expect(gefunden.hits.map((h) => h.page)).toEqual([1, 2, 3]);
+    expect(gefunden.truncated).toBe(false);
+    // „Seite“ steht hinter „Wasserrechnung Juni“ in der Zeile bei 50 pt
+    expect(gefunden.hits[0]!.boxes[0]!.x).toBeGreaterThan(50);
+    expect(await (await als(`/api/dokumente/${d.id}/suche?q=Gas`)).json()).toEqual({ hits: [], truncated: false });
+  });
+
+  it("Angriff: Ein Suchtext über 256 Zeichen oder ohne Inhalt erreicht den Leser nicht", async () => {
+    const d = await hoch(await pdf("Grenze"), "grenze.pdf");
+    for (const q of ["", "x".repeat(257)])
+      expect((await als(`/api/dokumente/${d.id}/suche?q=${q}`)).status, `${q.length} Zeichen`).toBe(400);
+    expect((await als(`/api/dokumente/${d.id}/suche`)).status).toBe(400);
+    expect((await als(`/api/dokumente/${d.id}/suche?q=${"x".repeat(256)}`)).status).toBe(200);
+  });
+
   it("sagt bei einem PDF mit Passwort und bei einem beschädigten, warum es keine Vorschau gibt", async () => {
     const gesperrt = await hoch(await passwortPdf(), "gesperrt.pdf");
-    for (const pfad of ["seiten", "seiten/1", "seiten/1/text"]) {
+    for (const pfad of ["seiten", "seiten/1", "seiten/1/text", "suche?q=Rechnung"]) {
       const res = await als(`/api/dokumente/${gesperrt.id}/${pfad}`);
       expect(res.status, pfad).toBe(422);
       expect(await res.json()).toEqual({ fehler: "Das PDF ist mit einem Passwort geschützt", code: "password" });
@@ -178,16 +203,18 @@ describe.skipIf(!testDatenbankUrl)("Seiten eines PDFs für die Vorschau, gegen P
       rolle: "pruefer",
       zeitraum: { von: "2024-01-01", bis: "2024-12-31" },
     });
-    for (const pfad of ["seiten", "seiten/1?breite=600", "seiten/1/text"]) {
+    for (const pfad of ["seiten", "seiten/1?breite=600", "seiten/1/text", "suche?q=Drin"]) {
       expect((await als(`/api/dokumente/${drin.id}/${pfad}`, {}, pruefer)).status, pfad).toBe(200);
       expect((await als(`/api/dokumente/${draussen.id}/${pfad}`, {}, pruefer)).status, pfad).toBe(404);
       expect((await t.anfrage(`/api/dokumente/${drin.id}/${pfad}`)).status, pfad).toBe(401);
     }
     const token = await tokenAnlegen(t, cookie, "lesen");
-    const mitToken = await t.anfrage(`/api/dokumente/${drin.id}/seiten/1`, {
-      headers: { authorization: `Bearer ${token}` },
-    });
-    expect(mitToken.status).toBe(403);
+    for (const pfad of ["seiten/1", "suche?q=Drin"]) {
+      const mitToken = await t.anfrage(`/api/dokumente/${drin.id}/${pfad}`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(mitToken.status, pfad).toBe(403);
+    }
 
     const weg = await hoch(await pdf("Weg"), "weg.pdf");
     await als(`/api/dokumente/${weg.id}/einordnung`, {
@@ -196,7 +223,7 @@ describe.skipIf(!testDatenbankUrl)("Seiten eines PDFs für die Vorschau, gegen P
       body: JSON.stringify({ art: "frei", entstanden: "2026-01-02" }),
     });
     expect((await als(`/api/dokumente/${weg.id}/loeschung`, { method: "POST" })).status).toBe(201);
-    for (const pfad of ["seiten", "seiten/1", "seiten/1/text"])
+    for (const pfad of ["seiten", "seiten/1", "seiten/1/text", "suche?q=Weg"])
       expect((await als(`/api/dokumente/${weg.id}/${pfad}`)).status, pfad).toBe(410);
   });
 });
@@ -237,6 +264,7 @@ function steuerbarerLeser() {
   const bild: PageImage = { bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]), type: "image/png", width: 200, height: 1 };
   const leser: PdfReader = {
     info: async () => ({ pages: 1, sizes: [{ width: 600, height: 800 }] }),
+    search: async () => ({ hits: [], truncated: false }),
     pageImage: async () => {
       zustand.auftraege++;
       const fehler = zustand.fehler;
