@@ -76,6 +76,36 @@ function grenzfallMerken(merker: FehlerMerker, dokument: string, schluessel: str
   if (!ganz && merker.merken(`${dokument}:grenzen`, code) >= MAX_GRENZEN_JE_DOKUMENT) merker.merken(dokument, code);
 }
 
+/** Das PDF zur Anfrage als Quelle für den Leser; geladen wird es erst, wenn der Arbeitsprozess es nicht mehr hält */
+async function quelleZu(umgebung: AppUmgebung, c: Anfrage): Promise<PdfSource | Ablehnung> {
+  const id = Id.safeParse(c.req.param("id"));
+  const fassung = Fassung.safeParse(c.req.query("fassung"));
+  if (!fassung.success) return ablehnung(400, "Ungültige Fassung");
+  const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+  if (!dokument) return ablehnung(404, "Nicht gefunden");
+  if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm) return ablehnung(410, "Das Dokument ist gelöscht");
+  const oderFehlt = (bytes: Uint8Array | Buffer | null) => {
+    if (!bytes) throw DATEI_FEHLT;
+    return new Uint8Array(bytes);
+  };
+  if (fassung.data === "archivfassung")
+    return (await hatArchivfassung(umgebung.db, dokument.id))
+      ? {
+          key: `archivfassung:${dokument.id}`,
+          load: async () => oderFehlt(await archivfassungZu(umgebung.db, dokument.id)),
+        }
+      : ablehnung(404, "Keine Archivfassung");
+  if (fassung.data === "ansicht")
+    return (await hatAnsicht(umgebung.db, dokument.id))
+      ? { key: `ansicht:${dokument.id}`, load: async () => oderFehlt(await ansichtZu(umgebung.db, dokument.id)) }
+      : ablehnung(404, "Keine Ansicht");
+  if (dokument.mimeType !== "application/pdf") return ablehnung(404, "Kein PDF");
+  return {
+    key: dokument.sha256,
+    load: async () => oderFehlt(await umgebung.speicher.laden(dokument.sha256).catch(() => null)),
+  };
+}
+
 export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
   const leser: PdfReader = umgebung.pdfLeser ?? oberflaechenLeser;
   const merker = fehlerMerker();
@@ -85,37 +115,6 @@ export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
     c.json({ fehler: a.fehler, ...(a.code ? { code: a.code } : {}) }, a.status, {
       ...(a.status === 503 ? { "Retry-After": "5" } : {}),
     });
-
-  /** Das PDF zur Anfrage als Quelle für den Leser; geladen wird es erst, wenn der Arbeitsprozess es nicht mehr hält */
-  async function quelleZu(c: Anfrage): Promise<PdfSource | Ablehnung> {
-    const id = Id.safeParse(c.req.param("id"));
-    const fassung = Fassung.safeParse(c.req.query("fassung"));
-    if (!fassung.success) return ablehnung(400, "Ungültige Fassung");
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
-    if (!dokument) return ablehnung(404, "Nicht gefunden");
-    if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
-      return ablehnung(410, "Das Dokument ist gelöscht");
-    const oderFehlt = (bytes: Uint8Array | Buffer | null) => {
-      if (!bytes) throw DATEI_FEHLT;
-      return new Uint8Array(bytes);
-    };
-    if (fassung.data === "archivfassung")
-      return (await hatArchivfassung(umgebung.db, dokument.id))
-        ? {
-            key: `archivfassung:${dokument.id}`,
-            load: async () => oderFehlt(await archivfassungZu(umgebung.db, dokument.id)),
-          }
-        : ablehnung(404, "Keine Archivfassung");
-    if (fassung.data === "ansicht")
-      return (await hatAnsicht(umgebung.db, dokument.id))
-        ? { key: `ansicht:${dokument.id}`, load: async () => oderFehlt(await ansichtZu(umgebung.db, dokument.id)) }
-        : ablehnung(404, "Keine Ansicht");
-    if (dokument.mimeType !== "application/pdf") return ablehnung(404, "Kein PDF");
-    return {
-      key: dokument.sha256,
-      load: async () => oderFehlt(await umgebung.speicher.laden(dokument.sha256).catch(() => null)),
-    };
-  }
 
   /**
    * Ein Auftrag am Leser, wenn die Person an der Reihe ist. Was bis dahin an diesem Dokument gescheitert ist, scheitert
@@ -148,7 +147,7 @@ export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
     auftrag: string,
     arbeit: (quelle: PdfSource) => Promise<T>,
   ): Promise<T | Ablehnung> {
-    const quelle = await quelleZu(c);
+    const quelle = await quelleZu(umgebung, c);
     if ("status" in quelle) return quelle;
     const schluessel = `${quelle.key}:${auftrag}`;
     const bekannt = merker.bekannt([quelle.key, schluessel]);
