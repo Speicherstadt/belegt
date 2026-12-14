@@ -22,9 +22,9 @@ wirksamen Rechte je Tabelle, so wie die Datenbank sie meldet. Daneben steht der 
 
 ## Tägliche Prüfung { #taegliche-pruefung }
 
-Der Worker prüft Hash-Kette, Kopf und Siegel einmal am Tag und speichert Zeitpunkt, Ergebnis, Befunde und die Zahl der
-Einträge im Audit-Log (Tabelle `kettenpruefungen`, nur ergänzen, mit Audit-Log). Die Startseite zeigt diesen Lauf,
-statt bei jedem Aufruf die ganze Kette zu lesen; ist er älter als zwei Tage, weist sie darauf hin. **Jetzt prüfen**
+Der Worker prüft Hash-Kette, Kopf, Siegel und Abgleich einmal am Tag und speichert Zeitpunkt, Ergebnis, Befunde und die
+Zahl der Einträge im Audit-Log (Tabelle `kettenpruefungen`, nur ergänzen, mit Audit-Log). Die Startseite zeigt diesen
+Lauf, statt bei jedem Aufruf die ganze Kette zu lesen; ist er älter als zwei Tage, weist sie darauf hin. **Jetzt prüfen**
 (nur der Inhaber) startet einen Lauf sofort; es läuft immer höchstens einer. Meldet ein Lauf Befunde, kommt die
 [Benachrichtigung](betrieb.md#benachrichtigungen) „Kette“. Die Prüfung unter **Prüfung** rechnet wie bisher bei jedem
 Aufruf neu.
