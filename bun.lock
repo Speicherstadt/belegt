@@ -403,7 +403,7 @@
 
     "@speicherstadt/mcp": ["@speicherstadt/mcp@https://github.com/Speicherstadt/bausteine/releases/download/mcp-v0.1.15/mcp.tgz", { "dependencies": { "@modelcontextprotocol/server": "2.4.0" } }, "sha512-a79qlYejM64fRc0ByNfMtgr/Qa2F8f8awjn6mUCGnQDcs0SUwh0Ri8p3w0X90ygx32iYXoicYCZgxA49TqHskg=="],
 
-    "@speicherstadt/pdf": ["@speicherstadt/pdf@https://github.com/Speicherstadt/bausteine/releases/download/pdf-v0.1.31/pdf.tgz", { "dependencies": { "mupdf": "1.28.6" } }, "sha512-B5DIcfw/laE8brTo98H5m7oKJlL8GZ/VILhZaUHGnPslkZ1kroBrhJo/4UrdmrV0QuTP3+5Ej69JqhD/m5h9sQ=="],
+    "@speicherstadt/pdf": ["@speicherstadt/pdf@https://github.com/Speicherstadt/bausteine/releases/download/pdf-v0.1.31/pdf.tgz", { "dependencies": { "mupdf": "1.28.6" } }, "sha512-uOGtPRSFPFW0bvxG45LChNxl2kMuzsH4ffkJFDBXrmHu/SSKoygxZo2zPEA5tN0IN9MrENre8wDkOdE+Rtof1g=="],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
