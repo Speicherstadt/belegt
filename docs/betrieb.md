@@ -153,7 +153,7 @@ hat keine Rechte als Superuser, für Rollen oder neue Datenbanken und kann desha
 | Tabellen | Rechte der App |
 | --- | --- |
 | Nur ergänzen: versiegelte Tabellen ohne Festschreibungsspalte (Dokumente, Archivnummern, Einordnungen, Mails …), Freigaben, Postfach-Aktionen | lesen, einfügen |
-| Audit-Log, Kopf der Kette (`audit_chain`), Siegel mit ihren Dokumenten, Inhalten und Formaten (`seals`, `seal_documents`, `seal_contents`, `seal_formats`), die nur ihre Trigger mit den Rechten des Eigentümers schreiben; `backup_status` | lesen |
+| Audit-Log, Kopf der Kette (`audit_chain`), Siegel mit ihren Dokumenten und Inhalten (`seals`, `seal_documents`, `seal_contents`), die nur ihre Trigger mit den Rechten des Eigentümers schreiben; Formate der Siegel (`seal_formats`), die nur eine Migration anmeldet; `backup_status` | lesen |
 | Alle anderen; Festschreibungen (etwa bestätigte Löschungen) prüfen die Trigger | lesen, einfügen, ändern, löschen |
 
 `TRUNCATE`, `TRIGGER`, eigene Objekte und temporäre Tabellen gibt es für die App nie, ebenso wenig die Nummern von
