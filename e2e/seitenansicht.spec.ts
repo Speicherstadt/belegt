@@ -52,6 +52,18 @@ const geladen = (bild: Locator) =>
   expect.poll(() => bild.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
 /** Die Leiste nennt die Seite im Feld und dahinter die Zahl der Seiten */
+/**
+ * Ein Knopf der Leiste. Die schmale Leiste bleibt eine Zeile; was nicht passt, liegt hinter „Mehr“, das sich dafür
+ * öffnet
+ */
+async function leistenKnopf(leiste: Locator, name: string) {
+  const ziel = leiste.getByRole("button", { name, exact: true });
+  const mehr = leiste.getByRole("button", { name: "Mehr" });
+  if (!(await ziel.isVisible()) && (await mehr.isVisible()) && (await mehr.getAttribute("aria-expanded")) !== "true")
+    await mehr.click();
+  return ziel;
+}
+
 async function seiteSteht(leiste: Locator, nr: number, anzahl: number) {
   await expect(leiste.getByRole("textbox", { name: "Seite" })).toHaveValue(String(nr));
   await expect(leiste).toContainText(`von ${anzahl}`);
@@ -275,7 +287,7 @@ test("„Ganze Seite“ zeigt die aktuelle Seite vollständig (nicht in der schm
   // „Original herunterladen“ steht über der Vorschau; ein zweiter Download in der Leiste wäre doppelt
   await expect(leiste.getByRole("link", { name: "Herunterladen" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Original herunterladen" })).toBeVisible();
-  await expect(leiste.getByRole("button", { name: "Drucken" })).toBeVisible();
+  await expect(await leistenKnopf(leiste, "Drucken")).toBeVisible();
   if (info.project.name === "handy") {
     // Die schmale Leiste hat kein „Ganze Seite“: Die schmale Fläche füllt ihre Breite ohnehin
     await expect(leiste.getByRole("button", { name: "Ganze Seite" })).toBeHidden();
@@ -395,7 +407,7 @@ test("die Leiste zeigt die aktuelle Seite, zoomt in Stufen und dreht die Ansicht
   await leiste.getByRole("button", { name: "50 %, auf Breite einpassen" }).click();
 
   // Drehen legt die Seite quer: Die Fläche ist breiter als hoch, das Blatt darin um 90 Grad gedreht
-  await leiste.getByRole("button", { name: "Drehen" }).click();
+  await (await leistenKnopf(leiste, "Drehen")).click();
   await expect
     .poll(async () => {
       const kasten = (await erste.boundingBox())!;
@@ -473,7 +485,7 @@ test("beim Zoomen und Drehen bleibt die Mitte des Sichtbaren stehen, am Anfang d
   await seiteSteht(leiste, 4, 6);
 
   // Gedreht liegen die Seiten quer und sind niedriger; in der Mitte steht weiter die Mitte von Seite 4
-  await leiste.getByRole("button", { name: "Drehen" }).click();
+  await (await leistenKnopf(leiste, "Drehen")).click();
   const vierte = seiten.locator(".pdf-viewer-page").nth(3);
   await expect
     .poll(async () => {
@@ -547,7 +559,7 @@ test("der Hinweis auf einem Blatt, das sich nicht laden lässt, steht auch in de
   const blatt = vorschau.locator(".pdf-viewer-page");
   const knopf = blatt.getByRole("button", { name: "Erneut versuchen" });
   await expect(knopf).toBeVisible();
-  await vorschau.getByRole("group", { name: "Ansicht" }).getByRole("button", { name: "Drehen" }).click();
+  await (await leistenKnopf(vorschau.getByRole("group", { name: "Ansicht" }), "Drehen")).click();
   // Das Blatt bleibt hochkant stehen, der Knopf ist breiter als hoch: Niemand liest den Hinweis mit schiefem Kopf
   const [flaeche, kasten] = [await blatt.boundingBox(), await knopf.boundingBox()];
   expect(flaeche!.width / flaeche!.height).toBeCloseTo(595 / 842, 1);

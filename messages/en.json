@@ -1635,6 +1635,7 @@
   "pdf_error_missing": "The file of this document is missing or has been changed",
   "pdf_error_missing_do": "That is why Belegt does not show it. Contact the person who runs Belegt; the seal check shows what is wrong.",
   "pdf_toolbar_label": "View",
+  "pdf_more": "More",
   "pdf_zoom_out": "Zoom out",
   "pdf_zoom_in": "Zoom in",
   "pdf_zoom_value": "{prozent}%",

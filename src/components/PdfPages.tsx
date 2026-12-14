@@ -27,6 +27,7 @@ function beschriftung(): Partial<PdfViewerLabels> {
   const zahl = (n: number) => String(n);
   return {
     toolbar: m.pdf_toolbar_label(),
+    more: m.pdf_more(),
     pages: m.pdf_pages_label(),
     previousPage: m.pdf_previous_page(),
     nextPage: m.pdf_next_page(),
