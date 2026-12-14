@@ -10,8 +10,8 @@ import type { Kettenpruefung } from "../pruefung/kette.ts";
 
 /**
  * Abschnitt 4 der Verfahrensdokumentation: Sperren, Audit-Log, Hash-Kette, Siegel, Prüfung, Prüfwert und Dateispeicher
- * mit den Texten des GoBD-Kerns (kernAbschnitt). Belegt nutzt dessen SQL-Vorlage unverändert (drizzle/0000_gobd_kern.sql)
- * und den Dateispeicher des Kerns oder einen S3-Speicher mit denselben Zusagen (SHA-256 als Schlüssel, beim Lesen
+ * mit den Texten des GoBD-Kerns (kernAbschnitt). Belegt nutzt dessen SQL-Vorlage unverändert (drizzle/0000_gobd_kern.sql),
+ * mit Siegeln über Dokumente seit der Umstellung (drizzle/0060_siegel_dokumente.sql), und den Dateispeicher des Kerns oder einen S3-Speicher mit denselben Zusagen (SHA-256 als Schlüssel, beim Lesen
  * geprüft). Was nur Belegt betrifft, steht hinter dem Kerntext, zu dem es gehört: Rechte der Anmeldung je Art von
  * Tabelle, Ort der Dateien, wo die Prüfung aufgerufen wird, tägliche gespeicherte Prüfung, Zeitstempel und Befunde bei
  * Erstellung.
@@ -43,7 +43,7 @@ export function unveraenderbarkeit({
   objektsperre: boolean;
   s3Verschluesselt?: boolean;
   stempel?: { dienst: string; zeit: Date; seq: number };
-  /** Befunde der Prüfung von Kette, Kopf und Siegeln, gerechnet bei Erstellung des Dokuments */
+  /** Befunde der Prüfung von Kette, Kopf, Siegeln und Abgleich, gerechnet bei Erstellung des Dokuments */
   befunde: number;
   /** Der letzte gespeicherte Lauf der täglichen Prüfung (server/pruefung/kette.ts), null vor dem ersten */
   letzterLauf: Kettenpruefung | null;
@@ -51,6 +51,7 @@ export function unveraenderbarkeit({
   const kern = kernAbschnitt("4. Unveränderbarkeit und Nachvollziehbarkeit", {
     versiegelt: VERSIEGELT,
     pruefwert,
+    dokumente: true,
     dateien: true,
   });
   const speicher = objektsperre
@@ -62,7 +63,7 @@ export function unveraenderbarkeit({
     : "Die Dateien liegen im Dateisystem des Servers.";
   const pruefung = [
     "Aufrufen lässt sie sich unter „Prüfung“; dort vergleicht sie auf Wunsch auch jede Datei mit ihrem Hash.",
-    `Der Worker prüft Kette, Kopf und Siegel einmal am Tag und hält jeden Lauf mit Zeitpunkt, Ergebnis, Befunden und Zahl der Einträge in einer Tabelle fest, die nur anwächst; die Startseite zeigt den letzten Lauf, meldet er Befunde, geht eine Benachrichtigung hinaus, und der Inhaber kann einen Lauf sofort starten. ${
+    `Der Worker prüft Kette, Kopf, Siegel und Abgleich einmal am Tag und hält jeden Lauf mit Zeitpunkt, Ergebnis, Befunden und Zahl der Einträge in einer Tabelle fest, die nur anwächst; die Startseite zeigt den letzten Lauf, meldet er Befunde, geht eine Benachrichtigung hinaus, und der Inhaber kann einen Lauf sofort starten. ${
       letzterLauf
         ? `Der letzte gespeicherte Lauf vom ${tagInDeutschland(new Date(letzterLauf.geprueftAm))} meldete ${letzterLauf.ok ? "keine Befunde" : countLabel(letzterLauf.befunde, "Befund", "Befunde")}.`
         : "Ein gespeicherter Lauf liegt noch nicht vor."
@@ -71,14 +72,14 @@ export function unveraenderbarkeit({
       ? `Einmal am Tag lässt Belegt den Kopf der Kette von einem Zeitstempeldienst nach RFC 3161 bestätigen (${stempel.dienst}); der letzte Zeitstempel vom ${tagInDeutschland(stempel.zeit)} belegt den Stand bis Eintrag ${stempel.seq}.`
       : "",
     befunde === 0
-      ? "Bei Erstellung dieses Dokuments meldete die Prüfung von Kette, Kopf und Siegeln keine Befunde."
-      : `Bei Erstellung dieses Dokuments meldete die Prüfung von Kette, Kopf und Siegeln ${befunde === 1 ? "einen Befund" : `${befunde} Befunde`}.`,
+      ? "Bei Erstellung dieses Dokuments meldete die Prüfung von Kette, Kopf, Siegeln und Abgleich keine Befunde."
+      : `Bei Erstellung dieses Dokuments meldete die Prüfung von Kette, Kopf, Siegeln und Abgleich ${befunde === 1 ? "einen Befund" : `${befunde} Befunde`}.`,
   ];
   // Hinter den Kerntext, zu dem sie gehören; die Tests prüfen, dass jeder Satz im Dokument steht
   const absaetze = kern.absaetze.flatMap((a) => {
     if (a.startsWith(KERN_TEXTE.siegel)) return [a, rechte.absatz];
     if (a === KERN_TEXTE.dateien) return [a, speicher];
-    if (a === KERN_TEXTE.pruefung) return [a, ...pruefung];
+    if (a === KERN_TEXTE.pruefungMitDokument) return [a, ...pruefung];
     return [a];
   });
   return abschnitt(kern.titel, { absaetze, liste: [...(kern.liste ?? []), ...rechte.liste] });

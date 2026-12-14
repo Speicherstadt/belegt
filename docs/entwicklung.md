@@ -109,9 +109,13 @@ löschen sie wieder.
 ## Migrationen
 
 Die erste Migration (`drizzle/0000_gobd_kern.sql`) ist die SQL-Vorlage aus `@speicherstadt/gobd-kern` mit dem Präfix
-`belegt`: Audit-Log als Hash-Kette, Siegel, Sperren und die Prüfung. Tabellen stehen in `server/db/schema.ts`;
-`bun --bun drizzle-kit generate --name <name>` erzeugt die Migration, versiegelte und protokollierte Tabellen meldet
-sie danach mit `SELECT belegt_seal_table('…')` oder `SELECT belegt_audit_table('…')` an. Rechte vergibt keine
+`belegt`: Audit-Log als Hash-Kette, Siegel, Sperren und die Prüfung. Seit `drizzle/0060_siegel_dokumente.sql`
+(`umstellungSql` aus dem Kern 0.5) gehen Siegel über ein Dokument mit Formatversion statt über die Zeile. Tabellen
+stehen in `server/db/schema.ts`; `bun --bun drizzle-kit generate --name <name>` erzeugt die Migration, versiegelte und
+protokollierte Tabellen meldet sie danach mit `SELECT belegt_seal_table('…')` oder `SELECT belegt_audit_table('…')` an.
+Eine Migration an einer versiegelten Tabelle steht zwischen `SELECT belegt_migration_begin()` und
+`SELECT belegt_migration_check()`; ändert sie, was ins Dokument gehört, meldet sie mit `SELECT belegt_seal_format('…')`
+ein neues Format an. Die Regeln stehen in der README des Kerns, „Schema einer versiegelten Tabelle ändern“. Rechte vergibt keine
 Migration: Nach jedem Lauf leitet `server/db/rollen.ts` sie aus den Triggern ab (`belegt_append_only` nimmt UPDATE und
 DELETE); `server/db/rollen.test.ts` versucht als App-Rolle, was verboten ist. Eine Migration, die schon
 auf `main` ist, wird nie mehr geändert.

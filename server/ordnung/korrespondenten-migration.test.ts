@@ -92,7 +92,10 @@ describe.skipIf(!testDatenbankUrl)("Migration der Korrespondenten", () => {
 
       // Die versiegelten Einordnungen und ihre Siegel sind unverändert, die Kette ist intakt
       expect(await sql`select * from einordnungen order by id`).toEqual(einordnungenVorher);
-      expect(await sql`select * from seals order by table_name, row_id`).toEqual(siegelVorher);
+      // Die Umstellung auf Dokumente (0060) ergänzt nur das Format: 0 für jedes alte Siegel
+      const siegel = await sql`select * from seals order by table_name, row_id`;
+      expect(siegel.map(({ format: _format, ...rest }) => rest)).toEqual(siegelVorher);
+      expect(siegel.every((s) => s.format === 0)).toBe(true);
       expect(await sql`select * from belegt_integrity_problems(10)`).toEqual([]);
       const protokoll = await sql`select distinct actor, table_name from audit_log
                                    where table_name in ('korrespondenten', 'dokument_korrespondenten')`;

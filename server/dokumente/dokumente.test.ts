@@ -218,7 +218,12 @@ describe.skipIf(!testDatenbankUrl)("Dokumente gegen Postgres", () => {
     const ergebnis = await (await app.request("/api/pruefung")).json();
     expect(ergebnis.ok).toBe(false);
     expect(ergebnis.befunde).toContainEqual(
-      expect.objectContaining({ art: "siegel", tabelle: "dokumente", zeile: dok.id }),
+      expect.objectContaining({
+        art: "abgleich",
+        tabelle: "dokumente",
+        zeile: dok.id,
+        befund: "Tabellen weichen vom Dokument ab",
+      }),
     );
   });
 });

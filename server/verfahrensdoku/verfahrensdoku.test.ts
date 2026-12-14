@@ -129,17 +129,25 @@ describe.skipIf(!testDatenbankUrl)("Einstellungen und Verfahrensdokumentation ge
     const doku: Doku = await (await als(kanzlei)("/api/verfahrensdoku")).json();
     const kern = doku.abschnitte.find((a) => a.titel === "4. Unveränderbarkeit und Nachvollziehbarkeit")!;
     const nach = (kerntext: string) => kern.absaetze[kern.absaetze.findIndex((a) => a.startsWith(kerntext)) + 1];
-    for (const text of [KERN_TEXTE.unveraenderbarkeit, KERN_TEXTE.auditLog, KERN_TEXTE.hashKette, KERN_TEXTE.dateien])
+    for (const text of [
+      KERN_TEXTE.unveraenderbarkeit,
+      KERN_TEXTE.auditLog,
+      KERN_TEXTE.hashKette,
+      KERN_TEXTE.dokument,
+      KERN_TEXTE.dateien,
+    ])
       expect(kern.absaetze).toContain(text);
+    // Siegel über Dokumente: die Prüfung mit Abgleich statt der über die Zeile
+    expect(kern.absaetze).not.toContain(KERN_TEXTE.pruefung);
     expect(kern.absaetze).toContain(`${KERN_TEXTE.siegel} ${KERN_TEXTE.korrektur}`);
     // Den Satz zur Anmeldung liefert der Kern (datenbankRollenText); die Fälle prüft datenbank.test.ts
     expect(nach(KERN_TEXTE.siegel)).toMatch(/^Die Anwendung meldet sich bei der Datenbank als „.+“ an/);
     expect(nach(KERN_TEXTE.dateien)).toBe("Die Dateien liegen im Dateisystem des Servers.");
-    expect(nach(KERN_TEXTE.pruefung)).toBe(
+    expect(nach(KERN_TEXTE.pruefungMitDokument)).toBe(
       "Aufrufen lässt sie sich unter „Prüfung“; dort vergleicht sie auf Wunsch auch jede Datei mit ihrem Hash.",
     );
     expect(kern.absaetze).toContain(
-      "Bei Erstellung dieses Dokuments meldete die Prüfung von Kette, Kopf und Siegeln keine Befunde.",
+      "Bei Erstellung dieses Dokuments meldete die Prüfung von Kette, Kopf, Siegeln und Abgleich keine Befunde.",
     );
     const [kopf] = await t.sql`select seq, encode(hash, 'hex') as hash from audit_chain where id = 1`;
     expect(kern.absaetze.at(-1)).toBe(
@@ -343,7 +351,7 @@ describe.skipIf(!testDatenbankUrl)("Verfahrensdokumentation eines frischen Archi
 
   it("nennt die tägliche gespeicherte Prüfung der Kette mit dem letzten Lauf", async () => {
     const vorher = await doku();
-    expect(vorher).toContain("Der Worker prüft Kette, Kopf und Siegel einmal am Tag und hält jeden Lauf");
+    expect(vorher).toContain("Der Worker prüft Kette, Kopf, Siegel und Abgleich einmal am Tag und hält jeden Lauf");
     expect(vorher).toContain("Ein gespeicherter Lauf liegt noch nicht vor.");
     const lauf = await kettePruefen(t.db, "system:worker");
     expect(lauf).not.toBeNull();

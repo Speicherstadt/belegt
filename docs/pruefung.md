@@ -7,7 +7,11 @@ description: >-
 # Prüfung
 
 Unter **Prüfung** prüft Belegt Hash-Kette, Kopf und Siegel; „Auch alle Dateien prüfen“ liest zusätzlich jedes
-Original und vergleicht es mit seinem Hash. Darunter steht der Prüfbericht: Zeitpunkt, Ergebnis, wie viele Dokumente, Siegel und
+Original und vergleicht es mit seinem Hash. Ein Siegel geht über ein Dokument: den Inhalt der Zeile als Text in fester
+Form mit einer Formatversion, den die Datenbank beim Versiegeln ablegt und der danach nicht mehr geändert werden kann.
+Die Prüfung rechnet jedes Siegel aus seinem Dokument nach und gleicht die Tabellen damit ab; weicht eine Zeile vom
+Dokument ab, steht sie mit der Art `abgleich` in der Liste der Befunde. Siegel, die vor der Umstellung entstanden sind (Migration
+`0060_siegel_dokumente`), behalten ihren Hash, ihr Text steht als Format 0 daneben. Darunter steht der Prüfbericht: Zeitpunkt, Ergebnis, wie viele Dokumente, Siegel und
 Einträge geprüft wurden, und der Prüfwert, der Kopf der Hash-Kette. Wer ihn notiert, kann später zeigen, dass bis zu
 diesem Eintrag nichts verändert wurde. „Drucken oder als PDF sichern“ gibt den Bericht ohne Navigation aus.
 

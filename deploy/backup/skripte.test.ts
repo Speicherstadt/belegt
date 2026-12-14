@@ -395,7 +395,7 @@ describe.skipIf(!testDatenbankUrl || !hatWerkzeuge)(
       });
       const r = pruefen(sichern());
       expect(r.status).not.toBe(0);
-      expect(r.aus).toContain("Inhalt passt nicht zum Siegel");
+      expect(r.aus).toContain("Tabellen weichen vom Dokument ab");
     });
   },
 );

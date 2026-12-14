@@ -153,10 +153,12 @@ hat keine Rechte als Superuser, für Rollen oder neue Datenbanken und kann desha
 | Tabellen | Rechte der App |
 | --- | --- |
 | Nur ergänzen: versiegelte Tabellen ohne Festschreibungsspalte (Dokumente, Archivnummern, Einordnungen, Mails …), Freigaben, Postfach-Aktionen | lesen, einfügen |
-| Audit-Log, Siegel und Kopf der Kette (`audit_chain`), die nur ihre Trigger mit den Rechten des Eigentümers schreiben; `sealed_tables`, `backup_status` | lesen |
+| Audit-Log, Kopf der Kette (`audit_chain`), Siegel mit ihren Dokumenten, Inhalten und Formaten (`seals`, `seal_documents`, `seal_contents`, `seal_formats`), die nur ihre Trigger mit den Rechten des Eigentümers schreiben; `backup_status` | lesen |
 | Alle anderen; Festschreibungen (etwa bestätigte Löschungen) prüfen die Trigger | lesen, einfügen, ändern, löschen |
 
-`TRUNCATE`, `TRIGGER`, eigene Objekte und temporäre Tabellen gibt es für die App nie. Der Server bekommt die
+`TRUNCATE`, `TRIGGER`, eigene Objekte und temporäre Tabellen gibt es für die App nie, ebenso wenig die Nummern von
+Audit-Log und Siegeln, die Funktionen, mit denen Migrationen Tabellen und Formate anmelden, und die Trigger-Funktionen,
+die mit den Rechten des Eigentümers schreiben. Der Server bekommt die
 Eigentümeradresse nicht (`server/start.sh`). Die wirksamen Rechte stehen unter „Prüfung“ › „Datenbankzugriff“ und in
 der Verfahrensdokumentation.
 
