@@ -254,7 +254,9 @@ test("die Suche findet Text auf allen Seiten, markiert den Treffer und springt z
   await axeHellUndDunkel(page);
 });
 
-test("„Ganze Seite“ zeigt die aktuelle Seite vollständig, Herunterladen steht nur im Kopf der Seite", async ({ page }, info) => {
+test("„Ganze Seite“ zeigt die aktuelle Seite vollständig, Herunterladen steht nur im Kopf der Seite", async ({
+  page,
+}, info) => {
   const name = `ganz-${info.project.name}.pdf`;
   const link = await hochladen(page, name, await pdf("Quittung", 3));
   await link.click();
