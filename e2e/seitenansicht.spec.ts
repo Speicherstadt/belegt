@@ -202,12 +202,18 @@ test("das Feld der Seite springt auf die getippte Seite, auch ans Ende eines lan
   await geladen(seiten.getByRole("img", { name: "Seite 21 von 21" }));
   await expect(seiten.getByRole("img", { name: "Seite 21 von 21" })).toBeInViewport();
   await seiteSteht(leiste, 21, 21);
-  await expect(leiste.getByRole("button", { name: "Nächste Seite" })).toHaveAttribute("aria-disabled", "true");
   // Über das Ende hinaus: die letzte Seite, und das Feld sagt es
   await feld.fill("99");
   await feld.press("Enter");
   await expect(feld).toHaveValue("21");
   await expect(feld).toBeFocused();
+  if (info.project.name === "handy") {
+    // Die schmale Leiste blättert ohne Pfeile: Die Seiten rollen, das Feld springt
+    await expect(leiste.getByRole("button", { name: "Nächste Seite" })).toBeHidden();
+    await expect(leiste.getByRole("button", { name: "Vorige Seite" })).toBeHidden();
+    return;
+  }
+  await expect(leiste.getByRole("button", { name: "Nächste Seite" })).toHaveAttribute("aria-disabled", "true");
   await leiste.getByRole("button", { name: "Vorige Seite" }).click();
   await seiteSteht(leiste, 20, 21);
 });
@@ -254,7 +260,7 @@ test("die Suche findet Text auf allen Seiten, markiert den Treffer und springt z
   await axeHellUndDunkel(page);
 });
 
-test("„Ganze Seite“ zeigt die aktuelle Seite vollständig, Herunterladen steht nur im Kopf der Seite", async ({
+test("„Ganze Seite“ zeigt die aktuelle Seite vollständig (nicht in der schmalen Leiste), Herunterladen steht nur im Kopf der Seite", async ({
   page,
 }, info) => {
   const name = `ganz-${info.project.name}.pdf`;
@@ -266,6 +272,15 @@ test("„Ganze Seite“ zeigt die aktuelle Seite vollständig, Herunterladen ste
   await geladen(seiten.getByRole("img", { name: "Seite 1 von 3" }));
   await leiste.getByRole("textbox", { name: "Seite" }).fill("2");
   await leiste.getByRole("textbox", { name: "Seite" }).press("Enter");
+  // „Original herunterladen“ steht über der Vorschau; ein zweiter Download in der Leiste wäre doppelt
+  await expect(leiste.getByRole("link", { name: "Herunterladen" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Original herunterladen" })).toBeVisible();
+  await expect(leiste.getByRole("button", { name: "Drucken" })).toBeVisible();
+  if (info.project.name === "handy") {
+    // Die schmale Leiste hat kein „Ganze Seite“: Die schmale Fläche füllt ihre Breite ohnehin
+    await expect(leiste.getByRole("button", { name: "Ganze Seite" })).toBeHidden();
+    return;
+  }
   await leiste.getByRole("button", { name: "Ganze Seite" }).click();
   const zweite = seiten.locator(".pdf-viewer-page").nth(1);
   // Ganz im Bereich der Seiten: oben und unten innerhalb seiner Kanten
@@ -276,10 +291,6 @@ test("„Ganze Seite“ zeigt die aktuelle Seite vollständig, Herunterladen ste
     })
     .toBe(true);
   await seiteSteht(leiste, 2, 3);
-  // „Original herunterladen“ steht über der Vorschau; ein zweiter Download in der Leiste wäre doppelt
-  await expect(leiste.getByRole("link", { name: "Herunterladen" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Original herunterladen" })).toBeVisible();
-  await expect(leiste.getByRole("button", { name: "Drucken" })).toBeVisible();
 });
 
 test("„Erneut versuchen“ auf einem Blatt ist auch im dunklen Theme dunkel auf dem weißen Blatt", async ({

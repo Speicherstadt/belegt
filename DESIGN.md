@@ -530,8 +530,11 @@ und nie in der PDF-Anzeige des Browsers.
   - „Drucken“ (aus den Seitenbildern). Herunterladen steht nicht in der Leiste: „Original herunterladen“ steht im Kopf
     der Seite, an der Kachel „Herunterladen“; die Meldung für ein PDF, das sich nicht zeigen lässt, bietet es an.
   - Am Ende (erste Seite, kleinste Stufe) sind Knöpfe `aria-disabled` statt `disabled` und blass: Sie behalten den
-    Fokus. Ist der Bereich schmal (unter 30rem, etwa auf dem Handy), steht die Suche als Lupe neben Seite und
-    „Drucken“ und der Zoom darunter; geöffnet nimmt die Suche eine eigene Zeile, Escape im leeren Feld schließt sie.
+    Fokus. Ist die Leiste schmal (unter 30rem eigener Breite, etwa auf dem Handy), bleibt die Reihenfolge, und was
+    nicht passt, bricht um: Die Seite steht ohne Pfeile als „1 von 3“ (das Feld zeigt seinen Rahmen erst beim Zeigen
+    oder Tippen; die Seiten rollen), „Ganze Seite“ fällt weg, und die Suche steht als Lupe; geöffnet nimmt sie eine
+    eigene Zeile, Escape im leeren Feld schließt sie. Belegt gibt die Teile der Leiste in dieser Reihenfolge an
+    (`toolbar` in `PdfPages.tsx`), ohne „Herunterladen“.
 - **Zoom und Drehen:** feste Stufen von 50 bis 400 % (`ZOOM_STEPS`), 100 % ist die Breite des Bereichs; ab 125 %
   rollt er auch waagrecht. Strg oder Cmd mit Mausrad, Pinch und Strg+Plus/Minus/0 zoomen die Blätter statt der ganzen
   Seite, um die Stelle unter dem Zeiger. Gedreht wird in Vierteln und nur die Ansicht. Bei Knöpfen bleibt die Mitte

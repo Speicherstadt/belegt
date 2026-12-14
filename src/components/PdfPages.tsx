@@ -87,8 +87,10 @@ export function PdfPages({
         search: (text) => api.seitenSuche(dokumentId, text, fassung),
       },
       labels: beschriftung(),
-      // Herunterladen steht schon im Kopf der Seite und an der Kachel; hier nur auf der Karte, wenn das PDF nicht zu zeigen ist
-      download: { url: dateiUrl(dokumentId), toolbar: false },
+      // Herunterladen steht schon im Kopf der Seite und an der Kachel: in der Leiste nicht, nur auf der Karte, wenn das PDF
+      // nicht zu zeigen ist
+      download: { url: dateiUrl(dokumentId) },
+      toolbar: ["pages", "zoom", "fit", "rotate", "search", "print"],
       describeError: fehlerText,
     });
     return () => viewer.destroy();

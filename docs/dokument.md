@@ -24,8 +24,9 @@ Die Seite eines Dokuments und die schnelle Vorschau aus den Kacheln zeigen ein P
 rastert jede Seite und liefert dazu ihren Text mit der Lage jedes Worts. Der Browser legt den Text unsichtbar über das
 Bild, so lässt er sich markieren und kopieren. Jede Seite steht gleich in ihrer Größe da, Bild und Text laden, wenn
 sie in Sichtweite kommt. Die Leiste darüber zeigt die Seite, die du gerade siehst, in einem Feld („Seite 3 von 12“;
-eine andere Nummer und Enter springt dorthin), blättert mit den Pfeilen, zoomt in Stufen von 50 bis 400 % (ein Klick
-auf die Prozentzahl passt wieder auf die Breite ein, „Ganze Seite“ zeigt die ganze Seite), dreht die Ansicht in
+eine andere Nummer und Enter springt dorthin), blättert mit den Pfeilen (auf dem Handy rollst du), zoomt in Stufen von
+50 bis 400 % (ein Klick auf die Prozentzahl passt wieder auf die Breite ein, „Ganze Seite“ zeigt am großen Bildschirm
+die ganze Seite), dreht die Ansicht in
 Vierteln und druckt die Seiten; die Datei bleibt dabei, wie sie ist. Das Original lädt „Original herunterladen“ über
 der Vorschau herunter. Das Suchfeld (auf dem Handy hinter der Lupe) sucht im
 Text des ganzen Dokuments, ohne Rücksicht auf Groß- und Kleinschreibung, markiert alle Treffer und springt mit Enter
