@@ -527,9 +527,11 @@ und nie in der PDF-Anzeige des Browsers.
     (die aktuelle Seite ganz und mittig im Bereich) und „Drehen“.
   - Suche: ein Suchfeld („Im Dokument suchen“; Enter sucht, noch einmal Enter geht zum nächsten Treffer, Shift+Enter
     zurück), „3 von 12“ oder „Keine Treffer“ (wird angesagt), „Voriger Treffer“ und „Nächster Treffer“.
-  - „Herunterladen“ (das Original) und „Drucken“ (aus den Seitenbildern).
+  - „Drucken“ (aus den Seitenbildern). Herunterladen steht nicht in der Leiste: „Original herunterladen“ steht im Kopf
+    der Seite, an der Kachel „Herunterladen“; die Meldung für ein PDF, das sich nicht zeigen lässt, bietet es an.
   - Am Ende (erste Seite, kleinste Stufe) sind Knöpfe `aria-disabled` statt `disabled` und blass: Sie behalten den
-    Fokus. Ist der Bereich schmal, rücken die Gruppen zusammen und die Suche steht in einer eigenen Zeile.
+    Fokus. Ist der Bereich schmal (unter 30rem, etwa auf dem Handy), steht die Suche als Lupe neben Seite und
+    „Drucken“ und der Zoom darunter; geöffnet nimmt die Suche eine eigene Zeile, Escape im leeren Feld schließt sie.
 - **Zoom und Drehen:** feste Stufen von 50 bis 400 % (`ZOOM_STEPS`), 100 % ist die Breite des Bereichs; ab 125 %
   rollt er auch waagrecht. Strg oder Cmd mit Mausrad, Pinch und Strg+Plus/Minus/0 zoomen die Blätter statt der ganzen
   Seite, um die Stelle unter dem Zeiger. Gedreht wird in Vierteln und nur die Ansicht. Bei Knöpfen bleibt die Mitte

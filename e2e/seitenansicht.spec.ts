@@ -222,6 +222,14 @@ test("die Suche findet Text auf allen Seiten, markiert den Treffer und springt z
   const seiten = vorschau.getByRole("region", { name: "Seiten des Dokuments" });
   await geladen(seiten.getByRole("img", { name: "Seite 1 von 5" }));
   const suche = leiste.getByRole("searchbox", { name: "Im Dokument suchen" });
+  // In der schmalen Leiste (Handy) steht die Suche hinter einer Lupe, bis man sie öffnet
+  const lupe = leiste.getByRole("button", { name: "Im Dokument suchen" });
+  if (info.project.name === "handy") {
+    await expect(suche).toBeHidden();
+    await lupe.click();
+    await expect(lupe).toBeHidden();
+    await expect(suche).toBeFocused();
+  } else await expect(lupe).toBeHidden();
   // Ohne Rücksicht auf Groß- und Kleinschreibung
   await suche.fill("blatt 4");
   await suche.press("Enter");
@@ -246,10 +254,9 @@ test("die Suche findet Text auf allen Seiten, markiert den Treffer und springt z
   await axeHellUndDunkel(page);
 });
 
-test("„Ganze Seite“ zeigt die aktuelle Seite vollständig, Herunterladen führt zum Original", async ({ page }, info) => {
+test("„Ganze Seite“ zeigt die aktuelle Seite vollständig, Herunterladen steht nur im Kopf der Seite", async ({ page }, info) => {
   const name = `ganz-${info.project.name}.pdf`;
   const link = await hochladen(page, name, await pdf("Quittung", 3));
-  const id = (await link.getAttribute("href"))!.split("/").pop()!;
   await link.click();
   const vorschau = page.getByRole("region", { name: "Vorschau" });
   const leiste = vorschau.getByRole("group", { name: "Ansicht" });
@@ -267,10 +274,9 @@ test("„Ganze Seite“ zeigt die aktuelle Seite vollständig, Herunterladen fü
     })
     .toBe(true);
   await seiteSteht(leiste, 2, 3);
-  await expect(leiste.getByRole("link", { name: "Herunterladen" })).toHaveAttribute(
-    "href",
-    new RegExp(`/api/dokumente/${id}/datei$`),
-  );
+  // „Original herunterladen“ steht über der Vorschau; ein zweiter Download in der Leiste wäre doppelt
+  await expect(leiste.getByRole("link", { name: "Herunterladen" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Original herunterladen" })).toBeVisible();
   await expect(leiste.getByRole("button", { name: "Drucken" })).toBeVisible();
 });
 
