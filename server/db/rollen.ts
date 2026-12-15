@@ -184,11 +184,22 @@ export async function appAnmeldungPruefen(
 }
 
 /**
- * Tabellen, die die App nur liest: Die Anmeldung versiegelter Tabellen geschieht nur in Migrationen, den Stand der
- * Sicherung trägt der Backup-Container mit dem Eigentümerzugang ein. Audit-Log, Siegel und Kopf der Kette schreiben
- * nur ihre Trigger, deren Funktionen mit den Rechten des Eigentümers laufen (drizzle/0047_audit_nur_trigger.sql).
+ * Tabellen, die die App nur liest: Den Stand der Sicherung trägt der Backup-Container mit dem Eigentümerzugang ein.
+ * Audit-Log, Kopf der Kette, Siegel, ihre Dokumente und Inhalte schreiben nur die Trigger, deren Funktionen mit den
+ * Rechten des Eigentümers laufen; Formate meldet nur eine Migration an (drizzle/0060_siegel_dokumente.sql).
  */
-export const NUR_LESEN = ["sealed_tables", "backup_status", "audit_log", "seals", "audit_chain"];
+export const NUR_LESEN = [
+  "backup_status",
+  "audit_log",
+  "audit_chain",
+  "seals",
+  "seal_formats",
+  "seal_documents",
+  "seal_contents",
+];
+
+/** Funktionen des GoBD-Kerns, mit denen nur die Migration Tabellen und Formate anmeldet */
+const NUR_MIGRATION = ["belegt_seal_table", "belegt_audit_table", "belegt_seal_format", "belegt_seal_triggers"];
 
 /**
  * Einstellungen in genau einer Zeile, die die App ändert, aber nie löscht: Ohne die Zeile fiele etwa die Pflicht zum
@@ -242,17 +253,31 @@ export async function rechteVergeben(eigentuemer: postgres.Sql, app: Identitaet)
       await tx.unsafe(`grant ${t.rechte.join(", ")} on table public.${quote(t.tabelle)} to ${quote(app.anmeldung)}`);
     await tx`revoke all on all sequences in schema public from ${rolle}`;
     await tx`grant usage on all sequences in schema public to ${rolle}`;
+    // Nummern für Audit-Log und Siegel zieht nur der Trigger; sonst könnte die App Lücken in die Nummerierung reißen
+    const sequenzen = await tx<{ befehl: string }[]>`
+      select format('revoke all on sequence %s from %I', c.oid::regclass, ${app.anmeldung}::text) as befehl
+        from pg_class c join pg_depend d on d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype in ('a', 'i')
+       where c.relkind = 'S' and c.relnamespace = 'public'::regnamespace
+         and d.refobjid in (select t.oid from pg_class t where t.relnamespace = 'public'::regnamespace and t.relname = any(${NUR_LESEN}))`;
+    for (const s of sequenzen) await tx.unsafe(s.befehl);
     // Den Stand der Migrationen prüft der Server beim Start (migrieren.ts), ohne die übrigen Spalten
     await tx`grant usage on schema drizzle to ${rolle}`;
     await tx`grant select (created_at) on drizzle.__drizzle_migrations to ${rolle}`;
-    // Tabellen anmelden darf nur die Migration; ohnehin scheiterte es am fehlenden Eigentum
-    await tx`revoke execute on function belegt_seal_table(regclass, text), belegt_audit_table(regclass, text[]) from public`;
+    // Tabellen und Formate anmelden darf nur die Migration; ohnehin scheiterte es am fehlenden Eigentum. Die
+    // Trigger-Funktionen mit den Rechten des Eigentümers (SECURITY DEFINER) bekommt die App nicht: An einer eigenen
+    // Tabelle schriebe sie damit Audit-Log und Siegel. Die Signaturen liest der Katalog, sie ändern sich mit dem Kern.
+    const gesperrt = await tx<{ funktion: string }[]>`
+      select p.oid::regprocedure::text as funktion from pg_proc p
+       where p.pronamespace = 'public'::regnamespace and pg_has_role(current_user, p.proowner, 'USAGE')
+         and (p.prosecdef or p.proname = any(${NUR_MIGRATION}))`;
+    await tx`revoke execute on all functions in schema public from ${rolle}`;
+    for (const g of gesperrt) await tx.unsafe(`revoke execute on function ${g.funktion} from public`);
     // Ein Eigentümer ohne Superuser gibt nur seine eigenen Funktionen frei
     const freigaben = await tx<{ befehl: string }[]>`
       select format('grant execute on function %s to %I', p.oid::regprocedure, ${app.anmeldung}::text) as befehl
         from pg_proc p
        where p.pronamespace = 'public'::regnamespace and pg_has_role(current_user, p.proowner, 'USAGE')
-         and p.proname not in ('belegt_seal_table', 'belegt_audit_table')`;
+         and not p.prosecdef and p.proname <> all(${NUR_MIGRATION})`;
     for (const f of freigaben) await tx.unsafe(f.befehl);
     const zugriff = await zugriffFuer(tx, app);
     if (!zugriff.eingeschraenkt)

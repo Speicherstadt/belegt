@@ -42,6 +42,8 @@ const ROUTEN: Record<string, "offen" | "dokument" | "sicht" | "verboten"> = {
   "GET /api/dokumente/:id/nachweis.pdf": "dokument",
   "GET /api/dokumente/:id/seiten": "dokument",
   "GET /api/dokumente/:id/seiten/:nr": "dokument",
+  "GET /api/dokumente/:id/seiten/:nr/text": "dokument",
+  "GET /api/dokumente/:id/suche": "dokument",
   "POST /api/dokumente/:id/seiten": "dokument",
   "GET /api/dokumente/:id/aehnliche": "dokument",
   "GET /api/dokumente/:id/ableitungen": "dokument",

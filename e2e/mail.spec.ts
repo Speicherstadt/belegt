@@ -59,8 +59,7 @@ test("Regel anlegen, Mail mit Anhang importieren, Vorschlag übernehmen", async 
   await einordnung.getByRole("button", { name: "Übernehmen" }).click();
   await expect(einordnung.getByLabel("Art")).toHaveValue("beleg");
   expect(
-    (await new AxeBuilder({ page }).exclude("iframe").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze())
-      .violations,
+    (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations,
   ).toEqual([]);
 
   await mail.getByRole("link", { name: "Rechnung.pdf" }).click();

@@ -7,7 +7,11 @@ description: >-
 # Prüfung
 
 Unter **Prüfung** prüft Belegt Hash-Kette, Kopf und Siegel; „Auch alle Dateien prüfen“ liest zusätzlich jedes
-Original und vergleicht es mit seinem Hash. Darunter steht der Prüfbericht: Zeitpunkt, Ergebnis, wie viele Dokumente, Siegel und
+Original und vergleicht es mit seinem Hash. Ein Siegel geht über ein Dokument: den Inhalt der Zeile als Text in fester
+Form mit einer Formatversion, den die Datenbank beim Versiegeln ablegt und der danach nicht mehr geändert werden kann.
+Die Prüfung rechnet jedes Siegel aus seinem Dokument nach und gleicht die Tabellen damit ab; weicht eine Zeile vom
+Dokument ab, steht sie mit der Art `abgleich` in der Liste der Befunde. Siegel, die vor der Umstellung entstanden sind (Migration
+`0060_siegel_dokumente`), behalten ihren Hash, ihr Text steht als Format 0 daneben. Darunter steht der Prüfbericht: Zeitpunkt, Ergebnis, wie viele Dokumente, Siegel und
 Einträge geprüft wurden, und der Prüfwert, der Kopf der Hash-Kette. Wer ihn notiert, kann später zeigen, dass bis zu
 diesem Eintrag nichts verändert wurde. „Drucken oder als PDF sichern“ gibt den Bericht ohne Navigation aus.
 
@@ -18,9 +22,9 @@ wirksamen Rechte je Tabelle, so wie die Datenbank sie meldet. Daneben steht der 
 
 ## Tägliche Prüfung { #taegliche-pruefung }
 
-Der Worker prüft Hash-Kette, Kopf und Siegel einmal am Tag und speichert Zeitpunkt, Ergebnis, Befunde und die Zahl der
-Einträge im Audit-Log (Tabelle `kettenpruefungen`, nur ergänzen, mit Audit-Log). Die Startseite zeigt diesen Lauf,
-statt bei jedem Aufruf die ganze Kette zu lesen; ist er älter als zwei Tage, weist sie darauf hin. **Jetzt prüfen**
+Der Worker prüft Hash-Kette, Kopf, Siegel und Abgleich einmal am Tag und speichert Zeitpunkt, Ergebnis, Befunde und die
+Zahl der Einträge im Audit-Log (Tabelle `kettenpruefungen`, nur ergänzen, mit Audit-Log). Die Startseite zeigt diesen
+Lauf, statt bei jedem Aufruf die ganze Kette zu lesen; ist er älter als zwei Tage, weist sie darauf hin. **Jetzt prüfen**
 (nur der Inhaber) startet einen Lauf sofort; es läuft immer höchstens einer. Meldet ein Lauf Befunde, kommt die
 [Benachrichtigung](betrieb.md#benachrichtigungen) „Kette“. Die Prüfung unter **Prüfung** rechnet wie bisher bei jedem
 Aufruf neu.

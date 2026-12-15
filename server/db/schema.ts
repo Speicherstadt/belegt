@@ -32,8 +32,9 @@ export * from "./schema-retention-extension.ts";
 export * from "./schema-weitergabe.ts";
 
 /*
- * Tabellen von Belegt. Audit-Log, Kopf der Kette, Siegel und sealed_tables legt die erste Migration aus der Vorlage
- * von @speicherstadt/gobd-kern an; sie stehen bewusst nicht hier, sonst legte drizzle-kit sie ein zweites Mal an.
+ * Tabellen von Belegt. Audit-Log, Kopf der Kette und Siegel legt die erste Migration aus der Vorlage von
+ * @speicherstadt/gobd-kern an, Dokumente, Inhalte und Formate der Siegel die Umstellung (0060_siegel_dokumente); sie
+ * stehen bewusst nicht hier, sonst legte drizzle-kit sie ein zweites Mal an.
  */
 
 /** Ein eingegangenes Original. Versiegelt ab dem Einfügen: Was einmal angekommen ist, ändert sich nicht. */
@@ -526,8 +527,8 @@ export const freigabeAbrufe = pgTable(
 );
 
 /**
- * Vorschaubild der ersten Seite (JPEG, 300 px breit) für Liste und Kacheln: aus PDFs, JPEG und PNG und aus der Ansicht
- * von Office-Dateien; erzeugt der Worker mit pdftoppm. Abgeleitet wie ansichten: weder versiegelt noch im Audit-Log,
+ * Vorschaubild der ersten Seite (PNG oder JPEG, 300 px breit) für Liste und Kacheln: aus PDFs, JPEG und PNG und aus der Ansicht
+ * von Office-Dateien; erzeugt der Worker über den Leser für PDFs (server/pdf/leser.ts). Abgeleitet wie ansichten: weder versiegelt noch im Audit-Log,
  * jederzeit neu erzeugbar, mit der bestätigten Löschung weg (belegt_inhalt_loeschen).
  */
 export const vorschaubilder = pgTable("vorschaubilder", {

@@ -21,6 +21,7 @@ import { quellenRouten } from "./http/quellen.ts";
 import { retentionExtensionRoutes } from "./http/retention-extension.ts";
 import { schnittstelleRouten } from "./http/schnittstelle.ts";
 import { seitenRouten } from "./http/seiten.ts";
+import { seitenbilderRouten } from "./http/seitenbilder.ts";
 import { startRouten } from "./http/start.ts";
 import { statischRouten } from "./http/statisch.ts";
 import { teilenRouten } from "./http/teilen.ts";
@@ -85,6 +86,7 @@ export function createApp(umgebung?: AppUmgebung) {
     fristvorlagenRouten(app, umgebung);
     retentionExtensionRoutes(app, umgebung);
     seitenRouten(app, umgebung);
+    seitenbilderRouten(app, umgebung);
     notizenRouten(app, umgebung);
     ordnungRouten(app, umgebung);
     freigabeRouten(app, umgebung);

@@ -54,8 +54,6 @@ export default defineConfig({
             dependencies: ["einrichten"],
             use: {
               ...devices["Desktop Chrome"],
-              // Das volle Chromium statt der Headless Shell: nur es zeigt PDFs in der Vorschau eines Dokuments
-              channel: "chromium",
               launchOptions,
               storageState: INHABER,
               viewport: { width: 1440, height: 900 },

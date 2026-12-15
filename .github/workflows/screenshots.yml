@@ -22,9 +22,9 @@ jobs:
       install: bun install --frozen-lockfile
       postgres: postgres:19
       postgres-db: belegt_bilder
-      # Vorschaubilder rendert pdftoppm, durchsuchbare PDFs Tesseract; das Image bringt beide nicht mit
+      # Durchsuchbare PDFs erzeugt Tesseract; das Image bringt es nicht mit
       command: >-
-        apt-get update -q && apt-get install -y -q tesseract-ocr tesseract-ocr-deu poppler-utils &&
+        apt-get update -q && apt-get install -y -q tesseract-ocr tesseract-ocr-deu &&
         E2E_DATABASE_URL="$POSTGRES_URL" bun run docs:screenshots
       # demo als Ordner, damit auch gelöschte Dateien der Aufnahme mitgehen
       paths: |

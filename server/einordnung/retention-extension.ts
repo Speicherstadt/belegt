@@ -9,7 +9,7 @@ import { aktuelle } from "./einordnung.ts";
  * Verlängerte Aufbewahrung je Dokument (docs/fristen.md): „mindestens bis“ oder „bis auf Weiteres“, etwa bis ein
  * Vertrag endet. Sie verlängert die Frist der Einordnung nur; § 147 Abs. 4 AO (Fristbeginn mit dem Schluss des
  * Kalenderjahres der Entstehung) bleibt unberührt. Ob eine Verlängerung gilt und ob gelöscht werden darf, entscheiden
- * die Trigger aus drizzle/0060_verlaengerungen.sql, nicht dieser Code.
+ * die Trigger aus drizzle/0061_verlaengerungen.sql, nicht dieser Code.
  */
 
 // Postgres kennt kein Jahr 0, und Belegt nimmt wie bei der Einordnung nur Jahre ab 1000 an (shared/retention.ts)

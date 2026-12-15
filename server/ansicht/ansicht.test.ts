@@ -149,7 +149,8 @@ describe.skipIf(!testDatenbankUrl)("Ansichten gegen Postgres", () => {
     expect((await (await als(`/api/dokumente/${neu.id}`)).json()).ansicht).toBe(true);
     const res = await als(`/api/dokumente/${neu.id}/ansicht`);
     expect(res.headers.get("content-type")).toBe("application/pdf");
-    expect(res.headers.get("content-disposition")).toBe(`inline; filename*=UTF-8''angebot%20%28Ansicht%29.pdf`);
+    // Als Download: Die Vorschau zeigt die Seiten als Bilder, das PDF öffnet der Browser nicht selbst
+    expect(res.headers.get("content-disposition")).toBe(`attachment; filename*=UTF-8''angebot%20%28Ansicht%29.pdf`);
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array(pdfs["dokument.docx"]!));
     // Die Datei selbst bleibt das Original
     expect(new Uint8Array(await (await als(`/api/dokumente/${neu.id}/datei`)).arrayBuffer())).toEqual(original);

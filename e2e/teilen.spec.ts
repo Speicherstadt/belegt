@@ -19,7 +19,7 @@ test("Teilen per Link: Link anlegen, ohne Anmeldung herunterladen, Abruf sehen, 
   await expect(links).toContainText("Noch nicht abgerufen");
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
-    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).exclude("iframe").analyze();
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
     expect(axe.violations, colorScheme).toEqual([]);
   }
 

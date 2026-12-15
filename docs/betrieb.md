@@ -1,7 +1,7 @@
 ---
 title: "Installation und Betrieb"
 description: >-
-  Belegt mit Docker Compose betreiben: Start, S3 mit Object Lock, Sicherung, Aktualisieren und Texterkennung.
+  Belegt mit Docker Compose betreiben: Start, Netze, S3 mit Object Lock, Sicherung, Aktualisieren und Texterkennung.
 ---
 
 # Betrieb
@@ -25,11 +25,8 @@ curl -o .env https://raw.githubusercontent.com/Speicherstadt/belegt/main/deploy/
 chmod 600 .env
 ```
 
-In `.env` die Geheimnisse eintragen, etwa mit `openssl rand -hex 24` und `openssl rand -base64 32`:
-`POSTGRES_PASSWORD` und `APP_DB_PASSWORD` (nur Buchstaben und Ziffern, sie stehen in den Adressen darunter),
-`BETTER_AUTH_SECRET` (mindestens 32 Zeichen) und `BELEGT_SCHLUESSEL` (32 Bytes base64; damit sind Postfach-Passwörter
-und Webhook-Geheimnisse verschlüsselt). `BELEGT_URL` ist die Adresse, unter der Belegt
-erreichbar ist (hinter einem Reverse Proxy mit HTTPS die öffentliche).
+In `.env` die [Geheimnisse](#geheimnisse) eintragen, mindestens die ersten vier. `BELEGT_URL` ist die Adresse, unter
+der Belegt erreichbar ist (hinter einem Reverse Proxy mit HTTPS die öffentliche).
 
 ```bash
 docker compose up -d
@@ -37,6 +34,24 @@ docker compose up -d
 
 Beim ersten Start schreibt der Server einen Einrichtungscode ins Log (`docker compose logs server`). Mit ihm legst du
 unter `BELEGT_URL` das erste Konto an, den Inhaber; der Code gilt bis zum nächsten Neustart.
+
+### Geheimnisse { #geheimnisse }
+
+Jeden Wert einzeln erzeugen. Die ersten vier braucht jede Installation, die übrigen nur mit der jeweiligen Funktion.
+
+| Schlüssel | Format | Befehl | Wofür |
+| --- | --- | --- | --- |
+| `POSTGRES_PASSWORD` | nur Buchstaben und Ziffern, steht in `MIGRATION_DATABASE_URL` | `openssl rand -hex 24` | Eigentümer `belegt` der Datenbank, für die Migrationen |
+| `APP_DB_PASSWORD` | nur Buchstaben und Ziffern, steht in `DATABASE_URL` | `openssl rand -hex 24` | App-Rolle `belegt_app` ([Getrennte Datenbankrollen](#getrennte-datenbankrollen)) |
+| `BETTER_AUTH_SECRET` | mindestens 32 Zeichen | `openssl rand -hex 32` | Sitzungen; verschlüsselt TOTP-Geheimnisse und Backup-Codes |
+| `BELEGT_SCHLUESSEL` | 32 Bytes base64 (44 Zeichen) | `openssl rand -base64 32` | verschlüsselt Passwörter und Refresh-Tokens der Postfächer, Paperless-Tokens, Webhook-Geheimnisse und Kopfzeilen von Workflows in der Datenbank |
+| `S3_SCHLUESSEL` | 32 Bytes base64, nicht derselbe wie `BELEGT_SCHLUESSEL`; mehrere mit Komma | `openssl rand -base64 32` | Originale im S3-Bucket ([S3](#dateien-in-s3-mit-object-lock)) |
+| `RESTIC_PASSWORD` | beliebig | `openssl rand -base64 32` | Sicherung mit restic ([Sichern](#sichern)) |
+| `FTP_PASSWORT` | mindestens 8 Zeichen | `openssl rand -hex 12` | FTP für Netzwerkscanner ([Scannen](scannen.md)) |
+
+Was davon zusätzlich an einen zweiten Ort gehört, steht unter [Sichern](#sichern). Die übrigen Geheimnisse in
+`compose.env.example` (`*_CLIENT_SECRET`, `S3_ZUGANG_GEHEIMNIS`, `MAIL_SMTP_PASSWORT`, `AWS_SECRET_ACCESS_KEY`) vergibt
+der jeweilige Anbieter.
 
 ## HTTPS
 
@@ -63,6 +78,71 @@ Verbindung, und hinter einem Proxy teilen sich dann alle einen Zähler.
 
 Belegt zu Hause, Caddy auf einem VPS und dazwischen ein Tunnel: [Zu Hause betreiben](zuhause.md).
 
+## Netze der Container { #netze }
+
+Compose legt für Belegt eigene Netze an. Nur `proxy` hat ein festes Subnetz (`172.31.250.0/29`, für Caddy); `default`,
+`vorschau` und `validator` nimmt Docker aus seinen Standardbereichen (`172.17.0.0` bis `172.31.255.255`, danach
+`192.168.0.0/16`). Netze hinter einem Router oder VPN kennt Docker dabei nicht. Überschneidet sich etwa ein
+WireGuard-Netz mit einem Docker-Netz, schickt der Rechner Antworten in das Docker-Netz statt in den Tunnel und ist über
+das VPN nicht mehr erreichbar. Welche Subnetze Belegt hat:
+
+```bash
+docker network inspect -f '{{.Name}} {{range .IPAM.Config}}{{.Subnet}}{{end}}' \
+  belegt_default belegt_vorschau belegt_validator belegt_proxy
+```
+
+Belegt gibt kein Subnetz vor, denn auch ein festes könnte kollidieren. Einen freien Bereich legst du auf eine von zwei
+Arten fest:
+
+- **Für alle Netze auf dem Rechner** in `/etc/docker/daemon.json`, danach Docker neu starten (`systemctl restart
+  docker`). Neue Netze bekommen dann je ein `/24` aus dem Bereich:
+
+  ```json
+  {
+    "default-address-pools": [
+      { "base": "10.123.0.0/16", "size": 24 }
+    ]
+  }
+  ```
+
+- **Nur für Belegt** in einer Datei `compose.override.yml` neben `compose.yml`. Compose liest sie von selbst dazu, und
+  ein neues `compose.yml` beim Update lässt sie unberührt. Für `vorschau` und `validator` genauso, mit je eigenem
+  Subnetz (etwa `10.123.1.0/24` und `10.123.2.0/24`), sonst lehnt Docker das zweite Netz ab:
+
+  ```yaml
+  networks:
+    default:
+      ipam:
+        config:
+          - subnet: 10.123.0.0/24
+  ```
+
+Bestehende Netze behalten ihr Subnetz, bis Compose sie neu anlegt. `down` entfernt Container und Netze aller Profile,
+die Volumes mit Datenbank und Dokumenten bleiben:
+
+```bash
+docker compose --profile '*' down
+docker compose up -d   # mit den Profilen wie sonst, etwa --profile https
+```
+
+Kollidiert `proxy`, kommen Subnetz und Adresse von Caddy ebenfalls in `compose.override.yml`, mit dem Profil `https`
+dieselbe Adresse als `BELEGT_TRUSTED_PROXIES=10.124.0.2` in `.env` (nur diese Adresse, nicht das Subnetz; ein eigener
+Proxy behält seinen Eintrag):
+
+```yaml
+services:
+  caddy:
+    networks:
+      proxy:
+        ipv4_address: 10.124.0.2
+networks:
+  proxy:
+    ipam:
+      config:
+        - subnet: 10.124.0.0/29
+          ip_range: 10.124.0.4/30
+```
+
 ## Getrennte Datenbankrollen
 
 Server, Worker und SMTP-Journal melden sich mit der Rolle `belegt_app` an (`DATABASE_URL`). Sie besitzt keine Tabelle,
@@ -73,10 +153,12 @@ hat keine Rechte als Superuser, für Rollen oder neue Datenbanken und kann desha
 | Tabellen | Rechte der App |
 | --- | --- |
 | Nur ergänzen: versiegelte Tabellen ohne Festschreibungsspalte (Dokumente, Archivnummern, Einordnungen, Mails …), Freigaben, Postfach-Aktionen | lesen, einfügen |
-| Audit-Log, Siegel und Kopf der Kette (`audit_chain`), die nur ihre Trigger mit den Rechten des Eigentümers schreiben; `sealed_tables`, `backup_status` | lesen |
+| Audit-Log, Kopf der Kette (`audit_chain`), Siegel mit ihren Dokumenten und Inhalten (`seals`, `seal_documents`, `seal_contents`), die nur ihre Trigger mit den Rechten des Eigentümers schreiben; Formate der Siegel (`seal_formats`), die nur eine Migration anmeldet; `backup_status` | lesen |
 | Alle anderen; Festschreibungen (etwa bestätigte Löschungen) prüfen die Trigger | lesen, einfügen, ändern, löschen |
 
-`TRUNCATE`, `TRIGGER`, eigene Objekte und temporäre Tabellen gibt es für die App nie. Der Server bekommt die
+`TRUNCATE`, `TRIGGER`, eigene Objekte und temporäre Tabellen gibt es für die App nie, ebenso wenig die Nummern von
+Audit-Log und Siegeln, die Funktionen, mit denen Migrationen Tabellen und Formate anmelden, und die Trigger-Funktionen,
+die mit den Rechten des Eigentümers schreiben. Der Server bekommt die
 Eigentümeradresse nicht (`server/start.sh`). Die wirksamen Rechte stehen unter „Prüfung“ › „Datenbankzugriff“ und in
 der Verfahrensdokumentation.
 
@@ -117,8 +199,8 @@ bleibt die Datei bis zum Ende ihrer Sperre liegen; Belegt liefert sie nicht mehr
 Entfernen stündlich wieder.
 
 **Clientseitig verschlüsseln:** Liegt der Bucket bei einem externen Anbieter (etwa wegen Gesundheitsdaten nach Art. 9
-DSGVO oder Berufsgeheimnissen), setzt du ab leerem Bucket `S3_SCHLUESSEL` (32 Bytes base64 aus `openssl rand -base64 32`,
-getrennt von `BELEGT_SCHLUESSEL`). Belegt verschlüsselt dann jedes Original vor dem Hochladen mit AES-256-GCM und einem
+DSGVO oder Berufsgeheimnissen), setzt du ab leerem Bucket `S3_SCHLUESSEL` ([Format und Befehl](#geheimnisse)).
+Belegt verschlüsselt dann jedes Original vor dem Hochladen mit AES-256-GCM und einem
 eigenen Datenschlüssel je Objekt; der Klartext-SHA-256 bleibt die Kennung in Datenbank, Siegeln und Prüfung, die
 S3-Prüfsumme sichert den Chiffretext. Object Lock, Prüfung und Test-Restore arbeiten unverändert weiter. Für einen neuen
 Schlüssel stellst du ihn mit Komma vor die bisherigen (`S3_SCHLUESSEL=<neu>,<alt>`): neue Objekte werden mit dem ersten
@@ -138,7 +220,7 @@ mit Replikation in einen zweiten), dazu `.env`: Ohne `BELEGT_SCHLUESSEL` lassen 
 Webhook-Geheimnisse, ohne `S3_SCHLUESSEL` verschlüsselte Originale im S3-Bucket nicht mehr entschlüsseln.
 
 Das übernimmt der Backup-Container (`tristanteu/belegt-backup`, aus `deploy/backup`): `RESTIC_PASSWORD` in `.env`
-setzen (`openssl rand -base64 32`, an einem zweiten Ort aufbewahren), dann
+setzen ([Befehl](#geheimnisse), an einem zweiten Ort aufbewahren), dann
 
 ```bash
 docker compose --profile backup up -d
@@ -209,7 +291,7 @@ Unter **Benachrichtigungen** (nur der Inhaber) schaltest du jeden Anlass an oder
 | --- | --- | --- |
 | Sicherung | Backup oder Test-Restore fehlgeschlagen, oder seit X Tagen kein erfolgreiches Backup ([Sichern](#sichern)) | an, 2 Tage |
 | Postfach | seit X Tagen nicht erfolgreich abgerufen, oder eine [Aktion im Postfach](eingang.md#nach-dem-abholen) fehlgeschlagen | an, 1 Tag |
-| Kette | die [tägliche Prüfung](pruefung.md#taegliche-pruefung) von Kette, Kopf und Siegeln meldet Befunde | an |
+| Kette | die [tägliche Prüfung](pruefung.md#taegliche-pruefung) von Kette, Kopf, Siegeln und Abgleich meldet Befunde | an |
 | Löschung | ein Antrag wartet auf die zweite Person; geht an Inhaber und Steuerberatung außer dem Antragsteller | an |
 | Fristen | wöchentlich: Fristen, die in den nächsten 30 Tagen enden, getrennt nach gesetzlichen (danach löschbar) und freiwilligen wie Garantie oder Kündigung (eine Erinnerung, noch etwas zu tun) | an |
 | Eingang | mehr als N Dokumente warten auf ihre Einordnung | aus, 50 |
@@ -302,6 +384,34 @@ Ein hochgeladener Export liegt bis zum Ende seines Imports im Importordner (`IMP
 das ganze ZIP. Größer als `IMPORT_MAX_GB` (Vorgabe 20) darf es nicht sein. Ein Reverse Proxy davor muss so große
 Uploads durchlassen, bei nginx etwa `client_max_body_size 20g;` für `/api/paperless/export`. Wie der Umzug geht, steht in
 [Von Paperless-ngx zu Belegt](umzug.md).
+
+## PDFs lesen { #pdfs-lesen }
+
+Fremde PDFs (Uploads, Mail-Anhänge, Scans) sind der größte Angriffsweg auf ein Archiv. Belegt liest sie deshalb nie im
+Prozess von Server oder Worker, sondern mit `@speicherstadt/pdf` in einem eigenen **Arbeitsprozess**: MuPDF als
+WebAssembly, ohne ein weiteres Programm im Image. Von der Umgebung der App sieht dieser Prozess nur `PATH`,
+also weder die Adresse der Datenbank noch einen Schlüssel. Der Browser bekommt Seitenbilder und Text, nie das PDF
+([Vorschau](dokument.md#vorschau)).
+
+Es gibt zwei Arten solcher Prozesse, damit die Vorschau nicht hinter einem Stapel Scans wartet. Jeder startet mit dem
+ersten PDF und endet nach einer Minute ohne Arbeit:
+
+| | Vorschau (Server) | Hintergrund (Worker: Volltext, Vorschaubilder, Texterkennung, Trennblätter; Server: Teilen beim Hochladen) |
+| --- | --- | --- |
+| Zeit je Auftrag | 20 Sekunden | 2 Minuten |
+| Arbeitsspeicher | 512 MiB | 1,5 GiB |
+| Größe des PDFs | 64 MiB | 128 MiB |
+| Größe eines Seitenbilds | 16 Millionen Bildpunkte | 50 Millionen Bildpunkte |
+
+Reißt ein PDF die Zeit- oder Speichergrenze, wird der Prozess beendet und das nächste PDF bekommt einen neuen. Die Vorschau nennt dann
+den Grund, der Worker hält ihn am Dokument fest und versucht es nicht wieder; alles andere läuft weiter. Die Vorschau
+versucht dieselbe Seite zehn Minuten lang nicht wieder und nach drei solchen Seiten das ganze PDF nicht; die Seiten
+einer Person rastert sie nacheinander, damit ein PDF und eine Person die anderen nicht aufhalten. Den Speicher
+misst Belegt alle 100 ms: Ein Prozess kann die Grenze kurz überschreiten (gemessen bis zum Anderthalbfachen), bevor er
+beendet wird. Teilt der Server einen hochgeladenen Stapel (`POST /api/dokumente?trennen=1`), startet er dafür einen
+eigenen Prozess mit den Grenzen des Hintergrunds; dann laufen bis zu drei. Plane für diese Prozesse also etwa 3 GiB ein,
+wenn große Scans kommen, und gut 5 GiB, wenn auch Stapel über die Schnittstelle geteilt werden.
+Der Arbeitsprozess braucht `bun` und `/bin/sh`; beides bringt das Image mit.
 
 ## Texterkennung
 

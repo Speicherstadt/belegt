@@ -1,11 +1,8 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
+import { seitenPng } from "../test-seitenbild.ts";
 import { inhalteErzeugen, lesen } from "./inhalt.ts";
 import { bildText, ocrVerfuegbar, pdfScanText } from "./ocr.ts";
 
@@ -16,21 +13,19 @@ async function scanPng(): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   doc.addPage([600, 300]).drawText(TEXT, { x: 40, y: 150, font, size: 32 });
-  const ordner = mkdtempSync(join(tmpdir(), "belegt-scan-"));
-  try {
-    writeFileSync(join(ordner, "a.pdf"), await doc.save());
-    execFileSync("pdftoppm", ["-r", "200", "-png", "-singlefile", join(ordner, "a.pdf"), join(ordner, "a")]);
-    return new Uint8Array(readFileSync(join(ordner, "a.png")));
-  } finally {
-    rmSync(ordner, { recursive: true, force: true });
-  }
+  // 600 pt mit 200 dpi
+  return seitenPng(await doc.save(), 1667);
 }
 
-/** Ein gescanntes PDF: nur ein Bild, keine Textebene */
+/**
+ * Ein gescanntes PDF: nur ein Bild, keine Textebene. Die Seite hat die Größe des Blatts (600 × 300 pt), das Bild darin
+ * 200 dpi, wie ein Scanner es schreibt
+ */
 async function scanPdf(png: Uint8Array): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const bild = await doc.embedPng(png);
-  doc.addPage([bild.width, bild.height]).drawImage(bild, { x: 0, y: 0 });
+  const masse = { width: (bild.width * 72) / 200, height: (bild.height * 72) / 200 };
+  doc.addPage([masse.width, masse.height]).drawImage(bild, { x: 0, y: 0, ...masse });
   return doc.save();
 }
 
@@ -53,7 +48,7 @@ describe.skipIf(!ocrVerfuegbar())("Texterkennung (Tesseract)", { timeout: 60_000
     expect(g.text).toContain(TEXT);
   });
 
-  it("lehnt eine riesige Seite ab, bevor pdftoppm sie rastert", async () => {
+  it("lehnt eine riesige Seite ab, bevor sie gerastert wird", async () => {
     // 1800 × 1800 pt sind mit 300 dpi 56 Millionen Bildpunkte, über MAX_BILDPUNKTE; 14400 pt wären 3,6 Milliarden
     const doc = await PDFDocument.create();
     doc.addPage([1800, 1800]);

@@ -1,10 +1,14 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { eq, sql } from "drizzle-orm";
 import { archivfassungen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { speicherbar } from "../inhalt/erechnung.ts";
 import { ausfuehren, ocrVerfuegbar } from "../inhalt/ocr.ts";
-import { type Fassung, MAX_ARCHIVFASSUNG } from "./erzeugen.ts";
+import { eingedeutscht, voruebergehend } from "../pdf/leser.ts";
+import { type Fassung, fassungsTyp, MAX_ARCHIVFASSUNG, pdfRastern } from "./erzeugen.ts";
 
 /*
  * Durchsuchbare Fassung (PDF/A-2b) für Scans, erzeugt im Worker: für jedes Dokument, dessen Text aus der Texterkennung
@@ -17,21 +21,39 @@ const KIND = fileURLToPath(new URL("./archiv-kind.ts", import.meta.url));
 
 const nichtErreichbar = (meldung: string) => Object.assign(new Error(meldung), { nichtErreichbar: true });
 
-/**
- * Die Archivfassung in einem eigenen Bun-Prozess in eigener Prozessgruppe: Nach dem Zeitlimit endet er mit pdftoppm
- * und Tesseract, die er gestartet hat; ein Scan, an dem Tesseract hängt, hält so nicht den Worker auf.
- */
-export async function archivfassungImKind(
-  bytes: Uint8Array,
-  mimeType: string,
-  zeitlimit = 10 * 60_000,
-): Promise<Fassung> {
-  const aus = await ausfuehren("bun", [KIND, mimeType, String(zeitlimit)], bytes, zeitlimit, { gruppe: true });
+function fassungAus(aus: string): Fassung {
   const e = JSON.parse(aus) as { fehler?: string; seiten?: number; pdf?: string };
   if (e.fehler || !e.pdf || !e.seiten) throw new Error(e.fehler ?? "Keine Archivfassung");
   const pdf = new Uint8Array(Buffer.from(e.pdf, "base64"));
   if (pdf.byteLength > MAX_ARCHIVFASSUNG) throw new Error("Archivfassung zu groß");
   return { pdf, seiten: e.seiten };
+}
+
+/**
+ * Die Archivfassung mit Zeitlimit. Ein gescanntes PDF rastert vorher der Leser für PDFs in seinem Arbeitsprozess;
+ * Tesseract und pdf-lib laufen in einem eigenen Bun-Prozess in eigener Prozessgruppe: Nach dem Zeitlimit endet er mit
+ * dem Tesseract, das er gestartet hat; ein Scan, an dem Tesseract hängt, hält so nicht den Worker auf.
+ */
+export async function archivfassungImKind(
+  bytes: Uint8Array,
+  gespeichert: string,
+  zeitlimit = 10 * 60_000,
+): Promise<Fassung> {
+  const mimeType = fassungsTyp(bytes, gespeichert);
+  if (mimeType !== "application/pdf")
+    return fassungAus(await ausfuehren("bun", [KIND, mimeType, String(zeitlimit)], bytes, zeitlimit, { gruppe: true }));
+  const frist = Date.now() + zeitlimit;
+  const ordner = await mkdtemp(join(tmpdir(), "belegt-archiv-"));
+  try {
+    const bilder = await pdfRastern(bytes, ordner, { frist }).catch((err) => {
+      throw eingedeutscht(err);
+    });
+    const rest = Math.max(1, frist - Date.now());
+    const argumente = [KIND, "bilder", String(rest), ordner, ...bilder];
+    return fassungAus(await ausfuehren("bun", argumente, undefined, rest, { gruppe: true }));
+  } finally {
+    await rm(ordner, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -59,7 +81,8 @@ export async function archivfassungenErzeugen(
       });
       fassung = await archivfassungImKind(new Uint8Array(bytes), d.mime_type, zeitlimit);
     } catch (err) {
-      if (err instanceof Error && "nichtErreichbar" in err) return { erzeugt, fehler, meldung: err.message };
+      if (err instanceof Error && ("nichtErreichbar" in err || voruebergehend(err)))
+        return { erzeugt, fehler, meldung: err.message };
       const meldung = speicherbar(
         (err instanceof Error ? err.message : "Keine Archivfassung").split("\n")[0]!.slice(0, 300),
       );

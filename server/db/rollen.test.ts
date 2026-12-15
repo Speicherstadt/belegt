@@ -90,9 +90,13 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
     ],
     [
       "ein Siegel erfinden",
-      "insert into seals (table_name, row_id, columns, digest) values ('einstellungen', gen_random_uuid(), '{}', 'x')",
+      "insert into seals (table_name, row_id, digest, format) values ('einstellungen', gen_random_uuid(), 'x', 1)",
     ],
-    ["eine Tabelle versiegelt anmelden", "insert into sealed_tables (table_name) values ('einstellungen')"],
+    // Dokumente, Inhalte und Formate der Siegel schreibt nur der Siegel-Trigger mit den Rechten des Eigentümers
+    ["ein Dokument zu einem Siegel erfinden", "insert into seal_documents select * from seal_documents where false"],
+    ["einen Inhalt zu einem Siegel erfinden", "insert into seal_contents (content) values ('x')"],
+    ["ein Format erfinden", "insert into seal_formats select * from seal_formats where false"],
+    ["ein neues Format anmelden", "select belegt_seal_format('dokumente')"],
     ["eine Tabelle über die Funktion anmelden", "select belegt_seal_table('einstellungen')"],
     ["eine Tabelle anlegen", "create table fremd (x int)"],
     ["eine temporäre Tabelle anlegen", "create temp table audit_log (x int)"],
@@ -109,6 +113,19 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
     ["eine gesendete Benachrichtigung ändern", "update benachrichtigungen set ok = true"],
   ])("verbietet der App-Rolle: %s", async (_was, befehl) => {
     expect(await alsApp(befehl)).not.toBeNull();
+  });
+
+  it("gibt der App-Rolle weder Funktionen der Migration noch die Trigger-Funktionen mit Rechten des Eigentümers", async () => {
+    // Eine Trigger-Funktion mit SECURITY DEFINER an einer eigenen Tabelle schriebe mit den Rechten des Eigentümers
+    const [r] = await app<{ funktionen: string[]; sequenzen: string[] }[]>`select
+      array(select p.oid::regprocedure::text from pg_proc p
+             where p.pronamespace = 'public'::regnamespace and has_function_privilege(p.oid, 'EXECUTE')
+               and (p.prosecdef or p.proname in ('belegt_seal_table', 'belegt_audit_table', 'belegt_seal_format', 'belegt_seal_triggers'))
+             order by 1) as funktionen,
+      array(select c.relname::text from pg_class c
+             where c.relkind = 'S' and c.relnamespace = 'public'::regnamespace and has_sequence_privilege(c.oid, 'USAGE')
+               and c.relname in ('audit_log_id_seq', 'seals_id_seq')) as sequenzen`;
+    expect(r).toEqual({ funktionen: [], sequenzen: [] });
   });
 
   it("erlaubt der App-Rolle, Dokumente aufzunehmen; Siegel und Kette entstehen dabei", async () => {
@@ -137,7 +154,8 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
     expect(t("dokumente")).toMatchObject(nurErgaenzen);
     expect(t("freigaben")).toMatchObject(nurErgaenzen);
     expect(t("audit_chain")).toMatchObject(nurLesen);
-    expect(t("sealed_tables")).toMatchObject(nurLesen);
+    for (const name of ["seal_formats", "seal_documents", "seal_contents"]) expect(t(name)).toMatchObject(nurLesen);
+    expect(t("sealed_tables")).toBeUndefined();
     expect(t("backup_status")).toMatchObject(nurLesen);
     // Festschreibung über eine Spalte: ändern, solange nicht festgeschrieben, prüft der Trigger
     expect(t("loeschungen")).toMatchObject({ select: true, insert: true, update: true, delete: true });

@@ -1,12 +1,11 @@
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import type { PdfInfo, PdfReader } from "@speicherstadt/pdf";
+import { arbeitsLeser, DPI, fristPruefen, MAX_BILDPUNKTE, quelleAus, seiteRastern } from "../pdf/leser.ts";
 
 /**
- * Texterkennung mit Tesseract (Kommandozeile, wie bei vielen Archiven) und pdftoppm (Poppler) für gescannte PDFs.
- * Beide laufen als eigener Prozess mit Zeitlimit, damit eine schwere Datei den Worker nicht aufhält. Fehlen sie,
- * gibt es keinen Text aus Scans; alles andere läuft weiter.
+ * Texterkennung mit Tesseract (Kommandozeile, wie bei vielen Archiven). Die Seiten gescannter PDFs rastert vorher der
+ * Leser für PDFs (server/pdf/leser.ts). Tesseract läuft als eigener Prozess mit Zeitlimit, damit eine schwere Datei den
+ * Worker nicht aufhält. Fehlt es, gibt es keinen Text aus Scans; alles andere läuft weiter.
  */
 
 /** Sprachen für Tesseract, etwa „deu+eng“ */
@@ -14,21 +13,16 @@ export const ocrSprachen = () => process.env.OCR_SPRACHEN || "deu+eng";
 /** Höchstens so viele Seiten eines gescannten PDFs */
 export const MAX_SEITEN = 50;
 const ZEITLIMIT = 120_000;
-/** Auflösung, mit der gescannte PDFs gerastert werden (Texterkennung und Archivfassung) */
-export const DPI = 300;
-/** Höchstens so viele Bildpunkte je Seite; A4 mit 300 dpi sind 8,7 Millionen, A2 35 Millionen */
-export const MAX_BILDPUNKTE = 50_000_000;
 
-const vorhanden = (programm: string, schalter: string) =>
-  spawnSync(programm, [schalter], { stdio: "ignore" }).status === 0;
 let verfuegbar: boolean | undefined;
-/** Ob Tesseract und pdftoppm installiert sind; einmal geprüft (pdftoppm kennt nur -v, nicht --version) */
-export const ocrVerfuegbar = () => (verfuegbar ??= vorhanden("tesseract", "--version") && vorhanden("pdftoppm", "-v"));
+/** Ob Tesseract installiert ist; einmal geprüft */
+export const ocrVerfuegbar = () =>
+  (verfuegbar ??= spawnSync("tesseract", ["--version"], { stdio: "ignore" }).status === 0);
 
 /**
  * Startet ein Programm mit Eingabe auf stdin und gibt stdout zurück; nach dem Zeitlimit wird es beendet. Mit gruppe
  * läuft es in einer eigenen Prozessgruppe, und das Zeitlimit beendet auch die Programme, die es selbst startet (etwa
- * pdftoppm im Kind von teilenImKind); sonst rechneten die ohne Grenze weiter.
+ * Tesseract im Kind von archivfassungImKind); sonst rechneten die ohne Grenze weiter.
  */
 export function ausfuehren(
   programm: string,
@@ -76,51 +70,47 @@ export function ausfuehren(
   });
 }
 
-/** Text aus einem Bild (JPEG, PNG, WebP, TIFF) */
-export const bildText = (bytes: Uint8Array) => ausfuehren("tesseract", ["stdin", "stdout", "-l", ocrSprachen()], bytes);
+/**
+ * Text aus einem Bild (JPEG, PNG, WebP, TIFF). Mit dpi gilt diese Auflösung statt der Angabe im Bild: Die Seitenbilder
+ * des Lesers tragen keine
+ */
+export const bildText = (bytes: Uint8Array, { dpi, zeitlimit }: { dpi?: number; zeitlimit?: number } = {}) =>
+  ausfuehren(
+    "tesseract",
+    ["stdin", "stdout", "-l", ocrSprachen(), ...(dpi ? ["--dpi", String(dpi)] : [])],
+    bytes,
+    zeitlimit,
+  );
 
 /**
- * Prüft ein PDF mit pdfinfo, bevor pdftoppm es rastert: Jede der ersten MAX_SEITEN Seiten hat mit DPI höchstens
- * MAX_BILDPUNKTE (pdfinfo nennt den Beschnitt, deshalb rastert pdftoppm mit -cropbox). Mit mehrAblehnen ist ein PDF mit
- * mehr Seiten ein Fehler, sonst zählen nur die ersten. Ergebnis: die Zahl der Seiten, die gerastert werden.
+ * Prüft die Seiten eines PDFs, bevor sie gerastert werden: Jede der ersten MAX_SEITEN Seiten hat mit DPI höchstens
+ * MAX_BILDPUNKTE. Mit mehrAblehnen ist ein PDF mit mehr Seiten ein Fehler, sonst zählen nur die ersten. Ergebnis: die
+ * Zahl der Seiten, die gerastert werden.
  */
-export async function seitenPruefen(
-  datei: string,
-  { zeitlimit = ZEITLIMIT, mehrAblehnen = false }: { zeitlimit?: number; mehrAblehnen?: boolean } = {},
-): Promise<number> {
-  const info = await ausfuehren("pdfinfo", ["-f", "1", "-l", String(MAX_SEITEN), datei], undefined, zeitlimit);
-  const seiten = Number(/^Pages:\s+(\d+)/m.exec(info)?.[1]);
-  if (!Number.isInteger(seiten) || seiten < 1) throw new Error("Keine Seiten");
-  if (mehrAblehnen && seiten > MAX_SEITEN) throw new Error(`Zu viele Seiten (${seiten}, höchstens ${MAX_SEITEN})`);
-  for (const [, nr, b, h] of info.matchAll(/^Page\s+(\d+) size:\s+([\d.]+) x ([\d.]+) pts/gm)) {
-    const punkte = ((Number(b) * DPI) / 72) * ((Number(h) * DPI) / 72);
-    if (!(punkte <= MAX_BILDPUNKTE)) throw new Error(`Seite ${nr} zu groß (${b} × ${h} pt)`);
+export function seitenPruefen(info: PdfInfo, { mehrAblehnen = false }: { mehrAblehnen?: boolean } = {}): number {
+  if (mehrAblehnen && info.pages > MAX_SEITEN)
+    throw new Error(`Zu viele Seiten (${info.pages}, höchstens ${MAX_SEITEN})`);
+  const seiten = Math.min(info.pages, MAX_SEITEN);
+  for (const [i, { width, height }] of info.sizes.slice(0, seiten).entries()) {
+    const punkte = ((width * DPI) / 72) * ((height * DPI) / 72);
+    if (!(punkte <= MAX_BILDPUNKTE)) throw new Error(`Seite ${i + 1} zu groß (${width} × ${height} pt)`);
   }
-  return Math.min(seiten, MAX_SEITEN);
+  return seiten;
 }
 
 /** Text aus einem gescannten PDF: jede Seite als Bild mit 300 dpi, dann Tesseract */
-export async function pdfScanText(bytes: Uint8Array): Promise<string> {
-  const ordner = await mkdtemp(join(tmpdir(), "belegt-ocr-"));
-  try {
-    await writeFile(join(ordner, "scan.pdf"), bytes);
-    await seitenPruefen(join(ordner, "scan.pdf"));
-    await ausfuehren("pdftoppm", [
-      "-r",
-      String(DPI),
-      "-cropbox",
-      "-gray",
-      "-png",
-      "-l",
-      String(MAX_SEITEN),
-      join(ordner, "scan.pdf"),
-      join(ordner, "seite"),
-    ]);
-    const seiten = (await readdir(ordner)).filter((n) => n.startsWith("seite")).sort();
-    const texte: string[] = [];
-    for (const s of seiten) texte.push(await bildText(await readFile(join(ordner, s))));
-    return texte.join("\f");
-  } finally {
-    await rm(ordner, { recursive: true, force: true });
+export async function pdfScanText(
+  bytes: Uint8Array,
+  { leser = arbeitsLeser, frist }: { leser?: PdfReader; frist?: number } = {},
+): Promise<string> {
+  const quelle = quelleAus(bytes);
+  const info = await leser.info(quelle);
+  const seiten = seitenPruefen(info);
+  const texte: string[] = [];
+  for (const [i, groesse] of info.sizes.slice(0, seiten).entries()) {
+    fristPruefen(frist);
+    const bild = await seiteRastern(leser, quelle, i + 1, groesse);
+    texte.push(await bildText(bild.bytes, { dpi: DPI }));
   }
+  return texte.join("\f");
 }

@@ -4,6 +4,7 @@ import { PERMISSIONS } from "../../shared/roles.ts";
 
 export { akteur, heute, MAX_UPLOAD, VERSION } from "../grundlagen.ts";
 
+import type { PdfReader } from "@speicherstadt/pdf";
 import type { Angemeldet, Auth } from "../auth.ts";
 import type { Versender } from "../benachrichtigungen/versand.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
@@ -51,13 +52,18 @@ export type AppUmgebung = Umgebung & {
   oberflaeche?: string;
   /** Versand von Benachrichtigungen per Mail (MAIL_SMTP_URL), für die Testmail; ohne ihn keine Mails */
   mail?: { versender: Versender; absender: string };
+  /** Leser für die Seiten der Vorschau (server/pdf/leser.ts); Tests geben einen mit engen Grenzen */
+  pdfLeser?: PdfReader;
   /** Adresse des Clients einer Anfrage (server/http/client-ip.ts); ohne sie, etwa in Tests, keine */
   clientIp?: (req: Request) => string | undefined;
 };
 export type App = Hono<{ Variables: { nutzer: Angemeldet } }>;
 
-/** Typen, die der Browser gefahrlos anzeigen kann; kein SVG und kein HTML, die Skripte enthalten könnten */
-export const ANSICHT = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
+/**
+ * Typen, die der Browser gefahrlos anzeigen kann; kein SVG und kein HTML, die Skripte enthalten könnten, und kein PDF:
+ * Fremde PDFs zeigt die Oberfläche als Seitenbilder (seitenbilder.ts), das PDF selbst gibt es nur als Download
+ */
+export const ANSICHT = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export const Id = z.uuid();
 

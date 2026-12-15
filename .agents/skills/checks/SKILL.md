@@ -20,7 +20,7 @@ zensical build --strict  # wenn docs/ oder mkdocs.yml geändert sind (pip instal
 
 - Die Testdatenbank wird geleert: nie auf eine Datenbank mit echten Daten zeigen lassen. Was GoBD betrifft (Siegel,
   Hash-Kette, Fristen, Löschung), läuft immer gegen Postgres.
-- Ohne `TEST_DATABASE_URL`, ohne Tesseract und `pdftoppm` (OCR) oder ohne Validator für E-Rechnungen
+- Ohne `TEST_DATABASE_URL`, ohne Tesseract (OCR) oder ohne Validator für E-Rechnungen
   (`VALIDATOR_TEST_URL`) werden Tests übersprungen. Das gehört mit Grund in die Beschreibung des Pull Requests, nie als
   bestanden; die CI hat alles.
 - `bun run test` startet Vitest; `bun test` wäre Buns eigener Runner.

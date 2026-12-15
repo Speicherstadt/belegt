@@ -27,7 +27,7 @@ Besonders wichtig sind deshalb Lücken
 - bei gespeicherten Geheimnissen (Postfach-Passwörter, Refresh-Tokens, Webhook-Geheimnisse),
 - bei allem, was von außen hereinkommt: Uploads, Mails, SMTP-Journal, PST, E-Rechnungen, Webhooks und MCP.
 
-Probleme in PostgreSQL, Tesseract, Poppler oder anderen eingebundenen Programmen gehören zu diesen Projekten; macht
+Probleme in PostgreSQL, Tesseract, MuPDF oder anderen eingebundenen Programmen gehören zu diesen Projekten; macht
 erst die Konfiguration von Belegt sie ausnutzbar, bitte hier melden.
 
 ## Getrennte Datenbankrollen
