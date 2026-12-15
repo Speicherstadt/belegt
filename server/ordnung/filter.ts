@@ -49,7 +49,7 @@ const Id = z.uuid();
  * entstandenVon, entstandenBis, eingegangenVon und eingegangenBis (JJJJ-MM-TT; von nach bis ist ein Fehler).
  * Unbekannte Felder und unpassende Werte sind ein Fehler (null), kein stilles Ignorieren.
  */
-export function filterAus(parameter: Record<string, string[]>, felder: Feld[]): OrdnungFilter | null {
+export function filterAus(parameter: Record<string, string[] | undefined>, felder: Feld[]): OrdnungFilter | null {
   const tags = parameter.tag ?? [];
   if (!tags.every((t) => Id.safeParse(t).success)) return null;
   const tagsNicht = parameter.tagNicht ?? [];
@@ -78,7 +78,7 @@ export function filterAus(parameter: Record<string, string[]>, felder: Feld[]): 
     const treffer = /^feld\.([0-9a-f-]{36})(?:\.(enthaelt|von|bis))?$/i.exec(schluessel);
     if (!treffer) continue;
     const feld = jeId.get(treffer[1]!.toLowerCase());
-    const wert = werte[0] ?? "";
+    const wert = werte?.[0] ?? "";
     if (!feld) return null;
     const f = jeFeld.get(feld.id) ?? { feldId: feld.id };
     jeFeld.set(feld.id, f);
