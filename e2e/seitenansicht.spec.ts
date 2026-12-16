@@ -115,26 +115,50 @@ test("ein PDF erscheint als Seitenbilder mit Text zum Markieren und Kopieren, oh
   await axeHellUndDunkel(page);
 });
 
-test("die schnelle Vorschau aus den Kacheln zeigt die Seiten im Dialog", async ({ page }, info) => {
-  const name = `dialog-${info.project.name}.pdf`;
+async function mitVorschau(page: Page, name: string, pruefen: (dialog: Locator) => Promise<void>) {
   await hochladen(page, name, await pdf("Lieferschein", 2));
   const kacheln = page.getByRole("button", { name: "Kacheln" });
   if ((await kacheln.getAttribute("aria-pressed")) !== "true") await kacheln.click();
+  const dialog = page.getByRole("dialog", { name: `Vorschau: ${name}` });
   try {
     const kachel = page.getByRole("listitem").filter({ has: page.getByRole("link", { name, exact: true }) });
     await kachel.getByRole("button", { name: "Vorschau" }).click();
-    const dialog = page.getByRole("dialog", { name: `Vorschau: ${name}` });
     await expect(dialog).toBeVisible();
+    await pruefen(dialog);
+  } finally {
+    if (await dialog.isVisible()) await dialog.getByRole("button", { name: "Schließen" }).click();
+    // Der Browser merkt sich die Kacheln, die anderen Tests erwarten die Liste.
+    await page.getByRole("button", { name: "Liste" }).click();
+  }
+}
+
+test("die schnelle Vorschau aus den Kacheln zeigt die Seiten im Dialog", async ({ page }, info) => {
+  const name = `dialog-${info.project.name}.pdf`;
+  await mitVorschau(page, name, async (dialog) => {
     await expect(dialog.locator("iframe, embed, object")).toHaveCount(0);
     await geladen(dialog.getByRole("img", { name: "Seite 1 von 2" }));
     await expect(dialog.locator(".pdf-text-word", { hasText: "Lieferschein" }).first()).toBeVisible();
     await axeHellUndDunkel(page);
     await dialog.getByRole("button", { name: "Schließen" }).click();
     await expect(dialog).toBeHidden();
-  } finally {
-    // Der Browser merkt sich die Kacheln; die anderen Tests erwarten die Liste
-    await page.getByRole("button", { name: "Liste" }).click();
-  }
+  });
+});
+
+test("Escape schließt erst „Mehr“ und danach die schnelle Vorschau", async ({ page }, info) => {
+  await page.setViewportSize({ width: 340, height: 800 });
+  await mitVorschau(page, `mehr-dialog-${info.project.name}.pdf`, async (dialog) => {
+    await geladen(dialog.getByRole("img", { name: "Seite 1 von 2" }));
+    const mehr = dialog.getByRole("button", { name: "Mehr", exact: true });
+    const drucken = dialog.getByRole("button", { name: "Drucken" });
+    await mehr.click();
+    await expect(drucken).toBeVisible();
+    await drucken.press("Escape");
+    await expect(dialog).toBeVisible();
+    await expect(mehr).toBeFocused();
+    await expect(drucken).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
 });
 
 test("ein PDF mit Passwort zeigt statt der Seiten eine Meldung mit dem Grund und dem Download", async ({
