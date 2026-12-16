@@ -164,7 +164,7 @@ Seite hell und dunkel auf (`docs/assets/screenshot-<name>.png` und `-dunkel.png`
 die Doku per CSS, und Webseiten mit eigenem CSS (speicherstadt.org, teufel-it.de) nehmen die Bilder, wie sie sind). Danach rendert `bun run docs:social-preview` das Vorschaubild für Links
 (`docs/social-preview.png`, 1280 × 640) aus `scripts/social-preview/`. Jedes Bild vor dem Commit ansehen.
 
-In der CI geht das per Knopf: **Actions → Screenshots erneuern → Run workflow** nimmt die Bilder im Playwright-Image
+In der CI läuft das nach jedem erfolgreichen Release von selbst, wenn sich seit den letzten Bildern etwas an App, Server, Texten oder Testdaten geändert hat; zwischendurch per Knopf: **Actions → Screenshots erneuern → Run workflow** nimmt die Bilder im Playwright-Image
 auf und committet die geänderten auf den Branch, auf dem der Lauf startet. Danach baut er die Dokumentation neu und
 veröffentlicht sie, denn sein Commit startet als Commit des Workflows kein `on: push`.
 

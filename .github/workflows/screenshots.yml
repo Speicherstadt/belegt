@@ -3,16 +3,24 @@ name: Screenshots erneuern
 # Nimmt die Bilder für README und Doku neu auf (docs/assets/screenshot-*.png, hell und dunkel, und docs/social-preview.png)
 # und mit denselben Daten die Antworten für die Demo (demo/, e2e/demo-aufnahme.ts). Sie committet, was sich geändert
 # hat: bun run docs:screenshots (e2e/screenshots.ts) im Playwright-Image, damit Browser
-# und Schriften bei jedem Lauf gleich sind. Nach einer Änderung am Aussehen von Hand starten (Actions → Screenshots
-# erneuern → Run workflow).
+# und Schriften bei jedem Lauf gleich sind. Läuft nach jedem erfolgreichen Release, aber nur, wenn sich seit den letzten
+# Bildern etwas geändert hat, das sie zeigen (only-if-changed); sonst endet er nach Sekunden ohne Commit. Von Hand
+# (Actions → Screenshots erneuern → Run workflow) macht er immer Bilder.
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
 
 permissions:
   contents: read
 
 jobs:
   screenshots:
+    # workflow_run geht nach dem Namen, den auch ein Workflow aus einem Fork tragen kann: nie nach einem Pull Request
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.event != 'pull_request_target')
     uses: firsttris/workflows/.github/workflows/screenshots.yml@v1
     with:
       lockfile: bun.lock
@@ -31,6 +39,16 @@ jobs:
         docs/assets/screenshot-*.png
         docs/social-preview.png
         demo
+      # Was Bilder und Demo-Antworten zeigen: App, Server (die Demo nimmt seine Antworten auf), Texte, Testdaten
+      only-if-changed: |
+        src
+        public
+        messages
+        index.html
+        shared
+        server
+        e2e
+        scripts/social-preview
       commit-message: Screenshots erneuert
     permissions:
       contents: write
