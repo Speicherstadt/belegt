@@ -28,7 +28,9 @@ eine andere Nummer und Enter springt dorthin), blättert mit den Pfeilen (auf de
 50 bis 400 % (ein Klick auf die Prozentzahl passt wieder auf die Breite ein, „Ganze Seite“ zeigt am großen Bildschirm
 die ganze Seite), dreht die Ansicht in Viertelschritten und druckt die Seiten. Die Datei bleibt dabei unverändert.
 Ist die Leiste zu schmal, findest du Knöpfe wie „Drucken“ unter „Mehr“. Mit Escape schließt du die Auswahl.
-Über der Vorschau kannst du mit „Original herunterladen“ die Datei speichern.
+In der schnellen Vorschau schließt ein zweites Escape den Dialog.
+Auf der Dokumentseite findest du „Original herunterladen“ über der Vorschau. In der Kachelansicht kannst du die
+Datei mit „Herunterladen“ direkt an der Kachel speichern.
 
 Das Suchfeld (auf dem Handy hinter der Lupe) sucht im
 Text des ganzen Dokuments, ohne Rücksicht auf Groß- und Kleinschreibung, markiert alle Treffer und springt mit Enter
