@@ -208,6 +208,14 @@ body {
   --pdf-viewer-page-shadow: 0 1px 2px rgb(9 9 11 / 0.1);
 }
 
+/* Die PDF-Leiste misst auch die Knöpfe hinter „Mehr“. viewer.css blendet die geschlossene Gruppe aus. */
+@layer base {
+  .pdf-viewer-toolbar > [hidden][inert] {
+    /* biome-ignore lint/complexity/noImportantStyles: Tailwind Preflight erzwingt für [hidden] display: none !important. */
+    display: flex !important;
+  }
+}
+
 .pdf-viewer-area {
   padding: 0;
 }
