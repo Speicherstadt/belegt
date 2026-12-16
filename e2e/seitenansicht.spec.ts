@@ -156,6 +156,14 @@ test("Escape schließt erst „Mehr“ und danach die schnelle Vorschau", async 
     await expect(dialog).toBeVisible();
     await expect(mehr).toBeFocused();
     await expect(drucken).toBeHidden();
+    await mehr.click();
+    await drucken.press("Tab");
+    await expect(drucken).not.toBeFocused();
+    await expect(drucken).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+    await expect(mehr).toBeFocused();
+    await expect(drucken).toBeHidden();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
   });
