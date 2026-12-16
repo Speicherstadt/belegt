@@ -29,10 +29,16 @@ export function PreviewDialog({
       ref={dialog}
       onClose={onClose}
       onKeyDownCapture={(event) => {
-        // Der Viewer schließt „Mehr“ selbst. Escape soll dabei den nativen Dialog offen lassen.
-        if (event.key !== "Escape" || !(event.target instanceof Element)) return;
-        const toolbar = event.target.closest(".pdf-viewer-toolbar");
-        if (toolbar?.querySelector('button[aria-controls][aria-expanded="true"]')) event.preventDefault();
+        if (event.key !== "Escape") return;
+        const mehr = event.currentTarget.querySelector<HTMLButtonElement>(
+          '.pdf-viewer-toolbar button[aria-controls][aria-expanded="true"]',
+        );
+        if (!mehr) return;
+        // Auch nach Tab aus der Leiste zuerst „Mehr“ schließen und den Dialog offen lassen.
+        event.preventDefault();
+        event.stopPropagation();
+        mehr.click();
+        mehr.focus();
       }}
       aria-label={m.preview_title({ name: titel })}
       className="m-auto h-[90vh] w-[min(56rem,95vw)] rounded-lg border border-border bg-bg p-0 text-fg backdrop:bg-black/50"
