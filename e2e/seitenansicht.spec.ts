@@ -51,7 +51,6 @@ async function hochladen(page: Page, name: string, buffer: Buffer) {
 const geladen = (bild: Locator) =>
   expect.poll(() => bild.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
-/** Die Leiste nennt die Seite im Feld und dahinter die Zahl der Seiten */
 /**
  * Ein Knopf der Leiste. Die schmale Leiste bleibt eine Zeile; was nicht passt, liegt hinter „Mehr“, das sich dafür
  * öffnet
@@ -64,6 +63,7 @@ async function leistenKnopf(leiste: Locator, name: string) {
   return ziel;
 }
 
+/** Die Leiste nennt die Seite im Feld und dahinter die Zahl der Seiten */
 async function seiteSteht(leiste: Locator, nr: number, anzahl: number) {
   await expect(leiste.getByRole("textbox", { name: "Seite" })).toHaveValue(String(nr));
   await expect(leiste).toContainText(`von ${anzahl}`);
@@ -363,6 +363,30 @@ test("nach „Erneut versuchen“ auf einem Blatt bleibt der Fokus im Bereich de
   await page.keyboard.press("Enter");
   await geladen(seiten.getByRole("img", { name: "Seite 1 von 1" }));
   await expect(seiten).toBeFocused();
+});
+
+test("„Mehr“ gibt den Fokus zurück und schließt bei breiter Leiste", async ({ page }, info) => {
+  await page.setViewportSize({ width: 340, height: 800 });
+  await (await hochladen(page, `schmal-${info.project.name}.pdf`, await pdf("Überweisung", 2))).click();
+  const leiste = page.getByRole("region", { name: "Vorschau" }).getByRole("group", { name: "Ansicht" });
+  await seiteSteht(leiste, 1, 2);
+  const mehr = leiste.getByRole("button", { name: "Mehr", exact: true });
+  const drucken = leiste.getByRole("button", { name: "Drucken" });
+  await expect(mehr).toBeVisible();
+  await expect(drucken).toBeHidden();
+  await expect.poll(() => leiste.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  await mehr.click();
+  await expect(drucken).toBeVisible();
+  await drucken.press("Escape");
+  await expect(mehr).toBeFocused();
+  await expect(drucken).toBeHidden();
+  await mehr.click();
+  await expect(drucken).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(mehr).toBeHidden();
+  await expect(drucken).toBeVisible();
+  await expect(leiste.getByRole("group", { name: "Mehr" })).toBeHidden();
+  await seiteSteht(leiste, 1, 2);
 });
 
 test("die Leiste zeigt die aktuelle Seite, zoomt in Stufen und dreht die Ansicht", async ({ page }, info) => {
