@@ -34,6 +34,7 @@ function zaehlenderLeser() {
     if (!zustand.offen) await new Promise<void>((r) => wartend.push(r));
   };
   const leser: PdfReader = {
+    pageCount: async () => 40,
     info: async () => ({ pages: 40, sizes: [{ width: 600, height: 800 }] }),
     search: async () => ({ hits: [], truncated: false }),
     pageImage: async (quelle) => {

@@ -263,6 +263,7 @@ function steuerbarerLeser() {
   const zustand = { auftraege: 0, offen: false, fehler: null as PdfError | null };
   const bild: PageImage = { bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]), type: "image/png", width: 200, height: 1 };
   const leser: PdfReader = {
+    pageCount: async () => 1,
     info: async () => ({ pages: 1, sizes: [{ width: 600, height: 800 }] }),
     search: async () => ({ hits: [], truncated: false }),
     pageImage: async () => {

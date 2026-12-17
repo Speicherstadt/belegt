@@ -69,6 +69,7 @@ const MELDUNGEN: Record<PdfErrorCode, string> = {
   memory: "Das Lesen des PDFs braucht zu viel Speicher",
   crashed: "Der Arbeitsprozess für PDFs wurde unerwartet beendet",
   closed: "Der Leser für PDFs wurde geschlossen",
+  aborted: "Das Lesen des PDFs wurde abgebrochen",
   busy: "Gerade warten zu viele PDFs, gleich noch einmal",
 };
 
