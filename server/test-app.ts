@@ -113,8 +113,8 @@ export async function testApp({
 
   /**
    * Wartet, bis der erste Abruf eines Postfachs (ohne id: aller) durch ist; er startet beim Anlegen von selbst. Die
-   * Vorgabe von vi.waitFor (1 s) reichte neben den anderen Tests in der CI nicht immer; die Grenze gilt nur, bis der
-   * Abruf fertig ist, ein fertiger Abruf endet sofort
+   * Vorgabe von vi.waitFor (1 s) reichte neben den anderen Tests in der CI nicht immer. Die Grenze liegt knapp unter der
+   * Vorgabe für einen Test (5 s), damit diese Meldung kommt statt eines Timeouts; ein fertiger Abruf endet sofort
    */
   const abrufeAbwarten = (id?: string) =>
     vi.waitFor(
@@ -124,7 +124,7 @@ export async function testApp({
             await sql`select count(*)::int as n from quellen where letzter_abruf is null and (${id ?? null}::uuid is null or id = ${id ?? null})`
           )[0]!.n,
         ).toBe(0),
-      { timeout: 15_000 },
+      { timeout: 4_500 },
     );
 
   async function aufraeumen() {
