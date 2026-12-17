@@ -8,7 +8,7 @@ import type { Umgebung } from "../dokumente/dokumente.ts";
 import { speicherbar } from "../inhalt/erechnung.ts";
 import { ausfuehren, ocrVerfuegbar } from "../inhalt/ocr.ts";
 import { eingedeutscht, voruebergehend } from "../pdf/leser.ts";
-import { type Fassung, fassungsTyp, MAX_ARCHIVFASSUNG, pdfRastern } from "./erzeugen.ts";
+import { bildAblegen, type Fassung, fassungsTyp, MAX_ARCHIVFASSUNG, pdfRastern } from "./erzeugen.ts";
 
 /*
  * Durchsuchbare Fassung (PDF/A-2b) für Scans, erzeugt im Worker: für jedes Dokument, dessen Text aus der Texterkennung
@@ -30,9 +30,11 @@ function fassungAus(aus: string): Fassung {
 }
 
 /**
- * Die Archivfassung mit Zeitlimit. Ein gescanntes PDF rastert vorher der Leser für PDFs in seinem Arbeitsprozess;
- * Tesseract und pdf-lib laufen in einem eigenen Bun-Prozess in eigener Prozessgruppe: Nach dem Zeitlimit endet er mit
- * dem Tesseract, das er gestartet hat; ein Scan, an dem Tesseract hängt, hält so nicht den Worker auf.
+ * Die Archivfassung mit Zeitlimit. Ein gescanntes PDF rastert vorher der Leser für PDFs in seinem Arbeitsprozess, ein
+ * Bild wird nur geprüft; beides liegt danach in einem Ordner dieses Prozesses. Tesseract und pdf-lib laufen in einem
+ * eigenen Bun-Prozess in eigener Prozessgruppe: Nach dem Zeitlimit endet er mit dem Tesseract, das er gestartet hat;
+ * ein Scan, an dem Tesseract hängt, hält so nicht den Worker auf. Den Ordner räumt dieser Prozess weg, auch wenn das
+ * Kind abgebrochen wurde und selbst nicht mehr aufräumen konnte.
  */
 export async function archivfassungImKind(
   bytes: Uint8Array,
@@ -40,16 +42,17 @@ export async function archivfassungImKind(
   zeitlimit = 10 * 60_000,
 ): Promise<Fassung> {
   const mimeType = fassungsTyp(bytes, gespeichert);
-  if (mimeType !== "application/pdf")
-    return fassungAus(await ausfuehren("bun", [KIND, mimeType, String(zeitlimit)], bytes, zeitlimit, { gruppe: true }));
   const frist = Date.now() + zeitlimit;
   const ordner = await mkdtemp(join(tmpdir(), "belegt-archiv-"));
   try {
-    const bilder = await pdfRastern(bytes, ordner, { frist }).catch((err) => {
-      throw eingedeutscht(err);
-    });
+    const seiten = mimeType === "application/pdf";
+    const bilder = seiten
+      ? await pdfRastern(bytes, ordner, { frist }).catch((err) => {
+          throw eingedeutscht(err);
+        })
+      : await bildAblegen(bytes, mimeType, ordner);
     const rest = Math.max(1, frist - Date.now());
-    const argumente = [KIND, "bilder", String(rest), ordner, ...bilder];
+    const argumente = [KIND, seiten ? "seiten" : "bild", String(rest), ordner, ...bilder];
     return fassungAus(await ausfuehren("bun", argumente, undefined, rest, { gruppe: true }));
   } finally {
     await rm(ordner, { recursive: true, force: true });

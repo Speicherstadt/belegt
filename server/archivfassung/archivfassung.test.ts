@@ -1,7 +1,11 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import { unzipSync } from "fflate";
 import { PDFArray, PDFDict, PDFDocument, PDFName, type PDFRawStream, StandardFonts } from "pdf-lib";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { inhalteErzeugen } from "../inhalt/inhalt.ts";
 import { ocrVerfuegbar } from "../inhalt/ocr.ts";
 import { testApp } from "../test-app.ts";
@@ -206,11 +210,6 @@ describe.skipIf(!ocrVerfuegbar())("Archivfassung (Tesseract)", { timeout: 120_00
     expect([Math.round(width), Math.round(height)]).toEqual([300, 300]);
   });
 
-  it("beendet das Kind mit allen Programmen nach dem Zeitlimit und meldet Fehler als Wert", async () => {
-    await expect(archivfassungImKind(png, "image/png", 300)).rejects.toThrow("abgebrochen");
-    await expect(archivfassungImKind(png, "text/plain")).rejects.toThrow("Keine Archivfassung für text/plain");
-  });
-
   describe.skipIf(!testDatenbankUrl)("im Archiv", () => {
     let t: Awaited<ReturnType<typeof testApp>>;
     let cookie: string;
@@ -296,6 +295,58 @@ describe.skipIf(!ocrVerfuegbar())("Archivfassung (Tesseract)", { timeout: 120_00
       const [z] = await t.sql`select fehler from archivfassungen where dokument_id = ${plakat.id}`;
       expect(z?.fehler).toMatch(/^Seite 1 zu groß/);
     });
+  });
+});
+
+describe("Archivfassung im Kind", { timeout: 30_000 }, () => {
+  /** Ob der Prozess noch läuft; ein Zombie, der nur noch abgeholt werden muss, läuft nicht mehr */
+  const laeuft = (pid: number) => {
+    try {
+      return !execFileSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" })
+        .trim()
+        .startsWith("Z");
+    } catch {
+      return false;
+    }
+  };
+
+  it("beendet das Kind mit allen Programmen nach dem Zeitlimit und lässt nichts liegen", async () => {
+    // Statt Tesseract ein Programm, das nie fertig wird: Es startet ein Enkelkind (sleep), das die Ausgabe offen hält.
+    // Das Kind endet so erst, wenn das Zeitlimit seine ganze Prozessgruppe beendet, egal wie schnell der Rechner ist;
+    // mit echtem Tesseract und 300 ms war das ein Rennen, das ein schneller Runner gewann
+    const eigenes = await mkdtemp(join(tmpdir(), "belegt-zeitlimit-"));
+    const programme = join(eigenes, "bin");
+    const temp = join(eigenes, "tmp");
+    const pidDatei = join(eigenes, "pid");
+    await mkdir(programme);
+    await mkdir(temp);
+    await writeFile(join(programme, "tesseract"), `#!/bin/sh\nsleep 30 &\necho $! > '${pidDatei}'\nwait\n`, {
+      mode: 0o755,
+    });
+    const bild = await seitenPng(await pdfMit([TEXT]), 600);
+    const vorher = { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR };
+    process.env.PATH = `${programme}${delimiter}${vorher.PATH}`;
+    process.env.TMPDIR = temp;
+    try {
+      // Das Zeitlimit lässt dem Kind Zeit, bis zum Programm zu kommen, auch auf einem ausgelasteten Runner
+      await expect(archivfassungImKind(bild, "image/png", 3_000)).rejects.toThrow("bun: abgebrochen");
+      const pid = Number(await readFile(pidDatei, "utf8"));
+      expect(pid).toBeGreaterThan(0);
+      await vi.waitFor(() => expect(laeuft(pid), "das Enkelkind läuft noch").toBe(false), { timeout: 2_000 });
+      // Auch der Ordner mit dem Bild bleibt nicht liegen
+      expect(await readdir(temp)).toEqual([]);
+    } finally {
+      for (const [name, wert] of Object.entries(vorher))
+        if (wert === undefined) delete process.env[name];
+        else process.env[name] = wert;
+      await rm(eigenes, { recursive: true, force: true });
+    }
+  });
+
+  it("meldet Fehler als Wert", async () => {
+    await expect(archivfassungImKind(new TextEncoder().encode("Text"), "text/plain")).rejects.toThrow(
+      "Keine Archivfassung für text/plain",
+    );
   });
 });
 

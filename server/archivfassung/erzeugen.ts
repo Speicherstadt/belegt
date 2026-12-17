@@ -33,6 +33,18 @@ function bildPruefen(bytes: Uint8Array) {
     throw new Error(`Bild zu groß (${masse.breite} × ${masse.hoehe} Bildpunkte)`);
 }
 
+/**
+ * Legt ein Bild (JPEG, PNG, WebP) als einzige Seite in den Ordner, nachdem Typ und Größe geprüft sind, und nennt die
+ * Datei. Ein JPEG bettet Tesseract so ein, wie es ist.
+ */
+export async function bildAblegen(bytes: Uint8Array, mimeType: string, ordner: string): Promise<string[]> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType))
+    throw new Error(`Keine Archivfassung für ${mimeType}`);
+  bildPruefen(bytes);
+  await writeFile(join(ordner, "bild"), bytes);
+  return ["bild"];
+}
+
 /** Der Typ, nach dem die Fassung entsteht: Ältere Dokumente stehen als unbekannte Datei da */
 export const fassungsTyp = (bytes: Uint8Array, gespeichert: string) =>
   gespeichert === "application/octet-stream" ? dateityp(bytes) : gespeichert;
@@ -84,8 +96,9 @@ export async function fassungAusBildern(
 }
 
 /**
- * Archivfassung eines Bildes (JPEG, PNG, WebP) oder gescannten PDFs, ganz in diesem Prozess. Im Worker rastert
- * archivfassungImKind das PDF und gibt den Rest an ein Kind (archiv-kind.ts), das nach dem Zeitlimit mit Tesseract endet.
+ * Archivfassung eines Bildes (JPEG, PNG, WebP) oder gescannten PDFs, ganz in diesem Prozess. Im Worker legt
+ * archivfassungImKind Bild oder Seiten selbst ab und gibt nur Tesseract und PDF/A an ein Kind (archiv-kind.ts), das nach
+ * dem Zeitlimit mit Tesseract endet.
  */
 export async function archivPdf(bytes: Uint8Array, gespeichert: string, zeitlimit = 10 * 60_000): Promise<Fassung> {
   const mimeType = fassungsTyp(bytes, gespeichert);
@@ -95,11 +108,7 @@ export async function archivPdf(bytes: Uint8Array, gespeichert: string, zeitlimi
       const bilder = await pdfRastern(bytes, ordner, { frist: Date.now() + zeitlimit });
       return await fassungAusBildern(ordner, bilder, { zeitlimit, dpi: DPI });
     }
-    if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType))
-      throw new Error(`Keine Archivfassung für ${mimeType}`);
-    bildPruefen(bytes);
-    await writeFile(join(ordner, "bild"), bytes);
-    return await fassungAusBildern(ordner, ["bild"], { zeitlimit });
+    return await fassungAusBildern(ordner, await bildAblegen(bytes, mimeType, ordner), { zeitlimit });
   } finally {
     await rm(ordner, { recursive: true, force: true });
   }
