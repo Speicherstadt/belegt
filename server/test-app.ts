@@ -111,14 +111,20 @@ export async function testApp({
     return { res, cookie };
   }
 
-  /** Wartet, bis der erste Abruf eines Postfachs (ohne id: aller) durch ist; er startet beim Anlegen von selbst */
+  /**
+   * Wartet, bis der erste Abruf eines Postfachs (ohne id: aller) durch ist; er startet beim Anlegen von selbst. Die
+   * Vorgabe von vi.waitFor (1 s) reichte neben den anderen Tests in der CI nicht immer; die Grenze gilt nur, bis der
+   * Abruf fertig ist, ein fertiger Abruf endet sofort
+   */
   const abrufeAbwarten = (id?: string) =>
-    vi.waitFor(async () =>
-      expect(
-        (
-          await sql`select count(*)::int as n from quellen where letzter_abruf is null and (${id ?? null}::uuid is null or id = ${id ?? null})`
-        )[0]!.n,
-      ).toBe(0),
+    vi.waitFor(
+      async () =>
+        expect(
+          (
+            await sql`select count(*)::int as n from quellen where letzter_abruf is null and (${id ?? null}::uuid is null or id = ${id ?? null})`
+          )[0]!.n,
+        ).toBe(0),
+      { timeout: 15_000 },
     );
 
   async function aufraeumen() {
