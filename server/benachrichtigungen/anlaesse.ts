@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
+import { latestChainCheck } from "../audit/chain.ts";
 import type { Datenbank } from "../db/client.ts";
 import { keptUntil } from "../einordnung/retention-extension.ts";
 import { backupState } from "../operations/backup.ts";
-import { letztePruefung } from "../pruefung/kette.ts";
 import type { Anlaesse, Anlass } from "./einstellungen.ts";
 
 /*
@@ -114,9 +114,9 @@ async function postfach(db: Datenbank, { tage }: Anlaesse["postfach"], { jetzt }
   ];
 }
 
-/** Der letzte gespeicherte Lauf der Prüfung (server/pruefung/kette.ts) mit Befunden; neue Befunde sind ein neuer Zustand */
+/** Der letzte gespeicherte Lauf der Prüfung (server/audit/chain.ts) mit Befunden; neue Befunde sind ein neuer Zustand */
 async function kette(db: Datenbank): Promise<Meldung[]> {
-  const lauf = await letztePruefung(db);
+  const lauf = await latestChainCheck(db);
   if (!lauf || lauf.ok) return [];
   const befunde = lauf.befundListe;
   const arten = [...new Set(befunde.map((b) => `${b.art} in ${b.tabelle}`))].slice(0, 5);

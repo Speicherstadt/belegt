@@ -2,7 +2,7 @@ import { formatPruefwert } from "@speicherstadt/gobd-kern/pruefwert";
 import { alsMarkdown, fehlendeAngaben, KERN_TEXTE, LEERE_ANGABEN } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { kettePruefen } from "../pruefung/kette.ts";
+import { checkChain } from "../audit/chain.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { prueferDarf } from "../zugang/pruefer.ts";
@@ -353,7 +353,7 @@ describe.skipIf(!testDatenbankUrl)("Verfahrensdokumentation eines frischen Archi
     const vorher = await doku();
     expect(vorher).toContain("Der Worker prüft Kette, Kopf, Siegel und Abgleich einmal am Tag und hält jeden Lauf");
     expect(vorher).toContain("Ein gespeicherter Lauf liegt noch nicht vor.");
-    const lauf = await kettePruefen(t.db, "system:worker");
+    const lauf = await checkChain(t.db, "system:worker");
     expect(lauf).not.toBeNull();
     expect(await doku()).toMatch(/Der letzte gespeicherte Lauf vom \d{4}-\d{2}-\d{2} meldete keine Befunde\./);
   });

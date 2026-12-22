@@ -1,7 +1,7 @@
 import { countLabel } from "../../shared/count.ts";
 
 /** Eine Zeile für Menschen: was geprüft ist, oder die ersten Befunde */
-export function alsText(e: {
+export function formatAuditText(e: {
   ok: boolean;
   befunde: { tabelle: string; zeile: string | null; seq: number | null; befund: string }[];
   dokumente: number;

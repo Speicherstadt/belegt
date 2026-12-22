@@ -2,7 +2,7 @@ import type { AddressInfo } from "node:net";
 import PostalMime from "postal-mime";
 import { SMTPServer } from "smtp-server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { kettePruefen } from "../pruefung/kette.ts";
+import { checkChain } from "../audit/chain.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { zugangAnlegen } from "../test-zugaenge.ts";
@@ -200,7 +200,7 @@ describe.skipIf(!testDatenbankUrl)("Benachrichtigungen gegen Postgres und SMTP",
       await tx`update dokumente set dateiname = 'gefaelscht.pdf' where id = ${bald.id}`;
     });
     // Gemeldet wird der letzte gespeicherte Lauf der Prüfung, nicht eine eigene
-    await kettePruefen(t.db, "system:worker");
+    await checkChain(t.db, "system:worker");
 
     const ergebnis = await benachrichtigen(u, lage());
     const betreffe = smtp.post.map((m) => m.betreff).sort();

@@ -8,10 +8,8 @@ import { listen as zeitstempelListen } from "../zeitstempel/zeitstempel.ts";
  * Was zu einem Prüfbericht neben den Befunden gehört: Zeitpunkt, Kopf der Hash-Kette als Prüfwert (wer ihn notiert,
  * kann später zeigen, dass bis dahin nichts verändert wurde) und die Zahl der geprüften Zeilen.
  */
-export type Bericht = AuditReport;
-
-export async function bericht(db: Datenbank): Promise<Bericht> {
-  const [letzter] = await zeitstempelListen(db);
+export async function auditReport(db: Datenbank): Promise<AuditReport> {
+  const [latestTimestamp] = await zeitstempelListen(db);
   const [z] = await db.execute<{
     dokumente: string;
     geloescht: string;
@@ -33,6 +31,8 @@ export async function bericht(db: Datenbank): Promise<Bericht> {
     geloescht: Number(z?.geloescht ?? 0),
     siegel: Number(z?.siegel ?? 0),
     protokoll: Number(z?.protokoll ?? 0),
-    zeitstempel: letzter ? { seq: letzter.seq, zeit: letzter.zeit.toISOString(), dienst: letzter.dienst } : null,
+    zeitstempel: latestTimestamp
+      ? { seq: latestTimestamp.seq, zeit: latestTimestamp.zeit.toISOString(), dienst: latestTimestamp.dienst }
+      : null,
   };
 }

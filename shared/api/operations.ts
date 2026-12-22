@@ -101,7 +101,7 @@ export interface Finding {
   befund: string;
 }
 
-/** Was zu einem Prüfbericht neben den Befunden gehört (server/pruefung/bericht.ts) */
+/** Was zu einem Prüfbericht neben den Befunden gehört (server/audit/report.ts) */
 export interface AuditReport {
   zeitpunkt: string;
   pruefwert: string | null;
@@ -122,7 +122,7 @@ export interface Audit {
   bericht: AuditReport;
 }
 
-/** Ein gespeicherter Lauf der Prüfung von Kette, Kopf und Siegeln (server/pruefung/kette.ts) */
+/** Ein gespeicherter Lauf der Prüfung von Kette, Kopf und Siegeln (server/audit/chain.ts) */
 export interface ChainCheck {
   geprueftAm: string;
   ok: boolean;

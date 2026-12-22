@@ -4,6 +4,8 @@ import type { Content, DocumentDetail } from "../../shared/api/documents.ts";
 import { SORT_ORDERS } from "../../shared/archive-view.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
+import { evidenceForDocument } from "../audit/document-evidence.ts";
+import { renderEvidencePdf } from "../audit/evidence-pdf.ts";
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, sha256Von, type Vorhanden, vorhandenes } from "../dokumente/doppelt.ts";
 import {
@@ -28,8 +30,6 @@ import {
   zurueckziehen as loeschungZurueckziehen,
   regelVerletzt,
 } from "../loeschung/loeschung.ts";
-import { nachweisZu } from "../nachweis/nachweis.ts";
-import { nachweisPdf } from "../nachweis/nachweis-pdf.ts";
 import { filterAus } from "../ordnung/filter.ts";
 import { felderListen } from "../ordnung/ordnung.ts";
 import { ordnungZu } from "../ordnung/zuordnung.ts";
@@ -347,15 +347,15 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
   // Nachweis über das Original (docs/pruefung.md#nachweis): JSON für Programme, PDF für Menschen
   app.get("/api/dokumente/:id/nachweis", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const n = id.success ? await nachweisZu(umgebung.db, id.data, nachweisSicht(c.get("nutzer"))) : null;
+    const n = id.success ? await evidenceForDocument(umgebung.db, id.data, nachweisSicht(c.get("nutzer"))) : null;
     return n ? c.json(n) : c.json({ fehler: "Nicht gefunden" }, 404);
   });
 
   app.get("/api/dokumente/:id/nachweis.pdf", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const n = id.success ? await nachweisZu(umgebung.db, id.data, nachweisSicht(c.get("nutzer"))) : null;
+    const n = id.success ? await evidenceForDocument(umgebung.db, id.data, nachweisSicht(c.get("nutzer"))) : null;
     if (!n) return c.json({ fehler: "Nicht gefunden" }, 404);
-    return c.body(Buffer.from(await nachweisPdf(n)), 200, {
+    return c.body(Buffer.from(await renderEvidencePdf(n)), 200, {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="nachweis-asn-${n.dokument.asn}.pdf"`,
     });

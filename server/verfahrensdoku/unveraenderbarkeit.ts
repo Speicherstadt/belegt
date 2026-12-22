@@ -5,8 +5,8 @@ import {
   tagInDeutschland,
   type VerfahrensdokuAbschnitt,
 } from "@speicherstadt/gobd-kern/verfahrensdoku";
+import type { ChainCheck } from "../../shared/api/operations.ts";
 import { countLabel } from "../../shared/count.ts";
-import type { Kettenpruefung } from "../pruefung/kette.ts";
 
 /**
  * Abschnitt 4 der Verfahrensdokumentation: Sperren, Audit-Log, Hash-Kette, Siegel, Prüfung, Prüfwert und Dateispeicher
@@ -45,8 +45,8 @@ export function unveraenderbarkeit({
   stempel?: { dienst: string; zeit: Date; seq: number };
   /** Befunde der Prüfung von Kette, Kopf, Siegeln und Abgleich, gerechnet bei Erstellung des Dokuments */
   befunde: number;
-  /** Der letzte gespeicherte Lauf der täglichen Prüfung (server/pruefung/kette.ts), null vor dem ersten */
-  letzterLauf: Kettenpruefung | null;
+  /** Der letzte gespeicherte Lauf der täglichen Prüfung (server/audit/chain.ts), null vor dem ersten */
+  letzterLauf: ChainCheck | null;
 }): VerfahrensdokuAbschnitt {
   const kern = kernAbschnitt("4. Unveränderbarkeit und Nachvollziehbarkeit", {
     versiegelt: VERSIEGELT,

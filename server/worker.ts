@@ -1,6 +1,7 @@
 import { createAiSuggestions } from "./ai/suggestions.ts";
 import { ansichtenErzeugen } from "./ansicht/ansicht.ts";
 import { archivfassungenErzeugen } from "./archivfassung/archivfassung.ts";
+import { checkChain } from "./audit/chain.ts";
 import { benachrichtigen } from "./benachrichtigungen/benachrichtigen.ts";
 import { mailAusEnv, type Versender } from "./benachrichtigungen/versand.ts";
 import { schluesselAus } from "./crypto.ts";
@@ -19,7 +20,6 @@ import { createMatchingSuggestions } from "./matching/suggestions.ts";
 import { ordnerEinlesen, type Zustand } from "./ordner/ordner.ts";
 import { naechsterImport } from "./paperless/ausfuehren.ts";
 import { leserSchliessen } from "./pdf/leser.ts";
-import { kettePruefen } from "./pruefung/kette.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
 import { sperrenAbgleichen } from "./speicher/objektsperren.ts";
 import type { SperrbarerSpeicher } from "./speicher/s3.ts";
@@ -295,11 +295,11 @@ async function paperless() {
 
 /**
  * Prüfung von Kette, Kopf und Siegeln einmal am Tag, gespeichert für Startseite und Benachrichtigungen
- * (server/pruefung/kette.ts); ob sie fällig ist, steht in der Datenbank und übersteht einen Neustart
+ * (server/audit/chain.ts); ob sie fällig ist, steht in der Datenbank und übersteht einen Neustart
  */
 async function kettenpruefung() {
   for (;;) {
-    await kettePruefen(db, "system:worker", { faelligAm: new Date() })
+    await checkChain(db, "system:worker", { dueAt: new Date() })
       .then((lauf) => {
         if (lauf)
           console.log(

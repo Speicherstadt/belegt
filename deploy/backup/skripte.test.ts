@@ -19,7 +19,7 @@ import { testDatenbank, testDatenbankUrl } from "../../server/test-db.ts";
 
 /*
  * Belegts Skripte für das gemeinsame Backup-Image (deploy/backup: ablegen, pruefen, einspielen, melden) gegen den
- * Test-Postgres: echte pg_dump/pg_restore, echte Prüfung von Belegt (server/pruefung/cli.ts). Das Image selbst (restic,
+ * Test-Postgres: echte pg_dump/pg_restore, echte Prüfung von Belegt (server/audit/cli.ts). Das Image selbst (restic,
  * Zeitplan, Sperre, Rückfrage, Statusdatei) hat seine Tests in Speicherstadt/bausteine; hier steht ein Snapshot als
  * Verzeichnis, und backup-holen holt daraus wie im Image. Den ganzen Ablauf mit echtem restic prüft die CI im Job
  * „Container bauen und starten“.
@@ -217,7 +217,7 @@ describe.skipIf(!testDatenbankUrl || !hatWerkzeuge)(
           "Rechnung 1",
         );
         // Die wiederhergestellte Datenbank besteht die Prüfung von Belegt, Dateien eingeschlossen
-        const pruefung = spawnSync("bun", [join(wurzel, "server/pruefung/cli.ts")], {
+        const pruefung = spawnSync("bun", [join(wurzel, "server/audit/cli.ts")], {
           env: { ...env, PGDATABASE: ziel, DOCUMENTS_DIR: dokumente },
           encoding: "utf8",
         });
