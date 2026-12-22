@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildProcedureDocumentation } from "../procedure-documentation/procedure-documentation.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { zugangAnlegen } from "../test-zugaenge.ts";
-import { verfahrensdoku } from "../verfahrensdoku/verfahrensdoku.ts";
 
 /*
  * GET /api/betrieb gegen Postgres. Die Testdatenbank gehört dem Superuser der Tests: Die Anzeige muss genau das als
@@ -61,7 +61,7 @@ describe.skipIf(!testDatenbankUrl)("Betrieb: GET /api/betrieb", { timeout: 30_00
       ziel: "s3:s3.example/bucket/belegt",
     });
     expect(b.letzterTest.meldung).toBe("3 Dokumente … geprüft");
-    const doku = await verfahrensdoku(t.db, { abrufMinuten: 5, version: "test" });
+    const doku = await buildProcedureDocumentation(t.db, { pollIntervalMinutes: 5, version: "test" });
     const betrieb = doku.abschnitte.find((a) => a.titel.startsWith("7."))!.absaetze.join("\n");
     expect(betrieb).toContain("nach s3:s3.example/bucket/belegt, täglich um 03:15, Test-Restore alle 7 Tage");
     expect(betrieb).toContain("Zuletzt bestanden am");
@@ -76,7 +76,7 @@ describe.skipIf(!testDatenbankUrl)("Betrieb: GET /api/betrieb", { timeout: 30_00
     ]);
     // Der letzte bestandene Test bleibt sichtbar
     expect(b.letzterTest.meldung).toBe("3 Dokumente … geprüft");
-    const doku = await verfahrensdoku(t.db, { abrufMinuten: 5, version: "test" });
+    const doku = await buildProcedureDocumentation(t.db, { pollIntervalMinutes: 5, version: "test" });
     expect(doku.abschnitte.find((a) => a.titel.startsWith("7."))!.absaetze.join("\n")).toContain(
       "Der letzte Test-Restore am",
     );

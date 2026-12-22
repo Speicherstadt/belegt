@@ -18,7 +18,7 @@ import type { Kettenpruefung } from "../pruefung/kette.ts";
  */
 
 /** Versiegelte Tabellen (belegt_seal_table in den Migrationen), in Worten */
-const VERSIEGELT = [
+const SEALED_RECORDS = [
   "Dokumente, ab dem Einfügen",
   "Archivnummern, ab dem Einfügen",
   "Einordnungen mit Art, Frist und dem Namen des Korrespondenten beim Einordnen, ab dem Einfügen",
@@ -29,58 +29,61 @@ const VERSIEGELT = [
   "Zeitstempel zum Kopf der Kette, ab dem Einfügen",
 ];
 
-export function unveraenderbarkeit({
-  rechte,
-  pruefwert,
-  objektsperre,
-  s3Verschluesselt = false,
-  stempel,
-  befunde,
-  letzterLauf,
+export function describeImmutability({
+  permissions,
+  auditHead,
+  objectLock,
+  s3Encrypted = false,
+  timestamp,
+  findingCount,
+  lastAudit,
 }: {
-  rechte: { absatz: string; liste: string[] };
-  pruefwert: { seq: number; hash: string } | null;
-  objektsperre: boolean;
-  s3Verschluesselt?: boolean;
-  stempel?: { dienst: string; zeit: Date; seq: number };
+  permissions: { paragraph: string; list: string[] };
+  auditHead: { seq: number; hash: string } | null;
+  objectLock: boolean;
+  s3Encrypted?: boolean;
+  timestamp?: { dienst: string; zeit: Date; seq: number };
   /** Befunde der Prüfung von Kette, Kopf, Siegeln und Abgleich, gerechnet bei Erstellung des Dokuments */
-  befunde: number;
+  findingCount: number;
   /** Der letzte gespeicherte Lauf der täglichen Prüfung (server/pruefung/kette.ts), null vor dem ersten */
-  letzterLauf: Kettenpruefung | null;
+  lastAudit: Kettenpruefung | null;
 }): VerfahrensdokuAbschnitt {
-  const kern = kernAbschnitt("4. Unveränderbarkeit und Nachvollziehbarkeit", {
-    versiegelt: VERSIEGELT,
-    pruefwert,
+  const coreSection = kernAbschnitt("4. Unveränderbarkeit und Nachvollziehbarkeit", {
+    versiegelt: SEALED_RECORDS,
+    pruefwert: auditHead,
     dokumente: true,
     dateien: true,
   });
-  const speicher = objektsperre
+  const storage = objectLock
     ? `Die Dateien liegen in einem S3-Bucket mit Object Lock im Modus COMPLIANCE: Bis zum Ende der längsten Frist ihrer Dokumente kann sie niemand ändern oder löschen, auch nicht mit dem Schlüssel des Kontos.${
-        s3Verschluesselt
+        s3Encrypted
           ? " Vor dem Hochladen verschlüsselt Belegt jedes Original clientseitig mit AES-256-GCM (eigener Datenschlüssel je Objekt, geschützt mit dem konfigurierten S3-Schlüssel); beim Lesen und Prüfen wird entschlüsselt und gegen den Klartext-Hash verglichen."
           : ""
       }`
     : "Die Dateien liegen im Dateisystem des Servers.";
-  const pruefung = [
+  const audit = [
     "Aufrufen lässt sie sich unter „Prüfung“; dort vergleicht sie auf Wunsch auch jede Datei mit ihrem Hash.",
     `Der Worker prüft Kette, Kopf, Siegel und Abgleich einmal am Tag und hält jeden Lauf mit Zeitpunkt, Ergebnis, Befunden und Zahl der Einträge in einer Tabelle fest, die nur anwächst; die Startseite zeigt den letzten Lauf, meldet er Befunde, geht eine Benachrichtigung hinaus, und der Inhaber kann einen Lauf sofort starten. ${
-      letzterLauf
-        ? `Der letzte gespeicherte Lauf vom ${tagInDeutschland(new Date(letzterLauf.geprueftAm))} meldete ${letzterLauf.ok ? "keine Befunde" : countLabel(letzterLauf.befunde, "Befund", "Befunde")}.`
+      lastAudit
+        ? `Der letzte gespeicherte Lauf vom ${tagInDeutschland(new Date(lastAudit.geprueftAm))} meldete ${lastAudit.ok ? "keine Befunde" : countLabel(lastAudit.befunde, "Befund", "Befunde")}.`
         : "Ein gespeicherter Lauf liegt noch nicht vor."
     }`,
-    stempel
-      ? `Einmal am Tag lässt Belegt den Kopf der Kette von einem Zeitstempeldienst nach RFC 3161 bestätigen (${stempel.dienst}); der letzte Zeitstempel vom ${tagInDeutschland(stempel.zeit)} belegt den Stand bis Eintrag ${stempel.seq}.`
+    timestamp
+      ? `Einmal am Tag lässt Belegt den Kopf der Kette von einem Zeitstempeldienst nach RFC 3161 bestätigen (${timestamp.dienst}); der letzte Zeitstempel vom ${tagInDeutschland(timestamp.zeit)} belegt den Stand bis Eintrag ${timestamp.seq}.`
       : "",
-    befunde === 0
+    findingCount === 0
       ? "Bei Erstellung dieses Dokuments meldete die Prüfung von Kette, Kopf, Siegeln und Abgleich keine Befunde."
-      : `Bei Erstellung dieses Dokuments meldete die Prüfung von Kette, Kopf, Siegeln und Abgleich ${befunde === 1 ? "einen Befund" : `${befunde} Befunde`}.`,
+      : `Bei Erstellung dieses Dokuments meldete die Prüfung von Kette, Kopf, Siegeln und Abgleich ${findingCount === 1 ? "einen Befund" : `${findingCount} Befunde`}.`,
   ];
   // Hinter den Kerntext, zu dem sie gehören; die Tests prüfen, dass jeder Satz im Dokument steht
-  const absaetze = kern.absaetze.flatMap((a) => {
-    if (a.startsWith(KERN_TEXTE.siegel)) return [a, rechte.absatz];
-    if (a === KERN_TEXTE.dateien) return [a, speicher];
-    if (a === KERN_TEXTE.pruefungMitDokument) return [a, ...pruefung];
+  const paragraphs = coreSection.absaetze.flatMap((a) => {
+    if (a.startsWith(KERN_TEXTE.siegel)) return [a, permissions.paragraph];
+    if (a === KERN_TEXTE.dateien) return [a, storage];
+    if (a === KERN_TEXTE.pruefungMitDokument) return [a, ...audit];
     return [a];
   });
-  return abschnitt(kern.titel, { absaetze, liste: [...(kern.liste ?? []), ...rechte.liste] });
+  return abschnitt(coreSection.titel, {
+    absaetze: paragraphs,
+    liste: [...(coreSection.liste ?? []), ...permissions.list],
+  });
 }

@@ -23,7 +23,7 @@ Betrieb ordnungsmäßig arbeitet, hängt auch an seinen eigenen Abläufen (unten
 | Aufbewahrungsfristen | Fristen nach § 147 Abs. 3 und 4 AO und Art. 97 § 19a EGAO; Löschen erst nach Fristende, nicht unter einer Sperre, mit einer zweiten Person; die Datenbank prüft diese Regeln selbst. | `shared/retention.test.ts`, `server/loeschung/loeschung.test.ts`, `e2e/loeschung.spec.ts` |
 | Datenzugriff (Z1, Z3) | Prüferzugang mit Zeitraum, nur lesend; Datenträger als ZIP mit `index.xml` nach dem Beschreibungsstandard, Prüfwert und Prüfsummen. | `server/zugang/pruefer.test.ts`, `server/export/z3.test.ts`, `e2e/export.spec.ts`, `e2e/zugaenge.spec.ts` |
 | Zugriffsschutz | Konten nur per Einladung, Rollen Inhaber, Steuerberatung, Prüfer; API-Tokens mit festen Rechten; Anmeldung über einen Anbieter nur für verbundene Konten; Geheimnisse verschlüsselt (AES-256-GCM). | `server/auth.test.ts`, `server/zugang/tokens.test.ts`, `server/oidc.test.ts`, `server/crypto.test.ts`, `server/mcp/mcp.test.ts` |
-| Verfahrensdokumentation | Aus Code, Datenbank und den Angaben des Betriebs erzeugt; nennt fehlende Angaben. | `server/verfahrensdoku/verfahrensdoku.test.ts`, `e2e/verfahrensdoku.spec.ts` |
+| Verfahrensdokumentation | Aus Code, Datenbank und den Angaben des Betriebs erzeugt; nennt fehlende Angaben. | `server/procedure-documentation/procedure-documentation.test.ts`, `e2e/verfahrensdoku.spec.ts` |
 | Vorschläge statt Automatik | Regeln, E-Rechnung und Sprachmodell schlagen nur vor; eingeordnet wird erst, was ein Mensch bestätigt. | `server/ai/ai.test.ts`, `e2e/einordnung.spec.ts`, `e2e/erechnung.spec.ts` |
 
 Die Tests laufen gegen eine echte PostgreSQL-Datenbank, die Oberflächentests mit Playwright und axe gegen einen echten

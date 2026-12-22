@@ -1,6 +1,7 @@
 import type { Audit, ChainState } from "../../shared/api/operations.ts";
 import { dateienPruefen, pruefen } from "../dokumente/dokumente.ts";
 import { z3Export } from "../export/z3.ts";
+import { buildProcedureDocumentation } from "../procedure-documentation/procedure-documentation.ts";
 import { bericht } from "../pruefung/bericht.ts";
 import { kettePruefen, letztePruefung } from "../pruefung/kette.ts";
 import {
@@ -8,7 +9,6 @@ import {
   saveSettings as einstellungenSpeichern,
   SettingsInput,
 } from "../settings/settings.ts";
-import { verfahrensdoku } from "../verfahrensdoku/verfahrensdoku.ts";
 import { listen as zeitstempelListen, token as zeitstempelToken } from "../zeitstempel/zeitstempel.ts";
 import { schnitt } from "../zugang/pruefer.ts";
 
@@ -26,16 +26,16 @@ export function pruefungRouten(app: App, umgebung: AppUmgebung) {
 
   app.get("/api/verfahrensdoku", async (c) =>
     c.json(
-      await verfahrensdoku(umgebung.db, {
-        abrufMinuten: umgebung.abrufMinuten ?? 5,
+      await buildProcedureDocumentation(umgebung.db, {
+        pollIntervalMinutes: umgebung.abrufMinuten ?? 5,
         version: VERSION,
-        objektsperre: umgebung.objektsperre ?? false,
-        s3Verschluesselt: umgebung.s3Verschluesselt ?? false,
-        kiModell: umgebung.kiModell,
-        eingangsordner: umgebung.eingangsordner ?? false,
-        trennblattCode: umgebung.trennblattCode,
-        erechnungPruefung: umgebung.erechnungPruefung ?? false,
-        mail: !!umgebung.mail,
+        objectLock: umgebung.objektsperre ?? false,
+        s3Encrypted: umgebung.s3Verschluesselt ?? false,
+        aiModel: umgebung.kiModell && { model: umgebung.kiModell.modell, host: umgebung.kiModell.host },
+        inboxFolder: umgebung.eingangsordner ?? false,
+        separatorSheetCode: umgebung.trennblattCode,
+        invoiceValidation: umgebung.erechnungPruefung ?? false,
+        emailNotifications: !!umgebung.mail,
       }),
     ),
   );

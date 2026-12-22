@@ -1,9 +1,9 @@
 import { datenbankRollenText } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { describe, expect, it } from "vitest";
 import type { Datenbankzugriff, TabellenRechte } from "../db/rollen.ts";
-import { rechteBeschreiben } from "./datenbank.ts";
+import { describeDatabasePermissions } from "./database.ts";
 
-const tabelle = (name: string, rechte: Partial<TabellenRechte>): TabellenRechte => ({
+const table = (name: string, permissions: Partial<TabellenRechte>): TabellenRechte => ({
   tabelle: name,
   select: true,
   insert: false,
@@ -11,34 +11,34 @@ const tabelle = (name: string, rechte: Partial<TabellenRechte>): TabellenRechte 
   delete: false,
   truncate: false,
   trigger: false,
-  ...rechte,
+  ...permissions,
 });
 
 describe("Datenbankrollen in der Verfahrensdokumentation", () => {
   it("nennt die App-Rolle und die Tabellen je Art", () => {
-    const z: Datenbankzugriff = {
+    const access: Datenbankzugriff = {
       rolle: "belegt_app",
       anmeldung: "belegt_app",
       eingeschraenkt: true,
       probleme: [],
       tabellen: [
-        tabelle("sealed_tables", {}),
-        tabelle("audit_log", { insert: true }),
-        tabelle("audit_chain", { update: true }),
-        tabelle("einstellungen", { insert: true, update: true, delete: true }),
+        table("sealed_tables", {}),
+        table("audit_log", { insert: true }),
+        table("audit_chain", { update: true }),
+        table("einstellungen", { insert: true, update: true, delete: true }),
       ],
     };
-    const { absatz, liste } = rechteBeschreiben(z);
-    expect(absatz).toContain("„belegt_app“");
+    const { paragraph, list } = describeDatabasePermissions(access);
+    expect(paragraph).toContain("„belegt_app“");
     // Der Satz des Kerns, dahinter was nur Belegt betrifft
     expect(
-      absatz.startsWith(datenbankRollenText({ anmeldung: "belegt_app", eingeschraenkt: true, probleme: [] })),
+      paragraph.startsWith(datenbankRollenText({ anmeldung: "belegt_app", eingeschraenkt: true, probleme: [] })),
     ).toBe(true);
-    expect(absatz).toContain(
+    expect(paragraph).toContain(
       "Mit dieser Anmeldung arbeiten Server, Worker und SMTP-Journal; Tabellen leeren kann sie auch nicht.",
     );
-    expect(absatz).toContain("Die Migrationen laufen beim Start mit der Eigentümerrolle");
-    expect(liste).toEqual([
+    expect(paragraph).toContain("Die Migrationen laufen beim Start mit der Eigentümerrolle");
+    expect(list).toEqual([
       "Nur lesen (1): sealed_tables",
       "Nur ergänzen (lesen und einfügen) (1): audit_log",
       "Fortschreiben nur über Trigger (lesen und ändern) (1): audit_chain",
@@ -47,16 +47,16 @@ describe("Datenbankrollen in der Verfahrensdokumentation", () => {
   });
 
   it("nennt eine Anmeldung mit zu vielen Rechten ohne Liste", () => {
-    const { absatz, liste } = rechteBeschreiben({
+    const { paragraph, list } = describeDatabasePermissions({
       rolle: "belegt",
       anmeldung: "belegt",
       eingeschraenkt: false,
       probleme: ["eigentuemer"],
       tabellen: [],
     });
-    expect(absatz).toContain("mehr Rechten als nötig");
-    expect(absatz).toContain("Die Anmeldung ist Eigentümer der Datenbank oder ihrer Tabellen.");
-    expect(absatz).toContain("Getrennte Datenbankrollen für Anwendung und Migrationen sind noch einzurichten");
-    expect(liste).toEqual([]);
+    expect(paragraph).toContain("mehr Rechten als nötig");
+    expect(paragraph).toContain("Die Anmeldung ist Eigentümer der Datenbank oder ihrer Tabellen.");
+    expect(paragraph).toContain("Getrennte Datenbankrollen für Anwendung und Migrationen sind noch einzurichten");
+    expect(list).toEqual([]);
   });
 });

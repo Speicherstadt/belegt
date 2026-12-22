@@ -60,7 +60,7 @@ noch nicht hat, gelten für diese.
 | Sperre | `hold` | Ein gesperrtes Dokument: `held`. Oberfläche: „Hold“. |
 | Steuerpflichtiger | `taxpayer` | `Taxpayer`. |
 | Verlängerung (der Aufbewahrung) | `extension` | `RetentionExtension`, `extendRetention`; bis wann ein Dokument damit bleibt: `keptUntil`. Oberfläche: „Extended retention“. |
-| Verfahrensdokumentation | `procedureDocumentation` | Oberfläche: „Procedure documentation“. |
+| Verfahrensdokumentation | `procedureDocumentation` | `buildProcedureDocumentation`; Oberfläche: „Procedure documentation“. |
 | Workflow | `workflow` | Quellen eines Dokuments: `WORKFLOW_SOURCES`. |
 | Zahl mit Wort („2 Dokumente“) | `countLabel` | |
 | Zeitraum (Datumsfilter) | `dateRange` | `DateRange`. Die Oberfläche sagt „Period“; der Code sagt „range“, damit es nicht mit der Frist (`RetentionPeriod`) verwechselt wird. |
@@ -68,10 +68,12 @@ noch nicht hat, gelten für diese.
 
 ## Ausnahmen
 
-Diese Namen bleiben, wie sie sind, weil sie Eigennamen sind und kein gutes englisches Gegenstück haben:
+Diese Namen bleiben, wie sie sind, weil sie Eigennamen oder Bestandteile einer bestehenden Schnittstelle sind:
 
 - **GoBD**, **Z1** und **Z3**: die Grundsätze des Bundesfinanzministeriums und ihre Zugriffsarten. Die Oberfläche übersetzt
   sie auch nicht.
 - **§ 147 AO**, **Art. 97 § 19a EGAO**: die Vorschriften, die Fristen und Übergang festlegen. Sie stehen in
   Kommentaren und Fehlertexten.
 - **ASN**: die Abkürzung ist schon englisch (Archive Serial Number).
+
+- **Verfahrensdokumentation aus `@speicherstadt/gobd-kern`**: Die deutschen Namen und Felder der Paket-Schnittstelle bleiben bestehen. Die API liefert die Dokumentstruktur mit denselben Schlüsseln aus.
