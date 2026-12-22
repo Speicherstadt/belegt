@@ -2,7 +2,7 @@ import { boolean, index, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { dokumente } from "./schema.ts";
 
 /*
- * Doppelte Dateien (server/dokumente/doppelt.ts): Ein Anhang einer Mail, der schon als Dokument im Archiv liegt, wird
+ * Doppelte Dateien (server/documents/duplicates.ts): Ein Anhang einer Mail, der schon als Dokument im Archiv liegt, wird
  * kein zweites Dokument; die Mail verweist auf das vorhandene. Die Datei steckt ohnehin in der .eml der Mail.
  */
 

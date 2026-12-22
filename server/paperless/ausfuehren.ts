@@ -3,7 +3,7 @@ import { countLabel } from "../../shared/count.ts";
 import { entschluesseln } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import { importe, paperlessQuellen } from "../db/schema.ts";
-import type { Umgebung } from "../dokumente/dokumente.ts";
+import type { DocumentEnvironment } from "../documents/documents.ts";
 import { MAX_UPLOAD } from "../grundlagen.ts";
 import { type Abfragen, paperlessApi } from "./api.ts";
 import {
@@ -40,15 +40,19 @@ type Ende = "fertig" | "abgebrochen";
 
 const meldung = (err: unknown) => (err instanceof Error ? fehlerMeldung(err) : String(err)).slice(0, 1000);
 
-async function abbruchGewuenscht(umgebung: Umgebung, id: string): Promise<boolean> {
+async function abbruchGewuenscht(umgebung: DocumentEnvironment, id: string): Promise<boolean> {
   const [z] = await umgebung.db.select({ von: importe.abbrechenVon }).from(importe).where(eq(importe.id, id));
   return !!z?.von;
 }
 
-const setzen = (umgebung: Umgebung, id: string, werte: Partial<typeof importe.$inferInsert>) =>
+const setzen = (umgebung: DocumentEnvironment, id: string, werte: Partial<typeof importe.$inferInsert>) =>
   mitAkteur(umgebung.db, AKTEUR, (tx) => tx.update(importe).set(werte).where(eq(importe.id, id)));
 
-async function apiLauf(umgebung: Umgebung, lauf: typeof importe.$inferSelect, o: ImportOptionen): Promise<Ende> {
+async function apiLauf(
+  umgebung: DocumentEnvironment,
+  lauf: typeof importe.$inferSelect,
+  o: ImportOptionen,
+): Promise<Ende> {
   const [q] = await umgebung.db.select().from(paperlessQuellen).where(eq(paperlessQuellen.id, lauf.quelleId!));
   if (!q) throw new Error("Quelle fehlt");
   const api = paperlessApi({
@@ -77,7 +81,11 @@ async function apiLauf(umgebung: Umgebung, lauf: typeof importe.$inferSelect, o:
   }
 }
 
-async function exportLauf(umgebung: Umgebung, lauf: typeof importe.$inferSelect, o: ImportOptionen): Promise<Ende> {
+async function exportLauf(
+  umgebung: DocumentEnvironment,
+  lauf: typeof importe.$inferSelect,
+  o: ImportOptionen,
+): Promise<Ende> {
   if (!o.importOrdner) throw new Error("Kein Importordner eingerichtet (IMPORT_ORDNER)");
   const zip = await zipOeffnen(exportPfad(o.importOrdner, lauf.id));
   try {
@@ -123,7 +131,7 @@ async function exportLauf(umgebung: Umgebung, lauf: typeof importe.$inferSelect,
  * hochgeladener Export wird danach aus dem Importordner entfernt.
  */
 export async function naechsterImport(
-  umgebung: Umgebung,
+  umgebung: DocumentEnvironment,
   o: ImportOptionen,
 ): Promise<{ id: string; status: "fertig" | "abgebrochen" | "fehler"; meldung?: string } | null> {
   const [offen] = await umgebung.db

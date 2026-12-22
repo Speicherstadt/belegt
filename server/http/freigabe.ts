@@ -1,5 +1,5 @@
 import type { IssuedLink } from "../../shared/api/documents.ts";
-import { laden } from "../dokumente/dokumente.ts";
+import { loadDocument } from "../documents/documents.ts";
 import { einloesen, freigeben, zielAdresse } from "../freigabe/freigabe.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
 import { type App, type AppUmgebung, akteur, dateinameKodiert, Id } from "./gemeinsam.ts";
@@ -12,7 +12,7 @@ export function freigabeRouten(app: App, umgebung: AppUmgebung) {
   app.post("/api/dokumente/:id/freigabe", async (c) => {
     if (!oeffnenMit) return c.json({ fehler: "„Öffnen mit …“ ist nicht eingerichtet" }, 404);
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
@@ -26,7 +26,7 @@ export function freigabeRouten(app: App, umgebung: AppUmgebung) {
 
   app.get("/api/freigabe/:token", async (c) => {
     const dokumentId = await einloesen(umgebung.db, c.req.param("token"));
-    const dokument = dokumentId ? await laden(umgebung.db, dokumentId) : null;
+    const dokument = dokumentId ? await loadDocument(umgebung.db, dokumentId) : null;
     if (!dokument) return c.json({ fehler: "Der Link ist ungültig oder abgelaufen" }, 404);
     if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);

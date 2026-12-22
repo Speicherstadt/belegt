@@ -1,8 +1,8 @@
 import { toolError } from "@speicherstadt/mcp";
 import { z } from "zod";
 import type { Angemeldet } from "../auth.ts";
-import { laden, listen, type Umgebung } from "../dokumente/dokumente.ts";
-import { aufnehmenEinmal } from "../dokumente/doppelt.ts";
+import { type DocumentEnvironment, listDocuments, loadDocument } from "../documents/documents.ts";
+import { ingestDocumentOnce } from "../documents/duplicates.ts";
 import { aktuelle, EinordnungEingabe, einordnen, Gruppe } from "../einordnung/einordnung.ts";
 import { akteur, heute, MAX_UPLOAD } from "../grundlagen.ts";
 import { inhaltZu, textZu } from "../inhalt/inhalt.ts";
@@ -27,13 +27,13 @@ export interface Werkzeug {
   annotations: { readOnlyHint: boolean; destructiveHint: false; idempotentHint: boolean; openWorldHint: false };
   schreibt: boolean;
   eingabe: z.ZodObject<z.ZodRawShape>;
-  ausfuehren: (umgebung: Umgebung, nutzer: Angemeldet, eingabe: never) => Promise<unknown>;
+  ausfuehren: (umgebung: DocumentEnvironment, nutzer: Angemeldet, eingabe: never) => Promise<unknown>;
 }
 
 const Id = z.uuid();
 
-async function dokumentOderFehler(umgebung: Umgebung, id: string) {
-  const d = await laden(umgebung.db, id);
+async function dokumentOderFehler(umgebung: DocumentEnvironment, id: string) {
+  const d = await loadDocument(umgebung.db, id);
   if (!d) throw toolError("Kein Dokument mit dieser ID");
   return d;
 }
@@ -70,7 +70,13 @@ export const WERKZEUGE: Werkzeug[] = [
     }),
     ausfuehren: async ({ db }, _n, e: { suche?: string; gruppe?: z.infer<typeof Gruppe>; limit: number }) => ({
       ergebnis: (
-        await listen(db, { suche: e.suche, gruppe: e.gruppe, limit: e.limit, heute: heute(), notizen: true })
+        await listDocuments(db, {
+          search: e.suche,
+          group: e.gruppe,
+          limit: e.limit,
+          today: heute(),
+          includeNotes: true,
+        })
       ).map((d) => ({
         id: d.id,
         asn: d.asn,
@@ -192,17 +198,17 @@ export const WERKZEUGE: Werkzeug[] = [
     ausfuehren: async (umgebung, nutzer, e: { dateiname: string; inhalt: string }) => {
       const bytes = new Uint8Array(Buffer.from(e.inhalt, "base64"));
       if (!bytes.byteLength) throw toolError("Die Datei ist leer");
-      const r = await aufnehmenEinmal(umgebung, {
+      const r = await ingestDocumentOnce(umgebung, {
         bytes,
-        dateiname: e.dateiname,
-        quelle: "api",
-        akteur: akteur(nutzer),
+        fileName: e.dateiname,
+        source: "api",
+        actor: akteur(nutzer),
       });
-      if (r.vorhanden)
+      if (r.existing)
         throw toolError(
-          `Diese Datei liegt schon im Archiv: ASN ${r.vorhanden.asn}, Dokument ${r.vorhanden.id}; nichts Neues angelegt`,
+          `Diese Datei liegt schon im Archiv: ASN ${r.existing.asn}, Dokument ${r.existing.id}; nichts Neues angelegt`,
         );
-      return r.dokument;
+      return r.document;
     },
   },
   {

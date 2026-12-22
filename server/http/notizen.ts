@@ -1,4 +1,4 @@
-import { laden } from "../dokumente/dokumente.ts";
+import { loadDocument } from "../documents/documents.ts";
 import { regelVerletzt } from "../loeschung/loeschung.ts";
 import { createNote, NoteInput, notesFor, withdrawNote } from "../notes/notes.ts";
 import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
@@ -10,14 +10,14 @@ import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
 export function notizenRouten(app: App, umgebung: AppUmgebung) {
   app.get("/api/dokumente/:id/notizen", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     return c.json(await notesFor(umgebung.db, dokument.id));
   });
 
   app.post("/api/dokumente/:id/notizen", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     const eingabe = NoteInput.safeParse(await c.req.json().catch(() => null));
     if (!eingabe.success) return c.json({ fehler: "text: 1 bis 5000 Zeichen" }, 400);

@@ -1,6 +1,6 @@
 import { makeZip } from "client-zip";
 import { sql } from "drizzle-orm";
-import type { Umgebung } from "../dokumente/dokumente.ts";
+import type { DocumentEnvironment } from "../documents/documents.ts";
 import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 
 /*
@@ -104,7 +104,7 @@ export type ZipErgebnis =
  * stehen statt der Datei in „nicht-enthalten.txt“, damit niemand ein unvollständiges ZIP für vollständig hält.
  */
 export async function auswahlZip(
-  umgebung: Umgebung,
+  umgebung: DocumentEnvironment,
   ids: string[],
   sicht?: Sicht,
   { maxBytes = ZIP_MAX_BYTES }: { maxBytes?: number } = {},

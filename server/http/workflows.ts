@@ -1,5 +1,5 @@
 import { isNameTaken } from "../archive-views/archive-views.ts";
-import { laden } from "../dokumente/dokumente.ts";
+import { loadDocument } from "../documents/documents.ts";
 import { istKonflikt } from "../ordnung/ordnung.ts";
 import { weitergabenZu } from "../weitergabe/weitergabe.ts";
 import {
@@ -46,7 +46,7 @@ export function workflowsRouten(app: App, umgebung: AppUmgebung) {
   /** Was die Aktion „Original an Adresse senden“ mit einem Dokument getan hat (server/weitergabe/) */
   app.get("/api/dokumente/:id/weitergaben", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     return c.json(await weitergabenZu(umgebung.db, dokument.id));
   });

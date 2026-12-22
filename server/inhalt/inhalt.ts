@@ -3,8 +3,8 @@ import { extractEmbeddedXml } from "@speicherstadt/einvoice/read-pdf";
 import type { PdfReader } from "@speicherstadt/pdf";
 import { eq, sql } from "drizzle-orm";
 import { inhalte } from "../db/schema.ts";
+import type { DocumentEnvironment } from "../documents/documents.ts";
 import { dateityp } from "../dokumente/dateityp.ts";
-import type { Umgebung } from "../dokumente/dokumente.ts";
 import { OFFICE_TYPEN, officeText } from "../dokumente/office.ts";
 import { eingedeutscht, pdfText, voruebergehend } from "../pdf/leser.ts";
 import { type ERechnung, eRechnungLesen, speicherbar } from "./erechnung.ts";
@@ -135,7 +135,7 @@ export async function eRechnungXmlImKind(bytes: Uint8Array, mimeType: string, ze
  * nicht in jedem Lauf wieder scheitert. leser ist der Leser für PDFs; Tests geben einen mit engen Grenzen.
  */
 export async function inhalteErzeugen(
-  { db, speicher }: Umgebung,
+  { db, speicher }: DocumentEnvironment,
   {
     stapel = 20,
     ocr = ocrVerfuegbar(),
@@ -192,7 +192,7 @@ export async function inhalteErzeugen(
   return { gelesen, fehler };
 }
 
-export async function inhaltZu(db: Umgebung["db"], dokumentId: string) {
+export async function inhaltZu(db: DocumentEnvironment["db"], dokumentId: string) {
   const [i] = await db
     .select({
       erechnung: inhalte.erechnung,
@@ -206,7 +206,7 @@ export async function inhaltZu(db: Umgebung["db"], dokumentId: string) {
 }
 
 /** Ein Ausschnitt des gelesenen Texts, für Programme, die nicht alles auf einmal brauchen */
-export async function textZu(db: Umgebung["db"], dokumentId: string, von = 0, laenge = 20_000) {
+export async function textZu(db: DocumentEnvironment["db"], dokumentId: string, von = 0, laenge = 20_000) {
   const [i] = await db
     .select({
       text: sql<string>`substr(${inhalte.text}, ${von + 1}, ${laenge})`,

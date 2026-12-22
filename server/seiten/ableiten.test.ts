@@ -5,7 +5,7 @@ import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
 
-// Dieselbe Datei nimmt Belegt nur einmal auf (server/dokumente/doppelt.ts); der Titel macht jedes PDF zu einem eigenen
+// Dieselbe Datei nimmt Belegt nur einmal auf (server/documents/duplicates.ts); der Titel macht jedes PDF zu einem eigenen
 let zaehler = 0;
 async function pdf(seiten: number) {
   const doc = await PDFDocument.create();

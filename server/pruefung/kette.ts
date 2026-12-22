@@ -1,9 +1,9 @@
 import { desc, sql } from "drizzle-orm";
-import type { ChainCheck } from "../../shared/api/operations.ts";
+import type { ChainCheck, Finding } from "../../shared/api/operations.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { kettenpruefungen } from "../db/schema.ts";
-import { type Befund, pruefen } from "../dokumente/dokumente.ts";
+import { listIntegrityFindings } from "../documents/documents.ts";
 
 /*
  * Prüfung von Hash-Kette, Kopf und Siegeln als gespeicherter Lauf (docs/pruefung.md#taegliche-pruefung): Der Worker
@@ -23,7 +23,7 @@ const ausZeile = (z: typeof kettenpruefungen.$inferSelect): Kettenpruefung => ({
   geprueftAm: z.geprueftAm.toISOString(),
   ok: z.ok,
   befunde: z.befunde,
-  befundListe: z.befundListe as Befund[],
+  befundListe: z.befundListe as Finding[],
   eintraege: z.eintraege,
   dauerMs: z.dauerMs,
   ausgeloestVon: z.ausgeloestVon,
@@ -47,7 +47,7 @@ export async function kettePruefen(
     if (!sperre?.frei) return null;
     if (faelligAm && !pruefungFaellig(await letztePruefung(tx), faelligAm)) return null;
     const beginn = performance.now();
-    const befundListe = await pruefen(tx);
+    const befundListe = await listIntegrityFindings(tx);
     const [zahl] = await tx.execute<{ eintraege: string }>(sql`select count(*) as eintraege from audit_log`);
     const [zeile] = await tx
       .insert(kettenpruefungen)

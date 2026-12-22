@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { XMLParser } from "fast-xml-parser";
 import type { EInvoiceCheck, EInvoiceMessage } from "../../shared/api/documents.ts";
 import { erechnungPruefungen } from "../db/schema.ts";
-import type { Umgebung } from "../dokumente/dokumente.ts";
+import type { DocumentEnvironment } from "../documents/documents.ts";
 import { speicherbar } from "../inhalt/erechnung.ts";
 import { eRechnungXmlImKind } from "../inhalt/inhalt.ts";
 
@@ -180,7 +180,7 @@ export async function beimDienstPruefen(
  * ohne Eintrag und versucht es beim nächsten wieder; Dokumente, die vor dem Einschalten kamen, prüft er nachträglich.
  */
 export async function erechnungenPruefen(
-  { db, speicher }: Umgebung,
+  { db, speicher }: DocumentEnvironment,
   url: string,
   { stapel = 10, abfragen }: { stapel?: number; abfragen?: Abfragen } = {},
 ): Promise<{ geprueft: number; ungueltig: number; meldung?: string }> {
@@ -231,7 +231,7 @@ export async function erechnungenPruefen(
 }
 
 /** Die Prüfung einer E-Rechnung, null ohne (keine E-Rechnung, noch nicht geprüft oder ohne Validator) */
-export async function pruefungZu(db: Umgebung["db"], dokumentId: string) {
+export async function pruefungZu(db: DocumentEnvironment["db"], dokumentId: string) {
   const [p] = await db
     .select({
       gueltig: erechnungPruefungen.gueltig,

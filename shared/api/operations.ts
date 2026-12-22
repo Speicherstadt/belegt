@@ -20,7 +20,7 @@ export type MailSource = Omit<typeof quellen.$inferSelect, "ciphertext">;
 export interface FetchResult {
   neu: number;
   doppelt: number;
-  /** Anhänge neuer Mails, die schon als Dokument im Archiv lagen (server/dokumente/doppelt.ts) */
+  /** Anhänge neuer Mails, die schon als Dokument im Archiv lagen (server/documents/duplicates.ts) */
   anhaengeVorhanden: number;
   fehler: string | null;
   /** Für dieses Postfach lief schon ein Abruf (Worker, „Jetzt abrufen“, erster Abruf): dieser Aufruf hat nichts getan */

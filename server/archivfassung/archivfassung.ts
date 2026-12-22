@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { eq, sql } from "drizzle-orm";
 import { archivfassungen } from "../db/schema.ts";
-import type { Umgebung } from "../dokumente/dokumente.ts";
+import type { DocumentEnvironment } from "../documents/documents.ts";
 import { speicherbar } from "../inhalt/erechnung.ts";
 import { ausfuehren, ocrVerfuegbar } from "../inhalt/ocr.ts";
 import { eingedeutscht, voruebergehend } from "../pdf/leser.ts";
@@ -64,7 +64,7 @@ export async function archivfassungImKind(
  * nicht in jedem Lauf wieder scheitert; fehlt der Speicher kurz, endet der Lauf ohne Eintrag. Ohne Tesseract: nichts.
  */
 export async function archivfassungenErzeugen(
-  { db, speicher }: Umgebung,
+  { db, speicher }: DocumentEnvironment,
   { stapel = 3, zeitlimit }: { stapel?: number; zeitlimit?: number } = {},
 ) {
   if (!ocrVerfuegbar()) return { erzeugt: 0, fehler: 0 };
@@ -103,7 +103,7 @@ export async function archivfassungenErzeugen(
 }
 
 /** Die Archivfassung eines Dokuments als PDF, null ohne (kein Scan, noch nicht erzeugt, nicht möglich) */
-export async function archivfassungZu(db: Umgebung["db"], dokumentId: string): Promise<Uint8Array | null> {
+export async function archivfassungZu(db: DocumentEnvironment["db"], dokumentId: string): Promise<Uint8Array | null> {
   const [a] = await db
     .select({ pdf: archivfassungen.pdf })
     .from(archivfassungen)
@@ -111,7 +111,7 @@ export async function archivfassungZu(db: Umgebung["db"], dokumentId: string): P
   return a?.pdf ? new Uint8Array(a.pdf) : null;
 }
 
-export async function hatArchivfassung(db: Umgebung["db"], dokumentId: string): Promise<boolean> {
+export async function hatArchivfassung(db: DocumentEnvironment["db"], dokumentId: string): Promise<boolean> {
   const [a] = await db
     .select({ da: sql<boolean>`${archivfassungen.pdf} is not null` })
     .from(archivfassungen)

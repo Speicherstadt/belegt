@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { NewSharedLink } from "../../shared/api/documents.ts";
-import { laden } from "../dokumente/dokumente.ts";
+import { loadDocument } from "../documents/documents.ts";
 import { abrufFesthalten, einloesenGeteilt, geteilteListen, TAGE, teilen, widerrufen } from "../freigabe/teilen.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
 import { type App, type AppUmgebung, akteur, dateinameKodiert, Id } from "./gemeinsam.ts";
@@ -32,7 +32,7 @@ export function teilenRouten(app: App, umgebung: AppUmgebung) {
     const eingabe = Eingabe.safeParse(await c.req.json().catch(() => null));
     if (!eingabe.success) return c.json({ fehler: "tage: 1, 7 oder 30" }, 400);
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
@@ -62,7 +62,7 @@ export function teilenRouten(app: App, umgebung: AppUmgebung) {
 
   app.get("/api/geteilt/:token", async (c) => {
     const link = await einloesenGeteilt(umgebung.db, c.req.param("token"));
-    const dokument = link ? await laden(umgebung.db, link.dokumentId) : null;
+    const dokument = link ? await loadDocument(umgebung.db, link.dokumentId) : null;
     if (!link || !dokument) return text("Der Link ist ungültig, abgelaufen oder widerrufen.", 404);
     if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
       return text("Das Dokument ist nach Ablauf seiner Frist gelöscht.", 410);

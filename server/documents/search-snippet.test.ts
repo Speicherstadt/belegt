@@ -6,7 +6,7 @@ describe.skipIf(!testDatenbankUrl)("Ausschnitt aus dem Text bei einer Suche gege
   let t: Awaited<ReturnType<typeof testApp>>;
   let cookie: string;
   const anfrage = (pfad: string) => t.anfrage(pfad, {}, cookie);
-  const hoch = async (name: string, text: string) => {
+  const upload = async (name: string, text: string) => {
     const f = new FormData();
     f.append("datei", new File([name], name));
     const { id } = (await (await t.anfrage("/api/dokumente", { method: "POST", body: f }, cookie)).json()) as {
@@ -19,11 +19,11 @@ describe.skipIf(!testDatenbankUrl)("Ausschnitt aus dem Text bei einer Suche gege
   beforeAll(async () => {
     t = await testApp();
     cookie = (await t.registrieren("anna@example.org")).cookie;
-    await hoch(
+    await upload(
       "police.pdf",
       "Sehr geehrte Frau Muster, anbei Ihre neue Police. Die Hausratversicherung beginnt am 1. März und kostet 12 Euro.",
     );
-    await hoch("brief.pdf", "Ein Schreiben ohne das gesuchte Wort.");
+    await upload("brief.pdf", "Ein Schreiben ohne das gesuchte Wort.");
   });
   afterAll(() => t?.aufraeumen());
 

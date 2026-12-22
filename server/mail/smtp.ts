@@ -1,5 +1,5 @@
 import { SMTPServer, type SMTPServerOptions } from "smtp-server";
-import type { Umgebung } from "../dokumente/dokumente.ts";
+import type { DocumentEnvironment } from "../documents/documents.ts";
 import { MAX_UPLOAD } from "../grundlagen.ts";
 import { finden } from "../zugang/tokens.ts";
 import { mailAufnehmen } from "./import.ts";
@@ -19,7 +19,7 @@ export interface SmtpOptionen {
 /** Fehler mit SMTP-Antwortcode; 4xx lässt den Absender es später noch einmal versuchen. Text nur in ASCII (RFC 5321, 2.4) */
 const smtpFehler = (code: number, meldung: string) => Object.assign(new Error(meldung), { responseCode: code });
 
-export function smtpServer(umgebung: Umgebung, { empfaenger = [], tls }: SmtpOptionen = {}) {
+export function smtpServer(umgebung: DocumentEnvironment, { empfaenger = [], tls }: SmtpOptionen = {}) {
   const erlaubt = new Set(empfaenger.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const optionen: SMTPServerOptions = {
     name: "belegt",

@@ -12,7 +12,7 @@ import { countLabel } from "../../shared/count.ts";
 import { type RetentionKind, statutoryYears } from "../../shared/retention.ts";
 import type { Datenbank } from "../db/client.ts";
 import { zugriffLesen } from "../db/rollen.ts";
-import { pruefen } from "../dokumente/dokumente.ts";
+import { listIntegrityFindings } from "../documents/documents.ts";
 import { sperrenListen } from "../einordnung/einordnung.ts";
 import { ZIP_MAX_BYTES, ZIP_MAX_DOKUMENTE } from "../export/auswahl.ts";
 import { geteiltZahlen } from "../freigabe/teilen.ts";
@@ -156,7 +156,7 @@ export async function verfahrensdoku(
     regelnListen(db),
     sperrenListen(db),
     zahlen(db),
-    pruefen(db),
+    listIntegrityFindings(db),
     zeitstempelListen(db),
     geteiltZahlen(db),
     laeufeFuerVerfahrensdoku(db),

@@ -5,7 +5,7 @@ import type { MailboxActionLog } from "../../shared/api/operations.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumente, postfachAktionen, postfachMails, quellen } from "../db/schema.ts";
-import type { Umgebung } from "../dokumente/dokumente.ts";
+import type { DocumentEnvironment } from "../documents/documents.ts";
 import { type AbrufOptionen, type Oeffnen, type Ordner, quellenAkteur, zugangZu } from "./abruf.ts";
 import { jmapOrdner } from "./jmap.ts";
 
@@ -99,7 +99,7 @@ export async function vormerken(tx: Tx, m: { quelleId: string; dokumentId: strin
 
 /** Ordner des Kontos für die Wahl des Zielordners; wirft, wenn das Postfach nicht erreichbar ist */
 export async function ordnerListen(
-  { db }: Umgebung,
+  { db }: DocumentEnvironment,
   schluessel: Buffer,
   quelleId: string,
   oeffnen: Oeffnen,

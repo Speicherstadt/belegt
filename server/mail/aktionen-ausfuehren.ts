@@ -2,7 +2,7 @@ import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { mitAkteur } from "../db/akteur.ts";
 import { dokumente, mails, postfachAktionen, postfachMails, quellen } from "../db/schema.ts";
-import type { Umgebung } from "../dokumente/dokumente.ts";
+import type { DocumentEnvironment } from "../documents/documents.ts";
 import { type AbrufOptionen, type Oeffnen, type Ordner, quellenAkteur, type Zugang, zugangZu } from "./abruf.ts";
 import { jmapBearbeiten } from "./jmap.ts";
 
@@ -52,7 +52,7 @@ export const wieLoeschen = (q: Pick<QuelleZeile, "aktion" | "aktionZielPapierkor
 const meldungVon = (err: unknown) => (err instanceof Error ? err.message : String(err)).slice(0, 500);
 
 /** Fällige Einträge: offen, Wiederholung erreicht; Löschen erst nach der Wartezeit und gegebenenfalls mit Sperre */
-async function faellige({ db }: Umgebung, q: QuelleZeile, jetzt: Date) {
+async function faellige({ db }: DocumentEnvironment, q: QuelleZeile, jetzt: Date) {
   const loeschen = wieLoeschen(q);
   return db
     .select()
@@ -80,7 +80,7 @@ async function faellige({ db }: Umgebung, q: QuelleZeile, jetzt: Date) {
  * gleich. Nach einer bestätigten Löschung bleibt die Zeile in dokumente als Nachweis, und die Datei kann noch im
  * Speicher liegen (Entfernen gescheitert oder nachgeholt, server/loeschung/loeschung.ts); im Archiv ist die Mail nicht.
  */
-async function imArchiv({ db, speicher }: Umgebung, e: Eintrag) {
+async function imArchiv({ db, speicher }: DocumentEnvironment, e: Eintrag) {
   const [d] = await db
     .select({ sha256: dokumente.sha256 })
     .from(dokumente)
@@ -100,7 +100,7 @@ async function imArchiv({ db, speicher }: Umgebung, e: Eintrag) {
 
 /** Protokolliert ein Ergebnis und schreibt den Eintrag fort, in einer Transaktion */
 async function festhalten(
-  { db }: Umgebung,
+  { db }: DocumentEnvironment,
   akteur: string,
   q: QuelleZeile,
   e: Eintrag,
@@ -245,7 +245,7 @@ async function jmapAdapter(zugang: Zugang, abfragen: AbrufOptionen["abfragen"]):
  * der betroffenen Einträge.
  */
 export async function aktionenAusfuehren(
-  umgebung: Umgebung,
+  umgebung: DocumentEnvironment,
   schluessel: Buffer,
   quelleId: string,
   oeffnen: Oeffnen,

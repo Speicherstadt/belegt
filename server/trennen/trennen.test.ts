@@ -67,7 +67,7 @@ describe("begrenzt", () => {
 
 /**
  * Ein Stapel: Seite A, Trennblatt, Seiten B und C. kennung steht auf jeder Seite; damit ist es ein anderer Stapel mit
- * anderen Teilen, denn dieselbe Datei nimmt Belegt nur einmal auf (server/dokumente/doppelt.ts)
+ * anderen Teilen, denn dieselbe Datei nimmt Belegt nur einmal auf (server/documents/duplicates.ts)
  */
 async function stapel(trennblatt?: Uint8Array, kennung = ""): Promise<Uint8Array> {
   const doc = await PDFDocument.create();

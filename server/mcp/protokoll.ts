@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpEndpoint, runTool } from "@speicherstadt/mcp";
 import type { Angemeldet } from "../auth.ts";
-import type { Umgebung } from "../dokumente/dokumente.ts";
+import type { DocumentEnvironment } from "../documents/documents.ts";
 import { MAX_UPLOAD, VERSION } from "../grundlagen.ts";
 import { WERKZEUGE } from "./werkzeuge.ts";
 
@@ -23,7 +23,7 @@ const erlaubt = (nutzer: Angemeldet) =>
   );
 
 /** Baut den MCP-Endpunkt für eine Belegt-Instanz; erlaubter Origin kommt fest aus BETTER_AUTH_URL */
-export function mcpEndpunkt(umgebung: Umgebung, erlaubteHerkunft: string) {
+export function mcpEndpunkt(umgebung: DocumentEnvironment, erlaubteHerkunft: string) {
   const endpunkt = createMcpEndpoint({
     allowedOrigins: [erlaubteHerkunft],
     maxRequestBodySize: MAX_MCP_BODY,

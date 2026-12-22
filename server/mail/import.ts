@@ -2,9 +2,9 @@ import { and, eq, sql } from "drizzle-orm";
 import type { MailImport, MailView } from "../../shared/api/documents.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import { dokumente, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
+import type { DocumentEnvironment } from "../documents/documents.ts";
+import { findExistingDocument, ingestDocumentOnce, lockDocumentHash } from "../documents/duplicates.ts";
 import { dateityp } from "../dokumente/dateityp.ts";
-import type { Umgebung } from "../dokumente/dokumente.ts";
-import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.ts";
 import { emlLesen } from "./eml.ts";
 import { mboxAufteilen } from "./mbox.ts";
 import { istPst, pstMails } from "./pst.ts";
@@ -28,11 +28,11 @@ export type Ergebnis = MailImport;
  * Nimmt eine Mail auf: die .eml unverändert als Dokument, ihre Angaben in mails, jeden Anhang als eigenes Dokument
  * mit Verweis. Alles in einer Transaktion; die Dateien liegen vorher schon unter ihrem Hash. Eine Mail mit denselben
  * Rohdaten kommt nicht doppelt (etwa bei wiederholtem Import desselben Archivs). Liegt ein Anhang schon als Dokument im
- * Archiv (server/dokumente/doppelt.ts), wird er kein zweites: Die Mail verweist in mail_verweise auf das vorhandene.
+ * Archiv (server/documents/duplicates.ts), wird er kein zweites: Die Mail verweist in mail_verweise auf das vorhandene.
  * Gelöschte Dokumente zählen dabei nicht.
  */
 export async function mailAufnehmen(
-  { db, speicher }: Umgebung,
+  { db, speicher }: DocumentEnvironment,
   roh: Uint8Array,
   quelle: "mail" | "api",
   akteur: string,
@@ -75,8 +75,8 @@ export async function mailAufnehmen(
     let anhaengeVorhanden = 0;
     for (const a of mail.anhaenge) {
       // Unter der Sperre des Hashs, damit ein gleichzeitiger Upload derselben Datei nicht dazwischenkommt
-      await hashSperren(tx, a.sha256);
-      const vorhanden = await vorhandenes(tx, a.sha256);
+      await lockDocumentHash(tx, a.sha256);
+      const vorhanden = await findExistingDocument(tx, a.sha256);
       if (vorhanden?.id) {
         await tx.insert(mailVerweise).values({
           mailDokumentId: original!.id,
@@ -107,7 +107,7 @@ export async function mailAufnehmen(
 
 /** Eine .eml oder ein MBOX-Archiv: jede Mail für sich, in ihrer Reihenfolge */
 export async function importieren(
-  umgebung: Umgebung,
+  umgebung: DocumentEnvironment,
   bytes: Uint8Array,
   akteur: string,
   dateiname: string | null = null,
@@ -115,8 +115,8 @@ export async function importieren(
   const ergebnis: Ergebnis = { neu: [], doppelt: [], anhaengeVorhanden: 0 };
   if (istPst(bytes)) {
     // Die PST selbst ist das Original; die Mails daraus sind aus ihren Feldern gebaut (pst.ts)
-    const r = await aufnehmenEinmal(umgebung, { bytes, dateiname, quelle: "upload", akteur });
-    ergebnis.pst = r.dokument?.id ?? r.vorhanden?.id ?? undefined;
+    const r = await ingestDocumentOnce(umgebung, { bytes, fileName: dateiname, source: "upload", actor: akteur });
+    ergebnis.pst = r.document?.id ?? r.existing?.id ?? undefined;
   }
   const mails = istPst(bytes) ? pstMails(bytes) : istMbox(bytes) ? mboxAufteilen(bytes) : [bytes];
   for (const roh of mails) {
@@ -130,7 +130,7 @@ export async function importieren(
 export type MailAnsicht = MailView;
 
 /** Angaben zur Mail eines Dokuments; für einen Anhang die Mail, aus der er stammt */
-export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Promise<MailAnsicht | null> {
+export async function mailZuDokument(db: DocumentEnvironment["db"], dokumentId: string): Promise<MailAnsicht | null> {
   const [teil] = await db
     .select({ mail: mailAnhaenge.mailDokumentId })
     .from(mailAnhaenge)

@@ -6,8 +6,8 @@ describe.skipIf(!testDatenbankUrl)("Volltextsuche gegen Postgres", () => {
   let t: Awaited<ReturnType<typeof testApp>>;
   let cookie: string;
   const anfrage = (pfad: string, init: RequestInit = {}) => t.anfrage(pfad, init, cookie);
-  const treffer = async (suche: string) =>
-    (await (await anfrage(`/api/dokumente?suche=${encodeURIComponent(suche)}`)).json()).map(
+  const treffer = async (search: string) =>
+    (await (await anfrage(`/api/dokumente?suche=${encodeURIComponent(search)}`)).json()).map(
       (d: { dateiname: string }) => d.dateiname,
     );
 

@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { dateienPruefen, pruefen } from "../dokumente/dokumente.ts";
+import { listFileIntegrityFindings, listIntegrityFindings } from "../documents/documents.ts";
 import { readEnv } from "../env.ts";
 import { speicherAusEnv } from "../speicher/auswahl.ts";
 import { bericht } from "./bericht.ts";
@@ -26,8 +26,8 @@ try {
   const db = drizzle(sql);
   const { speicher } = speicherAusEnv(env);
   const kopf = await bericht(db);
-  const befunde = await pruefen(db);
-  const dateien = await dateienPruefen({ db, speicher });
+  const befunde = await listIntegrityFindings(db);
+  const dateien = await listFileIntegrityFindings({ db, speicher });
   const alle = [...befunde, ...dateien.befunde];
   const ergebnis = {
     ok: alle.length === 0,

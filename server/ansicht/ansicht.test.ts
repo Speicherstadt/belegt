@@ -9,7 +9,7 @@ import { testDatenbankUrl } from "../test-db.ts";
 import { type Abfragen, ansichtenErzeugen, MAX_ANSICHT, zuPdf } from "./ansicht.ts";
 
 /** Eine alte Office-Datei mit ihrem Hauptstream unter der Wurzel */
-// Mit inhalt eine eigene Datei: Dieselbe nimmt Belegt nur einmal auf (server/dokumente/doppelt.ts)
+// Mit inhalt eine eigene Datei: Dieselbe nimmt Belegt nur einmal auf (server/documents/duplicates.ts)
 const cfb = (strom: string, inhalt?: string) =>
   cfbDatei([{ name: strom, typ: 2, ...(inhalt ? { daten: strToU8(inhalt) } : {}) }]);
 

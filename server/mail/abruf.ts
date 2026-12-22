@@ -5,7 +5,7 @@ import { entschluesseln, verschluesseln } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { quellen } from "../db/schema.ts";
-import type { Umgebung } from "../dokumente/dokumente.ts";
+import type { DocumentEnvironment } from "../documents/documents.ts";
 import { freigeben, herzschlag, sperren, TAKT_MS } from "./abruf-sperre.ts";
 import { type Adresse, vormerken } from "./aktionen.ts";
 import { type AktionenErgebnis, aktionenAusfuehren } from "./aktionen-ausfuehren.ts";
@@ -198,7 +198,7 @@ export const quellenAkteur = (q: Pick<QuelleZeile, "art" | "name">) => `system:$
  * tut dieser Aufruf nichts und meldet laeuft. Die Sperre wird auch nach einem Fehler freigegeben.
  */
 export async function abrufen(
-  umgebung: Umgebung,
+  umgebung: DocumentEnvironment,
   schluessel: Buffer,
   quelleId: string,
   oeffnen: Oeffnen,
@@ -229,7 +229,7 @@ export async function abrufen(
  * Ist eine Aktion eingestellt, kommt jede Mail erst nach ihrer Aufnahme in die Warteschlange (vormerken).
  */
 async function abrufDurchfuehren(
-  umgebung: Umgebung,
+  umgebung: DocumentEnvironment,
   schluessel: Buffer,
   quelleId: string,
   oeffnen: Oeffnen,
@@ -320,7 +320,7 @@ async function abrufDurchfuehren(
 
 /** Ruft alle aktiven Quellen nacheinander ab; danach die fälligen Aktionen im Postfach */
 export async function alleAbrufen(
-  umgebung: Umgebung,
+  umgebung: DocumentEnvironment,
   schluessel: Buffer,
   oeffnen: Oeffnen,
   optionen: AbrufOptionen = {},

@@ -1,4 +1,4 @@
-import { laden } from "../dokumente/dokumente.ts";
+import { loadDocument } from "../documents/documents.ts";
 import { ExtensionInput, extendRetention } from "../einordnung/retention-extension.ts";
 import { regelVerletzt } from "../loeschung/loeschung.ts";
 import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
@@ -11,7 +11,7 @@ import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
 export function retentionExtensionRoutes(app: App, umgebung: AppUmgebung) {
   app.post("/api/dokumente/:id/verlaengerung", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     const eingabe = ExtensionInput.safeParse(await c.req.json().catch(() => null));
     if (!eingabe.success) return c.json({ fehler: "Ungültige Verlängerung", details: eingabe.error.issues }, 400);

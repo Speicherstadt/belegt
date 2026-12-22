@@ -2,7 +2,7 @@ import { type BeschriebeneTabelle, beschreibungXml } from "@speicherstadt/gobd-k
 import { formatPruefwert } from "@speicherstadt/gobd-kern/pruefwert";
 import { makeZip } from "client-zip";
 import { sql } from "drizzle-orm";
-import type { Umgebung } from "../dokumente/dokumente.ts";
+import type { DocumentEnvironment } from "../documents/documents.ts";
 import { loadSettings as einstellungenLaden } from "../settings/settings.ts";
 import { listen as zeitstempelListen, token as zeitstempelToken } from "../zeitstempel/zeitstempel.ts";
 import { FELDER, feldZeilen, ORDNUNG_IM_PROTOKOLL, TAGS, tagZeilen } from "./z3-ordnung.ts";
@@ -120,7 +120,7 @@ type DokumentZeile = {
   tags: string | null;
 };
 
-async function dokumenteImZeitraum({ db }: Umgebung, { von, bis }: Zeitraum): Promise<DokumentZeile[]> {
+async function dokumenteImZeitraum({ db }: DocumentEnvironment, { von, bis }: Zeitraum): Promise<DokumentZeile[]> {
   return [
     ...(await db.execute<DokumentZeile>(sql`
     select d.id, d.dateiname, d.mime_type, d.groesse, d.sha256, d.eingegangen_am, d.quelle,
@@ -142,7 +142,7 @@ async function dokumenteImZeitraum({ db }: Umgebung, { von, bis }: Zeitraum): Pr
   ];
 }
 
-async function mailsCsv({ db }: Umgebung, ids: string[]): Promise<string> {
+async function mailsCsv({ db }: DocumentEnvironment, ids: string[]): Promise<string> {
   const zeilen = ids.length
     ? await db.execute<{
         dokument_id: string;
@@ -205,7 +205,11 @@ const ordnungDerFreigabe = ({ von, bis }: Zeitraum) => sql`
      and coalesce(new_value, old_value) ->> 'dokument_id' in (
        select d.id::text from dokumente d where belegt_dokument_tag(d.id) between ${von}::date and ${bis}::date))`;
 
-async function protokollCsv({ db }: Umgebung, { von, bis }: Zeitraum, nurFreigabe: boolean): Promise<string> {
+async function protokollCsv(
+  { db }: DocumentEnvironment,
+  { von, bis }: Zeitraum,
+  nurFreigabe: boolean,
+): Promise<string> {
   const zeilen = await db.execute<{
     seq: string;
     at: Date;
@@ -247,7 +251,7 @@ async function protokollCsv({ db }: Umgebung, { von, bis }: Zeitraum, nurFreigab
   );
 }
 
-async function pruefwert({ db }: Umgebung): Promise<string> {
+async function pruefwert({ db }: DocumentEnvironment): Promise<string> {
   const [kopf] = await db.execute<{ seq: string; hash: string }>(
     sql`select seq, encode(hash, 'hex') as hash from audit_chain where id = 1`,
   );
@@ -260,7 +264,7 @@ async function pruefwert({ db }: Umgebung): Promise<string> {
  * statt ein unvollständiges Archiv als vollständig auszugeben.
  */
 export async function z3Export(
-  umgebung: Umgebung,
+  umgebung: DocumentEnvironment,
   zeitraum: Zeitraum,
   /** Prüferzugang: im Protokoll nur Einträge zu Dokumenten des Zeitraums, keine Sperren, Regeln oder Zugänge */
   { nurFreigabe = false }: { nurFreigabe?: boolean } = {},

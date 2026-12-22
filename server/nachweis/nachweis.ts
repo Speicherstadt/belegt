@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
+import type { Event } from "../../shared/api/documents.ts";
 import type { Datenbank } from "../db/client.ts";
-import { type Ereignis, laden, verlauf } from "../dokumente/dokumente.ts";
+import { documentHistory, loadDocument } from "../documents/documents.ts";
 import type { Sicht } from "../zugang/sicht.ts";
 
 /*
@@ -22,7 +23,7 @@ export interface Nachweis {
   /** Nummer des Eingangs im Audit-Log */
   eingangSeq: number;
   siegel: string | null;
-  ereignisse: Ereignis[];
+  ereignisse: Event[];
   zeitstempel: { dienst: string; zeit: string; seq: number; hash: string; seriennummer: string } | null;
   pruefung: { ok: boolean; geprueftAm: string; befunde: number } | null;
 }
@@ -32,9 +33,9 @@ export async function nachweisZu(
   id: string,
   { notizen = true, sicht }: { notizen?: boolean; sicht?: Sicht } = {},
 ): Promise<Nachweis | null> {
-  const d = await laden(db, id);
+  const d = await loadDocument(db, id);
   if (!d) return null;
-  const v = await verlauf(db, id, { notizen, sicht });
+  const v = await documentHistory(db, id, { includeNotes: notizen, scope: sicht });
   const eingang = v.ereignisse.find((e) => e.tabelle === "dokumente" && e.aktion === "INSERT");
   const eingangSeq = eingang?.seq ?? 0;
   const [z] = await db.execute<{ dienst: string; zeit: Date; seq: string; hash: string; seriennummer: string }>(

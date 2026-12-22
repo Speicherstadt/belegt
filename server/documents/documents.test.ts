@@ -16,7 +16,7 @@ describe.skipIf(!testDatenbankUrl)("Dokumente gegen Postgres", () => {
   afterAll(() => t?.aufraeumen());
 
   const pdf = new TextEncoder().encode("%PDF-1.7\n% erfundene Rechnung über 119,00 €\n");
-  // Dieselbe Datei nimmt Belegt nur einmal auf (server/dokumente/doppelt.ts); jeder Test braucht also eine eigene
+  // Dieselbe Datei nimmt Belegt nur einmal auf (server/documents/duplicates.ts); jeder Test braucht also eine eigene
   const einzeln = (zusatz: string) => new TextEncoder().encode(`%PDF-1.7\n% erfundene Rechnung ${zusatz}\n`);
 
   async function hochladen(bytes: Uint8Array, name: string) {
@@ -37,14 +37,14 @@ describe.skipIf(!testDatenbankUrl)("Dokumente gegen Postgres", () => {
       quelle: "upload",
     });
 
-    const datei = await app.request(`/api/dokumente/${dok.id}/datei`);
-    expect(datei.status).toBe(200);
-    expect(datei.headers.get("content-type")).toBe("application/pdf");
-    expect(new Uint8Array(await datei.arrayBuffer())).toEqual(pdf);
+    const file = await app.request(`/api/dokumente/${dok.id}/datei`);
+    expect(file.status).toBe(200);
+    expect(file.headers.get("content-type")).toBe("application/pdf");
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(pdf);
 
-    const [eintrag] =
+    const [entry] =
       await t.sql`select actor, action from audit_log where table_name = 'dokumente' and row_id = ${dok.id}`;
-    expect(eintrag).toEqual({ actor: "nutzer:anna@example.org", action: "INSERT" });
+    expect(entry).toEqual({ actor: "nutzer:anna@example.org", action: "INSERT" });
     expect(await t.sql`select 1 from seals where row_id = ${dok.id}`).toHaveLength(1);
 
     const { ereignisse, siegel } = await (await app.request(`/api/dokumente/${dok.id}/verlauf`)).json();
@@ -186,10 +186,10 @@ describe.skipIf(!testDatenbankUrl)("Dokumente gegen Postgres", () => {
     await rm(t.speicher.pfad(weg.sha256));
     await writeFile(t.speicher.pfad(anders.sha256), "verändert");
     const ergebnis = await (await app.request("/api/pruefung?dateien=1")).json();
-    const datei = ergebnis.befunde.filter((b: { art: string }) => b.art === "datei");
-    expect(datei).toHaveLength(vorher + 2);
-    expect(datei).toContainEqual(expect.objectContaining({ zeile: weg.id, befund: "Datei fehlt" }));
-    expect(datei).toContainEqual(
+    const file = ergebnis.befunde.filter((b: { art: string }) => b.art === "datei");
+    expect(file).toHaveLength(vorher + 2);
+    expect(file).toContainEqual(expect.objectContaining({ zeile: weg.id, befund: "Datei fehlt" }));
+    expect(file).toContainEqual(
       expect.objectContaining({ zeile: anders.id, befund: "Datei passt nicht zu ihrem Hash" }),
     );
     expect(

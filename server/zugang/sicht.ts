@@ -48,7 +48,7 @@ export function sichtBedingung(spalte: string, sicht?: Sicht): SQL {
   if (!sicht) return sql`true`;
   // Mail und Anhänge nur gemeinsam: Die Datei einer Mail (.eml) enthält ihre Anhänge, also sieht eine eingeschränkte
   // Sicht die Mail nur, wenn sie jeden ihrer Anhänge sieht (docs/zugaenge.md), auch die, die schon vorher als Dokument
-  // im Archiv lagen (mail_verweise, server/dokumente/doppelt.ts)
+  // im Archiv lagen (mail_verweise, server/documents/duplicates.ts)
   return sql`(${basisBedingung(spalte, sicht)}
     and not exists (select 1 from mail_anhaenge sb_ma where sb_ma.mail_dokument_id = ${sql.raw(spalte)}
                      and not ${basisBedingung("sb_ma.anhang_dokument_id", sicht)})
@@ -58,7 +58,7 @@ export function sichtBedingung(spalte: string, sicht?: Sicht): SQL {
 
 /**
  * Wahr für einen Anhang, dessen Mail die Sicht nicht sieht: Sein Suchtext enthält Absender und Betreff der Mail
- * (belegt_suchtext), die Suche darf ihn darüber nicht finden (server/dokumente/dokumente.ts)
+ * (belegt_suchtext), die Suche darf ihn darüber nicht finden (server/documents/documents.ts)
  */
 export function fremdeMail(spalte: string, sicht?: Sicht): SQL {
   if (!sicht) return sql`false`;

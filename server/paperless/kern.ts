@@ -4,7 +4,7 @@ import type { FieldType } from "../../shared/organization.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumentDokumenttypen, felder, feldwerte, importEintraege, importZuordnungen, notizen } from "../db/schema.ts";
-import { type Umgebung, zeileAnlegen } from "../dokumente/dokumente.ts";
+import { type DocumentEnvironment, insertDocument } from "../documents/documents.ts";
 import { einordnenIn } from "../einordnung/einordnung.ts";
 import { korrespondentMitNamen, korrespondentSetzen } from "../einordnung/korrespondent-setzen.ts";
 import { dokumenttypMitNamen, feldwertSpalten } from "../ordnung/ordnung.ts";
@@ -217,7 +217,7 @@ async function ordnungSetzen(tx: Tx, dokumentId: string, v: Vorbereitet, d: Pape
  * am Dokument selbst steht im Ergebnis und in import_eintraege.
  */
 export async function dokumentUebernehmen(
-  umgebung: Umgebung,
+  umgebung: DocumentEnvironment,
   importId: string,
   v: Vorbereitet,
   d: PaperlessDokument,
@@ -246,7 +246,7 @@ export async function dokumentUebernehmen(
   }
   await umgebung.speicher.speichern(bytes);
   const id = await mitAkteur(db, AKTEUR, async (tx): Promise<string> => {
-    const dok = await zeileAnlegen(tx, sha256, { bytes, dateiname: d.dateiname, quelle: "import", tags: d.tags });
+    const dok = await insertDocument(tx, sha256, { bytes, fileName: d.dateiname, source: "import", tags: d.tags });
     if (d.dokumenttyp?.trim()) {
       const typ = await dokumenttypMitNamen(tx, d.dokumenttyp);
       await tx.insert(dokumentDokumenttypen).values({ dokumentId: dok.id, dokumenttypId: typ.id });

@@ -5,7 +5,7 @@ import type { PageCount } from "../../shared/api/documents.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
 import type { Angemeldet } from "../auth.ts";
-import { laden } from "../dokumente/dokumente.ts";
+import { loadDocument } from "../documents/documents.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
 import { istPdfFehler, oberflaechenLeser, pdfMeldung } from "../pdf/leser.ts";
 import { type FehlerMerker, fehlerMerker } from "../pdf/merker.ts";
@@ -82,7 +82,7 @@ async function quelleZu(umgebung: AppUmgebung, c: Anfrage): Promise<PdfSource | 
   const id = Id.safeParse(c.req.param("id"));
   const fassung = Fassung.safeParse(c.req.query("fassung"));
   if (!fassung.success) return ablehnung(400, "Ungültige Fassung");
-  const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+  const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
   if (!dokument) return ablehnung(404, "Nicht gefunden");
   if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm) return ablehnung(410, "Das Dokument ist gelöscht");
   const oderFehlt = (bytes: Uint8Array | Buffer | null) => {

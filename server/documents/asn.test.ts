@@ -6,16 +6,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONEN, migrieren } from "../db/migrieren.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { archivnummerAus } from "./dokumente.ts";
+import { parseAsn } from "./documents.ts";
 
 describe("archivnummerAus", () => {
   it("liest „ASN 123“, „asn123“ und eine bloße Zahl, sonst nichts", () => {
-    expect(archivnummerAus("ASN 123")).toBe(123);
-    expect(archivnummerAus(" asn0042 ")).toBe(42);
-    expect(archivnummerAus("7")).toBe(7);
-    expect(archivnummerAus("Rechnung 7")).toBeNull();
-    expect(archivnummerAus("ASN")).toBeNull();
-    expect(archivnummerAus(undefined)).toBeNull();
+    expect(parseAsn("ASN 123")).toBe(123);
+    expect(parseAsn(" asn0042 ")).toBe(42);
+    expect(parseAsn("7")).toBe(7);
+    expect(parseAsn("Rechnung 7")).toBeNull();
+    expect(parseAsn("ASN")).toBeNull();
+    expect(parseAsn(undefined)).toBeNull();
   });
 });
 
@@ -132,8 +132,8 @@ describe.skipIf(!testDatenbankUrl)("Migration der Archivnummern", () => {
       const mitte = await neu("mitte", "2024-06-01T10:00:00Z");
 
       await migrieren(ziel);
-      const nummern = await sql`select dokument_id, nummer::int from archivnummern order by nummer`;
-      expect(nummern).toEqual([
+      const numbers = await sql`select dokument_id, nummer::int from archivnummern order by nummer`;
+      expect(numbers).toEqual([
         { dokument_id: frueh, nummer: 1 },
         { dokument_id: mitte, nummer: 2 },
         { dokument_id: spaet, nummer: 3 },

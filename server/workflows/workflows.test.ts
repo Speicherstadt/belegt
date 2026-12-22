@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { aufnehmen } from "../dokumente/dokumente.ts";
+import { ingestDocument } from "../documents/documents.ts";
 import { inhalteErzeugen } from "../inhalt/inhalt.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
@@ -327,13 +327,13 @@ describe.skipIf(!testDatenbankUrl)("Workflows gegen Postgres", { timeout: 60_000
       aktionen: [{ art: "tagsHinzu", tags: [buero] }],
     });
     const d = await hochladen("abrechnung.txt", "Stadtwerke Beispiel, Abrechnung");
-    const ausPostfach = await aufnehmen(
+    const ausPostfach = await ingestDocument(
       { db: t.db, speicher: t.speicher },
       {
         bytes: new TextEncoder().encode("aus dem Postfach"),
-        dateiname: "post.bin",
-        quelle: "mail",
-        akteur: "system:imap:Büro",
+        fileName: "post.bin",
+        source: "mail",
+        actor: "system:imap:Büro",
       },
     );
     // Der Text ist noch nicht gelesen: das Ereignis wartet

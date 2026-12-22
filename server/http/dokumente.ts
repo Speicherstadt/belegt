@@ -1,11 +1,17 @@
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import type { Content, DocumentDetail } from "../../shared/api/documents.ts";
+import type { Content, DocumentDetail, ExistingDocument as Existing } from "../../shared/api/documents.ts";
 import { SORT_ORDERS } from "../../shared/archive-view.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
-import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
-import { aufnehmenEinmal, sha256Von, type Vorhanden, vorhandenes } from "../dokumente/doppelt.ts";
+import {
+  countDocuments,
+  documentHistory,
+  listDocuments,
+  loadDocument,
+  wasEverNonFree,
+} from "../documents/documents.ts";
+import { findExistingDocument, ingestDocumentOnce, sha256Of } from "../documents/duplicates.ts";
 import {
   EinordnungEingabe,
   einordnen,
@@ -68,21 +74,21 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       const bytes = new Uint8Array(await datei.arrayBuffer());
       const nutzer = c.get("nutzer");
       // Was ein Mitarbeiter hochlädt, sieht er, bis es eine Ordnung hat (server/zugang/sicht.ts)
-      const eingang = {
-        quelle: "upload" as const,
-        akteur: akteur(nutzer),
-        einlieferer: nutzer.role === "mitarbeiter" ? nutzer.id : undefined,
+      const intake = {
+        source: "upload" as const,
+        actor: akteur(nutzer),
+        submittedBy: nutzer.role === "mitarbeiter" ? nutzer.id : undefined,
       };
       // Dieselbe Datei liegt schon im Archiv: nichts Neues, 409 mit dem vorhandenen Dokument; sieht der Zugang es
-      // nicht, ohne ID und Archivnummer (server/dokumente/doppelt.ts)
+      // nicht, ohne ID und Archivnummer (server/documents/duplicates.ts)
       const sicht = sichtVon(nutzer);
-      const doppelt = (vorhanden: Vorhanden) => c.json({ fehler: "Diese Datei liegt schon im Archiv", vorhanden }, 409);
+      const doppelt = (vorhanden: Existing) => c.json({ fehler: "Diese Datei liegt schon im Archiv", vorhanden }, 409);
       if (c.req.query("trennen") !== "1") {
-        const r = await aufnehmenEinmal(umgebung, { ...eingang, bytes, dateiname: datei.name || null }, sicht);
-        return r.dokument ? c.json(r.dokument, 201) : doppelt(r.vorhanden);
+        const r = await ingestDocumentOnce(umgebung, { ...intake, bytes, fileName: datei.name || null }, sicht);
+        return r.document ? c.json(r.document, 201) : doppelt(r.existing);
       }
       // Ein Stapel, der schon ungeteilt im Archiv liegt, wird nicht noch einmal geteilt
-      const schon = await vorhandenes(umgebung.db, sha256Von(bytes), sicht);
+      const schon = await findExistingDocument(umgebung.db, sha256Of(bytes), sicht);
       if (schon) return doppelt(schon);
       // Ein Stapel mit Trennblättern: jedes Teil ein eigenes Original. Geteilt wird in einem eigenen Prozess; scheitert
       // es (kaputtes PDF, Zeitlimit), kommt die Datei unverändert ins Archiv, wie ohne Trennblatt
@@ -99,11 +105,11 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
         });
       const { teile } = geteilt;
       const dokumente = [];
-      const vorhanden: Vorhanden[] = [];
-      for (const teil of teile ?? [{ bytes, dateiname: datei.name || null }]) {
-        const r = await aufnehmenEinmal(umgebung, { ...eingang, ...teil }, sicht);
-        if (r.dokument) dokumente.push(r.dokument);
-        else vorhanden.push(r.vorhanden);
+      const vorhanden: Existing[] = [];
+      for (const { bytes: partBytes, dateiname: fileName } of teile ?? [{ bytes, dateiname: datei.name || null }]) {
+        const r = await ingestDocumentOnce(umgebung, { ...intake, bytes: partBytes, fileName }, sicht);
+        if (r.document) dokumente.push(r.document);
+        else vorhanden.push(r.existing);
       }
       if (!dokumente.length) return doppelt(vorhanden[0]!);
       return c.json({ dokumente, vorhanden }, 201);
@@ -134,22 +140,22 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const felder = Object.keys(parameter).some((k) => k.startsWith("feld.")) ? await felderListen(umgebung.db) : [];
     const ordnung = filterAus(parameter, felder);
     if (!ordnung) return c.json({ fehler: "Ungültiger Filter" }, 400);
-    const abfrage = {
-      suche: c.req.query("suche"),
-      gruppe,
-      heute: heute(),
-      sicht: sichtVon(c.get("nutzer")),
-      ordnung,
-      notizen: !c.get("nutzer").zeitraum,
+    const query = {
+      search: c.req.query("suche"),
+      group: gruppe,
+      today: heute(),
+      scope: sichtVon(c.get("nutzer")),
+      organization: ordnung,
+      includeNotes: !c.get("nutzer").zeitraum,
     };
     const [eintraege, gesamt] = await Promise.all([
-      listen(umgebung.db, {
-        ...abfrage,
+      listDocuments(umgebung.db, {
+        ...query,
         limit: proSeite,
-        versatz: (seite.data - 1) * proSeite,
-        sortierung: sortierung.data,
+        offset: (seite.data - 1) * proSeite,
+        sortOrder: sortierung.data,
       }),
-      anzahl(umgebung.db, abfrage),
+      countDocuments(umgebung.db, query),
     ]);
     c.header("X-Gesamt", String(gesamt));
     return c.json(eintraege);
@@ -179,12 +185,12 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
 
   app.get("/api/dokumente/:id", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     return c.json({
       ...dokument,
       ...(await retentionState(umgebung.db, dokument.id)),
-      vormalsAnders: await vormalsAnders(umgebung.db, dokument.id),
+      vormalsAnders: await wasEverNonFree(umgebung.db, dokument.id),
       loeschung: await fuerDokument(umgebung.db, dokument.id),
       ansicht: await hatAnsicht(umgebung.db, dokument.id),
       archivfassung: await hatArchivfassung(umgebung.db, dokument.id),
@@ -194,7 +200,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
 
   app.post("/api/dokumente/:id/einordnung", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     const eingabe = EinordnungEingabe.safeParse(await c.req.json().catch(() => null));
     if (!eingabe.success) return c.json({ fehler: "Ungültige Einordnung", details: eingabe.error.issues }, 400);
@@ -216,7 +222,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
 
   app.post("/api/dokumente/:id/loeschung", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     if (await fuerDokument(umgebung.db, dokument.id))
       return c.json({ fehler: "Für dieses Dokument gibt es schon eine Löschung" }, 409);
@@ -268,7 +274,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
 
   app.get("/api/dokumente/:id/datei", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
@@ -286,7 +292,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
   /** Die Ansicht als PDF für Office-Dateien, zum Herunterladen; abgeleitet, maßgeblich bleibt die Datei */
   app.get("/api/dokumente/:id/ansicht", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
@@ -303,7 +309,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
   /** Durchsuchbares PDF eines Scans (PDF/A-2b), zum Herunterladen; abgeleitet, maßgeblich bleibt die Datei */
   app.get("/api/dokumente/:id/archivfassung", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
@@ -320,7 +326,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
   /** Vorschaubild der ersten Seite (PNG oder JPEG); abgeleitet, ändert sich nie, solange das Dokument nicht gelöscht ist */
   app.get("/api/dokumente/:id/vorschaubild", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
@@ -336,7 +342,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
 
   app.get("/api/dokumente/:id/inhalt", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     // null, solange der Worker die Datei noch nicht gelesen hat oder es nichts zu lesen gibt (Bilder); pruefung ist
     // das Ergebnis des KoSIT-Validators für eine E-Rechnung, null ohne (server/erechnung/pruefung.ts)
@@ -363,12 +369,12 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
 
   app.get("/api/dokumente/:id/verlauf", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    const dokument = id.success ? await loadDocument(umgebung.db, id.data) : null;
     return dokument
       ? c.json(
-          await verlauf(umgebung.db, dokument.id, {
-            notizen: !c.get("nutzer").zeitraum,
-            sicht: sichtVon(c.get("nutzer")),
+          await documentHistory(umgebung.db, dokument.id, {
+            includeNotes: !c.get("nutzer").zeitraum,
+            scope: sichtVon(c.get("nutzer")),
           }),
         )
       : c.json({ fehler: "Nicht gefunden" }, 404);

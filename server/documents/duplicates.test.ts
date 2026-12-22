@@ -37,7 +37,7 @@ function mailMitAnhang(id: string, anhang: string) {
 
 describe.skipIf(!testDatenbankUrl)("Doppelte Dateien gegen Postgres", () => {
   let t: Awaited<ReturnType<typeof testApp>>;
-  let inhaber: string;
+  let owner: string;
   const als =
     (cookie: string) =>
     (pfad: string, init: RequestInit = {}) =>
@@ -45,7 +45,7 @@ describe.skipIf(!testDatenbankUrl)("Doppelte Dateien gegen Postgres", () => {
 
   beforeAll(async () => {
     t = await testApp();
-    inhaber = (await t.registrieren("anna@example.org")).cookie;
+    owner = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());
 
@@ -60,8 +60,8 @@ describe.skipIf(!testDatenbankUrl)("Doppelte Dateien gegen Postgres", () => {
     Number((await t.sql`select count(*) as n from dokumente where sha256 = ${sha256}`)[0]!.n);
 
   it("legt dieselbe Datei nicht zweimal an und antwortet 409 mit dem vorhandenen Dokument", async () => {
-    const erst = await (await hochladen(inhaber, "%PDF-1.7 Stromrechnung Oktober", "strom.pdf")).json();
-    const res = await hochladen(inhaber, "%PDF-1.7 Stromrechnung Oktober", "anderer-name.pdf");
+    const erst = await (await hochladen(owner, "%PDF-1.7 Stromrechnung Oktober", "strom.pdf")).json();
+    const res = await hochladen(owner, "%PDF-1.7 Stromrechnung Oktober", "anderer-name.pdf");
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({
       fehler: "Diese Datei liegt schon im Archiv",
@@ -71,7 +71,7 @@ describe.skipIf(!testDatenbankUrl)("Doppelte Dateien gegen Postgres", () => {
   });
 
   it("antwortet einem API-Token genauso, und auch ein Stapel zum Teilen kommt nicht zweimal", async () => {
-    const token = await tokenAnlegen(t, inhaber, "schreiben");
+    const token = await tokenAnlegen(t, owner, "schreiben");
     const mitToken = (form: FormData, pfad = "/api/dokumente") =>
       t.app.request(pfad, { method: "POST", body: form, headers: { authorization: `Bearer ${token}` } });
     const erst = await (await mitToken(datei("Quittung Baumarkt", "quittung.txt"))).json();
@@ -85,41 +85,35 @@ describe.skipIf(!testDatenbankUrl)("Doppelte Dateien gegen Postgres", () => {
 
   it("nimmt zwei gleichzeitige Uploads derselben Datei genau einmal auf", async () => {
     const antworten = await Promise.all(
-      [1, 2, 3].map(() => hochladen(inhaber, "Gleichzeitig hochgeladen", "gleich.txt")),
+      [1, 2, 3].map(() => hochladen(owner, "Gleichzeitig hochgeladen", "gleich.txt")),
     );
     expect(antworten.map((r) => r.status).sort()).toEqual([201, 409, 409]);
   });
 
   it("zählt ein gelöschtes Dokument nicht: dieselbe Datei kommt danach wieder ins Archiv", async () => {
-    const d = await (await hochladen(inhaber, "Werbung, frei abgelegt", "werbung.txt")).json();
-    await als(inhaber)(`/api/dokumente/${d.id}/einordnung`, json({ art: "frei", entstanden: "2026-11-01" }));
+    const d = await (await hochladen(owner, "Werbung, frei abgelegt", "werbung.txt")).json();
+    await als(owner)(`/api/dokumente/${d.id}/einordnung`, json({ art: "frei", entstanden: "2026-11-01" }));
     // Frei Abgelegtes ist sofort gelöscht
-    expect((await als(inhaber)(`/api/dokumente/${d.id}/loeschung`, { method: "POST" })).status).toBe(201);
-    const neu = await hochladen(inhaber, "Werbung, frei abgelegt", "werbung.txt");
+    expect((await als(owner)(`/api/dokumente/${d.id}/loeschung`, { method: "POST" })).status).toBe(201);
+    const neu = await hochladen(owner, "Werbung, frei abgelegt", "werbung.txt");
     expect(neu.status).toBe(201);
     expect((await neu.json()).id).not.toBe(d.id);
   });
 
   it("verrät einem Mitarbeiter nur, dass die Datei vorliegt, wenn er das vorhandene Dokument nicht sieht", async () => {
     const tag = async (name: string) =>
-      (await (await als(inhaber)("/api/tags", json({ name, farbe: "blau" }))).json()).id as string;
+      (await (await als(owner)("/api/tags", json({ name, farbe: "blau" }))).json()).id as string;
     const projekt = await tag("Projekt Nord");
     const geheim = await tag("Personal");
-    const mitarbeiter = await zugangAnlegen(t, inhaber, "max@example.org", {
+    const mitarbeiter = await zugangAnlegen(t, owner, "max@example.org", {
       rolle: "mitarbeiter",
       recht: "bearbeiten",
       sichtbereich: { tags: [projekt] },
     });
-    const verborgen = await (await hochladen(inhaber, "Arbeitsvertrag Max", "vertrag.pdf")).json();
-    await als(inhaber)(
-      `/api/dokumente/${verborgen.id}/ordnung`,
-      json({ tagsHinzu: [geheim], tagsWeg: [], felder: [] }),
-    );
-    const sichtbar = await (await hochladen(inhaber, "Angebot Projekt Nord", "angebot.pdf")).json();
-    await als(inhaber)(
-      `/api/dokumente/${sichtbar.id}/ordnung`,
-      json({ tagsHinzu: [projekt], tagsWeg: [], felder: [] }),
-    );
+    const verborgen = await (await hochladen(owner, "Arbeitsvertrag Max", "vertrag.pdf")).json();
+    await als(owner)(`/api/dokumente/${verborgen.id}/ordnung`, json({ tagsHinzu: [geheim], tagsWeg: [], felder: [] }));
+    const sichtbar = await (await hochladen(owner, "Angebot Projekt Nord", "angebot.pdf")).json();
+    await als(owner)(`/api/dokumente/${sichtbar.id}/ordnung`, json({ tagsHinzu: [projekt], tagsWeg: [], felder: [] }));
 
     const versteckt = await hochladen(mitarbeiter, "Arbeitsvertrag Max", "kopie.pdf");
     expect(versteckt.status).toBe(409);
@@ -134,8 +128,8 @@ describe.skipIf(!testDatenbankUrl)("Doppelte Dateien gegen Postgres", () => {
 
   it("archiviert eine Mail mit bekanntem Anhang als Mail; der Anhang verweist auf das vorhandene Dokument", async () => {
     const pdf = "%PDF-1.7 Rechnung 4711 der Stadtwerke";
-    const vorhanden = await (await hochladen(inhaber, pdf, "4711.pdf")).json();
-    const res = await als(inhaber)("/api/mails", {
+    const existing = await (await hochladen(owner, pdf, "4711.pdf")).json();
+    const res = await als(owner)("/api/mails", {
       method: "POST",
       body: datei(mailMitAnhang("4711", pdf), "mail.eml"),
     });
@@ -143,12 +137,12 @@ describe.skipIf(!testDatenbankUrl)("Doppelte Dateien gegen Postgres", () => {
     const r = await res.json();
     expect(r).toMatchObject({ doppelt: [], anhaengeVorhanden: 1 });
     expect(r.neu).toHaveLength(1);
-    expect(await anzahlMit(vorhanden.sha256)).toBe(1);
+    expect(await anzahlMit(existing.sha256)).toBe(1);
 
-    const ansicht = await (await als(inhaber)(`/api/dokumente/${r.neu[0]}/mail`)).json();
+    const ansicht = await (await als(owner)(`/api/dokumente/${r.neu[0]}/mail`)).json();
     expect(ansicht.anhaenge).toEqual([
       {
-        dokumentId: vorhanden.id,
+        dokumentId: existing.id,
         dateiname: "Rechnung.pdf",
         mimeType: "application/pdf",
         eingebettet: false,
@@ -163,47 +157,47 @@ describe.skipIf(!testDatenbankUrl)("Doppelte Dateien gegen Postgres", () => {
     await expect(t.sql`delete from mail_verweise where id = ${verweis!.id}`).rejects.toThrow();
 
     // Ein neuer Anhang in einer weiteren Mail wird ein Dokument wie bisher
-    const zweite = await (
-      await als(inhaber)("/api/mails", {
+    const second = await (
+      await als(owner)("/api/mails", {
         method: "POST",
         body: datei(mailMitAnhang("4712", "%PDF-1.7 Rechnung 4712"), "mail.eml"),
       })
     ).json();
-    expect(zweite.anhaengeVorhanden).toBe(0);
+    expect(second.anhaengeVorhanden).toBe(0);
     const [anhang] =
-      await t.sql`select anhang_dokument_id from mail_anhaenge where mail_dokument_id = ${zweite.neu[0]}`;
+      await t.sql`select anhang_dokument_id from mail_anhaenge where mail_dokument_id = ${second.neu[0]}`;
     expect(anhang).toBeDefined();
   });
 
   it("zeigt einem Mitarbeiter eine Mail nur, wenn er auch das Dokument sieht, auf das ihr Anhang verweist", async () => {
-    const sued = (await (await als(inhaber)("/api/tags", json({ name: "Projekt Süd", farbe: "gruen" }))).json()).id;
+    const sued = (await (await als(owner)("/api/tags", json({ name: "Projekt Süd", farbe: "gruen" }))).json()).id;
     // Sieht Dokumente ohne Ordnung (also die Mail) und das Projekt Süd, nicht den Lohn
-    const mitarbeiter = await zugangAnlegen(t, inhaber, "lea@example.org", {
+    const mitarbeiter = await zugangAnlegen(t, owner, "lea@example.org", {
       rolle: "mitarbeiter",
       recht: "lesen",
       sichtbereich: { tags: [sued], ohneOrdnung: true },
     });
     const pdf = "%PDF-1.7 Gehaltsabrechnung";
-    const vorhanden = await (await hochladen(inhaber, pdf, "gehalt.pdf")).json();
-    const tagId = (await (await als(inhaber)("/api/tags", json({ name: "Lohn", farbe: "rot" }))).json()).id;
-    await als(inhaber)(`/api/dokumente/${vorhanden.id}/ordnung`, json({ tagsHinzu: [tagId], tagsWeg: [], felder: [] }));
+    const existing = await (await hochladen(owner, pdf, "gehalt.pdf")).json();
+    const tagId = (await (await als(owner)("/api/tags", json({ name: "Lohn", farbe: "rot" }))).json()).id;
+    await als(owner)(`/api/dokumente/${existing.id}/ordnung`, json({ tagsHinzu: [tagId], tagsWeg: [], felder: [] }));
     const r = await (
-      await als(inhaber)("/api/mails", { method: "POST", body: datei(mailMitAnhang("lohn", pdf), "mail.eml") })
+      await als(owner)("/api/mails", { method: "POST", body: datei(mailMitAnhang("lohn", pdf), "mail.eml") })
     ).json();
     expect((await als(mitarbeiter)(`/api/dokumente/${r.neu[0]}`)).status).toBe(404);
     // Ohne den Verweis sähe er sie: eine Mail mit neuem Anhang
     const offen = await (
-      await als(inhaber)("/api/mails", { method: "POST", body: datei(mailMitAnhang("neu", "%PDF-1.7 neu"), "m.eml") })
+      await als(owner)("/api/mails", { method: "POST", body: datei(mailMitAnhang("neu", "%PDF-1.7 neu"), "m.eml") })
     ).json();
     expect((await als(mitarbeiter)(`/api/dokumente/${offen.neu[0]}`)).status).toBe(200);
   });
 
   it("nimmt eine gelöschte Mail neu auf, statt sie als doppelt zu melden", async () => {
     const roh = mailMitAnhang("weg", "%PDF-1.7 Werbung als Anhang");
-    const erst = await (await als(inhaber)("/api/mails", { method: "POST", body: datei(roh, "a.eml") })).json();
-    await als(inhaber)(`/api/dokumente/${erst.neu[0]}/einordnung`, json({ art: "frei", entstanden: "2026-11-01" }));
-    expect((await als(inhaber)(`/api/dokumente/${erst.neu[0]}/loeschung`, { method: "POST" })).status).toBe(201);
-    const wieder = await (await als(inhaber)("/api/mails", { method: "POST", body: datei(roh, "a.eml") })).json();
+    const erst = await (await als(owner)("/api/mails", { method: "POST", body: datei(roh, "a.eml") })).json();
+    await als(owner)(`/api/dokumente/${erst.neu[0]}/einordnung`, json({ art: "frei", entstanden: "2026-11-01" }));
+    expect((await als(owner)(`/api/dokumente/${erst.neu[0]}/loeschung`, { method: "POST" })).status).toBe(201);
+    const wieder = await (await als(owner)("/api/mails", { method: "POST", body: datei(roh, "a.eml") })).json();
     expect(wieder.doppelt).toEqual([]);
     expect(wieder.neu).toHaveLength(1);
     expect(wieder.neu[0]).not.toBe(erst.neu[0]);
