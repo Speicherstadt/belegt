@@ -7,31 +7,31 @@
  */
 
 const D50 = [0.9642, 1.0, 0.8249];
-const ROT = [0.43607, 0.22249, 0.01392];
-const GRUEN = [0.38515, 0.71687, 0.09708];
-const BLAU = [0.14307, 0.06061, 0.7141];
+const RED = [0.43607, 0.22249, 0.01392];
+const GREEN = [0.38515, 0.71687, 0.09708];
+const BLUE = [0.14307, 0.06061, 0.7141];
 
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
 const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
 const u16 = (n: number) => [(n >>> 8) & 255, n & 255];
 /** s15Fixed16Number */
-const fest = (x: number) => u32(Math.round(x * 65536) >>> 0);
-const xyz = (w: number[]) => [...ascii("XYZ "), 0, 0, 0, 0, ...w.flatMap(fest)];
+const fixedPoint = (x: number) => u32(Math.round(x * 65536) >>> 0);
+const xyz = (w: number[]) => [...ascii("XYZ "), 0, 0, 0, 0, ...w.flatMap(fixedPoint)];
 
 /** Kennlinie von sRGB (Gerätewert → linear) als Tabelle mit 1024 Stützstellen */
-function kennlinie(): number[] {
+function toneCurve(): number[] {
   const n = 1024;
-  const werte: number[] = [];
+  const values: number[] = [];
   for (let i = 0; i < n; i++) {
     const c = i / (n - 1);
     const linear = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    werte.push(...u16(Math.round(linear * 65535)));
+    values.push(...u16(Math.round(linear * 65535)));
   }
-  return [...ascii("curv"), 0, 0, 0, 0, ...u32(n), ...werte];
+  return [...ascii("curv"), 0, 0, 0, 0, ...u32(n), ...values];
 }
 
 /** textDescriptionType: ASCII, dazu leere Unicode- und ScriptCode-Fassung */
-function beschreibung(text: string): number[] {
+function descriptionTag(text: string): number[] {
   return [
     ...ascii("desc"),
     ...[0, 0, 0, 0],
@@ -48,38 +48,38 @@ function beschreibung(text: string): number[] {
 
 const textTag = (text: string) => [...ascii("text"), 0, 0, 0, 0, ...ascii(text), 0];
 
-let profil: Uint8Array | undefined;
+let profile: Uint8Array | undefined;
 
 /** Das Profil als Bytes; einmal erzeugt */
-export function srgbProfil(): Uint8Array {
-  if (profil) return profil;
-  const trc = kennlinie();
+export function srgbProfile(): Uint8Array {
+  if (profile) return profile;
+  const trc = toneCurve();
   const tags: [string, number[]][] = [
-    ["desc", beschreibung("sRGB IEC61966-2.1")],
+    ["desc", descriptionTag("sRGB IEC61966-2.1")],
     ["cprt", textTag("No copyright, use freely")],
     ["wtpt", xyz(D50)],
-    ["rXYZ", xyz(ROT)],
-    ["gXYZ", xyz(GRUEN)],
-    ["bXYZ", xyz(BLAU)],
+    ["rXYZ", xyz(RED)],
+    ["gXYZ", xyz(GREEN)],
+    ["bXYZ", xyz(BLUE)],
     ["rTRC", trc],
   ];
   // Die drei Kennlinien sind gleich; gTRC und bTRC zeigen auf dieselben Daten wie rTRC (ICC.1, 6.1: erlaubt)
-  const tabelle: number[] = [];
-  const daten: number[] = [];
-  const anfang = 128 + 4 + (tags.length + 2) * 12;
-  const lage: Record<string, [number, number]> = {};
-  for (const [name, inhalt] of tags) {
-    lage[name] = [anfang + daten.length, inhalt.length];
-    daten.push(...inhalt);
-    while (daten.length % 4) daten.push(0);
+  const table: number[] = [];
+  const data: number[] = [];
+  const dataStart = 128 + 4 + (tags.length + 2) * 12;
+  const locations: Record<string, [number, number]> = {};
+  for (const [name, content] of tags) {
+    locations[name] = [dataStart + data.length, content.length];
+    data.push(...content);
+    while (data.length % 4) data.push(0);
   }
   for (const name of ["desc", "cprt", "wtpt", "rXYZ", "gXYZ", "bXYZ", "rTRC", "gTRC", "bTRC"]) {
-    const [versatz, laenge] = lage[name === "gTRC" || name === "bTRC" ? "rTRC" : name]!;
-    tabelle.push(...ascii(name), ...u32(versatz), ...u32(laenge));
+    const [offset, length] = locations[name === "gTRC" || name === "bTRC" ? "rTRC" : name]!;
+    table.push(...ascii(name), ...u32(offset), ...u32(length));
   }
-  const groesse = anfang + daten.length;
-  const kopf = [
-    ...u32(groesse),
+  const size = dataStart + data.length;
+  const header = [
+    ...u32(size),
     ...u32(0),
     ...[0x02, 0x10, 0, 0],
     ...ascii("mntr"),
@@ -94,9 +94,9 @@ export function srgbProfil(): Uint8Array {
     ...u16(0),
     ...ascii("acsp"),
     ...new Array<number>(4 * 4 + 8 + 4).fill(0),
-    ...D50.flatMap(fest),
+    ...D50.flatMap(fixedPoint),
     ...new Array<number>(48).fill(0),
   ];
-  profil = new Uint8Array([...kopf, ...u32(tags.length + 2), ...tabelle, ...daten]);
-  return profil;
+  profile = new Uint8Array([...header, ...u32(tags.length + 2), ...table, ...data]);
+  return profile;
 }

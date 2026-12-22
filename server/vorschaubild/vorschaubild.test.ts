@@ -2,7 +2,7 @@ import { strToU8, zipSync } from "fflate";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ansichtenErzeugen } from "../ansicht/ansicht.ts";
-import { bildMasse } from "../archivfassung/bildmasse.ts";
+import { imageDimensions } from "../archive-copies/image-dimensions.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { fotoPdf } from "../test-pdf.ts";
@@ -22,8 +22,8 @@ async function pdfMit(text: string, seiten = 1) {
 const png = async (text: string) => seitenPng(await pdfMit(text), 413);
 
 /** Breite und Höhe eines PNG oder JPEG aus seinem Kopf */
-function masse(b: Uint8Array): { breite: number; hoehe: number } {
-  const m = bildMasse(b);
+function masse(b: Uint8Array): { width: number; height: number } {
+  const m = imageDimensions(b);
   if (!m) throw new Error("Weder PNG noch JPEG");
   return m;
 }
@@ -31,11 +31,11 @@ function masse(b: Uint8Array): { breite: number; hoehe: number } {
 describe("Seiten als Bild", { timeout: 30_000 }, () => {
   it("rastert die erste Seite 300 px breit im Seitenverhältnis und zählt Seiten", async () => {
     const pdf = await pdfMit("Rechnung", 3);
-    const { breite, hoehe } = masse((await ersteSeiteAlsBild(pdf)).bytes);
-    expect(breite).toBe(300);
+    const { width, height } = masse((await ersteSeiteAlsBild(pdf)).bytes);
+    expect(width).toBe(300);
     // A4 in pdf-lib: 595,28 × 841,89 pt
-    expect(hoehe).toBeGreaterThan(420);
-    expect(hoehe).toBeLessThan(430);
+    expect(height).toBeGreaterThan(420);
+    expect(height).toBeLessThan(430);
     expect(await seitenzahl(pdf)).toBe(3);
     await expect(seitenzahl(strToU8("kein pdf"))).rejects.toThrow();
   });
@@ -45,20 +45,20 @@ describe("Seiten als Bild", { timeout: 30_000 }, () => {
     // schneidet nicht ab, deshalb wird die Seite schmaler gerastert: 1200 px hoch sind 8 px Breite
     const doc = await PDFDocument.create();
     doc.addPage([100, 14400]);
-    const { breite, hoehe } = masse((await ersteSeiteAlsBild(new Uint8Array(await doc.save()))).bytes);
-    expect(breite).toBe(8);
-    expect(hoehe).toBeLessThanOrEqual(1200);
+    const { width, height } = masse((await ersteSeiteAlsBild(new Uint8Array(await doc.save()))).bytes);
+    expect(width).toBe(8);
+    expect(height).toBeLessThanOrEqual(1200);
   });
 
   it("verkleinert JPEG und PNG über ein PDF in Bildgröße", async () => {
     const bild = await png("Quittung");
     const pdf = await PDFDocument.load(await bildAlsPdf(bild, "image/png"));
     expect(pdf.getPageCount()).toBe(1);
-    expect(masse(await vorschaubild(bild, "image/png")).breite).toBe(300);
+    expect(masse(await vorschaubild(bild, "image/png")).width).toBe(300);
     // Ein Foto wird als JPEG gerastert; als hochgeladenes JPEG ergibt es wieder ein Bild mit 300 px
     const jpeg = (await seitenbild(await fotoPdf(), 400)).bytes;
     expect(bildTyp(jpeg)).toBe("image/jpeg");
-    expect(masse(await vorschaubild(jpeg, "image/jpeg")).breite).toBe(300);
+    expect(masse(await vorschaubild(jpeg, "image/jpeg")).width).toBe(300);
     await expect(vorschaubild(strToU8("RIFF....WEBP"), "image/webp")).rejects.toThrow("Kein Vorschaubild");
   });
 });
@@ -112,7 +112,7 @@ describe.skipIf(!testDatenbankUrl)("Vorschaubilder gegen Postgres", { timeout: 3
       expect(res.headers.get("content-type")).toBe(bildTyp(bytes));
       expect(res.headers.get("cache-control")).toBe("private, max-age=3600");
       expect(res.headers.get("x-content-type-options")).toBe("nosniff");
-      expect(masse(bytes).breite).toBe(300);
+      expect(masse(bytes).width).toBe(300);
     }
     for (const d of [text, mail]) expect((await als(`/api/dokumente/${d.id}/vorschaubild`)).status).toBe(404);
 

@@ -9,7 +9,7 @@ import { SMTPServer } from "smtp-server";
 import { createAiSuggestions } from "../server/ai/suggestions.ts";
 import { ansichtenErzeugen } from "../server/ansicht/ansicht.ts";
 import { createApp } from "../server/app.ts";
-import { archivfassungenErzeugen } from "../server/archivfassung/archivfassung.ts";
+import { createPendingArchiveCopies } from "../server/archive-copies/archive-copies.ts";
 import { createAuth } from "../server/auth.ts";
 import { smtpVersender } from "../server/benachrichtigungen/versand.ts";
 import { verbinden } from "../server/db/client.ts";
@@ -162,7 +162,7 @@ immerWieder(() => createMatchingSuggestions(db));
 // Vorschaubilder
 immerWieder(() => vorschaubilderErzeugen({ db, speicher }));
 // Durchsuchbare PDFs von Scans (mit Tesseract), einer je Lauf
-immerWieder(() => archivfassungenErzeugen({ db, speicher }, { stapel: 1 }));
+immerWieder(() => createPendingArchiveCopies({ db, speicher }, { batchSize: 1 }));
 // Ein nachgebauter Vorschau-Dienst: macht aus jeder Office-Datei ein PDF mit ihrem Namen beim Dienst
 const vorschauAbfragen = async (_url: string, init: RequestInit) => {
   const datei = (init.body as FormData).get("files") as File;

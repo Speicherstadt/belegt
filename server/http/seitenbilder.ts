@@ -3,7 +3,7 @@ import type { Context } from "hono";
 import { z } from "zod";
 import type { PageCount } from "../../shared/api/documents.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
-import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
+import { archiveCopyForDocument, hasArchiveCopy } from "../archive-copies/archive-copies.ts";
 import type { Angemeldet } from "../auth.ts";
 import { laden } from "../dokumente/dokumente.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
@@ -90,10 +90,10 @@ async function quelleZu(umgebung: AppUmgebung, c: Anfrage): Promise<PdfSource | 
     return new Uint8Array(bytes);
   };
   if (fassung.data === "archivfassung")
-    return (await hatArchivfassung(umgebung.db, dokument.id))
+    return (await hasArchiveCopy(umgebung.db, dokument.id))
       ? {
           key: `archivfassung:${dokument.id}`,
-          load: async () => oderFehlt(await archivfassungZu(umgebung.db, dokument.id)),
+          load: async () => oderFehlt(await archiveCopyForDocument(umgebung.db, dokument.id)),
         }
       : ablehnung(404, "Keine Archivfassung");
   if (fassung.data === "ansicht")

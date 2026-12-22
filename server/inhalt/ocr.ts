@@ -22,7 +22,7 @@ export const ocrVerfuegbar = () =>
 /**
  * Startet ein Programm mit Eingabe auf stdin und gibt stdout zurück; nach dem Zeitlimit wird es beendet. Mit gruppe
  * läuft es in einer eigenen Prozessgruppe, und das Zeitlimit beendet auch die Programme, die es selbst startet (etwa
- * Tesseract im Kind von archivfassungImKind); sonst rechneten die ohne Grenze weiter.
+ * Tesseract im Kind von createArchiveCopyInWorker); sonst rechneten die ohne Grenze weiter.
  */
 export function ausfuehren(
   programm: string,

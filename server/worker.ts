@@ -1,6 +1,6 @@
 import { createAiSuggestions } from "./ai/suggestions.ts";
 import { ansichtenErzeugen } from "./ansicht/ansicht.ts";
-import { archivfassungenErzeugen } from "./archivfassung/archivfassung.ts";
+import { createPendingArchiveCopies } from "./archive-copies/archive-copies.ts";
 import { benachrichtigen } from "./benachrichtigungen/benachrichtigen.ts";
 import { mailAusEnv, type Versender } from "./benachrichtigungen/versand.ts";
 import { schluesselAus } from "./crypto.ts";
@@ -227,16 +227,16 @@ async function vorschaubilder() {
 }
 
 /** Mit Tesseract und ARCHIVFASSUNG: durchsuchbare PDFs von Scans, alle 30 Sekunden; bei vollem Stapel gleich weiter */
-async function archivfassungen() {
+async function runArchiveCopyCreation() {
   for (;;) {
-    const r = await archivfassungenErzeugen({ db, speicher }).catch((err) => ({
-      erzeugt: 0,
-      fehler: 0,
-      meldung: meldung(err),
+    const r = await createPendingArchiveCopies({ db, speicher }).catch((err) => ({
+      created: 0,
+      failed: 0,
+      message: meldung(err),
     }));
-    if (r.erzeugt || r.fehler) console.log(`Archivfassungen: ${r.erzeugt} erzeugt, ${r.fehler} nicht möglich`);
-    if ("meldung" in r) console.error(`Archivfassungen: ${r.meldung}`);
-    if (r.erzeugt + r.fehler < 3) await Bun.sleep(30_000);
+    if (r.created || r.failed) console.log(`Archivfassungen: ${r.created} erzeugt, ${r.failed} nicht möglich`);
+    if ("message" in r) console.error(`Archivfassungen: ${r.message}`);
+    if (r.created + r.failed < 3) await Bun.sleep(30_000);
   }
 }
 
@@ -360,7 +360,7 @@ await Promise.all([
   entfernungen(),
   kettenpruefung(),
   vorschaubilder(),
-  ...(env.ARCHIVFASSUNG && ocrVerfuegbar() ? [archivfassungen()] : []),
+  ...(env.ARCHIVFASSUNG && ocrVerfuegbar() ? [runArchiveCopyCreation()] : []),
   ...(sperrbar ? [objektsperren(sperrbar)] : []),
   ...(env.EINGANG_ORDNER ? [eingangsordner(env.EINGANG_ORDNER)] : []),
   ...(env.TSA_URL ? [zeitstempel(env.TSA_URL)] : []),

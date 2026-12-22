@@ -2,7 +2,7 @@ import { type PageImage, PdfError, type PdfReader } from "@speicherstadt/pdf";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ansichtenErzeugen } from "../ansicht/ansicht.ts";
-import { bildMasse } from "../archivfassung/bildmasse.ts";
+import { imageDimensions } from "../archive-copies/image-dimensions.ts";
 import { pdfLeser } from "../pdf/leser.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
@@ -63,16 +63,16 @@ describe.skipIf(!testDatenbankUrl)("Seiten eines PDFs für die Vorschau, gegen P
     expect(bild.headers.get("content-type")).toBe("image/png");
     expect(bild.headers.get("x-content-type-options")).toBe("nosniff");
     expect(bild.headers.get("cache-control")).toBe("private, no-store");
-    expect(bildMasse(new Uint8Array(await bild.arrayBuffer()))).toEqual({ breite: 900, hoehe: 1200 });
+    expect(imageDimensions(new Uint8Array(await bild.arrayBuffer()))).toEqual({ width: 900, height: 1200 });
     // Ohne Angabe die kleine Breite für die Miniaturen
     const klein = await als(`/api/dokumente/${d.id}/seiten/1`);
-    expect(bildMasse(new Uint8Array(await klein.arrayBuffer()))?.breite).toBe(200);
+    expect(imageDimensions(new Uint8Array(await klein.arrayBuffer()))?.width).toBe(200);
 
     expect((await als(`/api/dokumente/${d.id}/seiten/3`)).status).toBe(404);
     expect((await als(`/api/dokumente/${d.id}/seiten/abc`)).status).toBe(400);
     // Die Breite ist keine freie Zahl: Jede andere wäre ein neues Bild, das der Server rechnen müsste
-    for (const breite of ["901", "100000", "-1", "abc"])
-      expect((await als(`/api/dokumente/${d.id}/seiten/1?breite=${breite}`)).status, breite).toBe(400);
+    for (const width of ["901", "100000", "-1", "abc"])
+      expect((await als(`/api/dokumente/${d.id}/seiten/1?breite=${width}`)).status, width).toBe(400);
     expect((await als(`/api/dokumente/${d.id}/seiten?fassung=geheim`)).status).toBe(400);
   });
 

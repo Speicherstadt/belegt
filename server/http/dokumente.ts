@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Content, DocumentDetail } from "../../shared/api/documents.ts";
 import { SORT_ORDERS } from "../../shared/archive-view.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
-import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
+import { archiveCopyForDocument, hasArchiveCopy } from "../archive-copies/archive-copies.ts";
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, sha256Von, type Vorhanden, vorhandenes } from "../dokumente/doppelt.ts";
 import {
@@ -187,7 +187,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       vormalsAnders: await vormalsAnders(umgebung.db, dokument.id),
       loeschung: await fuerDokument(umgebung.db, dokument.id),
       ansicht: await hatAnsicht(umgebung.db, dokument.id),
-      archivfassung: await hatArchivfassung(umgebung.db, dokument.id),
+      archivfassung: await hasArchiveCopy(umgebung.db, dokument.id),
       ...(await ordnungZu(umgebung.db, dokument.id)),
     } satisfies DocumentDetail);
   });
@@ -307,7 +307,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
-    const pdf = await archivfassungZu(umgebung.db, dokument.id);
+    const pdf = await archiveCopyForDocument(umgebung.db, dokument.id);
     if (!pdf) return c.json({ fehler: "Keine Archivfassung" }, 404);
     const name = `${(dokument.dateiname ?? dokument.sha256).replace(/\.[^.]*$/, "")} (durchsuchbar).pdf`;
     return c.body(new Uint8Array(pdf), 200, {
