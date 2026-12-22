@@ -1,11 +1,11 @@
 import { toolError } from "@speicherstadt/mcp";
 import { z } from "zod";
 import type { Angemeldet } from "../auth.ts";
+import { contentForDocument, documentText } from "../content/content.ts";
 import { laden, listen, type Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal } from "../dokumente/doppelt.ts";
 import { aktuelle, EinordnungEingabe, einordnen, Gruppe } from "../einordnung/einordnung.ts";
 import { akteur, heute, MAX_UPLOAD } from "../grundlagen.ts";
-import { inhaltZu, textZu } from "../inhalt/inhalt.ts";
 import { fuerDokument, regelVerletzt } from "../loeschung/loeschung.ts";
 import { mailZuDokument } from "../mail/import.ts";
 import { createNote, NoteInput, notesFor } from "../notes/notes.ts";
@@ -99,7 +99,7 @@ export const WERKZEUGE: Werkzeug[] = [
         aktuelle(umgebung.db, d.id),
         fuerDokument(umgebung.db, d.id),
         mailZuDokument(umgebung.db, d.id),
-        inhaltZu(umgebung.db, d.id),
+        contentForDocument(umgebung.db, d.id),
         ordnungZu(umgebung.db, d.id),
       ]);
       return {
@@ -137,7 +137,7 @@ export const WERKZEUGE: Werkzeug[] = [
       if (mail && !mail.ausMail)
         return { text: mail.text.slice(e.von, e.von + e.laenge), von: e.von, gesamt: mail.text.length };
       return (
-        (await textZu(umgebung.db, d.id, e.von, e.laenge)) ?? {
+        (await documentText(umgebung.db, d.id, e.von, e.laenge)) ?? {
           text: "",
           von: e.von,
           gesamt: 0,

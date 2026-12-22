@@ -1,4 +1,4 @@
-import { speicherbar } from "../inhalt/erechnung.ts";
+import { sanitizeStoredText } from "../content/invoice.ts";
 import type { PaperlessFeld } from "./abbildung.ts";
 import type { PaperlessDokument } from "./kern.ts";
 
@@ -153,7 +153,7 @@ export function manifestLesen(teile: unknown[]): Export {
  * Paperless-ngx mit SQLite oder MariaDB hat sie in Titeln, Namen und Notizen; sonst scheiterte jedes Speichern daran
  */
 export const jsonLesen = (text: string): unknown =>
-  JSON.parse(text, (_schluessel, wert) => (typeof wert === "string" ? speicherbar(wert) : wert));
+  JSON.parse(text, (_schluessel, wert) => (typeof wert === "string" ? sanitizeStoredText(wert) : wert));
 
 /** Namen der Manifest-Dateien in einem Export: manifest.json und mit --split-manifest die „…-manifest.json“ */
 export const istManifest = (name: string) => name === "manifest.json" || name.endsWith("-manifest.json");

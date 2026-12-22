@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { seitenPng } from "../test-seitenbild.ts";
-import { inhalteErzeugen, lesen } from "./inhalt.ts";
-import { bildText, ocrVerfuegbar, pdfScanText } from "./ocr.ts";
+import { extractPendingContent, readContent } from "./content.ts";
+import { isOcrAvailable, pdfScanText, readImageText } from "./ocr.ts";
 
 const TEXT = "Stromrechnung Oktober Müller";
 
@@ -30,20 +30,20 @@ async function scanPdf(png: Uint8Array): Promise<Uint8Array> {
 }
 
 // Tesseract braucht je Seite einige Sekunden, neben den anderen Tests auch mehr
-describe.skipIf(!ocrVerfuegbar())("Texterkennung (Tesseract)", { timeout: 60_000 }, () => {
+describe.skipIf(!isOcrAvailable())("Texterkennung (Tesseract)", { timeout: 60_000 }, () => {
   let png: Uint8Array;
   beforeAll(async () => {
     png = await scanPng();
   });
 
   it("liest Text aus einem Bild, mit Umlauten", async () => {
-    expect(await bildText(png)).toContain(TEXT);
+    expect(await readImageText(png)).toContain(TEXT);
   });
 
   it("liest ein PDF ohne Textebene über die Texterkennung, aber nur mit ocr", async () => {
     const pdf = await scanPdf(png);
-    expect(await lesen(pdf, "application/pdf")).toMatchObject({ text: expect.not.stringContaining("Strom") });
-    const g = await lesen(pdf, "application/pdf", { ocr: true });
+    expect(await readContent(pdf, "application/pdf")).toMatchObject({ text: expect.not.stringContaining("Strom") });
+    const g = await readContent(pdf, "application/pdf", { ocr: true });
     expect(g.ocr).toBe(true);
     expect(g.text).toContain(TEXT);
   });
@@ -59,22 +59,22 @@ describe.skipIf(!ocrVerfuegbar())("Texterkennung (Tesseract)", { timeout: 60_000
 
   describe.skipIf(!testDatenbankUrl)("im Archiv", () => {
     let t: Awaited<ReturnType<typeof testApp>>;
-    let inhaber: string;
+    let owner: string;
     beforeAll(async () => {
       t = await testApp();
-      inhaber = (await t.registrieren("anna@example.org")).cookie;
+      owner = (await t.registrieren("anna@example.org")).cookie;
     });
     afterAll(() => t?.aufraeumen());
 
     async function hochladen(bytes: Uint8Array, name: string) {
       const form = new FormData();
       form.append("datei", new File([new Uint8Array(bytes)], name));
-      return (await (await t.anfrage("/api/dokumente", { method: "POST", body: form }, inhaber)).json()) as {
+      return (await (await t.anfrage("/api/dokumente", { method: "POST", body: form }, owner)).json()) as {
         id: string;
       };
     }
     const suche = async (q: string) =>
-      (await (await t.anfrage(`/api/dokumente?suche=${encodeURIComponent(q)}`, {}, inhaber)).json()).map(
+      (await (await t.anfrage(`/api/dokumente?suche=${encodeURIComponent(q)}`, {}, owner)).json()).map(
         (d: { id: string }) => d.id,
       );
 
@@ -83,17 +83,17 @@ describe.skipIf(!ocrVerfuegbar())("Texterkennung (Tesseract)", { timeout: 60_000
       const pdf = await hochladen(await scanPdf(png), "scan.pdf");
 
       // Ohne Texterkennung: das PDF ohne Text, das Bild gar nicht
-      expect(await inhalteErzeugen(t, { ocr: false })).toEqual({ gelesen: 1, fehler: 0 });
+      expect(await extractPendingContent(t, { ocr: false })).toEqual({ processed: 1, failed: 0 });
       expect(await suche("Stromrechnung")).toEqual([]);
 
-      expect(await inhalteErzeugen(t, { ocr: true })).toEqual({ gelesen: 2, fehler: 0 });
+      expect(await extractPendingContent(t, { ocr: true })).toEqual({ processed: 2, failed: 0 });
       expect((await suche("Stromrechnung")).sort()).toEqual([bild.id, pdf.id].sort());
-      expect(await (await t.anfrage(`/api/dokumente/${bild.id}/inhalt`, {}, inhaber)).json()).toMatchObject({
+      expect(await (await t.anfrage(`/api/dokumente/${bild.id}/inhalt`, {}, owner)).json()).toMatchObject({
         ocr: true,
       });
 
       // Einmal gelesen, nicht noch einmal
-      expect(await inhalteErzeugen(t, { ocr: true })).toEqual({ gelesen: 0, fehler: 0 });
+      expect(await extractPendingContent(t, { ocr: true })).toEqual({ processed: 0, failed: 0 });
     });
   });
 });

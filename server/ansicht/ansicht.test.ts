@@ -294,7 +294,7 @@ describe.skipIf(!process.env.VORSCHAU_TEST_URL)("Ansicht mit dem echten Vorschau
     });
 
   it("wandelt Word und RTF in ein PDF mit demselben Text", async () => {
-    const { lesen } = await import("../inhalt/inhalt.ts");
+    const { readContent: lesen } = await import("../content/content.ts");
     const word = await zuPdf(docxVollstaendig(), OFFICE_TYPEN.docx, url);
     expect((await lesen(word, "application/pdf")).text).toContain("Wartungsvertrag Kesselanlage");
     const rtf = await zuPdf(strToU8("{\\rtf1\\ansi Inventur Holzlager}"), ALTE_OFFICE_TYPEN.rtf, url);

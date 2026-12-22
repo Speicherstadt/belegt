@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { inhalteErzeugen } from "../inhalt/inhalt.ts";
+import { extractPendingContent } from "../content/content.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 
@@ -221,7 +221,7 @@ describe.skipIf(!testDatenbankUrl)("MCP gegen Postgres", () => {
     const text = await aufruf(lesen, "dokument_text", { id: neu[0], von: 7, laenge: 6 });
     expect(text.structuredContent).toMatchObject({ text: "anbei ", von: 7 });
 
-    await inhalteErzeugen(t);
+    await extractPendingContent(t);
     const [pdf] = await t.sql`select id from dokumente where dateiname = 'strom-oktober.pdf'`;
     expect((await aufruf(lesen, "dokument_text", { id: pdf!.id })).structuredContent).toMatchObject({ von: 0 });
   });

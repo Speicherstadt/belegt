@@ -45,6 +45,7 @@ noch nicht hat, gelten für diese.
 | Hash-Kette | `hashChain` | Oberfläche: „Hash chain“. |
 | Kachel (Startseite) | `tile` | `listTiles`, `setTiles`; Oberfläche: „tile“. |
 | KI, Sprachmodell | `ai` | `askAi`, `AiConfig`. Die Oberfläche sagt „language model“; der Code sagt kurz `ai`, wie schon `AiSuggestion` in `shared/api`. |
+| Inhalt (aus einer Datei) | `content` | Auslesen: `readContent`; offene Dateien verarbeitet `extractPendingContent`. |
 | Korrespondent | `correspondent` | Oberfläche: „Correspondent“. |
 | Merkmale | `attributes` | `MailAttributes`, `DocumentAttributes`: was eine Bedingung prüft. |
 | Notiz | `note` | `createNote`, `withdrawNote` (zurückziehen); Oberfläche: „Note“. |

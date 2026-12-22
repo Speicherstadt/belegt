@@ -1,10 +1,10 @@
 import { eq, sql } from "drizzle-orm";
+import { readContentInWorker } from "../content/content.ts";
+import { sanitizeStoredText } from "../content/invoice.ts";
 import { ansichten, inhalte } from "../db/schema.ts";
 import { ALTE_OFFICE_TYPEN } from "../dokumente/dateityp.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { OFFICE_TYPEN } from "../dokumente/office.ts";
-import { speicherbar } from "../inhalt/erechnung.ts";
-import { lesenImKind } from "../inhalt/inhalt.ts";
 
 /*
  * Ansicht als PDF für Office-Dateien über einen Vorschau-Dienst mit der Schnittstelle von Gotenberg
@@ -112,7 +112,7 @@ export async function ansichtenErzeugen(
       pdf = await zuPdf(new Uint8Array(bytes), d.mime_type, url, { abfragen });
     } catch (err) {
       if (istNichtErreichbar(err)) return { erzeugt, fehler, meldung: (err as Error).message };
-      const meldung = speicherbar(
+      const meldung = sanitizeStoredText(
         (err instanceof Error ? err.message : "Nicht umwandelbar").split("\n")[0]!.slice(0, 300),
       );
       await db.insert(ansichten).values({ dokumentId: d.id, fehler: meldung }).onConflictDoNothing();
@@ -122,7 +122,7 @@ export async function ansichtenErzeugen(
     // Den Text erst lesen, dann Ansicht und Text zusammen speichern: Wer auf die Ansicht wartet (die Vorschläge des
     // Sprachmodells), findet dann auch den Text
     const text = ALT.includes(d.mime_type)
-      ? ((await lesenImKind(pdf, "application/pdf").catch(() => null))?.text ?? null)
+      ? ((await readContentInWorker(pdf, "application/pdf").catch(() => null))?.text ?? null)
       : null;
     await db.transaction(async (tx) => {
       await tx

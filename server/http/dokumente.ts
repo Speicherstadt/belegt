@@ -4,6 +4,7 @@ import type { Content, DocumentDetail } from "../../shared/api/documents.ts";
 import { SORT_ORDERS } from "../../shared/archive-view.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
+import { contentForDocument } from "../content/content.ts";
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, sha256Von, type Vorhanden, vorhandenes } from "../dokumente/doppelt.ts";
 import {
@@ -19,7 +20,6 @@ import {
 import { retentionState } from "../einordnung/retention-extension.ts";
 import { pruefungZu } from "../erechnung/pruefung.ts";
 import { auswahlZip, ZIP_MAX_BYTES, ZIP_MAX_DOKUMENTE } from "../export/auswahl.ts";
-import { inhaltZu } from "../inhalt/inhalt.ts";
 import {
   beantragen,
   bestaetigen,
@@ -340,7 +340,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     // null, solange der Worker die Datei noch nicht gelesen hat oder es nichts zu lesen gibt (Bilder); pruefung ist
     // das Ergebnis des KoSIT-Validators für eine E-Rechnung, null ohne (server/erechnung/pruefung.ts)
-    const inhalt = await inhaltZu(umgebung.db, dokument.id);
+    const inhalt = await contentForDocument(umgebung.db, dokument.id);
     return c.json(inhalt && ({ ...inhalt, pruefung: await pruefungZu(umgebung.db, dokument.id) } satisfies Content));
   });
 

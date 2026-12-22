@@ -1,9 +1,9 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type MatchAlgorithm, type MatchingRule, matchesText } from "../../shared/matching.ts";
+import { isOcrAvailable } from "../content/ocr.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumenttypen, korrespondenten, tags, zuordnungVorschlaege } from "../db/schema.ts";
-import { ocrVerfuegbar } from "../inhalt/ocr.ts";
 import type { AufgeloesterVorschlag } from "../ordnung/vorschlag.ts";
 import { attributeJoins, attributeText, textReady } from "./attributes.ts";
 import { regexSearch } from "./regex.ts";
@@ -90,7 +90,7 @@ export async function evaluate(r: RuleSet, text: string): Promise<MatchingSugges
  */
 export async function createMatchingSuggestions(
   db: Datenbank,
-  { stapel: batchSize = 20, ocr = ocrVerfuegbar() }: { stapel?: number; ocr?: boolean } = {},
+  { stapel: batchSize = 20, ocr = isOcrAvailable() }: { stapel?: number; ocr?: boolean } = {},
 ): Promise<{ ausgewertet: number; treffer: number }> {
   const pending = await db.execute<{ id: string; text: string }>(sql`
     select d.id, ${attributeText} as text from dokumente d ${attributeJoins}

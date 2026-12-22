@@ -1,11 +1,11 @@
 import { sql } from "drizzle-orm";
 import { conditionsMet, type DocumentAttributes, needsText, type WorkflowTrigger } from "../../shared/workflows.ts";
+import { READABLE_MIME_TYPES } from "../content/content.ts";
+import { isOcrAvailable } from "../content/ocr.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { notizen, webhookEreignisse, weitergaben, workflowLaeufe } from "../db/schema.ts";
 import { aktuelle, einordnenIn } from "../einordnung/einordnung.ts";
-import { LESBAR } from "../inhalt/inhalt.ts";
-import { ocrVerfuegbar } from "../inhalt/ocr.ts";
 import { mailZuDokument } from "../mail/import.ts";
 import { aenderungAnwenden } from "../ordnung/zuordnung.ts";
 import { type Aktion, type Workflow, workflowsListen } from "./workflows.ts";
@@ -57,7 +57,7 @@ async function offeneEreignisse(db: Datenbank, stapel: number): Promise<Ereignis
 /** Ob der Text eines Dokuments gelesen ist oder es keinen gibt, den der Worker liest */
 async function textBereit(db: Datenbank, dokumentId: string, ocr: boolean): Promise<boolean> {
   const [z] = await db.execute<{ bereit: boolean }>(sql`
-    select not (d.mime_type = any(${ARRAY(LESBAR)}) or (${ocr} and d.mime_type = any(${ARRAY(BILDER)})))
+    select not (d.mime_type = any(${ARRAY(READABLE_MIME_TYPES)}) or (${ocr} and d.mime_type = any(${ARRAY(BILDER)})))
            or exists (select 1 from inhalte i where i.dokument_id = d.id) as bereit
       from dokumente d where d.id = ${dokumentId}`);
   return z?.bereit ?? false;
@@ -204,7 +204,7 @@ async function protokollieren(db: Datenbank, w: Workflow, lauf: typeof workflowL
  */
 export async function workflowsAusfuehren(
   db: Datenbank,
-  { stapel = 50, ocr = ocrVerfuegbar() }: { stapel?: number; ocr?: boolean } = {},
+  { stapel = 50, ocr = isOcrAvailable() }: { stapel?: number; ocr?: boolean } = {},
 ): Promise<{ ausgefuehrt: number; fehler: number; wartet: number }> {
   const zaehler = { ausgefuehrt: 0, fehler: 0, wartet: 0 };
   const aktive = (await workflowsListen(db)).filter((w) => w.aktiv);

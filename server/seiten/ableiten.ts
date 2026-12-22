@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
 import type { Derivation } from "../../shared/api/documents.ts";
+import { runProcess } from "../content/ocr.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import { ableitungen } from "../db/schema.ts";
 import { type Dokument, laden, type Umgebung, zeileAnlegen } from "../dokumente/dokumente.ts";
-import { ausfuehren } from "../inhalt/ocr.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
 import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { neuerName, type Operation, type SeitenOperation } from "./seiten.ts";
@@ -34,7 +34,7 @@ export async function bearbeitenImKind(pdfs: Uint8Array[], auftrag: Auftrag, zei
   try {
     for (const [i, pdf] of pdfs.entries()) await writeFile(join(ordner, `eingabe-${i + 1}.pdf`), pdf);
     const aus = JSON.parse(
-      await ausfuehren("bun", [KIND, JSON.stringify(auftrag), ordner, String(pdfs.length)], undefined, zeitlimit).catch(
+      await runProcess("bun", [KIND, JSON.stringify(auftrag), ordner, String(pdfs.length)], undefined, zeitlimit).catch(
         () => {
           throw ableitungsFehler(422, "Das PDF lässt sich nicht bearbeiten (Zeitlimit)");
         },

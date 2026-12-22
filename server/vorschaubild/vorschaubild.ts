@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
+import { sanitizeStoredText } from "../content/invoice.ts";
 import { vorschaubilder } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
-import { speicherbar } from "../inhalt/erechnung.ts";
 import { voruebergehend } from "../pdf/leser.ts";
 import { BILDER, seitenzahl, vorschaubild } from "./raster.ts";
 
@@ -61,7 +61,7 @@ export async function vorschaubilderErzeugen(
     } catch (err) {
       if (err instanceof Error && ("nichtErreichbar" in err || voruebergehend(err)))
         return { erzeugt, fehler, meldung: err.message };
-      const meldung = speicherbar(
+      const meldung = sanitizeStoredText(
         (err instanceof Error ? err.message : "Kein Vorschaubild").split("\n")[0]!.slice(0, 300),
       );
       await db.insert(vorschaubilder).values({ dokumentId: d.id, fehler: meldung }).onConflictDoNothing();

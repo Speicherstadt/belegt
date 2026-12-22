@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { inhalteErzeugen } from "../inhalt/inhalt.ts";
+import { extractPendingContent } from "../content/content.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
@@ -47,7 +47,7 @@ describe.skipIf(!testDatenbankUrl)("Ähnliche Dokumente gegen Postgres", { timeo
     water = await upload("wasser.txt", "Wasserrechnung Stadtwerke Musterstadt Abwasser Gebühren", "2022-03-01");
     rent = await upload("miete.txt", "Mietvertrag Wohnung Gartenstraße Kaution Nebenkosten", "2024-04-01");
     car = await upload("kfz.txt", "Kfz Versicherung Beitrag Haftpflicht Vollkasko", "2024-05-01");
-    while ((await inhalteErzeugen(t)).gelesen > 0);
+    while ((await extractPendingContent(t)).processed > 0);
   });
   afterAll(() => t?.aufraeumen());
 
@@ -65,7 +65,7 @@ describe.skipIf(!testDatenbankUrl)("Ähnliche Dokumente gegen Postgres", { timeo
   it("nennt höchstens fünf", async () => {
     for (let i = 0; i < 6; i++)
       await upload(`strom-${i}.txt`, `Stromrechnung Stadtwerke Musterstadt Abschlag Monat${i}`, "2024-06-01");
-    while ((await inhalteErzeugen(t)).gelesen > 0);
+    while ((await extractPendingContent(t)).processed > 0);
     expect(await similar(january)).toHaveLength(5);
   });
 

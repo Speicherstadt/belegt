@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ansichtenErzeugen } from "../ansicht/ansicht.ts";
-import { inhalteErzeugen } from "../inhalt/inhalt.ts";
+import { extractPendingContent } from "../content/content.ts";
 import { testApp } from "../test-app.ts";
 import { cfbDatei } from "../test-cfb.ts";
 import { testDatenbankUrl } from "../test-db.ts";
@@ -136,7 +136,7 @@ describe.skipIf(!testDatenbankUrl)("Vorschläge im Eingang gegen Postgres", () =
     });
     expect((await (await request(`/api/dokumente/${created[0]}`)).json()).einordnung).toBeNull();
 
-    await inhalteErzeugen(t);
+    await extractPendingContent(t);
     expect(await createAiSuggestions(t.db, config, { abfragen: o.abfragen })).toEqual({ erzeugt: 1, fehler: 0 });
     expect(await createAiSuggestions(t.db, config, { abfragen: o.abfragen })).toEqual({ erzeugt: 0, fehler: 0 });
     expect(o.anfragen.some((a) => JSON.stringify(a.body).includes("e.txt"))).toBe(false);
@@ -148,7 +148,7 @@ describe.skipIf(!testDatenbankUrl)("Vorschläge im Eingang gegen Postgres", () =
     f.append("datei", new File(["noch ein Dokument"], "n.txt"));
     const d = await (await request("/api/dokumente", { method: "POST", body: f })).json();
     // Textdateien werden gelesen; der Vorschlag wartet auf ihren Text
-    await inhalteErzeugen(t);
+    await extractPendingContent(t);
     const broken = ollama(() => 503);
     expect(await createAiSuggestions(t.db, config, { abfragen: broken.abfragen })).toEqual({ erzeugt: 0, fehler: 1 });
     expect(await createAiSuggestions(t.db, config, { abfragen: broken.abfragen })).toEqual({ erzeugt: 0, fehler: 0 });
@@ -204,7 +204,7 @@ describe.skipIf(!testDatenbankUrl)("Vorschläge im Eingang gegen Postgres", () =
     const f = new FormData();
     f.append("datei", new File(["Quittung Parkhaus"], "parken.txt"));
     const d = await (await request("/api/dokumente", { method: "POST", body: f })).json();
-    await inhalteErzeugen(t);
+    await extractPendingContent(t);
     await createAiSuggestions(t.db, config, { abfragen: ollama(() => valid).abfragen });
     expect(await t.sql`select 1 from ki_vorschlaege where dokument_id = ${d.id}`).toHaveLength(1);
     await request(`/api/dokumente/${d.id}/einordnung`, {

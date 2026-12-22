@@ -1,10 +1,10 @@
 import { eq, sql } from "drizzle-orm";
 import { XMLParser } from "fast-xml-parser";
 import type { EInvoiceCheck, EInvoiceMessage } from "../../shared/api/documents.ts";
+import { invoiceXmlInWorker } from "../content/content.ts";
+import { sanitizeStoredText } from "../content/invoice.ts";
 import { erechnungPruefungen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
-import { speicherbar } from "../inhalt/erechnung.ts";
-import { eRechnungXmlImKind } from "../inhalt/inhalt.ts";
 
 /*
  * E-Rechnungen prüfen mit dem Validator der KoSIT (https://github.com/itplr-kosit/validator, docs/daemon.md) und der
@@ -46,7 +46,7 @@ const parser = new XMLParser({
 type Knoten = Record<string, unknown>;
 const knoten = (k: unknown): Knoten => (k && typeof k === "object" ? (k as Knoten) : {});
 const kurz = (t: unknown) =>
-  speicherbar(
+  sanitizeStoredText(
     String(t ?? "")
       .replace(/\s+/g, " ")
       .trim(),
@@ -198,7 +198,7 @@ export async function erechnungenPruefen(
       const bytes = await speicher.laden(d.sha256).catch(() => {
         throw nichtErreichbar("Speicher nicht erreichbar");
       });
-      const xml = await eRechnungXmlImKind(new Uint8Array(bytes), d.mime_type).catch(() => null);
+      const xml = await invoiceXmlInWorker(new Uint8Array(bytes), d.mime_type).catch(() => null);
       pruefung = xml
         ? await beimDienstPruefen(xml, url, { abfragen })
         : {

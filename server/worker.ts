@@ -3,13 +3,13 @@ import { ansichtenErzeugen } from "./ansicht/ansicht.ts";
 import { archivfassungenErzeugen } from "./archivfassung/archivfassung.ts";
 import { benachrichtigen } from "./benachrichtigungen/benachrichtigen.ts";
 import { mailAusEnv, type Versender } from "./benachrichtigungen/versand.ts";
+import { extractPendingContent } from "./content/content.ts";
+import { isOcrAvailable } from "./content/ocr.ts";
 import { schluesselAus } from "./crypto.ts";
 import { verbinden } from "./db/client.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
 import { readEnv } from "./env.ts";
 import { erechnungenPruefen } from "./erechnung/pruefung.ts";
-import { inhalteErzeugen } from "./inhalt/inhalt.ts";
-import { ocrVerfuegbar } from "./inhalt/ocr.ts";
 import { klassifikatorLernen } from "./lernen/lernen.ts";
 import { entfernenNachholen } from "./loeschung/loeschung.ts";
 import { alleAbrufen } from "./mail/abruf.ts";
@@ -91,14 +91,14 @@ async function weitergaben() {
 }
 
 /** Liest Text und E-Rechnungen neuer Dokumente; bei vollem Stapel gleich weiter */
-async function inhalte() {
+async function runContentExtraction() {
   for (;;) {
-    const r = await inhalteErzeugen({ db, speicher }).catch((err) => {
+    const r = await extractPendingContent({ db, speicher }).catch((err) => {
       console.error(`Inhalte fehlgeschlagen: ${meldung(err)}`);
-      return { gelesen: 0, fehler: 0 };
+      return { processed: 0, failed: 0 };
     });
-    if (r.gelesen || r.fehler) console.log(`Inhalte: ${r.gelesen} gelesen, ${r.fehler} nicht lesbar`);
-    if (r.gelesen + r.fehler < 20) await Bun.sleep(15_000);
+    if (r.processed || r.failed) console.log(`Inhalte: ${r.processed} gelesen, ${r.failed} nicht lesbar`);
+    if (r.processed + r.failed < 20) await Bun.sleep(15_000);
   }
 }
 
@@ -353,14 +353,14 @@ await Promise.all([
   paperless(),
   webhooks(),
   weitergaben(),
-  inhalte(),
+  runContentExtraction(),
   workflows(),
   zuordnungen(),
   lernen(),
   entfernungen(),
   kettenpruefung(),
   vorschaubilder(),
-  ...(env.ARCHIVFASSUNG && ocrVerfuegbar() ? [archivfassungen()] : []),
+  ...(env.ARCHIVFASSUNG && isOcrAvailable() ? [archivfassungen()] : []),
   ...(sperrbar ? [objektsperren(sperrbar)] : []),
   ...(env.EINGANG_ORDNER ? [eingangsordner(env.EINGANG_ORDNER)] : []),
   ...(env.TSA_URL ? [zeitstempel(env.TSA_URL)] : []),

@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PdfReader } from "@speicherstadt/pdf";
 import { PDFDocument } from "pdf-lib";
+import { checkPageLimits, ocrLanguages, runProcess } from "../content/ocr.ts";
 import { dateityp } from "../dokumente/dateityp.ts";
-import { ausfuehren, ocrSprachen, seitenPruefen } from "../inhalt/ocr.ts";
 import { arbeitsLeser, bildEndung, DPI, fristPruefen, MAX_BILDPUNKTE, quelleAus, seiteRastern } from "../pdf/leser.ts";
 import { bildMasse } from "./bildmasse.ts";
 import { alsPdfA } from "./pdfa.ts";
@@ -14,7 +14,7 @@ import { alsPdfA } from "./pdfa.ts";
  * PDF (Ausgabe „pdf“, ohne weitere Abhängigkeit im Image), pdfa.ts macht daraus PDF/A-2b. Ein Bild geht unverändert
  * an Tesseract (ein JPEG bettet es so ein, wie es ist); ein gescanntes PDF rastert der Leser für PDFs vorher mit 300 dpi, damit
  * nur Bilder und Text in die Fassung kommen und sie sicher PDF/A bleibt (fremde Inhalte wie Schriften, Farbräume oder
- * Skripte des Originals kämen sonst mit). Vorher abgelehnt wird, was den Worker aufhalten könnte: mehr als MAX_SEITEN
+ * Skripte des Originals kämen sonst mit). Vorher abgelehnt wird, was den Worker aufhalten könnte: mehr als MAX_PAGES
  * Seiten oder mehr als MAX_BILDPUNKTE Bildpunkte auf einer Seite.
  */
 
@@ -61,7 +61,7 @@ export async function pdfRastern(
 ): Promise<string[]> {
   const quelle = quelleAus(bytes);
   const info = await leser.info(quelle);
-  const seiten = seitenPruefen(info, { mehrAblehnen: true });
+  const seiten = checkPageLimits(info, { rejectExtraPages: true });
   const bilder: string[] = [];
   for (const [i, groesse] of info.sizes.slice(0, seiten).entries()) {
     fristPruefen(frist);
@@ -86,8 +86,8 @@ export async function fassungAusBildern(
   // Eine Liste von Bildern ergibt bei Tesseract ein PDF mit einer Seite je Bild
   await writeFile(join(ordner, "liste.txt"), `${bilder.map((b) => join(ordner, b)).join("\n")}\n`);
   const aufloesung = dpi ? ["--dpi", String(dpi)] : [];
-  const argumente = [join(ordner, "liste.txt"), join(ordner, "aus"), "-l", ocrSprachen(), ...aufloesung, "pdf"];
-  await ausfuehren("tesseract", argumente, undefined, zeitlimit);
+  const argumente = [join(ordner, "liste.txt"), join(ordner, "aus"), "-l", ocrLanguages(), ...aufloesung, "pdf"];
+  await runProcess("tesseract", argumente, undefined, zeitlimit);
   const pdf = await alsPdfA(new Uint8Array(await readFile(join(ordner, "aus.pdf"))));
   const seiten = (await PDFDocument.load(pdf, { updateMetadata: false })).getPageCount();
   if (seiten !== bilder.length) throw new Error(`Seitenzahl weicht ab (${seiten} statt ${bilder.length})`);

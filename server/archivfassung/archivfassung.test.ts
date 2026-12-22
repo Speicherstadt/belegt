@@ -6,8 +6,8 @@ import { delimiter, join } from "node:path";
 import { unzipSync } from "fflate";
 import { PDFArray, PDFDict, PDFDocument, PDFName, type PDFRawStream, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { inhalteErzeugen } from "../inhalt/inhalt.ts";
-import { ocrVerfuegbar } from "../inhalt/ocr.ts";
+import { extractPendingContent } from "../content/content.ts";
+import { isOcrAvailable } from "../content/ocr.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { fotoPdf } from "../test-pdf.ts";
@@ -155,7 +155,7 @@ describe("Bildmaße und Farbprofil", () => {
 });
 
 // Tesseract braucht je Seite einige Sekunden, neben den anderen Tests auch mehr
-describe.skipIf(!ocrVerfuegbar())("Archivfassung (Tesseract)", { timeout: 120_000 }, () => {
+describe.skipIf(!isOcrAvailable())("Archivfassung (Tesseract)", { timeout: 120_000 }, () => {
   let png: Uint8Array;
   beforeAll(async () => {
     png = await scan(TEXT);
@@ -239,7 +239,7 @@ describe.skipIf(!ocrVerfuegbar())("Archivfassung (Tesseract)", { timeout: 120_00
 
       // Erst nach der Texterkennung, denn sie entscheidet, was ein Scan ist
       expect(await archivfassungenErzeugen(t)).toEqual({ erzeugt: 0, fehler: 0 });
-      expect(await inhalteErzeugen(t, { ocr: true })).toEqual({ gelesen: 4, fehler: 0 });
+      expect(await extractPendingContent(t, { ocr: true })).toEqual({ processed: 4, failed: 0 });
       expect(await archivfassungenErzeugen(t)).toEqual({ erzeugt: 2, fehler: 0 });
       expect(await archivfassungenErzeugen(t)).toEqual({ erzeugt: 0, fehler: 0 });
 

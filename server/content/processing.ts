@@ -1,15 +1,15 @@
 import { sql } from "drizzle-orm";
 import type { Processing } from "../../shared/api/start.ts";
 import type { Datenbank } from "../db/client.ts";
-import { LESBAR } from "./inhalt.ts";
+import { READABLE_MIME_TYPES } from "./content.ts";
 
 /**
- * Wie viele Dokumente noch auf ihren Text warten (der Worker liest ihn nach dem Eingang, server/inhalt/inhalt.ts):
+ * Wie viele Dokumente noch auf ihren Text warten (der Worker liest ihn nach dem Eingang, server/content/content.ts):
  * lesbare Formate ohne Eintrag in inhalte, ohne bestätigte Löschung. Für die Glocke in der Kopfzeile
  */
-export async function verarbeitungsstand(db: Datenbank): Promise<Processing> {
+export async function processingStatus(db: Datenbank): Promise<Processing> {
   const lesbar = sql`array[${sql.join(
-    LESBAR.map((b) => sql`${b}`),
+    READABLE_MIME_TYPES.map((b) => sql`${b}`),
     sql`, `,
   )}]::text[]`;
   const [z] = await db.execute<{ n: number }>(sql`

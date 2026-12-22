@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { inhalteErzeugen } from "../inhalt/inhalt.ts";
+import { extractPendingContent } from "../content/content.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { type Abfragen, beimDienstPruefen, berichtLesen, erechnungenPruefen } from "./pruefung.ts";
@@ -163,7 +163,7 @@ describe.skipIf(!testDatenbankUrl)("E-Rechnungen prüfen gegen Postgres", { time
 
     // Noch nicht gelesen: nichts zu prüfen
     expect(await erechnungenPruefen(t, "http://v", { abfragen: validator() })).toEqual({ geprueft: 0, ungueltig: 0 });
-    await inhalteErzeugen(t);
+    await extractPendingContent(t);
     expect(await erechnungenPruefen(t, "http://v", { abfragen: validator() })).toEqual({ geprueft: 3, ungueltig: 2 });
     expect(await erechnungenPruefen(t, "http://v", { abfragen: validator() })).toEqual({ geprueft: 0, ungueltig: 0 });
 
@@ -187,7 +187,7 @@ describe.skipIf(!testDatenbankUrl)("E-Rechnungen prüfen gegen Postgres", { time
 
   it("versucht es bei einem Ausfall des Dienstes später wieder, ohne etwas festzuhalten", async () => {
     const d = await hoch(beispiel("xrechnung-gueltig.xml").replace("2026-0815", "später"), "spaeter.xml");
-    await inhalteErzeugen(t);
+    await extractPendingContent(t);
     const aus = validator(() => new Response("", { status: 502 }));
     expect(await erechnungenPruefen(t, "http://v", { abfragen: aus })).toMatchObject({
       geprueft: 0,
@@ -202,7 +202,7 @@ describe.skipIf(!testDatenbankUrl)("E-Rechnungen prüfen gegen Postgres", { time
     // an der Datei liegen. Ist er dabei gesund, stünde sie sonst in jedem Lauf vorn und keine spätere würde geprüft.
     const kaputt = await hoch(beispiel("xrechnung-gueltig.xml").replace("2026-0815", "kaputt"), "kaputt.xml");
     const danach = await hoch(beispiel("xrechnung-gueltig.xml").replace("2026-0815", "danach"), "danach.xml");
-    await inhalteErzeugen(t);
+    await extractPendingContent(t);
     const abfragen: Abfragen = async (url, init) => {
       if (url.endsWith("/server/health")) return new Response("<health/>", { status: 200 });
       if (String(init.body).includes("kaputt")) return new Response("Internal error: x", { status: 500 });
@@ -217,7 +217,7 @@ describe.skipIf(!testDatenbankUrl)("E-Rechnungen prüfen gegen Postgres", { time
 
     // Ist er dagegen krank, bleibt es vorübergehend: nichts festhalten
     const spaeter = await hoch(beispiel("xrechnung-gueltig.xml").replace("2026-0815", "kaputt-2"), "kaputt2.xml");
-    await inhalteErzeugen(t);
+    await extractPendingContent(t);
     const krank: Abfragen = async (url, init) =>
       url.endsWith("/server/health") ? new Response("", { status: 503 }) : abfragen(url, init);
     expect(await erechnungenPruefen(t, "http://v", { abfragen: krank })).toMatchObject({ geprueft: 0 });
@@ -226,7 +226,7 @@ describe.skipIf(!testDatenbankUrl)("E-Rechnungen prüfen gegen Postgres", { time
 
   it("entfernt die Prüfung mit der bestätigten Löschung, und danach kommt keine mehr hinein", async () => {
     const d = await hoch(beispiel("xrechnung-gueltig.xml").replace("2026-0815", "weg"), "weg.xml");
-    await inhalteErzeugen(t);
+    await extractPendingContent(t);
     await erechnungenPruefen(t, "http://v", { abfragen: validator() });
     await als(`/api/dokumente/${d.id}/einordnung`, json({ art: "frei", entstanden: "2026-11-01" }));
     expect((await als(`/api/dokumente/${d.id}/loeschung`, { method: "POST" })).status).toBe(201);

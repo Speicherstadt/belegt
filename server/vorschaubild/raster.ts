@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import type { PageImage, PdfReader } from "@speicherstadt/pdf";
 import { PDFDocument } from "pdf-lib";
-import { ausfuehren } from "../inhalt/ocr.ts";
+import { runProcess } from "../content/ocr.ts";
 import { arbeitsLeser, eingedeutscht, quelleAus } from "../pdf/leser.ts";
 
 /*
@@ -56,7 +56,7 @@ export async function vorschaubild(bytes: Uint8Array, mimeType: string, zeitlimi
   const pdf =
     mimeType === "application/pdf"
       ? bytes
-      : new Uint8Array(Buffer.from(await ausfuehren("bun", [KIND, mimeType], bytes, zeitlimit), "base64"));
+      : new Uint8Array(Buffer.from(await runProcess("bun", [KIND, mimeType], bytes, zeitlimit), "base64"));
   const bild = await ersteSeiteAlsBild(pdf).catch((err) => {
     throw eingedeutscht(err);
   });

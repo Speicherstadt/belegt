@@ -12,10 +12,10 @@ import { createApp } from "../server/app.ts";
 import { archivfassungenErzeugen } from "../server/archivfassung/archivfassung.ts";
 import { createAuth } from "../server/auth.ts";
 import { smtpVersender } from "../server/benachrichtigungen/versand.ts";
+import { extractPendingContent } from "../server/content/content.ts";
 import { verbinden } from "../server/db/client.ts";
 import { migrierenMitRechten } from "../server/db/migrieren.ts";
 import { erechnungenPruefen } from "../server/erechnung/pruefung.ts";
-import { inhalteErzeugen } from "../server/inhalt/inhalt.ts";
 import type { Oeffnen } from "../server/mail/abruf.ts";
 import { imapOeffnen } from "../server/mail/imapflow.ts";
 import { testPostfaecher } from "../server/mail/test-postfach.ts";
@@ -147,7 +147,7 @@ function immerWieder(lauf: () => Promise<unknown>) {
   })();
 }
 // Liest die Inhalte neuer Dokumente
-immerWieder(() => inhalteErzeugen({ db, speicher }));
+immerWieder(() => extractPendingContent({ db, speicher }));
 // Workflows
 immerWieder(() => workflowsAusfuehren(db));
 /** Nachgebauter Empfänger für „Original an Adresse senden“: nimmt mit dem richtigen Token an, sonst 401 */

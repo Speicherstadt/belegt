@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
-const UBL = readFileSync(new URL("../server/inhalt/beispiele/ubl.xml", import.meta.url), "utf8");
+const UBL = readFileSync(new URL("../server/content/examples/ubl.xml", import.meta.url), "utf8");
 
 test("eine XRechnung zeigt ihre Kopfdaten und füllt die Einordnung vor", async ({ page }, info) => {
   const name = `xrechnung-${info.project.name}.xml`;

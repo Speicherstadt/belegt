@@ -5,21 +5,21 @@ import { pdfLeser } from "../pdf/leser.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { bombePdf, passwortPdf } from "../test-pdf.ts";
-import { inhalteErzeugen, lesen, lesenImKind } from "./inhalt.ts";
+import { extractPendingContent, readContent, readContentInWorker } from "./content.ts";
 
-const beispiel = (name: string) => readFileSync(new URL(`./beispiele/${name}`, import.meta.url));
+const fixture = (name: string) => readFileSync(new URL(`./examples/${name}`, import.meta.url));
 
 /** Ein PDF mit Text und, wenn angegeben, eingebetteter E-Rechnung wie bei ZUGFeRD */
-async function pdf(text: string, anhang?: { name: string; xml: Uint8Array }): Promise<Uint8Array> {
+async function pdf(text: string, attachment?: { name: string; xml: Uint8Array }): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   doc.addPage().drawText(text, { x: 50, y: 700, font, size: 12 });
-  if (anhang) await doc.attach(anhang.xml, anhang.name, { mimeType: "text/xml" });
+  if (attachment) await doc.attach(attachment.xml, attachment.name, { mimeType: "text/xml" });
   return doc.save();
 }
 
 /** Ein PDF, dessen Schrift „B“ auf U+0000 abbildet (ToUnicode), wie es kaputte Schriften in echten PDFs tun */
-async function pdfMitNul(): Promise<Uint8Array> {
+async function pdfWithNul(): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   doc.addPage().drawText("Nulltext AB", { x: 50, y: 700, font, size: 12 });
@@ -33,8 +33,8 @@ async function pdfMitNul(): Promise<Uint8Array> {
 
 describe("Inhalt lesen", () => {
   it("liest Text aus einem PDF und die eingebettete E-Rechnung (ZUGFeRD, Factur-X)", async () => {
-    const g = await lesen(
-      await pdf("Rechnung RE-2026-0042", { name: "factur-x.xml", xml: beispiel("cii.xml") }),
+    const g = await readContent(
+      await pdf("Rechnung RE-2026-0042", { name: "factur-x.xml", xml: fixture("cii.xml") }),
       "application/pdf",
     );
     expect(g.text).toContain("Rechnung RE-2026-0042");
@@ -42,33 +42,36 @@ describe("Inhalt lesen", () => {
   });
 
   it("nimmt nur eingebettete Dateien mit dem Namen einer E-Rechnung", async () => {
-    const g = await lesen(await pdf("Anlage", { name: "irgendwas.xml", xml: beispiel("cii.xml") }), "application/pdf");
+    const g = await readContent(
+      await pdf("Anlage", { name: "irgendwas.xml", xml: fixture("cii.xml") }),
+      "application/pdf",
+    );
     expect(g.erechnung).toBeNull();
   });
 
   it("liest eine XRechnung als XML und lässt Bilder leer", async () => {
-    expect((await lesen(beispiel("ubl.xml"), "application/xml")).erechnung).toMatchObject({ nummer: "2026/77" });
-    expect(await lesen(new Uint8Array([0xff, 0xd8, 0xff]), "image/jpeg")).toEqual({ text: "", erechnung: null });
+    expect((await readContent(fixture("ubl.xml"), "application/xml")).erechnung).toMatchObject({ nummer: "2026/77" });
+    expect(await readContent(new Uint8Array([0xff, 0xd8, 0xff]), "image/jpeg")).toEqual({ text: "", erechnung: null });
   });
 });
 
 describe("Lesen im eigenen Prozess", () => {
   it("liefert dasselbe wie lesen", async () => {
-    const bytes = await pdf("Rechnung RE-2026-0042", { name: "factur-x.xml", xml: beispiel("cii.xml") });
-    expect(await lesenImKind(bytes, "application/pdf")).toEqual(await lesen(bytes, "application/pdf"));
+    const bytes = await pdf("Rechnung RE-2026-0042", { name: "factur-x.xml", xml: fixture("cii.xml") });
+    expect(await readContentInWorker(bytes, "application/pdf")).toEqual(await readContent(bytes, "application/pdf"));
   });
 
   it("beendet den Prozess nach dem Zeitlimit, statt den Worker aufzuhalten", async () => {
     const bytes = await pdf("langsam");
-    await expect(lesenImKind(bytes, "application/pdf", { zeitlimit: 1 })).rejects.toThrow(/abgebrochen/);
+    await expect(readContentInWorker(bytes, "application/pdf", { timeoutMs: 1 })).rejects.toThrow(/abgebrochen/);
   });
 });
 
-// Jedes Dokument liest ein eigener Prozess (lesenImKind); unter paralleler Last dauert das länger als 5 s
+// Jedes Dokument liest ein eigener Prozess (readContentInWorker); unter paralleler Last dauert das länger als 5 s
 describe.skipIf(!testDatenbankUrl)("Inhalte gegen Postgres", { timeout: 30_000 }, () => {
   let t: Awaited<ReturnType<typeof testApp>>;
-  let inhaber: string;
-  const als = (pfad: string, init: RequestInit = {}) => t.anfrage(pfad, init, inhaber);
+  let owner: string;
+  const als = (pfad: string, init: RequestInit = {}) => t.anfrage(pfad, init, owner);
 
   async function hochladen(bytes: Uint8Array, name: string) {
     const form = new FormData();
@@ -78,21 +81,21 @@ describe.skipIf(!testDatenbankUrl)("Inhalte gegen Postgres", { timeout: 30_000 }
 
   beforeAll(async () => {
     t = await testApp();
-    inhaber = (await t.registrieren("anna@example.org")).cookie;
+    owner = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());
 
   it("liest neue Dokumente einmal, macht den Text durchsuchbar und schlägt die Einordnung aus der E-Rechnung vor", async () => {
     const rechnung = await hochladen(
-      await pdf("Werkzeugkoffer Lieferung Kalenderwoche", { name: "factur-x.xml", xml: beispiel("cii.xml") }),
+      await pdf("Werkzeugkoffer Lieferung Kalenderwoche", { name: "factur-x.xml", xml: fixture("cii.xml") }),
       "rechnung.pdf",
     );
-    const xrechnung = await hochladen(beispiel("ubl.xml"), "xrechnung.xml");
+    const xrechnung = await hochladen(fixture("ubl.xml"), "xrechnung.xml");
     const kaputt = await hochladen(new TextEncoder().encode("%PDF-1.7\nkaputt"), "kaputt.pdf");
     expect(await (await als(`/api/dokumente/${rechnung.id}/inhalt`)).json()).toBeNull();
 
-    expect(await inhalteErzeugen(t)).toEqual({ gelesen: 2, fehler: 1 });
-    expect(await inhalteErzeugen(t)).toEqual({ gelesen: 0, fehler: 0 });
+    expect(await extractPendingContent(t)).toEqual({ processed: 2, failed: 1 });
+    expect(await extractPendingContent(t)).toEqual({ processed: 0, failed: 0 });
 
     expect(await (await als(`/api/dokumente/${rechnung.id}/inhalt`)).json()).toMatchObject({
       erechnung: { nummer: "RE-2026-0042", verkaeufer: "Muster & Co. KG", bruttoCent: 11900 },
@@ -112,13 +115,13 @@ describe.skipIf(!testDatenbankUrl)("Inhalte gegen Postgres", { timeout: 30_000 }
 
   it("Angriff: Ein PDF, das ewig rechnet, endet an der Zeitgrenze als Fehler; die anderen Dokumente werden gelesen", async () => {
     // Enge Grenze, damit der Test Sekunden dauert; der Worker gibt jedem Auftrag zwei Minuten
-    const leser = pdfLeser({ timeoutMs: 1500 });
+    const reader = pdfLeser({ timeoutMs: 1500 });
     try {
       const bombe = await hochladen(await bombePdf(), "bombe.pdf");
       const gesperrt = await hochladen(await passwortPdf(), "gesperrt.pdf");
       const gut = await hochladen(await pdf("Unbeteiligte Quittung"), "gut.pdf");
       const start = Date.now();
-      expect(await inhalteErzeugen(t, { leser })).toEqual({ gelesen: 1, fehler: 2 });
+      expect(await extractPendingContent(t, { reader })).toEqual({ processed: 1, failed: 2 });
       expect(Date.now() - start).toBeLessThan(10_000);
       const inhalt = async (id: string) => (await als(`/api/dokumente/${id}/inhalt`)).json();
       // Die Meldung nennt den Grund und zitiert nichts aus dem Dokument
@@ -126,15 +129,15 @@ describe.skipIf(!testDatenbankUrl)("Inhalte gegen Postgres", { timeout: 30_000 }
       expect((await inhalt(gesperrt.id)).fehler).toBe("Das PDF ist mit einem Passwort geschützt");
       expect(await inhalt(gut.id)).toMatchObject({ fehler: null, textLaenge: expect.any(Number) });
       // Festgehalten: Der nächste Lauf rechnet nicht wieder an der Bombe
-      expect(await inhalteErzeugen(t, { leser })).toEqual({ gelesen: 0, fehler: 0 });
+      expect(await extractPendingContent(t, { reader })).toEqual({ processed: 0, failed: 0 });
     } finally {
-      leser.close();
+      reader.close();
     }
   });
 
   it("speichert Text mit NUL-Zeichen, die Postgres in text nicht nimmt", async () => {
-    const d = await hochladen(await pdfMitNul(), "nul.pdf");
-    expect(await inhalteErzeugen(t)).toEqual({ gelesen: 1, fehler: 0 });
+    const d = await hochladen(await pdfWithNul(), "nul.pdf");
+    expect(await extractPendingContent(t)).toEqual({ processed: 1, failed: 0 });
     const i = await (await als(`/api/dokumente/${d.id}/inhalt`)).json();
     expect(i).toMatchObject({ fehler: null });
     expect(i.textLaenge).toBeGreaterThan(0);
@@ -142,7 +145,7 @@ describe.skipIf(!testDatenbankUrl)("Inhalte gegen Postgres", { timeout: 30_000 }
 
   it("vergisst den gelesenen Text eines gelöschten Dokuments, auch in der Suche", async () => {
     const d = await hochladen(await pdf("Schlafzimmerkommode Rechnung"), "kommode.pdf");
-    await inhalteErzeugen(t);
+    await extractPendingContent(t);
     const suche = async () =>
       (await (await als("/api/dokumente?suche=Schlafzimmerkommode&gruppe=geloescht")).json()).length +
       (await (await als("/api/dokumente?suche=Schlafzimmerkommode")).json()).length;

@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PdfReader } from "@speicherstadt/pdf";
 import { PDFDocument } from "pdf-lib";
+import { runProcess } from "../content/ocr.ts";
 import { dateityp } from "../dokumente/dateityp.ts";
-import { ausfuehren } from "../inhalt/ocr.ts";
 import type { Teil } from "../ordner/ordner.ts";
 import { arbeitsLeser, bildEndung, breiteFuerLaengste, eingedeutscht, fristPruefen, quelleAus } from "../pdf/leser.ts";
 import { codesLesen } from "./barcode.ts";
@@ -106,7 +106,7 @@ export async function teilenImKind(
     });
     if (!bilder) return null;
     const rest = Math.max(1, frist - Date.now());
-    const aus = await ausfuehren("bun", [KIND, code, ordner, ...bilder], pdf, rest, { gruppe: true });
+    const aus = await runProcess("bun", [KIND, code, ordner, ...bilder], pdf, rest, { processGroup: true });
     const { teile } = JSON.parse(aus) as { teile: number };
     if (!teile) return null;
     const ergebnis: Uint8Array[] = [];

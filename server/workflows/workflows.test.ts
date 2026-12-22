@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { extractPendingContent } from "../content/content.ts";
 import { aufnehmen } from "../dokumente/dokumente.ts";
-import { inhalteErzeugen } from "../inhalt/inhalt.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
@@ -339,7 +339,7 @@ describe.skipIf(!testDatenbankUrl)("Workflows gegen Postgres", { timeout: 60_000
     // Der Text ist noch nicht gelesen: das Ereignis wartet
     expect((await lauf()).wartet).toBeGreaterThanOrEqual(1);
     expect(await laeufe(d.id)).toEqual([]);
-    await inhalteErzeugen({ db: t.db, speicher: t.speicher }, { ocr: false });
+    await extractPendingContent({ db: t.db, speicher: t.speicher }, { ocr: false });
     await lauf();
     expect(await tagsVon(d.id)).toEqual(["Stadtwerke"]);
     expect(await tagsVon(ausPostfach.id)).toEqual(["Büro"]);

@@ -1,8 +1,8 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
+import { contentForDocument, documentText, READABLE_MIME_TYPES } from "../content/content.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumenttypen, kiVorschlaege, korrespondenten, tags } from "../db/schema.ts";
 import { ALTE_OFFICE_TYPEN } from "../dokumente/dateityp.ts";
-import { inhaltZu, LESBAR, textZu } from "../inhalt/inhalt.ts";
 import { mailZuDokument } from "../mail/import.ts";
 import { type AiConfig, askAi, type FetchFn, ModelSuggestion } from "./ai.ts";
 
@@ -38,7 +38,7 @@ export async function createAiSuggestions(
        and not exists (select 1 from ki_vorschlaege k where k.dokument_id = d.id)
        -- Was der Worker liest (PDF, XML, Office, Text, Bilder), erst, wenn sein Text da ist
        and (not d.mime_type = any(${sql`array[${sql.join(
-         [...LESBAR, "image/jpeg", "image/png", "image/webp"].map((m) => sql`${m}`),
+         [...READABLE_MIME_TYPES, "image/jpeg", "image/png", "image/webp"].map((m) => sql`${m}`),
          sql`, `,
        )}]::text[]`})
             or exists (select 1 from inhalte i where i.dokument_id = d.id))
@@ -68,8 +68,8 @@ export async function createAiSuggestions(
     try {
       const [mail, content, text] = await Promise.all([
         mailZuDokument(db, d.id),
-        inhaltZu(db, d.id),
-        textZu(db, d.id, 0, 6000),
+        contentForDocument(db, d.id),
+        documentText(db, d.id, 0, 6000),
       ]);
       const suggestion = await askAi(
         {

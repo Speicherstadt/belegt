@@ -8,7 +8,7 @@ import { type Brief, brief, CII } from "./screenshot-brief.ts";
  * ZUGFeRD-Rechnung, Mails, Ordnung, Workflows, Zugänge und die Angaben zum Betrieb.
  */
 
-const UBL = readFileSync(new URL("../server/inhalt/beispiele/ubl.xml", import.meta.url), "utf8");
+const UBL = readFileSync(new URL("../server/content/examples/ubl.xml", import.meta.url), "utf8");
 const json = (data: unknown) => ({ data });
 
 type Anfragen = Page["request"];

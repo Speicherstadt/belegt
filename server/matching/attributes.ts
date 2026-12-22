@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
+import { READABLE_MIME_TYPES } from "../content/content.ts";
 import type { Datenbank } from "../db/client.ts";
-import { LESBAR } from "../inhalt/inhalt.ts";
 
 /*
  * Der Text, gegen den Zuordnungsregeln prüfen und aus dem der Klassifikator lernt: Dateiname, Kopf und Text der Mail
@@ -42,5 +42,5 @@ const sqlList = (values: string[]) =>
  * Workflows). Bilder warten nur mit Texterkennung.
  */
 export const textReady = (ocr: boolean): SQL =>
-  sql`(not (d.mime_type = any(${sqlList(LESBAR)}) or (${ocr} and d.mime_type = any(${sqlList(IMAGE_TYPES)})))
+  sql`(not (d.mime_type = any(${sqlList(READABLE_MIME_TYPES)}) or (${ocr} and d.mime_type = any(${sqlList(IMAGE_TYPES)})))
        or exists (select 1 from inhalte ib where ib.dokument_id = d.id))`;

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { inhalteErzeugen } from "../inhalt/inhalt.ts";
+import { extractPendingContent } from "../content/content.ts";
 import { klassifikatorLernen } from "../lernen/lernen.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
@@ -47,7 +47,7 @@ describe.skipIf(!testDatenbankUrl)("Zuordnungsregeln und gelernte Vorschläge ge
     (await (await asUser(owner)(`/api/dokumente/${id}/vorschlag`)).json()) as Suggestion;
   /** Was der Worker nach dem Eingang tut: Text lesen, dann die Zuordnungsregeln */
   const worker = async () => {
-    await inhalteErzeugen(t, { ocr: false });
+    await extractPendingContent(t, { ocr: false });
     return createMatchingSuggestions(t.db, { ocr: false });
   };
 
@@ -140,7 +140,7 @@ describe.skipIf(!testDatenbankUrl)("Zuordnungsregeln und gelernte Vorschläge ge
         json({ art: "freiwillig", entstanden: "2026-02-01", freiwilligBis: "2036-12-31", korrespondent: "Allianz" }),
       );
     }
-    await inhalteErzeugen(t, { ocr: false });
+    await extractPendingContent(t, { ocr: false });
     const newDoc = await upload("Ihre Stadtwerke: neuer Abschlag für Strom", "neu.txt");
     await worker();
     expect((await suggestion(newDoc.id)).gelernt).toBeNull();
@@ -179,7 +179,7 @@ describe.skipIf(!testDatenbankUrl)("Zuordnungsregeln und gelernte Vorschläge ge
       await asUser(owner)(`/api/dokumente/${d.id}/einordnung`, json({ art: "frei", entstanden: "2026-01-01" }));
       two.push(d.id);
     }
-    await inhalteErzeugen(t, { ocr: false });
+    await extractPendingContent(t, { ocr: false });
     await klassifikatorLernen(t.db);
     const model = async () => (await t.sql`select modell, beispiele from klassifikator`)[0];
     expect((await model())!.modell.wortschatz).toContain("zebrastreifen");
