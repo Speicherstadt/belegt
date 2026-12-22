@@ -3,24 +3,24 @@
  * ASN.1-Parser; er kennt nur, was eine Anfrage und die Antwort eines Zeitstempeldienstes brauchen.
  */
 
-export interface Element {
+export interface DerElement {
   tag: number;
   /** Inhalt ohne Tag und Länge */
-  inhalt: Uint8Array;
+  content: Uint8Array;
   /** Das ganze Element mit Tag und Länge */
-  roh: Uint8Array;
+  raw: Uint8Array;
 }
 
-function laengeKodieren(n: number): Uint8Array {
+function encodeLength(n: number): Uint8Array {
   if (n < 0x80) return Uint8Array.of(n);
   const bytes: number[] = [];
   for (let x = n; x > 0; x = Math.floor(x / 256)) bytes.unshift(x & 0xff);
   return Uint8Array.of(0x80 | bytes.length, ...bytes);
 }
 
-export function element(tag: number, ...teile: Uint8Array[]): Uint8Array {
-  const inhalt = Buffer.concat(teile);
-  return Buffer.concat([Uint8Array.of(tag), laengeKodieren(inhalt.length), inhalt]);
+export function element(tag: number, ...parts: Uint8Array[]): Uint8Array {
+  const content = Buffer.concat(parts);
+  return Buffer.concat([Uint8Array.of(tag), encodeLength(content.length), content]);
 }
 
 export const SEQUENCE = 0x30;
@@ -37,63 +37,63 @@ export function oid(text: string): Uint8Array {
   const [a = 0, b = 0, ...rest] = text.split(".").map(Number);
   const bytes = [a * 40 + b];
   for (const n of rest) {
-    const teil: number[] = [];
+    const part: number[] = [];
     let x = n;
     do {
-      teil.unshift((x & 0x7f) | (teil.length ? 0x80 : 0));
+      part.unshift((x & 0x7f) | (part.length ? 0x80 : 0));
       x = Math.floor(x / 128);
     } while (x > 0);
-    bytes.push(...teil);
+    bytes.push(...part);
   }
   return element(OID, Uint8Array.from(bytes));
 }
 
 /** Eine nicht negative ganze Zahl aus Bytes (führende Null, wenn das höchste Bit gesetzt ist) */
-export function ganzzahl(bytes: Uint8Array): Uint8Array {
+export function integer(bytes: Uint8Array): Uint8Array {
   let b = Buffer.from(bytes);
   while (b.length > 1 && b[0] === 0 && (b[1]! & 0x80) === 0) b = b.subarray(1);
   return element(INTEGER, (b[0]! & 0x80) !== 0 ? Buffer.concat([Uint8Array.of(0), b]) : b);
 }
 
 /** Liest ein Element ab `pos`; wirft bei abgeschnittenen Daten */
-export function lesen(bytes: Uint8Array, pos = 0): Element & { ende: number } {
+export function readElement(bytes: Uint8Array, pos = 0): DerElement & { end: number } {
   if (pos + 2 > bytes.length) throw new Error("DER: zu kurz");
   const tag = bytes[pos]!;
-  let laenge = bytes[pos + 1]!;
-  let kopf = 2;
-  if (laenge & 0x80) {
-    const n = laenge & 0x7f;
+  let length = bytes[pos + 1]!;
+  let headerLength = 2;
+  if (length & 0x80) {
+    const n = length & 0x7f;
     if (n === 0 || n > 4 || pos + 2 + n > bytes.length) throw new Error("DER: ungültige Länge");
-    laenge = 0;
-    for (let i = 0; i < n; i++) laenge = laenge * 256 + bytes[pos + 2 + i]!;
-    kopf += n;
+    length = 0;
+    for (let i = 0; i < n; i++) length = length * 256 + bytes[pos + 2 + i]!;
+    headerLength += n;
   }
-  const ende = pos + kopf + laenge;
-  if (ende > bytes.length) throw new Error("DER: abgeschnitten");
-  return { tag, inhalt: bytes.subarray(pos + kopf, ende), roh: bytes.subarray(pos, ende), ende };
+  const end = pos + headerLength + length;
+  if (end > bytes.length) throw new Error("DER: abgeschnitten");
+  return { tag, content: bytes.subarray(pos + headerLength, end), raw: bytes.subarray(pos, end), end: end };
 }
 
 /** Die Elemente in einer SEQUENCE oder einem SET */
-export function kinder(e: { inhalt: Uint8Array }): Element[] {
-  const liste: Element[] = [];
-  for (let pos = 0; pos < e.inhalt.length; ) {
-    const k = lesen(e.inhalt, pos);
-    liste.push(k);
-    pos = k.ende;
+export function childElements(e: { content: Uint8Array }): DerElement[] {
+  const list: DerElement[] = [];
+  for (let pos = 0; pos < e.content.length; ) {
+    const k = readElement(e.content, pos);
+    list.push(k);
+    pos = k.end;
   }
-  return liste;
+  return list;
 }
 
-export function oidText(e: Element): string {
-  const b = e.inhalt;
-  const teile = [Math.floor(b[0]! / 40), b[0]! % 40];
+export function oidText(e: DerElement): string {
+  const b = e.content;
+  const parts = [Math.floor(b[0]! / 40), b[0]! % 40];
   let n = 0;
   for (const x of b.subarray(1)) {
     n = n * 128 + (x & 0x7f);
     if (!(x & 0x80)) {
-      teile.push(n);
+      parts.push(n);
       n = 0;
     }
   }
-  return teile.join(".");
+  return parts.join(".");
 }

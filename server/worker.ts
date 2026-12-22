@@ -23,12 +23,12 @@ import { kettePruefen } from "./pruefung/kette.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
 import { sperrenAbgleichen } from "./speicher/objektsperren.ts";
 import type { SperrbarerSpeicher } from "./speicher/s3.ts";
+import { recordTimestamp } from "./timestamps/timestamps.ts";
 import { dateiTeilen } from "./trennen/trennen.ts";
 import { vorschaubilderErzeugen } from "./vorschaubild/vorschaubild.ts";
 import { zustellen } from "./webhooks/webhooks.ts";
 import { weitergeben } from "./weitergabe/weitergabe.ts";
 import { workflowsAusfuehren } from "./workflows/ausfuehren.ts";
-import { zeitstempelSetzen } from "./zeitstempel/zeitstempel.ts";
 
 /*
  * Worker als eigener Prozess: ruft die Postfächer alle ABRUF_MINUTEN ab und führt danach fällige Aktionen dort aus, stellt alle 15 Sekunden Webhooks zu, liest
@@ -158,9 +158,9 @@ async function entfernungen() {
 }
 
 /** Mit TSA_URL: einmal am Tag ein Zeitstempel über den Kopf der Kette, wenn etwas dazukam */
-async function zeitstempel(dienst: string) {
+async function timestampLoop(serviceUrl: string) {
   for (;;) {
-    await zeitstempelSetzen(db, dienst, { abstandStunden: 24 }).then(
+    await recordTimestamp(db, serviceUrl, { intervalHours: 24 }).then(
       (z) => z && console.log(`Zeitstempel über Eintrag ${z.seq}: ${z.zeit.toISOString()}`),
       (err) => console.error(`Zeitstempel fehlgeschlagen: ${meldung(err)}`),
     );
@@ -363,7 +363,7 @@ await Promise.all([
   ...(env.ARCHIVFASSUNG && ocrVerfuegbar() ? [archivfassungen()] : []),
   ...(sperrbar ? [objektsperren(sperrbar)] : []),
   ...(env.EINGANG_ORDNER ? [eingangsordner(env.EINGANG_ORDNER)] : []),
-  ...(env.TSA_URL ? [zeitstempel(env.TSA_URL)] : []),
+  ...(env.TSA_URL ? [timestampLoop(env.TSA_URL)] : []),
   ...(mail ? [benachrichtigungen(mail.versender)] : []),
   ...(env.VORSCHAU_URL ? [ansichten(env.VORSCHAU_URL)] : []),
   ...(env.VALIDATOR_URL ? [erechnungen(env.VALIDATOR_URL)] : []),

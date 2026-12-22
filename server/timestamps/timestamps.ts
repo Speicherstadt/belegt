@@ -3,53 +3,53 @@ import type { Timestamp } from "../../shared/api/operations.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { zeitstempel } from "../db/schema.ts";
-import { type Abfragen, zeitstempelHolen } from "./rfc3161.ts";
+import { type Fetch, requestTimestamp } from "./rfc3161.ts";
 
 /**
  * Holt einen Zeitstempel über den Kopf der Hash-Kette, wenn seit dem letzten etwas dazukam. Der Eintrag des Zeitstempels
  * selbst (und sein Siegel) zählt dabei nicht, sonst holte jeder Lauf einen neuen.
  */
-export async function zeitstempelSetzen(
+export async function recordTimestamp(
   db: Datenbank,
-  dienst: string,
-  { abfragen, abstandStunden = 0 }: { abfragen?: Abfragen; abstandStunden?: number } = {},
+  serviceUrl: string,
+  { fetchResponse, intervalHours = 0 }: { fetchResponse?: Fetch; intervalHours?: number } = {},
 ) {
-  const [letzter] = await db
+  const [latest] = await db
     .select({ seq: zeitstempel.seq, zeit: zeitstempel.zeit })
     .from(zeitstempel)
     .orderBy(desc(zeitstempel.seq))
     .limit(1);
   // Höchstens einer je Abstand (im Worker einer am Tag)
-  if (letzter && Date.now() - letzter.zeit.getTime() < abstandStunden * 3_600_000) return null;
-  const [neu] = await db.execute<{ ja: boolean }>(sql`
+  if (latest && Date.now() - latest.zeit.getTime() < intervalHours * 3_600_000) return null;
+  const [hasNewAuditEntries] = await db.execute<{ ja: boolean }>(sql`
     select exists (
       select 1 from audit_log a
-       where a.seq > ${letzter?.seq ?? 0}
+       where a.seq > ${latest?.seq ?? 0}
          and a.table_name <> 'zeitstempel'
          and not (a.table_name = 'seals' and a.new_value ->> 'table_name' = 'zeitstempel')) as ja`);
-  if (!neu?.ja) return null;
-  const [kopf] = await db.execute<{ seq: string; hash: string }>(
+  if (!hasNewAuditEntries?.ja) return null;
+  const [head] = await db.execute<{ seq: string; hash: string }>(
     sql`select seq, encode(hash, 'hex') as hash from audit_chain where id = 1`,
   );
-  if (!kopf) return null;
-  const z = await zeitstempelHolen(dienst, Buffer.from(kopf.hash, "hex"), abfragen);
-  const [zeile] = await mitAkteur(db, "system:zeitstempel", (tx) =>
+  if (!head) return null;
+  const timestamp = await requestTimestamp(serviceUrl, Buffer.from(head.hash, "hex"), fetchResponse);
+  const [row] = await mitAkteur(db, "system:zeitstempel", (tx) =>
     tx
       .insert(zeitstempel)
       .values({
-        seq: Number(kopf.seq),
-        hash: kopf.hash,
-        dienst,
-        zeit: z.zeit,
-        seriennummer: z.seriennummer,
-        token: Buffer.from(z.token),
+        seq: Number(head.seq),
+        hash: head.hash,
+        dienst: serviceUrl,
+        zeit: timestamp.time,
+        seriennummer: timestamp.serialNumber,
+        token: Buffer.from(timestamp.token),
       })
       .returning({ id: zeitstempel.id, seq: zeitstempel.seq, zeit: zeitstempel.zeit }),
   );
-  return zeile!;
+  return row!;
 }
 
-export async function listen(db: Datenbank): Promise<Timestamp[]> {
+export async function listTimestamps(db: Datenbank): Promise<Timestamp[]> {
   return db
     .select({
       id: zeitstempel.id,
@@ -63,10 +63,10 @@ export async function listen(db: Datenbank): Promise<Timestamp[]> {
     .orderBy(desc(zeitstempel.seq));
 }
 
-export async function token(db: Datenbank, id: string) {
-  const [z] = await db
+export async function loadTimestampToken(db: Datenbank, id: string) {
+  const [row] = await db
     .select({ token: zeitstempel.token, seq: zeitstempel.seq })
     .from(zeitstempel)
     .where(eq(zeitstempel.id, id));
-  return z ?? null;
+  return row ?? null;
 }

@@ -4,7 +4,7 @@ import { makeZip } from "client-zip";
 import { sql } from "drizzle-orm";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { loadSettings as einstellungenLaden } from "../settings/settings.ts";
-import { listen as zeitstempelListen, token as zeitstempelToken } from "../zeitstempel/zeitstempel.ts";
+import { listTimestamps, loadTimestampToken } from "../timestamps/timestamps.ts";
 import { FELDER, feldZeilen, ORDNUNG_IM_PROTOKOLL, TAGS, tagZeilen } from "./z3-ordnung.ts";
 
 /**
@@ -268,7 +268,7 @@ export async function z3Export(
   const dokumente = await dokumenteImZeitraum(umgebung, zeitraum);
   const ids = dokumente.map((d) => d.id);
   const betrieb = await einstellungenLaden(umgebung.db);
-  const stempel = await zeitstempelListen(umgebung.db);
+  const stempel = await listTimestamps(umgebung.db);
   const pfade = new Map(
     dokumente.map((d) => [d.id, `dokumente/${d.id}/${sichererName(d.dateiname, d.sha256)}`] as const),
   );
@@ -335,7 +335,7 @@ export async function z3Export(
     }
     // Zeitstempel über die Kette: wer sie prüft, braucht das Token und das Zertifikat des Dienstes
     for (const z of stempel) {
-      const t = await zeitstempelToken(umgebung.db, z.id);
+      const t = await loadTimestampToken(umgebung.db, z.id);
       if (!t) continue;
       const bytes = new Uint8Array(t.token);
       summen.push(`${await sha256Hex(bytes)}  zeitstempel/${z.seq}.tst`);

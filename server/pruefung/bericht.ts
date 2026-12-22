@@ -2,7 +2,7 @@ import { formatPruefwert } from "@speicherstadt/gobd-kern/pruefwert";
 import { sql } from "drizzle-orm";
 import type { AuditReport } from "../../shared/api/operations.ts";
 import type { Datenbank } from "../db/client.ts";
-import { listen as zeitstempelListen } from "../zeitstempel/zeitstempel.ts";
+import { listTimestamps } from "../timestamps/timestamps.ts";
 
 /**
  * Was zu einem Prüfbericht neben den Befunden gehört: Zeitpunkt, Kopf der Hash-Kette als Prüfwert (wer ihn notiert,
@@ -11,7 +11,7 @@ import { listen as zeitstempelListen } from "../zeitstempel/zeitstempel.ts";
 export type Bericht = AuditReport;
 
 export async function bericht(db: Datenbank): Promise<Bericht> {
-  const [letzter] = await zeitstempelListen(db);
+  const [letzter] = await listTimestamps(db);
   const [z] = await db.execute<{
     dokumente: string;
     geloescht: string;

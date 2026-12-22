@@ -24,8 +24,8 @@ import { backupState } from "../operations/backup.ts";
 import { laeufeFuerVerfahrensdoku } from "../paperless/laeufe.ts";
 import { letztePruefung } from "../pruefung/kette.ts";
 import { loadSettings as einstellungenLaden } from "../settings/settings.ts";
+import { listTimestamps } from "../timestamps/timestamps.ts";
 import { workflowsBeschreiben } from "../workflows/beschreibung.ts";
-import { listen as zeitstempelListen } from "../zeitstempel/zeitstempel.ts";
 import { listen as tokensListen } from "../zugang/tokens.ts";
 import { rechteBeschreiben } from "./datenbank.ts";
 import { benachrichtigungenBeschreiben } from "./meldungen.ts";
@@ -157,7 +157,7 @@ export async function verfahrensdoku(
     sperrenListen(db),
     zahlen(db),
     pruefen(db),
-    zeitstempelListen(db),
+    listTimestamps(db),
     geteiltZahlen(db),
     laeufeFuerVerfahrensdoku(db),
     workflowsBeschreiben(db),
