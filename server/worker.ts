@@ -20,9 +20,9 @@ import { ordnerEinlesen, type Zustand } from "./ordner/ordner.ts";
 import { naechsterImport } from "./paperless/ausfuehren.ts";
 import { leserSchliessen } from "./pdf/leser.ts";
 import { kettePruefen } from "./pruefung/kette.ts";
-import { speicherAusEnv } from "./speicher/auswahl.ts";
-import { sperrenAbgleichen } from "./speicher/objektsperren.ts";
-import type { SperrbarerSpeicher } from "./speicher/s3.ts";
+import { storageFromEnv } from "./storage/configuration.ts";
+import { syncObjectLocks } from "./storage/object-locks.ts";
+import type { LockableStorage } from "./storage/s3.ts";
 import { dateiTeilen } from "./trennen/trennen.ts";
 import { vorschaubilderErzeugen } from "./vorschaubild/vorschaubild.ts";
 import { zustellen } from "./webhooks/webhooks.ts";
@@ -44,7 +44,7 @@ const { db, sql } = verbinden(env.DATABASE_URL);
 // Mehr Rechte als nötig: Warnung im Log, Betrieb wie bisher (docs/betrieb.md, „Getrennte Datenbankrollen“)
 const warnung = zugriffWarnung(await zugriffLesen(sql));
 if (warnung) console.warn(`Worker: ${warnung}`);
-const { speicher, sperrbar } = speicherAusEnv(env);
+const { storage: speicher, lockableStorage: sperrbar } = storageFromEnv(env);
 
 async function runde() {
   const ergebnisse = await alleAbrufen({ db, speicher }, schluessel, imapOeffnen, { oauth: oauthAusEnv(env) });
@@ -138,11 +138,11 @@ async function lernen() {
 }
 
 /** Mit S3: Sperren im Bucket bis zum Fristende verlängern, jede Minute */
-async function objektsperren(speicher: SperrbarerSpeicher) {
+async function objectLockLoop(storage: LockableStorage) {
   for (;;) {
-    const r = await sperrenAbgleichen(db, speicher).catch((err) => ({ gesetzt: 0, fehler: meldung(err) }));
-    if (r.gesetzt || r.fehler)
-      console.log(`Sperren im Bucket: ${r.gesetzt} verlängert${r.fehler ? `, Fehler: ${r.fehler}` : ""}`);
+    const r = await syncObjectLocks(db, storage).catch((err) => ({ updated: 0, error: meldung(err) }));
+    if (r.updated || r.error)
+      console.log(`Sperren im Bucket: ${r.updated} verlängert${r.error ? `, Fehler: ${r.error}` : ""}`);
     await Bun.sleep(60_000);
   }
 }
@@ -361,7 +361,7 @@ await Promise.all([
   kettenpruefung(),
   vorschaubilder(),
   ...(env.ARCHIVFASSUNG && ocrVerfuegbar() ? [archivfassungen()] : []),
-  ...(sperrbar ? [objektsperren(sperrbar)] : []),
+  ...(sperrbar ? [objectLockLoop(sperrbar)] : []),
   ...(env.EINGANG_ORDNER ? [eingangsordner(env.EINGANG_ORDNER)] : []),
   ...(env.TSA_URL ? [zeitstempel(env.TSA_URL)] : []),
   ...(mail ? [benachrichtigungen(mail.versender)] : []),

@@ -3,7 +3,7 @@ import { verbinden } from "./db/client.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
 import { readEnv } from "./env.ts";
 import { smtpServer } from "./mail/smtp.ts";
-import { speicherAusEnv } from "./speicher/auswahl.ts";
+import { storageFromEnv } from "./storage/configuration.ts";
 
 /*
  * SMTP-Journal als eigener Prozess: nimmt Mails per SMTP an und archiviert sie (server/mail/smtp.ts). Migrationen
@@ -15,7 +15,7 @@ const { db, sql } = verbinden(env.DATABASE_URL);
 // Mehr Rechte als nötig: Warnung im Log, Betrieb wie bisher (docs/betrieb.md, „Getrennte Datenbankrollen“)
 const warnung = zugriffWarnung(await zugriffLesen(sql));
 if (warnung) console.warn(`SMTP-Journal: ${warnung}`);
-const { speicher } = speicherAusEnv(env);
+const { storage: speicher } = storageFromEnv(env);
 const tls =
   env.SMTP_TLS_KEY && env.SMTP_TLS_CERT
     ? { key: readFileSync(env.SMTP_TLS_KEY), cert: readFileSync(env.SMTP_TLS_CERT) }

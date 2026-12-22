@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { dateienPruefen, pruefen } from "../dokumente/dokumente.ts";
 import { readEnv } from "../env.ts";
-import { speicherAusEnv } from "../speicher/auswahl.ts";
+import { storageFromEnv } from "../storage/configuration.ts";
 import { bericht } from "./bericht.ts";
 import { alsText } from "./text.ts";
 
@@ -24,7 +24,7 @@ const sql = env.DATABASE_URL
   : postgres({ max: 2, onnotice: () => {} });
 try {
   const db = drizzle(sql);
-  const { speicher } = speicherAusEnv(env);
+  const { storage: speicher } = storageFromEnv(env);
   const kopf = await bericht(db);
   const befunde = await pruefen(db);
   const dateien = await dateienPruefen({ db, speicher });

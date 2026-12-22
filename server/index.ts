@@ -13,7 +13,7 @@ import { clientIpErmittler, proxysLesen } from "./http/client-ip.ts";
 import { imapOeffnen } from "./mail/imapflow.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
 import { leserSchliessen } from "./pdf/leser.ts";
-import { speicherAusEnv } from "./speicher/auswahl.ts";
+import { storageFromEnv } from "./storage/configuration.ts";
 
 const env = readEnv();
 if (!env.DATABASE_URL) throw new Error("DATABASE_URL fehlt");
@@ -24,7 +24,7 @@ const zugriff = await datenbankVorbereiten({ appUrl: env.DATABASE_URL, migration
 const warnung = zugriffWarnung(zugriff);
 if (warnung) console.warn(warnung);
 const { db } = verbinden(env.DATABASE_URL);
-const { speicher, sperrbar } = speicherAusEnv(env);
+const { storage: speicher, lockableStorage: sperrbar } = storageFromEnv(env);
 // Einrichtungscode für das erste Konto: bei jedem Start neu, nur im Log
 const einrichtungscode = createSetupCode();
 if (!(await eingerichtet(db))) console.log(`Belegt ist noch nicht eingerichtet. Einrichtungscode: ${einrichtungscode}`);
