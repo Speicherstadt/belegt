@@ -5,17 +5,17 @@
  * gehört nicht zur Mail.
  */
 
-const TRENNER = /^From [^\r\n]*\r?\n/gm;
-const MASKIERT = /^>(>*From )/gm;
+const SEPARATOR = /^From [^\r\n]*\r?\n/gm;
+const ESCAPED_FROM = /^>(>*From )/gm;
 
 /** Die Mails des Archivs als Rohdaten, in ihrer Reihenfolge */
-export function mboxAufteilen(archiv: Uint8Array): Uint8Array[] {
+export function splitMbox(archive: Uint8Array): Uint8Array[] {
   // latin1 bildet jedes Byte auf genau ein Zeichen ab: die Rohdaten bleiben Byte für Byte erhalten
-  const text = Buffer.from(archiv).toString("latin1");
-  const starts = [...text.matchAll(TRENNER)].map((t) => ({ trenner: t.index, inhalt: t.index + t[0].length }));
+  const text = Buffer.from(archive).toString("latin1");
+  const starts = [...text.matchAll(SEPARATOR)].map((t) => ({ separator: t.index, content: t.index + t[0].length }));
   return starts.map((s, i) => {
     // Die Leerzeile nach jeder Mail, auch nach der letzten, gehört zum Format, nicht zur Mail (RFC 4155)
-    const mail = text.slice(s.inhalt, starts[i + 1]?.trenner ?? text.length).replace(/(\r?\n)\r?\n$/, "$1");
-    return new Uint8Array(Buffer.from(mail.replace(MASKIERT, "$1"), "latin1"));
+    const mail = text.slice(s.content, starts[i + 1]?.separator ?? text.length).replace(/(\r?\n)\r?\n$/, "$1");
+    return new Uint8Array(Buffer.from(mail.replace(ESCAPED_FROM, "$1"), "latin1"));
   });
 }

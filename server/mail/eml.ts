@@ -7,70 +7,71 @@ import PostalMime from "postal-mime";
  * Datei gemeint ist.
  */
 
-export interface Person {
+export interface MailAddress {
   name: string;
-  adresse: string;
+  address: string;
 }
 
-export interface Anhang {
-  dateiname: string | null;
+export interface MailAttachment {
+  fileName: string | null;
   /** Inhalt des Anhangs, für die Aufnahme als eigenes Dokument */
   bytes: Uint8Array;
   mimeType: string;
-  groesse: number;
+  size: number;
   sha256: string;
   /** im Text eingebettet (Content-ID), etwa ein Logo */
-  eingebettet: boolean;
+  embedded: boolean;
 }
 
-export interface Mail {
+export interface ParsedMail {
   /** SHA-256 der Rohdaten */
   sha256: string;
-  von: Person | null;
-  an: Person[];
-  kopie: Person[];
-  betreff: string;
+  from: MailAddress | null;
+  to: MailAddress[];
+  cc: MailAddress[];
+  subject: string;
   /** Sendezeit als ISO 8601; null, wenn der Kopf fehlt oder kein Datum ist */
-  datum: string | null;
+  date: string | null;
   messageId: string | null;
-  antwortAuf: string | null;
+  inReplyTo: string | null;
   /** Message-IDs aus References, für den Verlauf einer Unterhaltung */
-  verweise: string[];
+  references: string[];
   text: string;
-  anhaenge: Anhang[];
+  attachments: MailAttachment[];
 }
 
 /** Postgres speichert U+0000 nicht in text; in Kopf und Text einer Mail trägt es nichts */
-const ohneNull = <T extends string | null | undefined>(wert: T): T => wert?.replaceAll("\u0000", "") as T;
+const withoutNullCharacters = <T extends string | null | undefined>(value: T): T =>
+  value?.replaceAll("\u0000", "") as T;
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
-type Adresse = { name: string; address?: string; group?: Adresse[] };
+type ParsedAddress = { name: string; address?: string; group?: ParsedAddress[] };
 
 /** Gruppen („Team: a@x, b@y;“) aufgelöst, ohne Einträge ohne Adresse */
-function personen(liste: Adresse[] | undefined): Person[] {
-  return (liste ?? []).flatMap((a) =>
+function parseAddresses(addresses: ParsedAddress[] | undefined): MailAddress[] {
+  return (addresses ?? []).flatMap((a) =>
     a.group
-      ? personen(a.group)
+      ? parseAddresses(a.group)
       : a.address
-        ? [{ name: ohneNull(a.name), adresse: ohneNull(a.address).toLowerCase() }]
+        ? [{ name: withoutNullCharacters(a.name), address: withoutNullCharacters(a.address).toLowerCase() }]
         : [],
   );
 }
 
-function isoDatum(wert: string | undefined): string | null {
-  if (!wert) return null;
-  const zeit = Date.parse(wert);
-  if (Number.isNaN(zeit)) return null;
+function isoDate(value: string | undefined): string | null {
+  if (!value) return null;
+  const time = Date.parse(value);
+  if (Number.isNaN(time)) return null;
   // Jahre außerhalb von 0 bis 9999 schreibt toISOString sechsstellig (+010000-…), das nimmt Postgres nicht an; ein
   // solches Datum ist ohnehin nicht echt, die Mail kommt trotzdem ins Archiv
-  const iso = new Date(zeit).toISOString();
+  const iso = new Date(time).toISOString();
   return /^\d{4}-/.test(iso) ? iso : null;
 }
 
 /** Message-IDs aus einem Kopf wie References: „<a@x> <b@y>“ */
-function messageIds(wert: string | undefined): string[] {
-  return ohneNull(wert)?.match(/<[^<>\s]+>/g) ?? [];
+function messageIds(value: string | undefined): string[] {
+  return withoutNullCharacters(value)?.match(/<[^<>\s]+>/g) ?? [];
 }
 
 // Benannte Zeichen von HTML 4 für U+00A0 bis U+00FF, in dieser Reihenfolge (HTML 4.01, Abschnitt 24.2)
@@ -82,7 +83,7 @@ const LATIN1 =
   "ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc " +
   "uuml yacute thorn yuml";
 
-const ZEICHEN: Record<string, string> = {
+const ENTITIES: Record<string, string> = {
   ...Object.fromEntries(LATIN1.split(" ").map((n, i) => [n, String.fromCodePoint(0xa0 + i)])),
   amp: "&",
   lt: "<",
@@ -104,46 +105,46 @@ const ZEICHEN: Record<string, string> = {
 };
 
 /** Zeichenreferenzen in einem Durchgang, damit „&amp;uuml;“ zu „&uuml;“ wird; Unbekanntes bleibt stehen */
-function zeichenAufloesen(html: string): string {
-  return html.replace(/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([A-Za-z][A-Za-z0-9]*));/g, (roh, dez, hex, name) => {
-    if (name) return ZEICHEN[name] ?? roh;
-    const code = dez ? Number(dez) : Number.parseInt(hex, 16);
-    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : roh;
+function decodeEntities(html: string): string {
+  return html.replace(/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([A-Za-z][A-Za-z0-9]*));/g, (raw, decimal, hex, name) => {
+    if (name) return ENTITIES[name] ?? raw;
+    const code = decimal ? Number(decimal) : Number.parseInt(hex, 16);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : raw;
   });
 }
 
 /** Text der Mail; ohne Textteil aus dem HTML, ohne Tags und Skripte */
-function klartext(text: string | undefined, html: string | undefined): string {
+function plainText(text: string | undefined, html: string | undefined): string {
   if (text?.trim()) return text.trim();
   if (!html) return "";
-  const ohneTags = html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ");
+  const withoutTags = html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ");
   // erst nach den Tags, sonst würde „&lt;b&gt;“ als Tag entfernt; &nbsp; wird zu U+00A0 und fällt unter \s
-  return zeichenAufloesen(ohneTags).replace(/\s+/g, " ").trim();
+  return decodeEntities(withoutTags).replace(/\s+/g, " ").trim();
 }
 
-export async function emlLesen(roh: Uint8Array): Promise<Mail> {
-  const mail = await PostalMime.parse(roh, { attachmentEncoding: "arraybuffer" });
-  const von = personen(mail.from ? [mail.from as Adresse] : [])[0] ?? null;
+export async function parseEml(raw: Uint8Array): Promise<ParsedMail> {
+  const mail = await PostalMime.parse(raw, { attachmentEncoding: "arraybuffer" });
+  const sender = parseAddresses(mail.from ? [mail.from as ParsedAddress] : [])[0] ?? null;
   return {
-    sha256: sha256(roh),
-    von,
-    an: personen(mail.to as Adresse[] | undefined),
-    kopie: personen(mail.cc as Adresse[] | undefined),
-    betreff: ohneNull(mail.subject)?.trim() ?? "",
-    datum: isoDatum(mail.date),
+    sha256: sha256(raw),
+    from: sender,
+    to: parseAddresses(mail.to as ParsedAddress[] | undefined),
+    cc: parseAddresses(mail.cc as ParsedAddress[] | undefined),
+    subject: withoutNullCharacters(mail.subject)?.trim() ?? "",
+    date: isoDate(mail.date),
     messageId: messageIds(mail.messageId)[0] ?? null,
-    antwortAuf: messageIds(mail.inReplyTo)[0] ?? null,
-    verweise: messageIds(mail.references),
-    text: klartext(ohneNull(mail.text), ohneNull(mail.html)),
-    anhaenge: mail.attachments.map((a) => {
+    inReplyTo: messageIds(mail.inReplyTo)[0] ?? null,
+    references: messageIds(mail.references),
+    text: plainText(withoutNullCharacters(mail.text), withoutNullCharacters(mail.html)),
+    attachments: mail.attachments.map((a) => {
       const bytes = typeof a.content === "string" ? new TextEncoder().encode(a.content) : new Uint8Array(a.content);
       return {
-        dateiname: ohneNull(a.filename),
+        fileName: withoutNullCharacters(a.filename),
         bytes,
-        mimeType: ohneNull(a.mimeType),
-        groesse: bytes.byteLength,
+        mimeType: withoutNullCharacters(a.mimeType),
+        size: bytes.byteLength,
         sha256: sha256(bytes),
-        eingebettet: a.disposition === "inline" && Boolean(a.contentId),
+        embedded: a.disposition === "inline" && Boolean(a.contentId),
       };
     }),
   };

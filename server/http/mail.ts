@@ -4,7 +4,7 @@ import { aiSuggestionFor } from "../ai/suggestions.ts";
 import { inhaltZu } from "../inhalt/inhalt.ts";
 import { gelerntInSicht, gelerntVorschlagZu } from "../lernen/lernen.ts";
 import { gelerntOhneDoppelte } from "../lernen/reihenfolge.ts";
-import { importieren, mailZuDokument } from "../mail/import.ts";
+import { importMail, loadDocumentMail } from "../mail/mail-import.ts";
 import {
   aktivSetzen,
   RegelEingabe,
@@ -35,7 +35,7 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
     async (c) => {
       const datei = (await c.req.formData()).get("datei");
       if (!(datei instanceof File)) return c.json({ fehler: "Feld „datei“ fehlt (.eml oder MBOX)" }, 400);
-      const ergebnis = await importieren(
+      const ergebnis = await importMail(
         umgebung,
         new Uint8Array(await datei.arrayBuffer()),
         akteur(c.get("nutzer")),
@@ -47,7 +47,7 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
 
   app.get("/api/dokumente/:id/mail", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const mail = id.success ? await mailZuDokument(umgebung.db, id.data) : null;
+    const mail = id.success ? await loadDocumentMail(umgebung.db, id.data) : null;
     if (!mail) return c.json({ fehler: "Keine Mail" }, 404);
     const sicht = sichtVon(c.get("nutzer"));
     if (!sicht) return c.json(mail);

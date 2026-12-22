@@ -5,24 +5,24 @@ import { dokumente, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
 import { dateityp } from "../dokumente/dateityp.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.ts";
-import { emlLesen } from "./eml.ts";
-import { mboxAufteilen } from "./mbox.ts";
-import { istPst, pstMails } from "./pst.ts";
+import { parseEml } from "./eml.ts";
+import { splitMbox } from "./mbox.ts";
+import { isPst, readPstMessages } from "./pst.ts";
 
 /** Ein MBOX-Archiv beginnt mit einer From-Zeile (RFC 4155), eine einzelne Mail nicht */
-const istMbox = (bytes: Uint8Array) => Buffer.from(bytes.subarray(0, 5)).toString("latin1") === "From ";
+const isMbox = (bytes: Uint8Array) => Buffer.from(bytes.subarray(0, 5)).toString("latin1") === "From ";
 
 /** Zeichen, die in Dateinamen stören, und Steuerzeichen */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: gerade Steuerzeichen sollen aus dem Dateinamen
-const STOERT = /[\\/:*?"<>|\u0000-\u001f]+/g;
+const UNSAFE_FILENAME_CHARACTERS = /[\\/:*?"<>|\u0000-\u001f]+/g;
 
 /** Dateiname für das Original: Betreff ohne Zeichen, die in Dateinamen stören */
-function emlName(betreff: string): string {
-  const sauber = betreff.replace(STOERT, " ").replace(/\s+/g, " ").trim().slice(0, 120);
-  return `${sauber || "Mail"}.eml`;
+function emlName(subject: string): string {
+  const sanitized = subject.replace(UNSAFE_FILENAME_CHARACTERS, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+  return `${sanitized || "Mail"}.eml`;
 }
 
-export type Ergebnis = MailImport;
+export type MailImportResult = MailImport;
 
 /**
  * Nimmt eine Mail auf: die .eml unverändert als Dokument, ihre Angaben in mails, jeden Anhang als eigenes Dokument
@@ -31,114 +31,114 @@ export type Ergebnis = MailImport;
  * Archiv (server/dokumente/doppelt.ts), wird er kein zweites: Die Mail verweist in mail_verweise auf das vorhandene.
  * Gelöschte Dokumente zählen dabei nicht.
  */
-export async function mailAufnehmen(
+export async function ingestMail(
   { db, speicher }: Umgebung,
-  roh: Uint8Array,
-  quelle: "mail" | "api",
-  akteur: string,
-): Promise<{ id: string; neu: boolean; anhaengeVorhanden: number }> {
-  const mail = await emlLesen(roh);
-  const nichtGeloescht = sql`not exists (select 1 from loeschungen l
+  raw: Uint8Array,
+  source: "mail" | "api",
+  actor: string,
+): Promise<{ id: string; created: boolean; existingAttachments: number }> {
+  const mail = await parseEml(raw);
+  const notDeleted = sql`not exists (select 1 from loeschungen l
     where l.dokument_id = ${dokumente.id} and l.bestaetigt_am is not null)`;
-  const [schon] = await db
+  const [existing] = await db
     .select({ id: dokumente.id })
     .from(dokumente)
     .innerJoin(mails, eq(mails.dokumentId, dokumente.id))
-    .where(and(eq(dokumente.sha256, mail.sha256), nichtGeloescht));
-  if (schon) return { id: schon.id, neu: false, anhaengeVorhanden: 0 };
+    .where(and(eq(dokumente.sha256, mail.sha256), notDeleted));
+  if (existing) return { id: existing.id, created: false, existingAttachments: 0 };
 
-  await speicher.speichern(roh);
-  for (const a of mail.anhaenge) await speicher.speichern(a.bytes);
+  await speicher.speichern(raw);
+  for (const a of mail.attachments) await speicher.speichern(a.bytes);
 
-  return mitAkteur(db, akteur, async (tx) => {
+  return mitAkteur(db, actor, async (tx) => {
     const [original] = await tx
       .insert(dokumente)
       .values({
         sha256: mail.sha256,
-        groesse: roh.byteLength,
+        groesse: raw.byteLength,
         mimeType: "message/rfc822",
-        dateiname: emlName(mail.betreff),
-        quelle,
+        dateiname: emlName(mail.subject),
+        quelle: source,
       })
       .returning({ id: dokumente.id });
     await tx.insert(mails).values({
       dokumentId: original!.id,
       messageId: mail.messageId,
-      antwortAuf: mail.antwortAuf,
-      verweise: mail.verweise,
-      von: mail.von?.adresse ?? null,
-      an: mail.an.map((p) => p.adresse),
-      betreff: mail.betreff,
-      gesendetAm: mail.datum ? new Date(mail.datum) : null,
+      antwortAuf: mail.inReplyTo,
+      verweise: mail.references,
+      von: mail.from?.address ?? null,
+      an: mail.to.map((p) => p.address),
+      betreff: mail.subject,
+      gesendetAm: mail.date ? new Date(mail.date) : null,
       text: mail.text,
     });
-    let anhaengeVorhanden = 0;
-    for (const a of mail.anhaenge) {
+    let existingAttachments = 0;
+    for (const a of mail.attachments) {
       // Unter der Sperre des Hashs, damit ein gleichzeitiger Upload derselben Datei nicht dazwischenkommt
       await hashSperren(tx, a.sha256);
-      const vorhanden = await vorhandenes(tx, a.sha256);
-      if (vorhanden?.id) {
+      const duplicate = await vorhandenes(tx, a.sha256);
+      if (duplicate?.id) {
         await tx.insert(mailVerweise).values({
           mailDokumentId: original!.id,
-          dokumentId: vorhanden.id,
-          dateiname: a.dateiname,
-          eingebettet: a.eingebettet,
+          dokumentId: duplicate.id,
+          dateiname: a.fileName,
+          eingebettet: a.embedded,
         });
-        anhaengeVorhanden++;
+        existingAttachments++;
         continue;
       }
-      const [anhang] = await tx
+      const [attachment] = await tx
         .insert(dokumente)
         .values({
           sha256: a.sha256,
-          groesse: a.groesse,
+          groesse: a.size,
           mimeType: dateityp(a.bytes, a.mimeType ?? "application/octet-stream"),
-          dateiname: a.dateiname,
-          quelle,
+          dateiname: a.fileName,
+          quelle: source,
         })
         .returning({ id: dokumente.id });
       await tx
         .insert(mailAnhaenge)
-        .values({ mailDokumentId: original!.id, anhangDokumentId: anhang!.id, eingebettet: a.eingebettet });
+        .values({ mailDokumentId: original!.id, anhangDokumentId: attachment!.id, eingebettet: a.embedded });
     }
-    return { id: original!.id, neu: true, anhaengeVorhanden };
+    return { id: original!.id, created: true, existingAttachments };
   });
 }
 
 /** Eine .eml oder ein MBOX-Archiv: jede Mail für sich, in ihrer Reihenfolge */
-export async function importieren(
-  umgebung: Umgebung,
+export async function importMail(
+  environment: Umgebung,
   bytes: Uint8Array,
-  akteur: string,
-  dateiname: string | null = null,
-): Promise<Ergebnis> {
-  const ergebnis: Ergebnis = { neu: [], doppelt: [], anhaengeVorhanden: 0 };
-  if (istPst(bytes)) {
+  actor: string,
+  fileName: string | null = null,
+): Promise<MailImportResult> {
+  const result: MailImportResult = { neu: [], doppelt: [], anhaengeVorhanden: 0 };
+  if (isPst(bytes)) {
     // Die PST selbst ist das Original; die Mails daraus sind aus ihren Feldern gebaut (pst.ts)
-    const r = await aufnehmenEinmal(umgebung, { bytes, dateiname, quelle: "upload", akteur });
-    ergebnis.pst = r.dokument?.id ?? r.vorhanden?.id ?? undefined;
+    const r = await aufnehmenEinmal(environment, { bytes, dateiname: fileName, quelle: "upload", akteur: actor });
+    result.pst = r.dokument?.id ?? r.vorhanden?.id ?? undefined;
   }
-  const mails = istPst(bytes) ? pstMails(bytes) : istMbox(bytes) ? mboxAufteilen(bytes) : [bytes];
-  for (const roh of mails) {
-    const { id, neu, anhaengeVorhanden } = await mailAufnehmen(umgebung, roh, "mail", akteur);
-    (neu ? ergebnis.neu : ergebnis.doppelt).push(id);
-    ergebnis.anhaengeVorhanden += anhaengeVorhanden;
+  const mails = isPst(bytes) ? readPstMessages(bytes) : isMbox(bytes) ? splitMbox(bytes) : [bytes];
+  for (const raw of mails) {
+    const { id, created, existingAttachments } = await ingestMail(environment, raw, "mail", actor);
+    (created ? result.neu : result.doppelt).push(id);
+    result.anhaengeVorhanden += existingAttachments;
   }
-  return ergebnis;
+  return result;
 }
 
-export type MailAnsicht = MailView;
+export type DocumentMailView = MailView;
 
 /** Angaben zur Mail eines Dokuments; für einen Anhang die Mail, aus der er stammt */
-export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Promise<MailAnsicht | null> {
-  const [teil] = await db
+export async function loadDocumentMail(db: Umgebung["db"], documentId: string): Promise<DocumentMailView | null> {
+  const [attachmentLink] = await db
     .select({ mail: mailAnhaenge.mailDokumentId })
     .from(mailAnhaenge)
-    .where(eq(mailAnhaenge.anhangDokumentId, dokumentId));
-  const mailId = teil?.mail ?? dokumentId;
+    .where(eq(mailAnhaenge.anhangDokumentId, documentId));
+  const mailId = attachmentLink?.mail ?? documentId;
   const [m] = await db.select().from(mails).where(eq(mails.dokumentId, mailId));
   if (!m) return null;
-  const eigene = await db
+  const ownedAttachments = await db
     .select({
       dokumentId: dokumente.id,
       dateiname: dokumente.dateiname,
@@ -148,7 +148,7 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
     .from(mailAnhaenge)
     .innerJoin(dokumente, eq(dokumente.id, mailAnhaenge.anhangDokumentId))
     .where(eq(mailAnhaenge.mailDokumentId, mailId));
-  const verwiesen = await db
+  const linkedAttachments = await db
     .select({
       dokumentId: dokumente.id,
       dateiname: mailVerweise.dateiname,
@@ -158,23 +158,23 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
     .from(mailVerweise)
     .innerJoin(dokumente, eq(dokumente.id, mailVerweise.dokumentId))
     .where(eq(mailVerweise.mailDokumentId, mailId));
-  const anhaenge = [
-    ...eigene.map((a) => ({ ...a, vorhanden: false })),
-    ...verwiesen.map((a) => ({ ...a, vorhanden: true })),
+  const attachments = [
+    ...ownedAttachments.map((a) => ({ ...a, vorhanden: false })),
+    ...linkedAttachments.map((a) => ({ ...a, vorhanden: true })),
   ];
   // Unterhaltung: alle Mails, die eine Message-ID dieser Kette nennen oder tragen (References, In-Reply-To)
-  const kette = [...new Set([m.messageId, ...m.verweise].filter((x): x is string => !!x))];
+  const threadIds = [...new Set([m.messageId, ...m.verweise].filter((x): x is string => !!x))];
   const ids = sql`array[${sql.join(
-    kette.map((k) => sql`${k}`),
+    threadIds.map((k) => sql`${k}`),
     sql`, `,
   )}]::text[]`;
-  const unterhaltung = kette.length
+  const thread = threadIds.length
     ? await db.execute<{ dokument_id: string; betreff: string; von: string | null; gesendet_am: Date | null }>(sql`
         select dokument_id, betreff, von, gesendet_am from mails
          where message_id = any(${ids}) or verweise && ${ids} or antwort_auf = any(${ids})
          order by gesendet_am nulls last, dokument_id`)
     : [];
-  const selbst = { dokument_id: mailId, betreff: m.betreff, von: m.von, gesendet_am: m.gesendetAm };
+  const currentMail = { dokument_id: mailId, betreff: m.betreff, von: m.von, gesendet_am: m.gesendetAm };
   return {
     messageId: m.messageId,
     von: m.von,
@@ -182,13 +182,13 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
     betreff: m.betreff,
     gesendetAm: m.gesendetAm?.toISOString() ?? null,
     text: m.text,
-    anhaenge,
-    unterhaltung: (unterhaltung.length ? [...unterhaltung] : [selbst]).map((u) => ({
+    anhaenge: attachments,
+    unterhaltung: (thread.length ? [...thread] : [currentMail]).map((u) => ({
       dokumentId: u.dokument_id,
       betreff: u.betreff,
       von: u.von,
       gesendetAm: u.gesendet_am ? new Date(u.gesendet_am).toISOString() : null,
     })),
-    ausMail: teil?.mail ?? null,
+    ausMail: attachmentLink?.mail ?? null,
   };
 }

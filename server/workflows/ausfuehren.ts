@@ -6,7 +6,7 @@ import { notizen, webhookEreignisse, weitergaben, workflowLaeufe } from "../db/s
 import { aktuelle, einordnenIn } from "../einordnung/einordnung.ts";
 import { LESBAR } from "../inhalt/inhalt.ts";
 import { ocrVerfuegbar } from "../inhalt/ocr.ts";
-import { mailZuDokument } from "../mail/import.ts";
+import { loadDocumentMail } from "../mail/mail-import.ts";
 import { aenderungAnwenden } from "../ordnung/zuordnung.ts";
 import { type Aktion, type Workflow, workflowsListen } from "./workflows.ts";
 
@@ -85,7 +85,7 @@ async function merkmale(db: Datenbank | Tx, dokumentId: string, mitText: boolean
                                                  (select m.text from mails m where m.dokument_id = d.id)) end as text
       from dokumente d where d.id = ${dokumentId}`);
   if (!d) return null;
-  const mail = await mailZuDokument(db as Datenbank, dokumentId);
+  const mail = await loadDocumentMail(db as Datenbank, dokumentId);
   return {
     quelle: d.quelle,
     dateiname: d.dateiname,

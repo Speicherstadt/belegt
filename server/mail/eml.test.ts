@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { emlLesen } from "./eml.ts";
+import { parseEml } from "./eml.ts";
 
-const crlf = (zeilen: string[]) => new TextEncoder().encode(zeilen.join("\r\n"));
+const crlf = (lines: string[]) => new TextEncoder().encode(lines.join("\r\n"));
 const sha = (s: Uint8Array | string) => createHash("sha256").update(s).digest("hex");
 
 const PDF = "%PDF-1.7\n% erfundene Rechnung\n";
 
-const rechnung = crlf([
+const invoice = crlf([
   'From: "Muster Telekom" <Rechnung@Example.COM>',
   "To: Anna Schulz <anna@example.org>, Team: ben@example.org, carla@example.org;",
   "Cc: buchhaltung@example.org",
@@ -33,33 +33,33 @@ const rechnung = crlf([
   "",
 ]);
 
-describe("emlLesen", () => {
+describe("parseEml", () => {
   it("liest Kopf, Text und Anhang und hasht Rohdaten und Anhang", async () => {
-    const mail = await emlLesen(rechnung);
-    expect(mail.sha256).toBe(sha(rechnung));
-    expect(mail.von).toEqual({ name: "Muster Telekom", adresse: "rechnung@example.com" });
-    expect(mail.an.map((p) => p.adresse)).toEqual(["anna@example.org", "ben@example.org", "carla@example.org"]);
-    expect(mail.kopie.map((p) => p.adresse)).toEqual(["buchhaltung@example.org"]);
-    expect(mail.betreff).toBe("Ihre Rechnung für November");
-    expect(mail.datum).toBe("2026-11-03T07:12:04.000Z");
+    const mail = await parseEml(invoice);
+    expect(mail.sha256).toBe(sha(invoice));
+    expect(mail.from).toEqual({ name: "Muster Telekom", address: "rechnung@example.com" });
+    expect(mail.to.map((p) => p.address)).toEqual(["anna@example.org", "ben@example.org", "carla@example.org"]);
+    expect(mail.cc.map((p) => p.address)).toEqual(["buchhaltung@example.org"]);
+    expect(mail.subject).toBe("Ihre Rechnung für November");
+    expect(mail.date).toBe("2026-11-03T07:12:04.000Z");
     expect(mail.messageId).toBe("<r-123@example.com>");
-    expect(mail.antwortAuf).toBe("<frage-1@example.org>");
-    expect(mail.verweise).toEqual(["<start-0@example.org>", "<frage-1@example.org>"]);
+    expect(mail.inReplyTo).toBe("<frage-1@example.org>");
+    expect(mail.references).toEqual(["<start-0@example.org>", "<frage-1@example.org>"]);
     expect(mail.text).toBe("Guten Tag, anbei die Rechnung über 49,95 €.");
-    expect(new TextDecoder().decode(mail.anhaenge[0]!.bytes)).toBe(PDF);
-    expect(mail.anhaenge.map(({ bytes: _, ...a }) => a)).toEqual([
+    expect(new TextDecoder().decode(mail.attachments[0]!.bytes)).toBe(PDF);
+    expect(mail.attachments.map(({ bytes: _, ...a }) => a)).toEqual([
       {
-        dateiname: "Rechnung-2026-11.pdf",
+        fileName: "Rechnung-2026-11.pdf",
         mimeType: "application/pdf",
-        groesse: PDF.length,
+        size: PDF.length,
         sha256: sha(PDF),
-        eingebettet: false,
+        embedded: false,
       },
     ]);
   });
 
   it("nimmt den Text aus dem HTML, wenn es keinen Textteil gibt, ohne Skripte", async () => {
-    const mail = await emlLesen(
+    const mail = await parseEml(
       crlf([
         "From: news@example.com",
         "Subject: Angebot",
@@ -72,7 +72,7 @@ describe("emlLesen", () => {
   });
 
   it("löst Zeichenreferenzen im HTML auf, damit die Suche „für“ findet", async () => {
-    const mail = await emlLesen(
+    const mail = await parseEml(
       crlf([
         "From: news@example.com",
         "Content-Type: text/html; charset=us-ascii",
@@ -84,15 +84,15 @@ describe("emlLesen", () => {
   });
 
   it("kommt mit fehlenden und kaputten Köpfen zurecht", async () => {
-    const mail = await emlLesen(crlf(["Date: irgendwann", "", "ohne alles"]));
+    const mail = await parseEml(crlf(["Date: irgendwann", "", "ohne alles"]));
     expect(mail).toMatchObject({
-      von: null,
-      an: [],
-      betreff: "",
-      datum: null,
+      from: null,
+      to: [],
+      subject: "",
+      date: null,
       messageId: null,
-      antwortAuf: null,
-      verweise: [],
+      inReplyTo: null,
+      references: [],
     });
     expect(mail.text).toBe("ohne alles");
   });

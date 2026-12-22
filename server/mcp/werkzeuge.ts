@@ -7,7 +7,7 @@ import { aktuelle, EinordnungEingabe, einordnen, Gruppe } from "../einordnung/ei
 import { akteur, heute, MAX_UPLOAD } from "../grundlagen.ts";
 import { inhaltZu, textZu } from "../inhalt/inhalt.ts";
 import { fuerDokument, regelVerletzt } from "../loeschung/loeschung.ts";
-import { mailZuDokument } from "../mail/import.ts";
+import { loadDocumentMail } from "../mail/mail-import.ts";
 import { createNote, NoteInput, notesFor } from "../notes/notes.ts";
 import { korrespondentenListen } from "../ordnung/korrespondenten.ts";
 import { dokumenttypenListen, felderListen, istKonflikt, tagsListen } from "../ordnung/ordnung.ts";
@@ -98,7 +98,7 @@ export const WERKZEUGE: Werkzeug[] = [
       const [einordnung, loeschung, mail, inhalt, ordnung] = await Promise.all([
         aktuelle(umgebung.db, d.id),
         fuerDokument(umgebung.db, d.id),
-        mailZuDokument(umgebung.db, d.id),
+        loadDocumentMail(umgebung.db, d.id),
         inhaltZu(umgebung.db, d.id),
         ordnungZu(umgebung.db, d.id),
       ]);
@@ -133,7 +133,7 @@ export const WERKZEUGE: Werkzeug[] = [
     }),
     ausfuehren: async (umgebung, _n, e: { id: string; von: number; laenge: number }) => {
       const d = await dokumentOderFehler(umgebung, e.id);
-      const mail = await mailZuDokument(umgebung.db, d.id);
+      const mail = await loadDocumentMail(umgebung.db, d.id);
       if (mail && !mail.ausMail)
         return { text: mail.text.slice(e.von, e.von + e.laenge), von: e.von, gesamt: mail.text.length };
       return (

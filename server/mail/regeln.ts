@@ -13,7 +13,7 @@ import {
   vorschlagAufloesen,
   vorschlagPruefen,
 } from "../ordnung/vorschlag.ts";
-import { mailZuDokument } from "./import.ts";
+import { loadDocumentMail } from "./mail-import.ts";
 
 const Bedingung = z
   .object({
@@ -88,7 +88,7 @@ export async function vorschlag(
 ): Promise<(Suggestion & { ordnung: AufgeloesterVorschlag | null }) | null> {
   const dokument = await laden(db, dokumentId);
   if (!dokument) return null;
-  const mail = await mailZuDokument(db, dokumentId);
+  const mail = await loadDocumentMail(db, dokumentId);
   const zeilen = (await listen(db)).filter((r) => r.aktiv);
   const aktive: Rule[] = zeilen.map((r) => ({
     id: r.id,

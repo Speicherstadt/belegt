@@ -9,8 +9,8 @@ import type { Umgebung } from "../dokumente/dokumente.ts";
 import { freigeben, herzschlag, sperren, TAKT_MS } from "./abruf-sperre.ts";
 import { type Adresse, vormerken } from "./aktionen.ts";
 import { type AktionenErgebnis, aktionenAusfuehren } from "./aktionen-ausfuehren.ts";
-import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
+import { ingestMail } from "./mail-import.ts";
 import { accessToken, type OAuthKonfig } from "./oauth.ts";
 import { abrufFehler } from "./pruefen.ts";
 
@@ -259,9 +259,9 @@ async function abrufDurchfuehren(
       throw new Error("Die Sperre des Abrufs ließ sich nicht prüfen");
     });
     if (!gehalten) throw new Error("Ein anderer Abruf hat das Postfach übernommen");
-    const { id, neu, anhaengeVorhanden } = await mailAufnehmen(umgebung, roh, "mail", akteur);
-    ergebnis.anhaengeVorhanden += anhaengeVorhanden;
-    if (neu) ergebnis.neu++;
+    const { id, created, existingAttachments } = await ingestMail(umgebung, roh, "mail", akteur);
+    ergebnis.anhaengeVorhanden += existingAttachments;
+    if (created) ergebnis.neu++;
     else ergebnis.doppelt++;
     if (q.aktion === "keine") return;
     // Nach einem Wechsel der Adresse gelten UID und Benutzer nicht mehr: nichts vormerken, was dem alten Postfach gehörte.
