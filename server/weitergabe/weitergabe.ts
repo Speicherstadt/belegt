@@ -4,18 +4,18 @@ import { entschluesseln } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import { weitergaben, workflowGeheimnisse, workflows } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
-import type { Aktion } from "../workflows/workflows.ts";
+import type { WorkflowActionInput } from "../workflows/workflows.ts";
 
 /*
  * Workflow-Aktion „Original an Adresse senden“ (docs/workflows.md#original-an-adresse-senden): Der Workflow merkt die
- * Weitergabe vor (server/workflows/ausfuehren.ts), der Worker sendet das Original als multipart/form-data mit
+ * Weitergabe vor (server/workflows/execute.ts), der Worker sendet das Original als multipart/form-data mit
  * Wiederholung. Erfolg ist eine Antwort 2xx; einer Weiterleitung folgt er nicht (wie die Webhooks,
  * server/webhooks/webhooks.ts: nur http und https, redirect manual, Zeitlimit), damit eine Antwort des Empfängers das
  * Original nicht an eine andere Adresse lenkt. Je Dokument und Aktion höchstens ein erfolgreicher Versand: eine Zeile in
  * weitergaben, die Postgres nach dem Erfolg festhält. Der Wert der Kopfzeile steht nie in Log, Audit-Log oder Fehler.
  */
 
-type Senden = Extract<Aktion, { art: "senden" }>;
+type Senden = Extract<WorkflowActionInput, { art: "senden" }>;
 export type Abfragen = (url: string, init: RequestInit) => Promise<Response>;
 
 export const AKTEUR = "system:weitergabe";
@@ -187,7 +187,7 @@ export async function weitergeben(
     const z = await naechste(db, zeitlimit);
     if (!z) break;
     const [w] = await db.select().from(workflows).where(eq(workflows.id, z.workflow_id));
-    const aktion = (w?.aktionen as Aktion[] | undefined)?.[z.position];
+    const aktion = (w?.aktionen as WorkflowActionInput[] | undefined)?.[z.position];
     const dok = await angaben(db, z.dokument_id, basisUrl);
     if (!w || aktion?.art !== "senden" || !dok || dok.geloescht) {
       await festhalten(db, z.id, {
@@ -247,7 +247,7 @@ export async function weitergabenZu(db: Umgebung["db"], dokumentId: string): Pro
     .where(eq(weitergaben.dokumentId, dokumentId))
     .orderBy(weitergaben.erstelltAm, weitergaben.id);
   return zeilen.map(({ w, aktionen }) => {
-    const a = (aktionen as Aktion[] | null)?.[w.position];
+    const a = (aktionen as WorkflowActionInput[] | null)?.[w.position];
     return {
       id: w.id,
       workflowName: w.workflowName,

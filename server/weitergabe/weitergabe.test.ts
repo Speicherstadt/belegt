@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { zugangAnlegen } from "../test-zugaenge.ts";
-import { workflowsAusfuehren } from "../workflows/ausfuehren.ts";
+import { runWorkflows } from "../workflows/execute.ts";
 import { type Abfragen, platzhalterErsetzen, voruebergehend, weitergeben } from "./weitergabe.ts";
 
 /** Ein nachgebauter Empfänger: merkt sich jede Anfrage mit Kopfzeilen und Formular, antwortet nach antwort */
@@ -85,7 +85,7 @@ describe.skipIf(!testDatenbankUrl)("Original an Adresse senden gegen Postgres", 
     return (await res.json()) as { id: string; aktionen: unknown[] };
   };
   const lauf = async () => {
-    await workflowsAusfuehren(t.db, { ocr: false });
+    await runWorkflows(t.db, { ocr: false });
     return weitergeben(t, { schluessel: t.schluessel, basisUrl: "https://belegt.example" });
   };
   const weitergabenVon = async (id: string) =>
@@ -284,7 +284,7 @@ describe.skipIf(!testDatenbankUrl)("Original an Adresse senden gegen Postgres", 
     const e = await empfaenger();
     await workflow("weg-d", { url: e.url, dateifeld: "datei" });
     const weg = await hochladen("weg-d.pdf");
-    await workflowsAusfuehren(t.db, { ocr: false });
+    await runWorkflows(t.db, { ocr: false });
     await als(inhaber, `/api/dokumente/${weg.id}/einordnung`, json({ art: "frei", entstanden: "2026-11-01" }));
     await als(inhaber, `/api/dokumente/${weg.id}/loeschung`, { method: "POST" });
     await weitergeben(t, { schluessel: t.schluessel, basisUrl: "https://belegt.example" });
@@ -302,7 +302,7 @@ describe.skipIf(!testDatenbankUrl)("Original an Adresse senden gegen Postgres", 
       felder: [{ name: "id", wert: "{id}" }],
     });
     for (let i = 0; i < 10; i++) await hochladen(`parallel-e-${i}.pdf`);
-    await workflowsAusfuehren(t.db, { ocr: false });
+    await runWorkflows(t.db, { ocr: false });
     const gesendet: string[] = [];
     const empfangen = (init: RequestInit) => {
       gesendet.push(String((init.body as FormData).get("id")));

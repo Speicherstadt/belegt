@@ -22,6 +22,7 @@ noch nicht hat, gelten für diese.
 | Begriff | Im Code | Anmerkung |
 | --- | --- | --- |
 | Ähnliche Dokumente | `similar` | `similarDocuments`; Oberfläche: „Similar documents“. |
+| Aktion (Workflow) | `action` | `WorkflowAction`. |
 | Akteur | `actor` | Wer eine Änderung auslöst; steht im Audit-Log. |
 | Art | `kind` | Nur mit Zusatz, damit klar ist, wovon: `RetentionKind` (Aufbewahrungsart), `DateKind` (Datumsart). |
 | Archiv, Ablage | `archive` | „Ablage“ ist das Alltagswort, die Oberfläche sagt „Archive“. |
@@ -46,6 +47,7 @@ noch nicht hat, gelten für diese.
 | Kachel (Startseite) | `tile` | `listTiles`, `setTiles`; Oberfläche: „tile“. |
 | KI, Sprachmodell | `ai` | `askAi`, `AiConfig`. Die Oberfläche sagt „language model“; der Code sagt kurz `ai`, wie schon `AiSuggestion` in `shared/api`. |
 | Korrespondent | `correspondent` | Oberfläche: „Correspondent“. |
+| Lauf (Workflow) | `run` | `WorkflowRun`; Oberfläche: „Run“. |
 | Merkmale | `attributes` | `MailAttributes`, `DocumentAttributes`: was eine Bedingung prüft. |
 | Notiz | `note` | `createNote`, `withdrawNote` (zurückziehen); Oberfläche: „Note“. |
 | Ordnung | `organization` | Tags, Dokumenttypen, Korrespondenten und Felder; Oberfläche: „Organization“. |

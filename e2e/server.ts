@@ -24,7 +24,7 @@ import { naechsterImport } from "../server/paperless/ausfuehren.ts";
 import { testPaperless } from "../server/paperless/test-paperless.ts";
 import { vorschaubilderErzeugen } from "../server/vorschaubild/vorschaubild.ts";
 import { weitergeben } from "../server/weitergabe/weitergabe.ts";
-import { workflowsAusfuehren } from "../server/workflows/ausfuehren.ts";
+import { runWorkflows } from "../server/workflows/execute.ts";
 import { POSTFACH_PASSWORT, POSTFACH_UNTERBROCHEN } from "./postfach-zugang.ts";
 
 /*
@@ -149,7 +149,7 @@ function immerWieder(lauf: () => Promise<unknown>) {
 // Liest die Inhalte neuer Dokumente
 immerWieder(() => inhalteErzeugen({ db, speicher }));
 // Workflows
-immerWieder(() => workflowsAusfuehren(db));
+immerWieder(() => runWorkflows(db));
 /** Nachgebauter Empfänger für „Original an Adresse senden“: nimmt mit dem richtigen Token an, sonst 401 */
 const empfaengerAbfragen = async (_url: string, init: RequestInit) =>
   new Response(null, { status: new Headers(init.headers).get("authorization") === "Bearer e2e-token" ? 201 : 401 });

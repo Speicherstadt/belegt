@@ -12,15 +12,15 @@ import { aenderungPruefen } from "../ordnung/zuordnung.ts";
 
 /*
  * Workflows anlegen, schalten, ordnen und löschen (docs/workflows.md). Nur der Inhaber; jede Änderung im Audit-Log.
- * Ausgeführt werden sie im Worker (ausfuehren.ts). Regeln schlagen vor, Workflows handeln: Eine Einordnung als Aktion
+ * Ausgeführt werden sie im Worker (execute.ts). Regeln schlagen vor, Workflows handeln: Eine Einordnung als Aktion
  * gibt es nur, wenn der Inhaber sie ausdrücklich wählt (ausdruecklich: true, Postgres prüft es mit).
  */
 
 const Id = z.uuid();
 const Text = (max: number) => z.string().trim().min(1).max(max);
-const Datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const DateInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-export const Bedingungen = z
+export const WorkflowConditionsSchema = z
   .object({
     quellen: z.array(z.enum(WORKFLOW_SOURCES)).max(6).optional(),
     dateinameEnthaelt: Text(200).optional(),
@@ -43,7 +43,7 @@ export const Bedingungen = z
   .strict() satisfies z.ZodType<WorkflowConditions>;
 
 /** Kopfzeilen, die der Versand selbst setzt oder die die Verbindung betreffen; die Anmeldung braucht keine davon */
-const VERBOTENE_KOPFZEILEN = new Set([
+const FORBIDDEN_HEADERS = new Set([
   "host",
   "content-type",
   "content-length",
@@ -63,7 +63,7 @@ const VERBOTENE_KOPFZEILEN = new Set([
  * feste Felder mit Platzhaltern und eine Kopfzeile für die Anmeldung. Der Wert der Kopfzeile kommt nur beim Anlegen
  * herein; gespeichert ist er verschlüsselt in workflow_geheimnisse, in aktionen steht nur gesetzt: true.
  */
-export const Senden = z
+export const ForwardActionInput = z
   .object({
     art: z.literal("senden"),
     // Zugangsdaten gehören in die Kopfzeile, nicht in die Adresse: die steht im Klartext in aktionen und im Audit-Log
@@ -81,7 +81,7 @@ export const Senden = z
           .string()
           .trim()
           .regex(/^[A-Za-z0-9-]{1,100}$/)
-          .refine((n) => !VERBOTENE_KOPFZEILEN.has(n.toLowerCase()), "Diese Kopfzeile setzt Belegt selbst"),
+          .refine((n) => !FORBIDDEN_HEADERS.has(n.toLowerCase()), "Diese Kopfzeile setzt Belegt selbst"),
         /**
          * Nur beim Anlegen; danach nie mehr in einer Antwort. Ohne Steuerzeichen außer Tab (field-value, RFC 9110
          * Abschnitt 5.5): CR und LF schleusten Kopfzeilen ein, und fetch lehnte den Wert bei jedem Versuch ab
@@ -111,7 +111,7 @@ export const Senden = z
   })
   .refine((a) => !a.kopfzeile || !!a.kopfzeile.wert, { message: "Die Kopfzeile braucht einen Wert" });
 
-export const Aktion = z.discriminatedUnion("art", [
+export const WorkflowActionInput = z.discriminatedUnion("art", [
   z.object({ art: z.literal("tagsHinzu"), tags: z.array(Id).min(1).max(50) }),
   z.object({ art: z.literal("tagsWeg"), tags: z.array(Id).min(1).max(50) }),
   z.object({ art: z.literal("dokumenttyp"), dokumenttyp: Id }),
@@ -124,7 +124,7 @@ export const Aktion = z.discriminatedUnion("art", [
       als: z.enum(ARTEN),
       /** Tag der Entstehung: der des Eingangs oder das Datum einer erkannten E-Rechnung (sonst Eingang) */
       entstanden: z.enum(["eingang", "erechnung"]),
-      freiwilligBis: Datum.optional(),
+      freiwilligBis: DateInput.optional(),
       titel: z.string().trim().max(300).optional(),
       korrespondent: z.string().trim().max(300).optional(),
       /** Der Inhaber hat ausdrücklich gewählt, dass dieser Workflow ohne Bestätigung einordnet */
@@ -133,27 +133,26 @@ export const Aktion = z.discriminatedUnion("art", [
     .refine((a) => a.als !== "freiwillig" || !!a.freiwilligBis, { message: "freiwillig braucht freiwilligBis" }),
   z.object({ art: z.literal("webhook") }),
   z.object({ art: z.literal("notiz"), text: Text(5000) }),
-  Senden,
+  ForwardActionInput,
 ]) satisfies z.ZodType<WorkflowAction>;
-export type Aktion = z.infer<typeof Aktion>;
-export type Bedingungen = z.infer<typeof Bedingungen>;
+export type WorkflowActionInput = z.infer<typeof WorkflowActionInput>;
 
-export const WorkflowEingabe = z.object({
+export const WorkflowInput = z.object({
   name: Text(100),
   ausloeser: z.enum(WORKFLOW_TRIGGERS),
-  bedingungen: Bedingungen.default({}),
-  aktionen: z.array(Aktion).min(1).max(20),
+  bedingungen: WorkflowConditionsSchema.default({}),
+  aktionen: z.array(WorkflowActionInput).min(1).max(20),
   anhalten: z.boolean().default(false),
 });
 
-export const Reihenfolge = z.object({ ids: z.array(Id).min(1).max(200) });
+export const WorkflowOrderInput = z.object({ ids: z.array(Id).min(1).max(200) });
 
 export type Workflow = SharedWorkflow;
 
 /** Tags, Dokumenttyp, Korrespondent und Felder der Aktionen gibt es, Feldwerte passen; sonst ein Konflikt */
-async function aktionenPruefen(db: Datenbank, aktionen: Aktion[]) {
+async function validateActions(db: Datenbank, actions: WorkflowActionInput[]) {
   await db.transaction(async (tx) => {
-    for (const a of aktionen) {
+    for (const a of actions) {
       if (a.art === "tagsHinzu") await aenderungPruefen(tx, { tagsHinzu: a.tags, tagsWeg: [], felder: [] });
       if (a.art === "tagsWeg") await aenderungPruefen(tx, { tagsHinzu: [], tagsWeg: a.tags, felder: [] });
       if (a.art === "dokumenttyp")
@@ -168,7 +167,7 @@ async function aktionenPruefen(db: Datenbank, aktionen: Aktion[]) {
   });
 }
 
-export async function workflowsListen(db: Datenbank): Promise<Workflow[]> {
+export async function listWorkflows(db: Datenbank): Promise<Workflow[]> {
   return (await db
     .select()
     .from(workflows)
@@ -176,81 +175,81 @@ export async function workflowsListen(db: Datenbank): Promise<Workflow[]> {
 }
 
 /** Fehler, den die Route als 503 meldet: ohne BELEGT_SCHLUESSEL lässt sich der Wert einer Kopfzeile nicht speichern */
-export const ohneSchluessel = () => Object.assign(new Error("BELEGT_SCHLUESSEL fehlt"), { ohneSchluessel: true });
+export const missingEncryptionKey = () =>
+  Object.assign(new Error("BELEGT_SCHLUESSEL fehlt"), { missingEncryptionKey: true });
 
 /**
  * Legt einen Workflow an, am Ende der Reihenfolge; wirft einen Konflikt bei unbekanntem Tag, Typ oder Feld. Werte von
  * Kopfzeilen (Aktion senden) gehen verschlüsselt nach workflow_geheimnisse, in aktionen bleibt nur ihr Name.
  */
-export async function workflowAnlegen(
+export async function createWorkflow(
   db: Datenbank,
-  eingabe: z.infer<typeof WorkflowEingabe>,
-  akteur: string,
-  schluessel?: Buffer,
+  input: z.infer<typeof WorkflowInput>,
+  actor: string,
+  encryptionKey?: Buffer,
 ) {
-  await aktionenPruefen(db, eingabe.aktionen);
-  const geheim = eingabe.aktionen.flatMap((a, position) =>
-    a.art === "senden" && a.kopfzeile?.wert ? [{ position, wert: a.kopfzeile.wert }] : [],
+  await validateActions(db, input.aktionen);
+  const secrets = input.aktionen.flatMap((a, position) =>
+    a.art === "senden" && a.kopfzeile?.wert ? [{ position, value: a.kopfzeile.wert }] : [],
   );
-  if (geheim.length && !schluessel) throw ohneSchluessel();
-  const aktionen = eingabe.aktionen.map((a) =>
+  if (secrets.length && !encryptionKey) throw missingEncryptionKey();
+  const actions = input.aktionen.map((a) =>
     a.art === "senden" && a.kopfzeile
       ? { ...a, kopfzeile: { name: a.kopfzeile.name, ...(a.kopfzeile.wert ? { gesetzt: true as const } : {}) } }
       : a,
   );
-  const [neu] = await mitAkteur(db, akteur, async (tx) => {
-    const [letzte] = await tx.execute<{ n: number | null }>(sql`select max(reihenfolge) as n from workflows`);
-    const zeilen = await tx
+  const [created] = await mitAkteur(db, actor, async (tx) => {
+    const [last] = await tx.execute<{ n: number | null }>(sql`select max(reihenfolge) as n from workflows`);
+    const rows = await tx
       .insert(workflows)
-      .values({ ...eingabe, aktionen, reihenfolge: (letzte?.n ?? -1) + 1 })
+      .values({ ...input, aktionen: actions, reihenfolge: (last?.n ?? -1) + 1 })
       .returning();
-    for (const g of geheim)
+    for (const g of secrets)
       await tx.insert(workflowGeheimnisse).values({
-        workflowId: zeilen[0]!.id,
+        workflowId: rows[0]!.id,
         position: g.position,
-        ciphertext: verschluesseln(schluessel!, Buffer.from(g.wert)),
+        ciphertext: verschluesseln(encryptionKey!, Buffer.from(g.value)),
       });
-    return zeilen;
+    return rows;
   });
-  return neu as Workflow;
+  return created as Workflow;
 }
 
-export async function workflowSchalten(db: Datenbank, id: string, aktiv: boolean, akteur: string) {
-  const [w] = await mitAkteur(db, akteur, (tx) =>
-    tx.update(workflows).set({ aktiv }).where(eq(workflows.id, id)).returning(),
+export async function setWorkflowEnabled(db: Datenbank, id: string, enabled: boolean, actor: string) {
+  const [w] = await mitAkteur(db, actor, (tx) =>
+    tx.update(workflows).set({ aktiv: enabled }).where(eq(workflows.id, id)).returning(),
   );
   return (w as Workflow | undefined) ?? null;
 }
 
 /** Löscht einen Workflow; seine Läufe bleiben im Protokoll */
-export async function workflowLoeschen(db: Datenbank, id: string, akteur: string) {
-  const weg = await mitAkteur(db, akteur, (tx) =>
+export async function deleteWorkflow(db: Datenbank, id: string, actor: string) {
+  const deleted = await mitAkteur(db, actor, (tx) =>
     tx.delete(workflows).where(eq(workflows.id, id)).returning({ id: workflows.id }),
   );
-  return weg.length > 0;
+  return deleted.length > 0;
 }
 
 /** Reihenfolge nach ids; unbekannte IDs sind ein Fehler (false). Nur geänderte Plätze kommen ins Audit-Log */
-export async function workflowsOrdnen(db: Datenbank, ids: string[], akteur: string) {
-  const eindeutig = [...new Set(ids)];
-  return mitAkteur(db, akteur, async (tx) => {
-    const da = await tx
+export async function setWorkflowOrder(db: Datenbank, ids: string[], actor: string) {
+  const unique = [...new Set(ids)];
+  return mitAkteur(db, actor, async (tx) => {
+    const existing = await tx
       .select({ id: workflows.id, reihenfolge: workflows.reihenfolge })
       .from(workflows)
-      .where(inArray(workflows.id, eindeutig));
-    if (da.length !== eindeutig.length) return false;
-    const bisher = new Map(da.map((w) => [w.id, w.reihenfolge]));
-    for (const [platz, id] of eindeutig.entries())
-      if (bisher.get(id) !== platz) await tx.update(workflows).set({ reihenfolge: platz }).where(eq(workflows.id, id));
+      .where(inArray(workflows.id, unique));
+    if (existing.length !== unique.length) return false;
+    const previous = new Map(existing.map((w) => [w.id, w.reihenfolge]));
+    for (const [position, id] of unique.entries())
+      if (previous.get(id) !== position)
+        await tx.update(workflows).set({ reihenfolge: position }).where(eq(workflows.id, id));
     return true;
   });
 }
 
-export type Lauf = WorkflowRun;
-
 /** Die letzten Läufe, die etwas getan haben oder scheiterten (ohne „trifft nicht“ und „angehalten“), neueste zuerst */
-export async function laeufeListen(db: Datenbank, { limit = 50, alle = false } = {}): Promise<Lauf[]> {
-  const zeilen = await db.execute<{
+export async function listWorkflowRuns(db: Datenbank, { limit = 50, includeAll = false } = {}): Promise<WorkflowRun[]> {
+  const rows = await db.execute<{
     id: string;
     workflow_id: string;
     workflow_name: string;
@@ -258,7 +257,7 @@ export async function laeufeListen(db: Datenbank, { limit = 50, alle = false } =
     asn: string;
     dateiname: string | null;
     ausloeser: string;
-    ergebnis: Lauf["ergebnis"];
+    ergebnis: WorkflowRun["ergebnis"];
     aktionen: unknown;
     fehler: string | null;
     zeitpunkt: Date;
@@ -267,10 +266,10 @@ export async function laeufeListen(db: Datenbank, { limit = 50, alle = false } =
       from workflow_laeufe l
       join dokumente d on d.id = l.dokument_id
       join archivnummern a on a.dokument_id = d.id
-     where ${alle} or l.ergebnis in ('ausgefuehrt', 'fehler')
+     where ${includeAll} or l.ergebnis in ('ausgefuehrt', 'fehler')
      order by l.zeitpunkt desc, l.id desc
      limit ${limit}`);
-  return [...zeilen].map((z) => ({
+  return [...rows].map((z) => ({
     id: z.id,
     workflowId: z.workflow_id,
     workflowName: z.workflow_name,
@@ -286,6 +285,6 @@ export async function laeufeListen(db: Datenbank, { limit = 50, alle = false } =
 }
 
 /** Aktive Workflows für die Verfahrensdokumentation, in ihrer Reihenfolge */
-export async function aktiveWorkflows(db: Datenbank): Promise<Workflow[]> {
-  return (await workflowsListen(db)).filter((w) => w.aktiv);
+export async function listActiveWorkflows(db: Datenbank): Promise<Workflow[]> {
+  return (await listWorkflows(db)).filter((w) => w.aktiv);
 }

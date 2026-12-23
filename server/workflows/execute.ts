@@ -8,7 +8,7 @@ import { LESBAR } from "../inhalt/inhalt.ts";
 import { ocrVerfuegbar } from "../inhalt/ocr.ts";
 import { mailZuDokument } from "../mail/import.ts";
 import { aenderungAnwenden } from "../ordnung/zuordnung.ts";
-import { type Aktion, type Workflow, workflowsListen } from "./workflows.ts";
+import { listWorkflows, type Workflow, type WorkflowActionInput } from "./workflows.ts";
 
 /*
  * Führt Workflows im Worker aus (docs/workflows.md). Auslöser sind die Ereignisse, die Postgres für Webhooks schreibt
@@ -19,52 +19,56 @@ import { type Aktion, type Workflow, workflowsListen } from "./workflows.ts";
  * bearbeitet kein Workflow.
  */
 
-const BILDER = ["image/jpeg", "image/png", "image/webp"];
-const ARRAY = (werte: string[]) =>
+const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const textArray = (values: string[]) =>
   sql`array[${sql.join(
-    werte.map((w) => sql`${w}`),
+    values.map((w) => sql`${w}`),
     sql`, `,
   )}]::text[]`;
-const geloescht = sql`exists (select 1 from loeschungen l where l.dokument_id = e.dokument_id and l.bestaetigt_am is not null)`;
+const isDeleted = sql`exists (select 1 from loeschungen l where l.dokument_id = e.dokument_id and l.bestaetigt_am is not null)`;
 
-interface Ereignis {
+interface WorkflowEvent {
   id: number;
-  dokumentId: string;
-  ausloeser: WorkflowTrigger;
-  zeitpunkt: Date;
+  documentId: string;
+  trigger: WorkflowTrigger;
+  occurredAt: Date;
 }
 
 /** Ereignisse, für die noch mindestens ein aktiver Workflow aussteht, älteste zuerst */
-async function offeneEreignisse(db: Datenbank, stapel: number): Promise<Ereignis[]> {
-  const zeilen = await db.execute<{ id: string; dokument_id: string; art: string; zeitpunkt: Date }>(sql`
+async function loadPendingEvents(db: Datenbank, batchSize: number): Promise<WorkflowEvent[]> {
+  const rows = await db.execute<{ id: string; dokument_id: string; art: string; zeitpunkt: Date }>(sql`
     select e.id, e.dokument_id, e.art, e.zeitpunkt from webhook_ereignisse e
      where e.art in ('dokument.aufgenommen', 'dokument.eingeordnet')
-       and not ${geloescht}
+       and not ${isDeleted}
        and exists (select 1 from workflows w
                     where w.aktiv and w.erstellt_am <= e.zeitpunkt
                       and w.ausloeser = case e.art when 'dokument.aufgenommen' then 'eingang' else 'eingeordnet' end
                       and not exists (select 1 from workflow_laeufe l
                                        where l.workflow_id = w.id and l.dokument_id = e.dokument_id))
-     order by e.id limit ${stapel}`);
-  return [...zeilen].map((z) => ({
+     order by e.id limit ${batchSize}`);
+  return [...rows].map((z) => ({
     id: Number(z.id),
-    dokumentId: z.dokument_id,
-    ausloeser: z.art === "dokument.aufgenommen" ? "eingang" : "eingeordnet",
-    zeitpunkt: new Date(z.zeitpunkt),
+    documentId: z.dokument_id,
+    trigger: z.art === "dokument.aufgenommen" ? "eingang" : "eingeordnet",
+    occurredAt: new Date(z.zeitpunkt),
   }));
 }
 
 /** Ob der Text eines Dokuments gelesen ist oder es keinen gibt, den der Worker liest */
-async function textBereit(db: Datenbank, dokumentId: string, ocr: boolean): Promise<boolean> {
+async function isTextReady(db: Datenbank, documentId: string, ocr: boolean): Promise<boolean> {
   const [z] = await db.execute<{ bereit: boolean }>(sql`
-    select not (d.mime_type = any(${ARRAY(LESBAR)}) or (${ocr} and d.mime_type = any(${ARRAY(BILDER)})))
+    select not (d.mime_type = any(${textArray(LESBAR)}) or (${ocr} and d.mime_type = any(${textArray(IMAGE_MIME_TYPES)})))
            or exists (select 1 from inhalte i where i.dokument_id = d.id) as bereit
-      from dokumente d where d.id = ${dokumentId}`);
+      from dokumente d where d.id = ${documentId}`);
   return z?.bereit ?? false;
 }
 
 /** Was die Bedingungen prüfen; den Text nur, wenn eine ihn braucht */
-async function merkmale(db: Datenbank | Tx, dokumentId: string, mitText: boolean): Promise<DocumentAttributes | null> {
+async function loadDocumentAttributes(
+  db: Datenbank | Tx,
+  documentId: string,
+  includeText: boolean,
+): Promise<DocumentAttributes | null> {
   const [d] = await db.execute<{
     quelle: string;
     dateiname: string | null;
@@ -81,11 +85,11 @@ async function merkmale(db: Datenbank | Tx, dokumentId: string, mitText: boolean
            (select dk.korrespondent_id::text from dokument_korrespondenten dk where dk.dokument_id = d.id) as korrespondent,
            (select a.actor from audit_log a where a.table_name = 'dokumente' and a.row_id = d.id::text
                and a.action = 'INSERT' order by a.seq limit 1) as herkunft,
-           case when ${mitText} then concat_ws(' ', (select i.text from inhalte i where i.dokument_id = d.id),
+           case when ${includeText} then concat_ws(' ', (select i.text from inhalte i where i.dokument_id = d.id),
                                                  (select m.text from mails m where m.dokument_id = d.id)) end as text
-      from dokumente d where d.id = ${dokumentId}`);
+      from dokumente d where d.id = ${documentId}`);
   if (!d) return null;
-  const mail = await mailZuDokument(db as Datenbank, dokumentId);
+  const mail = await mailZuDokument(db as Datenbank, documentId);
   return {
     quelle: d.quelle,
     dateiname: d.dateiname,
@@ -102,47 +106,50 @@ async function merkmale(db: Datenbank | Tx, dokumentId: string, mitText: boolean
 }
 
 /** Tag der Entstehung für eine Einordnung durch einen Workflow: Eingang oder Datum der E-Rechnung */
-async function entstehung(tx: Tx, dokumentId: string, quelle: "eingang" | "erechnung"): Promise<string> {
+async function documentDate(tx: Tx, documentId: string, source: "eingang" | "erechnung"): Promise<string> {
   const [z] = await tx.execute<{ eingang: string; rechnung: string | null }>(sql`
     select (d.eingegangen_am at time zone 'Europe/Berlin')::date::text as eingang,
            (select i.erechnung ->> 'datum' from inhalte i where i.dokument_id = d.id) as rechnung
-      from dokumente d where d.id = ${dokumentId}`);
-  const rechnung = z?.rechnung;
-  return quelle === "erechnung" && rechnung && /^\d{4}-\d{2}-\d{2}$/.test(rechnung) ? rechnung : z!.eingang;
+      from dokumente d where d.id = ${documentId}`);
+  const invoiceDate = z?.rechnung;
+  return source === "erechnung" && invoiceDate && /^\d{4}-\d{2}-\d{2}$/.test(invoiceDate) ? invoiceDate : z!.eingang;
 }
 
-const leer = { tagsHinzu: [], tagsWeg: [], felder: [] };
+const emptyOrganizationChange = { tagsHinzu: [], tagsWeg: [], felder: [] };
 
 /** Eine Aktion in der Transaktion des Workflows; gibt zurück, was geschah (für das Protokoll) */
-async function aktionAusfuehren(
+async function executeAction(
   tx: Tx,
   w: Workflow,
-  dokumentId: string,
-  a: Aktion,
+  documentId: string,
+  a: WorkflowActionInput,
   position: number,
 ): Promise<Record<string, unknown>> {
   switch (a.art) {
     case "tagsHinzu":
-      await aenderungAnwenden(tx, dokumentId, { ...leer, tagsHinzu: a.tags });
+      await aenderungAnwenden(tx, documentId, { ...emptyOrganizationChange, tagsHinzu: a.tags });
       return { art: a.art, tags: a.tags };
     case "tagsWeg":
-      await aenderungAnwenden(tx, dokumentId, { ...leer, tagsWeg: a.tags });
+      await aenderungAnwenden(tx, documentId, { ...emptyOrganizationChange, tagsWeg: a.tags });
       return { art: a.art, tags: a.tags };
     case "dokumenttyp":
-      await aenderungAnwenden(tx, dokumentId, { ...leer, dokumenttyp: a.dokumenttyp });
+      await aenderungAnwenden(tx, documentId, { ...emptyOrganizationChange, dokumenttyp: a.dokumenttyp });
       return { art: a.art, dokumenttyp: a.dokumenttyp };
     case "korrespondent":
-      await aenderungAnwenden(tx, dokumentId, { ...leer, korrespondent: a.korrespondent });
+      await aenderungAnwenden(tx, documentId, { ...emptyOrganizationChange, korrespondent: a.korrespondent });
       return { art: a.art, korrespondent: a.korrespondent };
     case "feld":
-      await aenderungAnwenden(tx, dokumentId, { ...leer, felder: [{ feldId: a.feldId, wert: a.wert }] });
+      await aenderungAnwenden(tx, documentId, {
+        ...emptyOrganizationChange,
+        felder: [{ feldId: a.feldId, wert: a.wert }],
+      });
       return { art: a.art, feldId: a.feldId };
     case "einordnen": {
       // Nur im Eingang: eine Einordnung durch einen Menschen ersetzt kein Workflow
-      if (await aktuelle(tx, dokumentId)) return { art: a.art, uebersprungen: "schon eingeordnet" };
-      const e = await einordnenIn(tx, dokumentId, {
+      if (await aktuelle(tx, documentId)) return { art: a.art, uebersprungen: "schon eingeordnet" };
+      const e = await einordnenIn(tx, documentId, {
         art: a.als,
-        entstanden: await entstehung(tx, dokumentId, a.entstanden),
+        entstanden: await documentDate(tx, documentId, a.entstanden),
         freiwilligBis: a.freiwilligBis,
         titel: a.titel,
         korrespondent: a.korrespondent,
@@ -150,51 +157,53 @@ async function aktionAusfuehren(
       return { art: a.art, als: a.als, entstanden: e.entstanden, fristBis: e.fristBis };
     }
     case "webhook":
-      await tx.insert(webhookEreignisse).values({ art: "dokument.workflow", dokumentId, workflow: w.name });
+      await tx.insert(webhookEreignisse).values({ art: "dokument.workflow", dokumentId: documentId, workflow: w.name });
       return { art: a.art };
     case "notiz":
-      await tx.insert(notizen).values({ dokumentId, text: a.text, erstelltVon: `workflow:${w.name}` });
+      await tx.insert(notizen).values({ dokumentId: documentId, text: a.text, erstelltVon: `workflow:${w.name}` });
       return { art: a.art };
     // Gesendet wird im Hintergrund mit Wiederholung (server/weitergabe/); hier nur vorgemerkt, einmal je Aktion
     case "senden":
       await tx
         .insert(weitergaben)
-        .values({ workflowId: w.id, workflowName: w.name, position, dokumentId })
+        .values({ workflowId: w.id, workflowName: w.name, position, dokumentId: documentId })
         .onConflictDoNothing();
       return { art: a.art, ziel: new URL(a.url).host };
   }
 }
 
 /** Fehler als Text für das Protokoll: Meldungen der Trigger und eigene, nie SQL mit Parametern */
-function meldung(err: unknown): string {
+function errorMessage(err: unknown): string {
   const e = err as { code?: string; message?: string; cause?: { code?: string; message?: string } };
-  const quelle = e?.code ? e : e?.cause;
-  if (quelle?.code === "23514") return (quelle.message ?? "Nicht erlaubt").slice(0, 500);
+  const source = e?.code ? e : e?.cause;
+  if (source?.code === "23514") return (source.message ?? "Nicht erlaubt").slice(0, 500);
   if (err instanceof Error && !("code" in err) && !(err.cause as unknown)) return err.message.slice(0, 500);
   return "Nicht möglich";
 }
 
-type Ergebnis = "ausgefuehrt" | "trifft_nicht" | "angehalten" | "fehler";
+type RunResult = "ausgefuehrt" | "trifft_nicht" | "angehalten" | "fehler";
 
 /** Führt einen zutreffenden Workflow aus: Aktionen und Lauf in einer Transaktion, sonst der Fehler als Lauf */
-async function ausfuehren(db: Datenbank, w: Workflow, e: Ereignis): Promise<Ergebnis> {
-  const lauf = { workflowId: w.id, workflowName: w.name, dokumentId: e.dokumentId, ausloeser: e.ausloeser };
+async function executeWorkflow(db: Datenbank, w: Workflow, e: WorkflowEvent): Promise<RunResult> {
+  const run = { workflowId: w.id, workflowName: w.name, dokumentId: e.documentId, ausloeser: e.trigger };
   try {
     await mitAkteur(db, `workflow:${w.name}`, async (tx) => {
-      const getan = [];
+      const actionsTaken = [];
       for (const [position, a] of w.aktionen.entries())
-        getan.push(await aktionAusfuehren(tx, w, e.dokumentId, a, position));
-      await tx.insert(workflowLaeufe).values({ ...lauf, ereignisId: e.id, ergebnis: "ausgefuehrt", aktionen: getan });
+        actionsTaken.push(await executeAction(tx, w, e.documentId, a, position));
+      await tx
+        .insert(workflowLaeufe)
+        .values({ ...run, ereignisId: e.id, ergebnis: "ausgefuehrt", aktionen: actionsTaken });
     });
     return "ausgefuehrt";
   } catch (err) {
-    await protokollieren(db, w, { ...lauf, ereignisId: e.id, ergebnis: "fehler", fehler: meldung(err) });
+    await recordRun(db, w, { ...run, ereignisId: e.id, ergebnis: "fehler", fehler: errorMessage(err) });
     return "fehler";
   }
 }
 
-async function protokollieren(db: Datenbank, w: Workflow, lauf: typeof workflowLaeufe.$inferInsert) {
-  await mitAkteur(db, `workflow:${w.name}`, (tx) => tx.insert(workflowLaeufe).values(lauf).onConflictDoNothing());
+async function recordRun(db: Datenbank, w: Workflow, run: typeof workflowLaeufe.$inferInsert) {
+  await mitAkteur(db, `workflow:${w.name}`, (tx) => tx.insert(workflowLaeufe).values(run).onConflictDoNothing());
 }
 
 /**
@@ -202,50 +211,50 @@ async function protokollieren(db: Datenbank, w: Workflow, lauf: typeof workflowL
  * durch; trifft einer mit „anhalten“ zu, sind die folgenden „angehalten“. Braucht einer den Text und ist er noch nicht
  * gelesen, wartet das ganze Ereignis, damit Reihenfolge und Anhalten gelten.
  */
-export async function workflowsAusfuehren(
+export async function runWorkflows(
   db: Datenbank,
-  { stapel = 50, ocr = ocrVerfuegbar() }: { stapel?: number; ocr?: boolean } = {},
-): Promise<{ ausgefuehrt: number; fehler: number; wartet: number }> {
-  const zaehler = { ausgefuehrt: 0, fehler: 0, wartet: 0 };
-  const aktive = (await workflowsListen(db)).filter((w) => w.aktiv);
-  if (!aktive.length) return zaehler;
-  const erledigt = new Set<string>();
-  for (const e of await offeneEreignisse(db, stapel)) {
-    const schluessel = `${e.dokumentId}:${e.ausloeser}`;
-    if (erledigt.has(schluessel)) continue;
-    erledigt.add(schluessel);
-    const gelaufen = new Set(
+  { batchSize = 50, ocr = ocrVerfuegbar() }: { batchSize?: number; ocr?: boolean } = {},
+): Promise<{ executed: number; failed: number; waiting: number }> {
+  const counts = { executed: 0, failed: 0, waiting: 0 };
+  const activeWorkflows = (await listWorkflows(db)).filter((w) => w.aktiv);
+  if (!activeWorkflows.length) return counts;
+  const processed = new Set<string>();
+  for (const e of await loadPendingEvents(db, batchSize)) {
+    const eventKey = `${e.documentId}:${e.trigger}`;
+    if (processed.has(eventKey)) continue;
+    processed.add(eventKey);
+    const completedWorkflows = new Set(
       [
         ...(await db.execute<{ workflow_id: string }>(
-          sql`select workflow_id from workflow_laeufe where dokument_id = ${e.dokumentId}`,
+          sql`select workflow_id from workflow_laeufe where dokument_id = ${e.documentId}`,
         )),
       ].map((z) => z.workflow_id),
     );
-    const offen = aktive.filter(
-      (w) => w.ausloeser === e.ausloeser && w.erstelltAm <= e.zeitpunkt && !gelaufen.has(w.id),
+    const pendingWorkflows = activeWorkflows.filter(
+      (w) => w.ausloeser === e.trigger && w.erstelltAm <= e.occurredAt && !completedWorkflows.has(w.id),
     );
-    const mitText = offen.some((w) => needsText(w.bedingungen));
-    if (mitText && !(await textBereit(db, e.dokumentId, ocr))) {
-      zaehler.wartet++;
+    const includeText = pendingWorkflows.some((w) => needsText(w.bedingungen));
+    if (includeText && !(await isTextReady(db, e.documentId, ocr))) {
+      counts.waiting++;
       continue;
     }
-    let angehalten = false;
-    for (const w of offen) {
-      const lauf = { workflowId: w.id, workflowName: w.name, dokumentId: e.dokumentId, ausloeser: e.ausloeser };
-      if (angehalten) {
-        await protokollieren(db, w, { ...lauf, ereignisId: e.id, ergebnis: "angehalten" });
+    let stopped = false;
+    for (const w of pendingWorkflows) {
+      const run = { workflowId: w.id, workflowName: w.name, dokumentId: e.documentId, ausloeser: e.trigger };
+      if (stopped) {
+        await recordRun(db, w, { ...run, ereignisId: e.id, ergebnis: "angehalten" });
         continue;
       }
       // Je Workflow neu, denn ein früherer kann Tags oder den Dokumenttyp geändert haben
-      const m = await merkmale(db, e.dokumentId, needsText(w.bedingungen));
+      const m = await loadDocumentAttributes(db, e.documentId, needsText(w.bedingungen));
       if (!m || !conditionsMet(w.bedingungen, m)) {
-        await protokollieren(db, w, { ...lauf, ereignisId: e.id, ergebnis: "trifft_nicht" });
+        await recordRun(db, w, { ...run, ereignisId: e.id, ergebnis: "trifft_nicht" });
         continue;
       }
-      const ergebnis = await ausfuehren(db, w, e);
-      zaehler[ergebnis === "ausgefuehrt" ? "ausgefuehrt" : "fehler"]++;
-      if (w.anhalten) angehalten = true;
+      const result = await executeWorkflow(db, w, e);
+      counts[result === "ausgefuehrt" ? "executed" : "failed"]++;
+      if (w.anhalten) stopped = true;
     }
   }
-  return zaehler;
+  return counts;
 }
