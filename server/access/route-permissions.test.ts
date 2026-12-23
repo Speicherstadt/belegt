@@ -12,7 +12,7 @@ import { zugangAnlegen } from "../test-zugaenge.ts";
  * mit einem Dokument außerhalb des Sichtbereichs, eine verbotene der dritte. So vergisst niemand eine Route.
  *
  * offen: ohne Anmeldung (der Link ist die Berechtigung); dokument: liefert oder ändert ein einzelnes Dokument;
- * sicht: erlaubt, zeigt nur, was in der Sicht liegt (Tests in mitarbeiter.test.ts); verboten: 403.
+ * sicht: erlaubt, zeigt nur, was in der Sicht liegt (Tests in employee-permissions.test.ts); verboten: 403.
  */
 const ROUTEN: Record<string, "offen" | "dokument" | "sicht" | "verboten"> = {
   "GET /healthz": "offen",
@@ -200,7 +200,7 @@ describe("Routen und Mitarbeiter", () => {
   it("kennt jede registrierte Route", () => {
     const neu = registriert().filter((r) => !(r in ROUTEN));
     const weg = Object.keys(ROUTEN).filter((r) => !registriert().includes(r));
-    // Eine neue Route hier einordnen und, wenn ein Mitarbeiter sie braucht, in server/zugang/mitarbeiter.ts zulassen
+    // Eine neue Route hier einordnen und, wenn ein Mitarbeiter sie braucht, in server/access/employee-permissions.ts zulassen
     expect({ neu, weg }).toEqual({ neu: [], weg: [] });
   });
 });

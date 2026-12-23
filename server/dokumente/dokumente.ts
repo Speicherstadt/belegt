@@ -3,6 +3,11 @@ import { eq, sql } from "drizzle-orm";
 import type { Document, Entry, Event } from "../../shared/api/documents.ts";
 import type { Finding } from "../../shared/api/operations.ts";
 import type { SortOrder } from "../../shared/archive-view.ts";
+import {
+  type DocumentVisibility,
+  hasHiddenParentMail,
+  visibleDocumentCondition,
+} from "../access/document-visibility.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { archivnummern, dokumente, dokumentTags, einlieferungen } from "../db/schema.ts";
@@ -10,7 +15,6 @@ import { type Gruppe, gruppenBedingung } from "../einordnung/einordnung.ts";
 import { noteMatches } from "../notes/notes.ts";
 import { filterBedingung, type OrdnungFilter } from "../ordnung/filter.ts";
 import { tagMitNamen } from "../ordnung/ordnung.ts";
-import { fremdeMail, type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { ausschnittAus } from "./ausschnitt.ts";
 import { dateityp } from "./dateityp.ts";
 
@@ -36,7 +40,7 @@ export interface Eingang {
   quelle: Quelle;
   akteur: string;
   tags?: string[];
-  /** ID des Mitarbeiters, der es hochlädt (Tabelle einlieferungen, server/zugang/sicht.ts) */
+  /** ID des Mitarbeiters, der es hochlädt (Tabelle einlieferungen, server/access/document-visibility.ts) */
   einlieferer?: string;
 }
 
@@ -91,8 +95,8 @@ export interface ListenAbfrage {
   suche?: string;
   gruppe?: Gruppe;
   heute: string;
-  /** Was der Zugang sieht (server/zugang/sicht.ts) */
-  sicht?: Sicht;
+  /** Was der Zugang sieht (server/access/document-visibility.ts) */
+  sicht?: DocumentVisibility;
   /** Tags, Dokumenttyp und eigene Felder (server/ordnung/filter.ts) */
   ordnung?: OrdnungFilter;
   /** Auch in Notizen suchen; nicht für Prüfer, die Notizen nicht sehen */
@@ -101,7 +105,7 @@ export interface ListenAbfrage {
 
 /**
  * Text eines Dokuments wie belegt_suchtext, aber ohne Absender und Betreff der Mail, zu der es als Anhang gehört; für
- * Anhänge, deren Mail die Sicht nicht sieht (Mail und Anhänge nur gemeinsam, server/zugang/sicht.ts)
+ * Anhänge, deren Mail die Sicht nicht sieht (Mail und Anhänge nur gemeinsam, server/access/document-visibility.ts)
  */
 const eigenerText = sql`(select concat_ws(' ', d.dateiname, e.titel, e.korrespondent, m.von, m.betreff, m.text,
          i.erechnung ->> 'nummer', i.erechnung ->> 'verkaeufer', i.text,
@@ -114,11 +118,11 @@ const eigenerText = sql`(select concat_ws(' ', d.dateiname, e.titel, e.korrespon
     from (select 1) eins left join mails m on m.dokument_id = d.id left join inhalte i on i.dokument_id = d.id)`;
 
 /** Volltext; mit eingeschränkter Sicht trifft ein Anhang einer unsichtbaren Mail nur über seinen eigenen Text */
-function volltext(suche: string, sicht?: Sicht) {
+function volltext(suche: string, sicht?: DocumentVisibility) {
   const frage = sql`websearch_to_tsquery('german', ${suche})`;
   if (!sicht) return sql`st.vektor @@ ${frage}`;
   return sql`(st.vektor @@ ${frage}
-    and (not ${fremdeMail("d.id", sicht)} or to_tsvector('german', ${eigenerText}) @@ ${frage}))`;
+    and (not ${hasHiddenParentMail("d.id", sicht)} or to_tsvector('german', ${eigenerText}) @@ ${frage}))`;
 }
 
 /**
@@ -135,7 +139,7 @@ function listenQuelle({ suche, gruppe = "alle", heute, sicht, ordnung, notizen =
       left join suchtexte st on st.dokument_id = d.id
      where ${gruppenBedingung(gruppe, heute)}
        and ${filterBedingung(ordnung)}
-       and ${sichtBedingung("d.id", sicht)}
+       and ${visibleDocumentCondition("d.id", sicht)}
        and (${muster}::text is null or d.dateiname ilike ${muster} or e.titel ilike ${muster}
             or ${volltext(suche?.trim() ?? "", sicht)}
             or a.nummer = ${archivnummerAus(suche)}
@@ -264,7 +268,7 @@ export type Ereignis = Event;
 export async function verlauf(
   db: Datenbank,
   id: string,
-  { notizen = true, sicht }: { notizen?: boolean; sicht?: Sicht } = {},
+  { notizen = true, sicht }: { notizen?: boolean; sicht?: DocumentVisibility } = {},
 ): Promise<{ ereignisse: Ereignis[]; siegel: string | null }> {
   const ereignisse = await db.execute<{
     seq: string;
@@ -301,9 +305,9 @@ export async function verlauf(
             and coalesce(a.new_value, a.old_value) ->> 'dokument_id' = ${id})
         -- Eine Ableitung nur, wenn die Sicht auch das andere Dokument sieht
         or (a.table_name = 'ableitungen'
-            and ((a.new_value ->> 'dokument_id' = ${id} and ${sichtBedingung("(a.new_value ->> 'quelle_id')::uuid", sicht)})
+            and ((a.new_value ->> 'dokument_id' = ${id} and ${visibleDocumentCondition("(a.new_value ->> 'quelle_id')::uuid", sicht)})
                  or (a.new_value ->> 'quelle_id' = ${id}
-                     and ${sichtBedingung("(a.new_value ->> 'dokument_id')::uuid", sicht)})))
+                     and ${visibleDocumentCondition("(a.new_value ->> 'dokument_id')::uuid", sicht)})))
         or (${notizen} and a.table_name = 'notizen' and coalesce(a.new_value, a.old_value) ->> 'dokument_id' = ${id})
         or (${notizen} and a.table_name = 'notiz_widerrufe'
             and coalesce(a.new_value, a.old_value) ->> 'notiz_id' in (

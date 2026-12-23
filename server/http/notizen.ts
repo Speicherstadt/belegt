@@ -5,7 +5,7 @@ import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
 
 /*
  * Notizen zu einem Dokument (docs/dokument.md#notizen). Lesen und schreiben Inhaber und Steuerberatung, Tokens nach
- * ihrem Recht; Prüfer nicht (server/zugang/pruefer.ts lässt den Pfad nicht zu): Notizen sind keine Unterlage.
+ * ihrem Recht; Prüfer nicht (server/access/auditor-permissions.ts lässt den Pfad nicht zu): Notizen sind keine Unterlage.
  */
 export function notizenRouten(app: App, umgebung: AppUmgebung) {
   app.get("/api/dokumente/:id/notizen", async (c) => {

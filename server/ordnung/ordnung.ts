@@ -16,10 +16,10 @@ import {
   VALUE_LIMIT,
 } from "../../shared/organization.ts";
 import { RETENTION_KINDS } from "../../shared/retention.ts";
+import { type DocumentVisibility, visibleDocumentCondition } from "../access/document-visibility.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumentDokumenttypen, dokumentTags, dokumenttypen, felder, feldwerte, tags } from "../db/schema.ts";
-import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 
 /*
  * Tags, Dokumenttypen und eigene Felder anlegen, ändern und löschen. Löschen entfernt erst die Zuordnungen, Zeile für
@@ -106,10 +106,11 @@ export async function eindeutig<T>(arbeit: Promise<T>): Promise<T> {
 }
 
 /**
- * Nur Dokumente zählen, die der Zugang sieht (server/zugang/sicht.ts). Die Spalte der äußeren Tabelle ist
+ * Nur Dokumente zählen, die der Zugang sieht (server/access/document-visibility.ts). Die Spalte der äußeren Tabelle ist
  * ausgeschrieben: Drizzle ließe den Tabellennamen weg, und "id" träfe dann die innere Tabelle
  */
-export const inSicht = (spalte: string, sicht?: Sicht) => (sicht ? sql` and ${sichtBedingung(spalte, sicht)}` : sql``);
+export const inSicht = (spalte: string, sicht?: DocumentVisibility) =>
+  sicht ? sql` and ${visibleDocumentCondition(spalte, sicht)}` : sql``;
 
 /**
  * Was ein Mitarbeiter von einer Liste sieht: hat sein Sichtbereich für diese Art Einträge, nur diese, sonst alle außer
@@ -117,10 +118,10 @@ export const inSicht = (spalte: string, sicht?: Sicht) => (sicht ? sql` and ${si
  */
 export function imSichtbereich<T extends { id: string }>(
   liste: T[],
-  sicht: Sicht | undefined,
+  sicht: DocumentVisibility | undefined,
   art: "tags" | "dokumenttypen" | "korrespondenten",
 ): T[] {
-  const b = sicht?.bereich;
+  const b = sicht?.scope;
   if (!b) return liste;
   const erlaubt = b[art];
   return liste.filter((e) => (erlaubt.length ? erlaubt.includes(e.id) : art !== "tags" || !b.ohneTags.includes(e.id)));
@@ -134,8 +135,8 @@ type Benannt = { id: string };
  */
 export function vorschlagImSichtbereich<
   V extends { tags: Benannt[]; dokumenttyp: Benannt | null; korrespondent: Benannt | null },
->(v: V, sicht: Sicht | undefined): V {
-  if (!sicht?.bereich) return v;
+>(v: V, sicht: DocumentVisibility | undefined): V {
+  if (!sicht?.scope) return v;
   const eins = <T extends Benannt>(x: T | null, art: "dokumenttypen" | "korrespondenten") =>
     x ? (imSichtbereich([x], sicht, art)[0] ?? null) : null;
   return {
@@ -147,7 +148,7 @@ export function vorschlagImSichtbereich<
 }
 
 /** Tags mit der Zahl ihrer Dokumente; mit Sicht (Prüfer, Mitarbeiter) nur der Dokumente darin */
-export async function tagsListen(db: Datenbank, sicht?: Sicht): Promise<(Tag & { anzahl: number })[]> {
+export async function tagsListen(db: Datenbank, sicht?: DocumentVisibility): Promise<(Tag & { anzahl: number })[]> {
   const zeilen = await db
     .select({
       tag: tags,
@@ -205,7 +206,10 @@ export async function dokumenttypMitNamen(tx: Tx, name: string): Promise<Dokumen
 }
 
 /** Dokumenttypen mit der Zahl ihrer Dokumente; mit Sicht (Prüfer, Mitarbeiter) nur der Dokumente darin */
-export async function dokumenttypenListen(db: Datenbank, sicht?: Sicht): Promise<(Dokumenttyp & { anzahl: number })[]> {
+export async function dokumenttypenListen(
+  db: Datenbank,
+  sicht?: DocumentVisibility,
+): Promise<(Dokumenttyp & { anzahl: number })[]> {
   const zeilen = await db
     .select({
       typ: dokumenttypen,

@@ -1,7 +1,7 @@
 import { SMTPServer, type SMTPServerOptions } from "smtp-server";
+import { findToken } from "../access/tokens.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { MAX_UPLOAD } from "../grundlagen.ts";
-import { finden } from "../zugang/tokens.ts";
 import { mailAufnehmen } from "./import.ts";
 
 /**
@@ -33,7 +33,7 @@ export function smtpServer(umgebung: Umgebung, { empfaenger = [], tls }: SmtpOpt
     ...(tls ? { key: tls.key, cert: tls.cert } : { disabledCommands: ["STARTTLS"] }),
     logger: false,
     onAuth(auth, _sitzung, fertig) {
-      finden(umgebung.db, auth.password ?? "").then(
+      findToken(umgebung.db, auth.password ?? "").then(
         (token) =>
           token?.recht === "schreiben"
             ? fertig(null, { user: token.name })

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Similar } from "../../shared/api/documents.ts";
+import { type DocumentVisibility, visibleDocumentCondition } from "../access/document-visibility.ts";
 import type { Datenbank } from "../db/client.ts";
-import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 
 /*
  * Ähnliche Dokumente aus dem Volltext, ohne Erweiterung wie pg_trgm: Aus dem Suchtext des Dokuments (suchtexte, deutsch
@@ -14,7 +14,7 @@ import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 export async function similarDocuments(
   db: Datenbank,
   id: string,
-  { limit = 5, sicht: scope }: { limit?: number; sicht?: Sicht } = {},
+  { limit = 5, sicht: scope }: { limit?: number; sicht?: DocumentVisibility } = {},
 ): Promise<Similar[]> {
   const rows = await db.execute<{
     id: string;
@@ -53,7 +53,7 @@ export async function similarDocuments(
                           order by x.erstellt_am desc, x.id desc limit 1) e on true
      where d.id <> ${id}
        and not exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null)
-       and ${sichtBedingung("d.id", scope)}
+       and ${visibleDocumentCondition("d.id", scope)}
      order by ts_rank(st.vektor, f.q) desc, d.eingegangen_am desc, d.id
      limit ${limit}`);
   return [...rows].map((z) => ({

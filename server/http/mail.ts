@@ -1,5 +1,6 @@
 import { bodyLimit } from "hono/body-limit";
 import type { MailView, Suggestions } from "../../shared/api/documents.ts";
+import { documentVisibilityFor, listVisibleDocumentIds } from "../access/document-visibility.ts";
 import { aiSuggestionFor } from "../ai/suggestions.ts";
 import { inhaltZu } from "../inhalt/inhalt.ts";
 import { gelerntInSicht, gelerntVorschlagZu } from "../lernen/lernen.ts";
@@ -15,7 +16,6 @@ import {
 import { matchingSuggestionFor } from "../matching/suggestions.ts";
 import { istKonflikt, vorschlagImSichtbereich } from "../ordnung/ordnung.ts";
 import { importVorschlagZu } from "../paperless/kern.ts";
-import { sichtbareIds, sichtVon } from "../zugang/sicht.ts";
 
 import { type App, type AppUmgebung, akteur, Id, MAX_UPLOAD } from "./gemeinsam.ts";
 
@@ -49,10 +49,10 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     const mail = id.success ? await mailZuDokument(umgebung.db, id.data) : null;
     if (!mail) return c.json({ fehler: "Keine Mail" }, 404);
-    const sicht = sichtVon(c.get("nutzer"));
+    const sicht = documentVisibilityFor(c.get("nutzer"));
     if (!sicht) return c.json(mail);
     // Prüfer und Mitarbeiter sehen von Unterhaltung, Anhängen und Mail nur, was in ihrer Sicht liegt
-    const sichtbar = await sichtbareIds(
+    const sichtbar = await listVisibleDocumentIds(
       umgebung.db,
       [...mail.unterhaltung.map((u) => u.dokumentId), ...mail.anhaenge.map((a) => a.dokumentId), mail.ausMail ?? ""],
       sicht,
@@ -80,13 +80,13 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
     ]);
     // Ein Mitarbeiter sieht nur Tags, Typen und Korrespondenten seines Sichtbereichs, auch nicht die Namen der Regeln,
     // die übersprungen wurden (server/ordnung/ordnung.ts)
-    const sicht = sichtVon(c.get("nutzer"));
+    const sicht = documentVisibilityFor(c.get("nutzer"));
     const imBereich = <V extends Parameters<typeof vorschlagImSichtbereich>[0]>(v: V | null | undefined) =>
       v ? vorschlagImSichtbereich(v, sicht) : null;
     const regel = regelRoh && { ...regelRoh, ordnung: imBereich(regelRoh.ordnung) };
     const gefiltert = imBereich(zuordnungRoh);
     const zuordnung =
-      gefiltert && sicht?.bereich
+      gefiltert && sicht?.scope
         ? gefiltert.tags.length || gefiltert.dokumenttyp || gefiltert.korrespondent
           ? { ...gefiltert, uebersprungen: [] }
           : null

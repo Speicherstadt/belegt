@@ -1,16 +1,16 @@
 import { z } from "zod";
 import type { DerivedDocuments } from "../../shared/api/documents.ts";
+import { documentVisibilityFor } from "../access/document-visibility.ts";
 import { laden } from "../dokumente/dokumente.ts";
 import { ableiten, ableitungenZu, istAbleitungsFehler } from "../seiten/ableiten.ts";
 import { SeitenOperation } from "../seiten/seiten.ts";
 import { similarDocuments } from "../similar/similar.ts";
-import { sichtVon } from "../zugang/sicht.ts";
 import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
 
 /*
  * Neue Dokumente aus den Seiten eines PDFs (docs/dokument.md#seiten-bearbeiten), dazu Ableitungen und ähnliche
  * Dokumente; die Seiten als Bilder liefert seitenbilder.ts. Bearbeiten darf nur, wer schreibt, und nur mit Sitzung:
- * Kein Token erreicht diese Aufrufe (server/zugang/tokens.ts).
+ * Kein Token erreicht diese Aufrufe (server/access/tokens.ts).
  */
 
 const Zusammenfuegen = z.object({ ids: z.array(Id).min(2).max(20) });
@@ -56,13 +56,13 @@ export function seitenRouten(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    return c.json(await similarDocuments(umgebung.db, dokument.id, { sicht: sichtVon(c.get("nutzer")) }));
+    return c.json(await similarDocuments(umgebung.db, dokument.id, { sicht: documentVisibilityFor(c.get("nutzer")) }));
   });
 
   app.get("/api/dokumente/:id/ableitungen", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    return c.json(await ableitungenZu(umgebung.db, dokument.id, sichtVon(c.get("nutzer"))));
+    return c.json(await ableitungenZu(umgebung.db, dokument.id, documentVisibilityFor(c.get("nutzer"))));
   });
 }

@@ -1,15 +1,15 @@
 import type { Permission } from "../../shared/roles.ts";
-import { EIGENES_KONTO } from "./konto.ts";
+import { EIGENES_KONTO } from "../zugang/konto.ts";
 
 /*
- * Was ein Mitarbeiter aufrufen darf (docs/zugaenge.md): eine Liste wie beim Prüfer (server/zugang/pruefer.ts), alles
- * andere lehnt die Middleware mit 403 ab. Welche Dokumente er dabei sieht, entscheidet server/zugang/sicht.ts.
+ * Was ein Mitarbeiter aufrufen darf (docs/zugaenge.md): eine Liste wie beim Prüfer (server/access/auditor-permissions.ts), alles
+ * andere lehnt die Middleware mit 403 ab. Welche Dokumente er dabei sieht, entscheidet server/access/document-visibility.ts.
  * Nie: Löschungen, Sperren, Fristen (nur die Fristvorschau, ohne Sperren), Prüfung, Export, Einstellungen, Zugänge,
  * Tokens, Workflows, Regeln, Quellen, Import, Webhooks, MCP, Teilen per Link, „Öffnen mit …“, Seiten bearbeiten und
  * die Listen von Tags und Co. ändern.
  */
 
-const LESEN = [
+const READ_ROUTES = [
   /^\/api\/ich$/,
   /^\/api\/start$/,
   /^\/api\/dokumente$/,
@@ -18,24 +18,27 @@ const LESEN = [
 ];
 
 /** Mit dem Recht bearbeiten: hochladen, einordnen, Ordnung setzen, Notizen; Vorschläge und Trennblatt dazu */
-const BEARBEITEN_LESEN = [
+const EDITOR_READ_ROUTES = [
   /^\/api\/dokumente\/[^/]+\/vorschlag$/,
   /^\/api\/trennblatt\.pdf$/,
   /^\/api\/fristvorlagen$/,
   /^\/api\/fristen\/vorschau$/,
 ];
-const BEARBEITEN = [
+const EDITOR_WRITE_ROUTES = [
   /^\/api\/dokumente$/,
   /^\/api\/dokumente\/sammeln$/,
   /^\/api\/dokumente\/[^/]+\/(einordnung|ordnung|notizen|notizen\/[^/]+\/zurueckziehen)$/,
 ];
 
 /** Eigene gespeicherte Ansichten und Kacheln der Startseite pflegt jede Rolle; sie zeigen nur, was sie ohnehin sieht */
-const EIGENE_ANSICHTEN = /^\/api\/(ansichten(\/[^/]+)?|start\/kacheln)$/;
+const PERSONAL_VIEW_ROUTES = /^\/api\/(ansichten(\/[^/]+)?|start\/kacheln)$/;
 
-export function mitarbeiterDarf(recht: Permission, methode: string, pfad: string): boolean {
-  if (EIGENE_ANSICHTEN.test(pfad) || EIGENES_KONTO.test(pfad)) return true;
-  if (methode === "GET" || methode === "HEAD")
-    return LESEN.some((r) => r.test(pfad)) || (recht === "bearbeiten" && BEARBEITEN_LESEN.some((r) => r.test(pfad)));
-  return recht === "bearbeiten" && methode === "POST" && BEARBEITEN.some((r) => r.test(pfad));
+export function employeeMayAccess(permission: Permission, method: string, path: string): boolean {
+  if (PERSONAL_VIEW_ROUTES.test(path) || EIGENES_KONTO.test(path)) return true;
+  if (method === "GET" || method === "HEAD")
+    return (
+      READ_ROUTES.some((r) => r.test(path)) ||
+      (permission === "bearbeiten" && EDITOR_READ_ROUTES.some((r) => r.test(path)))
+    );
+  return permission === "bearbeiten" && method === "POST" && EDITOR_WRITE_ROUTES.some((r) => r.test(path));
 }

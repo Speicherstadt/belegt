@@ -1,10 +1,14 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import type { LearnedSuggestion } from "../../shared/api/documents.ts";
 import type { RetentionKind } from "../../shared/retention.ts";
+import {
+  type DocumentVisibility,
+  hasHiddenParentMail,
+  visibleDocumentCondition,
+} from "../access/document-visibility.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumenttypen, klassifikator, korrespondenten, tags } from "../db/schema.ts";
 import { attributeJoins, attributeText, textFor } from "../matching/attributes.ts";
-import { fremdeMail, type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { type Beispiel, lernen, type Modell, type Treffer, vorhersagen, woerterAus } from "./klassifikator.ts";
 
 /*
@@ -164,7 +168,7 @@ export async function gelerntInSicht(
   db: Datenbank,
   dokumentId: string,
   v: GelernterVorschlag | null,
-  sicht: Sicht | undefined,
+  sicht: DocumentVisibility | undefined,
 ): Promise<GelernterVorschlag | null> {
   if (!v || !sicht) return v;
   const zahl = async (von: ReturnType<typeof sql>) =>
@@ -172,11 +176,11 @@ export async function gelerntInSicht(
       (
         await db.execute<{ n: string }>(sql`select count(*) as n from (${von}) x(id)
       where not exists (select 1 from loeschungen l where l.dokument_id = x.id and l.bestaetigt_am is not null)
-        and ${sichtBedingung("x.id", sicht)}`)
+        and ${visibleDocumentCondition("x.id", sicht)}`)
       )[0]?.n ?? 0,
     );
   const [fremd] = await db.execute<{ ja: boolean }>(
-    sql`select ${fremdeMail("d.id", sicht)} as ja from dokumente d where d.id = ${dokumentId}`,
+    sql`select ${hasHiddenParentMail("d.id", sicht)} as ja from dokumente d where d.id = ${dokumentId}`,
   );
   const anpassen = async <T extends Erklaerung>(e: T, von: ReturnType<typeof sql>): Promise<T> => ({
     ...e,

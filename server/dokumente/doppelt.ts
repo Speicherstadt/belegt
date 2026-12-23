@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { ExistingDocument } from "../../shared/api/documents.ts";
+import { type DocumentVisibility, visibleDocumentCondition } from "../access/document-visibility.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { type Dokument, type Eingang, type Umgebung, zeileAnlegen } from "./dokumente.ts";
 
 /*
@@ -30,9 +30,13 @@ export async function hashSperren(tx: Tx, sha256: string): Promise<void> {
  * Das älteste nicht gelöschte Dokument mit diesem Original, null ohne. Mit eingeschränkter Sicht das älteste, das der
  * Zugang sieht; sieht er keins, nur dass es eins gibt, ohne ID und Archivnummer.
  */
-export async function vorhandenes(db: Datenbank | Tx, sha256: string, sicht?: Sicht): Promise<Vorhanden | null> {
+export async function vorhandenes(
+  db: Datenbank | Tx,
+  sha256: string,
+  sicht?: DocumentVisibility,
+): Promise<Vorhanden | null> {
   const [z] = await db.execute<{ id: string; asn: string; sichtbar: boolean }>(sql`
-    select d.id, a.nummer as asn, ${sichtBedingung("d.id", sicht)} as sichtbar
+    select d.id, a.nummer as asn, ${visibleDocumentCondition("d.id", sicht)} as sichtbar
       from dokumente d join archivnummern a on a.dokument_id = d.id
      where d.sha256 = ${sha256}
        and not exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null)
@@ -47,7 +51,11 @@ export type Aufnahme = { dokument: Dokument; vorhanden?: undefined } | { dokumen
  * Nimmt ein Original auf, wenn es noch nicht im Archiv liegt; sonst das vorhandene Dokument und nichts Neues. Die
  * Datei kommt erst in den Speicher, wenn sie neu ist; Prüfung und Zeile laufen unter der Sperre des Hashs.
  */
-export async function aufnehmenEinmal(umgebung: Umgebung, eingang: Eingang, sicht?: Sicht): Promise<Aufnahme> {
+export async function aufnehmenEinmal(
+  umgebung: Umgebung,
+  eingang: Eingang,
+  sicht?: DocumentVisibility,
+): Promise<Aufnahme> {
   const sha256 = sha256Von(eingang.bytes);
   const schon = await vorhandenes(umgebung.db, sha256, sicht);
   if (schon) return { vorhanden: schon };

@@ -1,8 +1,8 @@
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { DocumentVisibility } from "../access/document-visibility.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import type { Sicht } from "../zugang/sicht.ts";
 import { sammeln as sammelnIn } from "./zuordnung.ts";
 
 const json = (body: unknown): RequestInit => ({
@@ -180,14 +180,14 @@ describe.skipIf(!testDatenbankUrl)("Sammelbearbeitung gegen Postgres", () => {
     // Sichtbereich Tag A oder Tag B; das Dokument hat beide. Nimmt eine Änderung A und eine gleichzeitige B weg, sähe
     // jede für sich das Dokument noch (über den anderen Tag), zusammen läge es außerhalb (Write Skew). Das verhindert die
     // Sperre der Hash-Kette (belegt.audit_chain, bis zum Ende der Transaktion): Die zweite schreibt ihren Eintrag erst
-    // nach dem Ende der ersten und prüft danach, was diese geändert hat (server/zugang/sicht.ts)
+    // nach dem Ende der ersten und prüft danach, was diese geändert hat (server/access/document-visibility.ts)
     const a = await anlegen("/api/tags", { name: "Skew A" });
     const b = await anlegen("/api/tags", { name: "Skew B" });
     const [doc, halter] = [await hoch("skew.pdf"), await hoch("halter.pdf")];
     expect((await sammeln({ ids: [doc, halter], tagsHinzu: [a, b] })).status).toBe(200);
-    const sicht: Sicht = {
-      bereich: { tags: [a, b], dokumenttypen: [], korrespondenten: [], ohneTags: [], ohneOrdnung: false },
-      nutzerId: "mitarbeiter",
+    const sicht: DocumentVisibility = {
+      scope: { tags: [a, b], dokumenttypen: [], korrespondenten: [], ohneTags: [], ohneOrdnung: false },
+      userId: "mitarbeiter",
     };
     // Die erste Änderung hält bei halter an, nachdem sie doc geändert und geprüft hat: Die Zeile ist gesperrt
     // Eigene Verbindungen: die beiden des Tests brauchen die Änderungen

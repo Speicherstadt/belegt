@@ -1,6 +1,11 @@
 import type { Context } from "hono";
 import type { z } from "zod";
 import {
+  type DocumentVisibility,
+  documentVisibilityFor,
+  listVisibleDocumentIds,
+} from "../access/document-visibility.ts";
+import {
   KorrespondentAenderung,
   KorrespondentEingabe,
   korrespondentAendern,
@@ -32,7 +37,6 @@ import {
   tagsListen,
 } from "../ordnung/ordnung.ts";
 import { Aenderung, gibtEs, ordnungZu, Sammlung, sammeln } from "../ordnung/zuordnung.ts";
-import { type Sicht, sichtbareIds, sichtVon } from "../zugang/sicht.ts";
 import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
 
 type Ctx = Context<{ Variables: { nutzer: import("../auth.ts").Angemeldet } }>;
@@ -57,7 +61,7 @@ function verwalten<E extends z.ZodType, A extends z.ZodType, T>(
   pfad: string,
   f: {
     /** sicht: die eines Prüfers oder Mitarbeiters, der nur Dokumente darin zählen sieht */
-    listen: (sicht?: Sicht) => Promise<T[]>;
+    listen: (sicht?: DocumentVisibility) => Promise<T[]>;
     Eingabe: E;
     Aenderung: A;
     anlegen: (e: z.infer<E>, akteur: string) => Promise<T>;
@@ -65,7 +69,7 @@ function verwalten<E extends z.ZodType, A extends z.ZodType, T>(
     loeschen: (id: string, akteur: string) => Promise<boolean>;
   },
 ) {
-  app.get(pfad, async (c) => c.json(await f.listen(sichtVon(c.get("nutzer")))));
+  app.get(pfad, async (c) => c.json(await f.listen(documentVisibilityFor(c.get("nutzer")))));
   app.post(pfad, async (c) => {
     const e = await eingabe(c, f.Eingabe);
     if (!e) return c.json({ fehler: "Ungültige Angaben" }, 400);
@@ -147,7 +151,7 @@ export function ordnungRouten(app: App, { db }: AppUmgebung) {
     const e = await eingabe(c, Aenderung);
     if (!e) return c.json({ fehler: "Ungültige Änderung" }, 400);
     try {
-      const r = await sammeln(db, [id.data], e, akteur(c.get("nutzer")), sichtVon(c.get("nutzer")));
+      const r = await sammeln(db, [id.data], e, akteur(c.get("nutzer")), documentVisibilityFor(c.get("nutzer")));
       if (!r.ok)
         return c.json({ fehler: r.ergebnisse[0]?.ok === false ? r.ergebnisse[0].fehler : "Nicht möglich" }, 409);
       return c.json(await ordnungZu(db, id.data));
@@ -162,9 +166,9 @@ export function ordnungRouten(app: App, { db }: AppUmgebung) {
     if (!e) return c.json({ fehler: "Ungültige Sammelbearbeitung" }, 400);
     const { ids, ...aenderung } = e;
     // Dokumente außerhalb der Sicht gibt es für diesen Zugang nicht, auch nicht in einer Sammelbearbeitung
-    const sicht = sichtVon(c.get("nutzer"));
+    const sicht = documentVisibilityFor(c.get("nutzer"));
     if (sicht) {
-      const sichtbar = await sichtbareIds(db, ids, sicht);
+      const sichtbar = await listVisibleDocumentIds(db, ids, sicht);
       if (ids.some((id) => !sichtbar.has(id))) return c.json({ fehler: "Nicht gefunden" }, 404);
     }
     try {

@@ -32,7 +32,7 @@ export const user = pgTable(
     /** Nur für Prüfer: der freigegebene Zeitraum (Z1); außerhalb sieht der Zugang nichts */
     zeitraumVon: date("zeitraum_von"),
     zeitraumBis: date("zeitraum_bis"),
-    /** Nur für Mitarbeiter: lesen oder bearbeiten, und welche Dokumente (server/zugang/sicht.ts) */
+    /** Nur für Mitarbeiter: lesen oder bearbeiten, und welche Dokumente (server/access/document-visibility.ts) */
     recht: text("recht", { enum: PERMISSIONS }),
     sichtbereich: jsonb("sichtbereich").$type<Scope>(),
     /** Der Inhaber hat den Zugang entzogen; danach meldet er sich nicht mehr an */

@@ -1,11 +1,11 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isFuzzyShortEnough, isValidRegex } from "../../shared/matching.ts";
+import type { DocumentVisibility } from "../access/document-visibility.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumentKorrespondenten, korrespondenten, regeln, workflows } from "../db/schema.ts";
 import type { Korrespondent } from "../einordnung/korrespondent-setzen.ts";
-import type { Sicht } from "../zugang/sicht.ts";
 import {
   Abgleich,
   aendertAbgleich,
@@ -49,7 +49,7 @@ export type { Korrespondent };
  */
 export async function korrespondentenListen(
   db: Datenbank,
-  sicht?: Sicht,
+  sicht?: DocumentVisibility,
 ): Promise<(Korrespondent & { anzahl: number })[]> {
   const zeilen = await db
     .select({
@@ -64,7 +64,7 @@ export async function korrespondentenListen(
     .orderBy(asc(sql`lower(${korrespondenten.name})`));
   const alle = zeilen.map((z) => ({ ...z.k, anzahl: Number(z.anzahl) }));
   // Namen von Geschäftspartnern außerhalb seines Zeitraums sieht der Prüfer nicht
-  return sicht?.zeitraum ? alle.filter((k) => k.anzahl > 0) : imSichtbereich(alle, sicht, "korrespondenten");
+  return sicht?.dateRange ? alle.filter((k) => k.anzahl > 0) : imSichtbereich(alle, sicht, "korrespondenten");
 }
 
 const sauber = <T extends { abgleichText?: string }>(e: T): T =>
@@ -159,7 +159,7 @@ export function zusammenfuehren(
 
 /**
  * Sichtbereiche von Mitarbeitern und offenen Einladungen, die den Korrespondenten erlauben, erlauben danach ziel
- * (server/zugang/sicht.ts). Beim Löschen bleibt die ID stehen: Eine leere Liste schränkte nicht mehr ein.
+ * (server/access/document-visibility.ts). Beim Löschen bleibt die ID stehen: Eine leere Liste schränkte nicht mehr ein.
  */
 async function sichtbereicheUmhaengen(tx: Tx, id: string, ziel: string) {
   const neu = sql`jsonb_set(sichtbereich, '{korrespondenten}', (

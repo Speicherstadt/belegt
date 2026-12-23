@@ -2,6 +2,7 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Content, DocumentDetail } from "../../shared/api/documents.ts";
 import { SORT_ORDERS } from "../../shared/archive-view.ts";
+import { documentVisibilityFor, isDocumentScopeError } from "../access/document-visibility.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
@@ -37,14 +38,13 @@ import { TRENNBLATT_CODE, trennblattPdf } from "../trennen/trennblatt.ts";
 import { begrenzt, dateiTeilen } from "../trennen/trennen.ts";
 import { bildTyp } from "../vorschaubild/raster.ts";
 import { vorschaubildZu } from "../vorschaubild/vorschaubild.ts";
-import { istSichtbereichsFehler, sichtVon } from "../zugang/sicht.ts";
 
 import { ANSICHT, type App, type AppUmgebung, akteur, dateinameKodiert, heute, Id, MAX_UPLOAD } from "./gemeinsam.ts";
 
 /** Wie beim Verlauf: Prüfer sehen keine Notizen, Mitarbeiter nur Ableitungen in ihrer Sicht */
-const nachweisSicht = (n: Parameters<typeof sichtVon>[0] & { zeitraum?: unknown }) => ({
+const nachweisSicht = (n: Parameters<typeof documentVisibilityFor>[0] & { zeitraum?: unknown }) => ({
   notizen: !n.zeitraum,
-  sicht: sichtVon(n),
+  sicht: documentVisibilityFor(n),
 });
 
 /** Nummer einer Seite der Liste, ab 1 */
@@ -67,7 +67,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       if (!(datei instanceof File)) return c.json({ fehler: "Feld „datei“ fehlt" }, 400);
       const bytes = new Uint8Array(await datei.arrayBuffer());
       const nutzer = c.get("nutzer");
-      // Was ein Mitarbeiter hochlädt, sieht er, bis es eine Ordnung hat (server/zugang/sicht.ts)
+      // Was ein Mitarbeiter hochlädt, sieht er, bis es eine Ordnung hat (server/access/document-visibility.ts)
       const eingang = {
         quelle: "upload" as const,
         akteur: akteur(nutzer),
@@ -75,7 +75,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       };
       // Dieselbe Datei liegt schon im Archiv: nichts Neues, 409 mit dem vorhandenen Dokument; sieht der Zugang es
       // nicht, ohne ID und Archivnummer (server/dokumente/doppelt.ts)
-      const sicht = sichtVon(nutzer);
+      const sicht = documentVisibilityFor(nutzer);
       const doppelt = (vorhanden: Vorhanden) => c.json({ fehler: "Diese Datei liegt schon im Archiv", vorhanden }, 409);
       if (c.req.query("trennen") !== "1") {
         const r = await aufnehmenEinmal(umgebung, { ...eingang, bytes, dateiname: datei.name || null }, sicht);
@@ -138,7 +138,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       suche: c.req.query("suche"),
       gruppe,
       heute: heute(),
-      sicht: sichtVon(c.get("nutzer")),
+      sicht: documentVisibilityFor(c.get("nutzer")),
       ordnung,
       notizen: !c.get("nutzer").zeitraum,
     };
@@ -165,7 +165,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       .safeParse((c.req.query("ids") ?? "").split(",").filter(Boolean));
     if (!ids.success)
       return c.json({ fehler: `ids: 1 bis ${ZIP_MAX_DOKUMENTE} Dokument-IDs, mit Komma getrennt` }, 400);
-    const zip = await auswahlZip(umgebung, ids.data, sichtVon(c.get("nutzer")));
+    const zip = await auswahlZip(umgebung, ids.data, documentVisibilityFor(c.get("nutzer")));
     if (!zip.ok)
       return zip.grund === "zu_gross"
         ? c.json({ fehler: `Zusammen größer als ${ZIP_MAX_BYTES / 1024 ** 3} GB; bitte weniger wählen` }, 413)
@@ -200,9 +200,12 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     if (!eingabe.success) return c.json({ fehler: "Ungültige Einordnung", details: eingabe.error.issues }, 400);
     try {
       const nutzer = c.get("nutzer");
-      return c.json(await einordnen(umgebung.db, dokument.id, eingabe.data, akteur(nutzer), sichtVon(nutzer)), 201);
+      return c.json(
+        await einordnen(umgebung.db, dokument.id, eingabe.data, akteur(nutzer), documentVisibilityFor(nutzer)),
+        201,
+      );
     } catch (err) {
-      if (istSichtbereichsFehler(err)) return c.json({ fehler: err.message }, 409);
+      if (isDocumentScopeError(err)) return c.json({ fehler: err.message }, 409);
       // Ein Trigger lehnt ab (etwa: schon gelöscht); seine Meldung ist für Menschen geschrieben
       const meldung = regelVerletzt(err);
       if (meldung) return c.json({ fehler: meldung }, 409);
@@ -368,7 +371,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       ? c.json(
           await verlauf(umgebung.db, dokument.id, {
             notizen: !c.get("nutzer").zeitraum,
-            sicht: sichtVon(c.get("nutzer")),
+            sicht: documentVisibilityFor(c.get("nutzer")),
           }),
         )
       : c.json({ fehler: "Nicht gefunden" }, 404);

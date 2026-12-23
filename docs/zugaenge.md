@@ -21,7 +21,7 @@ Protokoll und in der [Verfahrensdokumentation](verfahrensdoku.md) bleibt er mit 
 
 
 Die Sicht ist eine Bedingung in derselben Datenbankabfrage wie die Liste, keine Auswertung je Dokument danach. Ein
-Mitarbeiter wartet deshalb auf seine Liste kaum länger als der Inhaber; `server/zugang/sicht-leistung.test.ts` misst
+Mitarbeiter wartet deshalb auf seine Liste kaum länger als der Inhaber; `server/access/visibility-performance.test.ts` misst
 das bei einigen hundert Dokumenten.
 
 ## Zwei-Faktor { #zwei-faktor }
@@ -123,9 +123,9 @@ keine.
 
 ## Wie Belegt das durchsetzt
 
-Welche Dokumente ein Zugang sieht, entscheidet eine Stelle (`server/zugang/sicht.ts`), für den Zeitraum des Prüfers
+Welche Dokumente ein Zugang sieht, entscheidet eine Stelle (`server/access/document-visibility.ts`), für den Zeitraum des Prüfers
 und den Sichtbereich des Mitarbeiters: Liste, Suche, Zahlen und alle anderen Abfragen nehmen ihre Bedingung, und vor
 jedem Aufruf unter `/api/dokumente/:id/…` prüft die Anmeldung das Dokument. Was ein Mitarbeiter überhaupt aufrufen
-darf, steht in einer Liste (`server/zugang/mitarbeiter.ts`); alles andere lehnt der Server ab. Ein Test führt jede
+darf, steht in einer Liste (`server/access/employee-permissions.ts`); alles andere lehnt der Server ab. Ein Test führt jede
 Route der Schnittstelle auf und prüft jede mit einem Dokument außerhalb des Sichtbereichs, eine neue Route fällt dort
 auf, bis sie eingeordnet ist.

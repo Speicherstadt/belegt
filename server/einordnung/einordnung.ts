@@ -3,10 +3,15 @@ import { z } from "zod";
 import type { Classification, Hold } from "../../shared/api/documents.ts";
 import type { RetentionOverview, RetentionPreview } from "../../shared/api/operations.ts";
 import { RETENTION_KINDS, type RetentionKind, retentionEnd, statutoryYears } from "../../shared/retention.ts";
+import {
+  CORRESPONDENT_REQUIRES_OWNER,
+  type DocumentVisibility,
+  ensureDocumentRemainsVisible,
+  ownerRequired,
+} from "../access/document-visibility.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { einordnungen, sperren } from "../db/schema.ts";
-import { imSichtbereichBleiben, NEUER_KORRESPONDENT, nurFuerInhaber, type Sicht } from "../zugang/sicht.ts";
 import { korrespondentMitNamen, korrespondentSetzen, korrespondentVorhanden } from "./korrespondent-setzen.ts";
 import { extensionOver } from "./retention-extension.ts";
 
@@ -45,11 +50,11 @@ export function einordnen(
   eingabe: EinordnungEingabe,
   akteur: string,
   /** Die Sicht eines Mitarbeiters: Läge das Dokument danach außerhalb, wird nichts eingeordnet */
-  sicht?: Sicht,
+  sicht?: DocumentVisibility,
 ): Promise<Einordnung> {
   return mitAkteur(db, akteur, async (tx) => {
     const neu = await einordnenIn(tx, dokumentId, eingabe, sicht);
-    await imSichtbereichBleiben(tx, dokumentId, sicht);
+    await ensureDocumentRemainsVisible(tx, dokumentId, sicht);
     return neu;
   });
 }
@@ -62,7 +67,7 @@ export async function einordnenIn(
   tx: Tx,
   dokumentId: string,
   eingabe: EinordnungEingabe,
-  sicht?: Sicht,
+  sicht?: DocumentVisibility,
 ): Promise<Einordnung> {
   // Institute unter Aufsicht bewahren Buchungsbelege zehn Jahre auf (Art. 97 § 19a Abs. 3 EGAO)
   const [betrieb] = await tx.execute<{ aufsicht: boolean }>(sql`select aufsicht from einstellungen where id = 1`);
@@ -73,10 +78,10 @@ export async function einordnenIn(
   const name = eingabe.korrespondent?.trim();
   const korrespondent = !name
     ? null
-    : sicht?.bereich
+    : sicht?.scope
       ? await korrespondentVorhanden(tx, name)
       : await korrespondentMitNamen(tx, name);
-  if (name && !korrespondent) throw nurFuerInhaber(NEUER_KORRESPONDENT);
+  if (name && !korrespondent) throw ownerRequired(CORRESPONDENT_REQUIRES_OWNER);
   const [neu] = await tx
     .insert(einordnungen)
     .values({

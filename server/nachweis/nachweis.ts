@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
+import type { DocumentVisibility } from "../access/document-visibility.ts";
 import type { Datenbank } from "../db/client.ts";
 import { type Ereignis, laden, verlauf } from "../dokumente/dokumente.ts";
-import type { Sicht } from "../zugang/sicht.ts";
 
 /*
  * Nachweis eines Dokuments (docs/pruefung.md#nachweis): was Belegt über ein Original belegen kann, an einer Stelle.
@@ -30,7 +30,7 @@ export interface Nachweis {
 export async function nachweisZu(
   db: Datenbank,
   id: string,
-  { notizen = true, sicht }: { notizen?: boolean; sicht?: Sicht } = {},
+  { notizen = true, sicht }: { notizen?: boolean; sicht?: DocumentVisibility } = {},
 ): Promise<Nachweis | null> {
   const d = await laden(db, id);
   if (!d) return null;

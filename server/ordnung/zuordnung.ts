@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { BulkResult, Organization } from "../../shared/api/organization.ts";
+import { type DocumentVisibility, ensureDocumentRemainsVisible } from "../access/document-visibility.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import {
@@ -15,7 +16,6 @@ import {
 } from "../db/schema.ts";
 import { aktuelle, EinordnungEingabe, einordnenIn } from "../einordnung/einordnung.ts";
 import { korrespondentSetzen } from "../einordnung/korrespondent-setzen.ts";
-import { imSichtbereichBleiben, type Sicht } from "../zugang/sicht.ts";
 import { type Feld, felderListen, feldwertAus, feldwertSpalten, konflikt } from "./ordnung.ts";
 
 /*
@@ -158,7 +158,7 @@ async function anwenden(
   id: string,
   a: Aenderung,
   werte: Awaited<ReturnType<typeof vorbereiten>>,
-  sicht?: Sicht,
+  sicht?: DocumentVisibility,
 ): Promise<{ eingeordnet: boolean }> {
   const tag = await eingangstag(tx, id);
   if (!tag) throw new Error("Nicht gefunden");
@@ -214,8 +214,8 @@ export async function sammeln(
   ids: string[],
   a: Aenderung,
   akteur: string,
-  /** Die Sicht eines Mitarbeiters: Jedes Dokument muss danach noch darin liegen (server/zugang/sicht.ts) */
-  sicht?: Sicht,
+  /** Die Sicht eines Mitarbeiters: Jedes Dokument muss danach noch darin liegen (server/access/document-visibility.ts) */
+  sicht?: DocumentVisibility,
 ): Promise<{ ok: boolean; ergebnisse: Ergebnis[] }> {
   const ergebnisse: Ergebnis[] = [];
   const zurueck = Symbol("zurück");
@@ -226,7 +226,7 @@ export async function sammeln(
         try {
           const r = await tx.transaction(async (sp) => {
             const r = await anwenden(sp as Tx, id, a, werte, sicht);
-            await imSichtbereichBleiben(sp as Tx, id, sicht);
+            await ensureDocumentRemainsVisible(sp as Tx, id, sicht);
             return r;
           });
           ergebnisse.push({ id, ok: true, eingeordnet: r.eingeordnet });

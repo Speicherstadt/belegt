@@ -1,4 +1,5 @@
 import type { Audit, ChainState } from "../../shared/api/operations.ts";
+import { intersectDateRanges } from "../access/auditor-permissions.ts";
 import { dateienPruefen, pruefen } from "../dokumente/dokumente.ts";
 import { z3Export } from "../export/z3.ts";
 import { bericht } from "../pruefung/bericht.ts";
@@ -10,7 +11,6 @@ import {
 } from "../settings/settings.ts";
 import { verfahrensdoku } from "../verfahrensdoku/verfahrensdoku.ts";
 import { listen as zeitstempelListen, token as zeitstempelToken } from "../zeitstempel/zeitstempel.ts";
-import { schnitt } from "../zugang/pruefer.ts";
 
 import { type App, type AppUmgebung, akteur, Id, VERSION, Zeitraum } from "./gemeinsam.ts";
 
@@ -46,7 +46,7 @@ export function pruefungRouten(app: App, umgebung: AppUmgebung) {
       return c.json({ fehler: "Zeitraum mit von und bis (JJJJ-MM-TT) angeben" }, 400);
     // Der Prüfer bekommt nur den Teil, der in seinem Zeitraum liegt
     const freigabe = c.get("nutzer").zeitraum;
-    const teil = freigabe ? schnitt(zeitraum.data, freigabe) : zeitraum.data;
+    const teil = freigabe ? intersectDateRanges(zeitraum.data, freigabe) : zeitraum.data;
     if (!teil) return c.json({ fehler: "Der Zeitraum liegt außerhalb der Freigabe" }, 403);
     // Für den Prüfer nur die Einträge des Audit-Logs zu Dokumenten seiner Freigabe
     const stream = await z3Export(umgebung, teil, { nurFreigabe: !!freigabe });

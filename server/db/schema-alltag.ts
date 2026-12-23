@@ -133,7 +133,7 @@ export const workflowLaeufe = pgTable(
 
 /**
  * Wer ein Dokument als Mitarbeiter hochgeladen hat: Solange es keine Ordnung hat, sieht er es, auch außerhalb seines
- * Sichtbereichs (server/zugang/sicht.ts). Im Audit-Log.
+ * Sichtbereichs (server/access/document-visibility.ts). Im Audit-Log.
  */
 export const einlieferungen = pgTable("einlieferungen", {
   dokumentId: uuid("dokument_id")

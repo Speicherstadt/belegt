@@ -4,12 +4,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
 import type { Derivation } from "../../shared/api/documents.ts";
+import { type DocumentVisibility, visibleDocumentCondition } from "../access/document-visibility.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import { ableitungen } from "../db/schema.ts";
 import { type Dokument, laden, type Umgebung, zeileAnlegen } from "../dokumente/dokumente.ts";
 import { ausfuehren } from "../inhalt/ocr.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
-import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { neuerName, type Operation, type SeitenOperation } from "./seiten.ts";
 
 /*
@@ -117,7 +117,7 @@ export type Verknuepfung = Derivation;
 export async function ableitungenZu(
   db: Umgebung["db"],
   id: string,
-  sicht?: Sicht,
+  sicht?: DocumentVisibility,
 ): Promise<{ aus: Verknuepfung[]; daraus: Verknuepfung[] }> {
   const zeilen = await db.execute<{
     richtung: "aus" | "daraus";
@@ -142,7 +142,7 @@ export async function ableitungenZu(
       join archivnummern n on n.dokument_id = d.id
       left join lateral (select titel from einordnungen y where y.dokument_id = d.id
                           order by y.erstellt_am desc, y.id desc limit 1) e on true
-     where ${sichtBedingung("d.id", sicht)}
+     where ${visibleDocumentCondition("d.id", sicht)}
      order by x.erstellt_am, x.position, n.nummer`);
   const alle = [...zeilen].map((z) => ({
     richtung: z.richtung,

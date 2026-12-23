@@ -2,10 +2,10 @@ import { formatPruefwert } from "@speicherstadt/gobd-kern/pruefwert";
 import { alsMarkdown, fehlendeAngaben, KERN_TEXTE, LEERE_ANGABEN } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { auditorMayAccess } from "../access/auditor-permissions.ts";
 import { kettePruefen } from "../pruefung/kette.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { prueferDarf } from "../zugang/pruefer.ts";
 import { verfahrensdoku } from "./verfahrensdoku.ts";
 
 describe.skipIf(!testDatenbankUrl)("Einstellungen und Verfahrensdokumentation gegen Postgres", () => {
@@ -173,7 +173,7 @@ describe.skipIf(!testDatenbankUrl)("Einstellungen und Verfahrensdokumentation ge
     expect(md).toContain("Verantwortlich: Anna Muster");
     expect(md).not.toContain("Fehlt:");
     // Wer die Verfahrensdokumentation nicht lesen darf, bekommt auch kein Markdown
-    expect(prueferDarf("GET", "/api/verfahrensdoku")).toBe(false);
+    expect(auditorMayAccess("GET", "/api/verfahrensdoku")).toBe(false);
   });
 
   it("nennt im Markdown jede offene Lücke", async () => {

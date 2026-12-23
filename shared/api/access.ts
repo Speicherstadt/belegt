@@ -10,7 +10,7 @@ export interface Me {
   role: Role;
   /** Nur beim Prüfer: was er sehen darf */
   zeitraum?: { von: string; bis: string };
-  /** Nur beim Mitarbeiter: was er sehen darf und ob er darin bearbeitet (server/zugang/sicht.ts) */
+  /** Nur beim Mitarbeiter: was er sehen darf und ob er darin bearbeitet (server/access/document-visibility.ts) */
   sichtbereich?: Scope;
   recht?: Permission;
   /** Die Pflicht zum zweiten Faktor gilt, und diese Sitzung hat keinen: erst einrichten (server/zugang/zwei-faktor.ts) */

@@ -3,20 +3,20 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
-import { mitarbeiterDarf } from "./mitarbeiter.ts";
+import { employeeMayAccess } from "./employee-permissions.ts";
 
 describe("Mitarbeiter ohne Datenbank", () => {
   it("lässt mit dem Recht lesen nur Lesendes zu, mit bearbeiten auch Aufnehmen, Einordnen, Ordnung und Notizen", () => {
-    expect(mitarbeiterDarf("lesen", "GET", "/api/dokumente/abc/datei")).toBe(true);
-    expect(mitarbeiterDarf("lesen", "POST", "/api/dokumente")).toBe(false);
-    expect(mitarbeiterDarf("lesen", "POST", "/api/dokumente/abc/notizen")).toBe(false);
-    expect(mitarbeiterDarf("lesen", "GET", "/api/dokumente/abc/vorschlag")).toBe(false);
-    expect(mitarbeiterDarf("bearbeiten", "POST", "/api/dokumente")).toBe(true);
-    expect(mitarbeiterDarf("bearbeiten", "POST", "/api/dokumente/abc/ordnung")).toBe(true);
-    expect(mitarbeiterDarf("bearbeiten", "POST", "/api/dokumente/abc/seiten")).toBe(false);
-    expect(mitarbeiterDarf("bearbeiten", "POST", "/api/dokumente/abc/links")).toBe(false);
-    expect(mitarbeiterDarf("bearbeiten", "GET", "/api/export")).toBe(false);
-    expect(mitarbeiterDarf("bearbeiten", "POST", "/api/tags")).toBe(false);
+    expect(employeeMayAccess("lesen", "GET", "/api/dokumente/abc/datei")).toBe(true);
+    expect(employeeMayAccess("lesen", "POST", "/api/dokumente")).toBe(false);
+    expect(employeeMayAccess("lesen", "POST", "/api/dokumente/abc/notizen")).toBe(false);
+    expect(employeeMayAccess("lesen", "GET", "/api/dokumente/abc/vorschlag")).toBe(false);
+    expect(employeeMayAccess("bearbeiten", "POST", "/api/dokumente")).toBe(true);
+    expect(employeeMayAccess("bearbeiten", "POST", "/api/dokumente/abc/ordnung")).toBe(true);
+    expect(employeeMayAccess("bearbeiten", "POST", "/api/dokumente/abc/seiten")).toBe(false);
+    expect(employeeMayAccess("bearbeiten", "POST", "/api/dokumente/abc/links")).toBe(false);
+    expect(employeeMayAccess("bearbeiten", "GET", "/api/export")).toBe(false);
+    expect(employeeMayAccess("bearbeiten", "POST", "/api/tags")).toBe(false);
   });
 });
 
