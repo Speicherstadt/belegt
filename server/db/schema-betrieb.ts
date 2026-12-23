@@ -47,7 +47,7 @@ export const benachrichtigungEinstellungen = pgTable(
   "benachrichtigung_einstellungen",
   {
     id: smallint("id").primaryKey().default(1),
-    /** Je Anlass { an, tage?, anzahl? }; was fehlt, nimmt die Vorgabe (server/benachrichtigungen/einstellungen.ts) */
+    /** Je Anlass { an, tage?, anzahl? }; was fehlt, nimmt die Vorgabe (server/notifications/settings.ts) */
     anlaesse: jsonb("anlaesse").notNull().default({}),
     /** An den Inhaber */
     anInhaber: boolean("an_inhaber").notNull().default(true),

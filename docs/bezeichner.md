@@ -29,6 +29,8 @@ noch nicht hat, gelten für diese.
 | Auslöser (Workflow) | `trigger` | `WorkflowTrigger`. |
 | Bedingung | `condition` | `Condition` (Regel), `WorkflowConditions` (Workflow). |
 | Betrag | `amount` | Immer ganze Cent: `parseAmount`, `formatAmount`. |
+| Benachrichtigung, Meldung | `notification` | Per Mail, etwa `collectNotifications`; Oberfläche: „Notifications“. |
+| Benachrichtigungsanlass | `occasion` | `NotificationOccasion`; auch `Occasions` im gemeinsamen API-Typ. |
 | Betrieb | `operations`, `company` | `operations` für die Sicherung (`server/operations/backup.ts`), `company` für die Angaben zum Betrieb (`CompanySettings`). |
 | Dokumenttyp | `documentType` | Oberfläche: „Document type“. |
 | Eigenes Feld | `field` | `FieldType`, `FieldValue`; Oberfläche: „Custom fields“. |
@@ -68,10 +70,12 @@ noch nicht hat, gelten für diese.
 
 ## Ausnahmen
 
-Diese Namen bleiben, wie sie sind, weil sie Eigennamen sind und kein gutes englisches Gegenstück haben:
+Eigennamen und Schreibweisen aus bestehenden Verträgen bleiben erhalten.
 
 - **GoBD**, **Z1** und **Z3**: die Grundsätze des Bundesfinanzministeriums und ihre Zugriffsarten. Die Oberfläche übersetzt
   sie auch nicht.
 - **§ 147 AO**, **Art. 97 § 19a EGAO**: die Vorschriften, die Fristen und Übergang festlegen. Sie stehen in
   Kommentaren und Fehlertexten.
+- **Benachrichtigungen**: Die deutschen Anlasswerte (etwa `"postfach"`), gespeicherte Zustandspräfixe und die Schlüssel der Einstellungen bleiben Teil der Datenbank und API.
+  Auch `/api/benachrichtigungen` und die SMTP-Umgebungsvariablen behalten ihre Namen.
 - **ASN**: die Abkürzung ist schon englisch (Archive Serial Number).

@@ -11,7 +11,6 @@ import { ansichtenErzeugen } from "../server/ansicht/ansicht.ts";
 import { createApp } from "../server/app.ts";
 import { archivfassungenErzeugen } from "../server/archivfassung/archivfassung.ts";
 import { createAuth } from "../server/auth.ts";
-import { smtpVersender } from "../server/benachrichtigungen/versand.ts";
 import { verbinden } from "../server/db/client.ts";
 import { migrierenMitRechten } from "../server/db/migrieren.ts";
 import { erechnungenPruefen } from "../server/erechnung/pruefung.ts";
@@ -20,6 +19,7 @@ import type { Oeffnen } from "../server/mail/abruf.ts";
 import { imapOeffnen } from "../server/mail/imapflow.ts";
 import { testPostfaecher } from "../server/mail/test-postfach.ts";
 import { createMatchingSuggestions } from "../server/matching/suggestions.ts";
+import { createSmtpSender } from "../server/notifications/smtp.ts";
 import { naechsterImport } from "../server/paperless/ausfuehren.ts";
 import { testPaperless } from "../server/paperless/test-paperless.ts";
 import { vorschaubilderErzeugen } from "../server/vorschaubild/vorschaubild.ts";
@@ -72,8 +72,8 @@ const smtp = new SMTPServer({
   },
 });
 await new Promise<void>((ok) => smtp.listen(SMTP_PORT, "127.0.0.1", ok));
-const absender = "belegt@e2e.example";
-const mail = { absender, versender: smtpVersender({ url: `smtp://127.0.0.1:${SMTP_PORT}?tls=nein`, absender }) };
+const sender = "belegt@e2e.example";
+const mail = { sender, sendMail: createSmtpSender({ url: `smtp://127.0.0.1:${SMTP_PORT}?tls=nein`, sender }) };
 /**
  * Postfächer: Hosts unter .test sind nachgebaut (e2e/postfach-zugang.ts), damit „Postfach anlegen“ seine Prüfung
  * besteht; alle anderen gehen ins echte Netz. Fehler haben die Form der Fehler von imapflow.

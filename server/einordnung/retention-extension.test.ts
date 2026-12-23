@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { meldungenSammeln } from "../benachrichtigungen/anlaesse.ts";
-import { Anlaesse } from "../benachrichtigungen/einstellungen.ts";
+import { collectNotifications } from "../notifications/occasions.ts";
+import { NotificationOccasionsSchema } from "../notifications/settings.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 
@@ -248,12 +248,12 @@ describe.skipIf(!testDatenbankUrl)("Verlängerte Aufbewahrung gegen Postgres", (
 
   it("zählt auf der Startseite und in der Benachrichtigung das verlängerte Ende", async () => {
     const anzahl = async () => (await (await als(inhaber)("/api/start")).json()).fristen.anzahl as number;
-    const anlaesse = Anlaesse.parse({});
-    for (const a of Object.values(anlaesse)) a.an = false;
-    anlaesse.fristen.an = true;
+    const occasions = NotificationOccasionsSchema.parse({});
+    for (const a of Object.values(occasions)) a.an = false;
+    occasions.fristen.an = true;
     const gemeldet = async () => {
-      const [m] = await meldungenSammeln(t.db, anlaesse, { jetzt: new Date(), heute: berlin(0) });
-      return Number(m?.betreff.match(/(\d+) Frist/)?.[1] ?? 0);
+      const [m] = await collectNotifications(t.db, occasions, { now: new Date(), today: berlin(0) });
+      return Number(m?.subject.match(/(\d+) Frist/)?.[1] ?? 0);
     };
     const id = await dokument();
     await als(inhaber)(

@@ -1,8 +1,6 @@
 import { createAiSuggestions } from "./ai/suggestions.ts";
 import { ansichtenErzeugen } from "./ansicht/ansicht.ts";
 import { archivfassungenErzeugen } from "./archivfassung/archivfassung.ts";
-import { benachrichtigen } from "./benachrichtigungen/benachrichtigen.ts";
-import { mailAusEnv, type Versender } from "./benachrichtigungen/versand.ts";
 import { schluesselAus } from "./crypto.ts";
 import { verbinden } from "./db/client.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
@@ -16,6 +14,8 @@ import { alleAbrufen } from "./mail/abruf.ts";
 import { imapOeffnen } from "./mail/imapflow.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
 import { createMatchingSuggestions } from "./matching/suggestions.ts";
+import { sendNotifications } from "./notifications/notify.ts";
+import { type MailSender, notificationMailFromEnv } from "./notifications/smtp.ts";
 import { ordnerEinlesen, type Zustand } from "./ordner/ordner.ts";
 import { naechsterImport } from "./paperless/ausfuehren.ts";
 import { leserSchliessen } from "./pdf/leser.ts";
@@ -315,18 +315,20 @@ async function kettenpruefung() {
  * Mit MAIL_SMTP_URL: Benachrichtigungen alle 15 Minuten; die Kette aus ihrem letzten Lauf. Ins Log kommen nur Zahlen,
  * nie Adresse oder Passwort des SMTP-Servers.
  */
-async function benachrichtigungen(versender: Versender) {
+async function runNotifications(sendMail: MailSender) {
   for (;;) {
-    const jetzt = new Date();
-    const r = await benachrichtigen(
-      { db, versender, basisUrl: env.BETTER_AUTH_URL },
-      { jetzt, heute: new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(jetzt) },
+    const now = new Date();
+    const result = await sendNotifications(
+      { db, sendMail, baseUrl: env.BETTER_AUTH_URL },
+      { now, today: new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(now) },
     ).catch((err) => {
       console.error(`Benachrichtigungen fehlgeschlagen: ${meldung(err)}`);
       return null;
     });
-    if (r && (r.gesendet || r.fehler))
-      console.log(`Benachrichtigungen: ${r.gesendet} gesendet${r.fehler ? `, ${r.fehler} nicht zugestellt` : ""}`);
+    if (result && (result.sent || result.failed))
+      console.log(
+        `Benachrichtigungen: ${result.sent} gesendet${result.failed ? `, ${result.failed} nicht zugestellt` : ""}`,
+      );
     await Bun.sleep(900_000);
   }
 }
@@ -338,7 +340,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const)
     process.exit(0);
   });
 
-const mail = mailAusEnv(env);
+const mail = notificationMailFromEnv(env);
 if (!mail) console.log("Benachrichtigungen per Mail aus: MAIL_SMTP_URL fehlt");
 
 async function postfaecher() {
@@ -364,7 +366,7 @@ await Promise.all([
   ...(sperrbar ? [objektsperren(sperrbar)] : []),
   ...(env.EINGANG_ORDNER ? [eingangsordner(env.EINGANG_ORDNER)] : []),
   ...(env.TSA_URL ? [zeitstempel(env.TSA_URL)] : []),
-  ...(mail ? [benachrichtigungen(mail.versender)] : []),
+  ...(mail ? [runNotifications(mail.sendMail)] : []),
   ...(env.VORSCHAU_URL ? [ansichten(env.VORSCHAU_URL)] : []),
   ...(env.VALIDATOR_URL ? [erechnungen(env.VALIDATOR_URL)] : []),
   ...(env.KI_URL && env.KI_MODELL ? [kiVorschlaege({ url: env.KI_URL, modell: env.KI_MODELL })] : []),

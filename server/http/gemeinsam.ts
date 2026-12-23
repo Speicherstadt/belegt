@@ -6,11 +6,11 @@ export { akteur, heute, MAX_UPLOAD, VERSION } from "../grundlagen.ts";
 
 import type { PdfReader } from "@speicherstadt/pdf";
 import type { Angemeldet, Auth } from "../auth.ts";
-import type { Versender } from "../benachrichtigungen/versand.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import type { OeffnenMit } from "../freigabe/freigabe.ts";
 import type { Oeffnen } from "../mail/abruf.ts";
 import type { OAuthKonfig } from "../mail/oauth.ts";
+import type { MailSender } from "../notifications/smtp.ts";
 
 /** Was die HTTP-Schnittstelle von außen bekommt */
 export type AppUmgebung = Umgebung & {
@@ -51,7 +51,7 @@ export type AppUmgebung = Umgebung & {
   /** Ordner der gebauten Oberfläche; ohne ihn liefert der Server nur die Schnittstelle (Entwicklung mit Vite) */
   oberflaeche?: string;
   /** Versand von Benachrichtigungen per Mail (MAIL_SMTP_URL), für die Testmail; ohne ihn keine Mails */
-  mail?: { versender: Versender; absender: string };
+  mail?: { sendMail: MailSender; sender: string };
   /** Leser für die Seiten der Vorschau (server/pdf/leser.ts); Tests geben einen mit engen Grenzen */
   pdfLeser?: PdfReader;
   /** Adresse des Clients einer Anfrage (server/http/client-ip.ts); ohne sie, etwa in Tests, keine */

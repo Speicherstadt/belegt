@@ -10,33 +10,33 @@ import { createTransport } from "nodemailer";
  */
 
 export interface Mail {
-  an: string[];
-  betreff: string;
+  to: string[];
+  subject: string;
   text: string;
 }
 
 /** Schickt eine Mail; wirft bei einem Fehler */
-export type Versender = (mail: Mail) => Promise<void>;
+export type MailSender = (mail: Mail) => Promise<void>;
 
-export interface MailKonfig {
+export interface SmtpConfig {
   url: string;
-  passwort?: string;
-  absender: string;
+  password?: string;
+  sender: string;
 }
 
 /** Übersetzt das ältere ?tls=nein von Belegt auf ?tls=no von @speicherstadt/mail */
-function normalisiereSmtpUrl(url: string): string {
-  const adresse = new URL(url);
-  if (adresse.searchParams.get("tls") === "nein") adresse.searchParams.set("tls", "no");
-  return adresse.toString();
+function normalizeSmtpUrl(url: string): string {
+  const address = new URL(url);
+  if (address.searchParams.get("tls") === "nein") address.searchParams.set("tls", "no");
+  return address.toString();
 }
 
-export function smtpVersender({ url, passwort, absender }: MailKonfig): Versender {
-  const zugang = smtpAccessFromUrl(normalisiereSmtpUrl(url), passwort);
-  const transport = createTransport(smtpOptions(zugang));
-  return async ({ an, betreff, text }) => {
+export function createSmtpSender({ url, password, sender }: SmtpConfig): MailSender {
+  const access = smtpAccessFromUrl(normalizeSmtpUrl(url), password);
+  const transport = createTransport(smtpOptions(access));
+  return async ({ to, subject, text }) => {
     try {
-      await transport.sendMail({ from: absender, to: an, subject: betreff, text });
+      await transport.sendMail({ from: sender, to: to, subject: subject, text });
     } catch (err) {
       throw new Error(errorText(err, 300));
     }
@@ -44,16 +44,16 @@ export function smtpVersender({ url, passwort, absender }: MailKonfig): Versende
 }
 
 /** Aus MAIL_SMTP_URL, MAIL_SMTP_PASSWORT und MAIL_ABSENDER; ohne MAIL_SMTP_URL keine Mails */
-export function mailAusEnv(env: {
+export function notificationMailFromEnv(env: {
   MAIL_SMTP_URL?: string;
   MAIL_SMTP_PASSWORT?: string;
   MAIL_ABSENDER?: string;
   BETTER_AUTH_URL: string;
-}): { versender: Versender; absender: string } | undefined {
+}): { sendMail: MailSender; sender: string } | undefined {
   if (!env.MAIL_SMTP_URL) return undefined;
-  const absender = env.MAIL_ABSENDER ?? `belegt@${new URL(env.BETTER_AUTH_URL).hostname}`;
+  const sender = env.MAIL_ABSENDER ?? `belegt@${new URL(env.BETTER_AUTH_URL).hostname}`;
   return {
-    absender,
-    versender: smtpVersender({ url: env.MAIL_SMTP_URL, passwort: env.MAIL_SMTP_PASSWORT, absender }),
+    sender,
+    sendMail: createSmtpSender({ url: env.MAIL_SMTP_URL, password: env.MAIL_SMTP_PASSWORT, sender }),
   };
 }
