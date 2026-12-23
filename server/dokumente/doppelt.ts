@@ -9,7 +9,7 @@ import { type Dokument, type Eingang, type Umgebung, zeileAnlegen } from "./doku
 /*
  * Doppelte Dateien (docs/eingang.md#doppelte-dateien): Dieselbe Datei (SHA-256 des Originals) kommt nur einmal ins
  * Archiv, gleich ob hochgeladen, aus dem Eingangsordner, über die Schnittstelle oder als Anhang einer Mail. Gelöschte
- * Dokumente (Löschung bestätigt) zählen nicht. Abgeleitete Dokumente und Importe prüfen selbst (server/seiten/,
+ * Dokumente (Löschung bestätigt) zählen nicht. Abgeleitete Dokumente und Importe prüfen selbst (server/page-editing/,
  * server/paperless/).
  */
 

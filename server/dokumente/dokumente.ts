@@ -24,7 +24,7 @@ export interface Umgebung {
 export type Dokument = Document;
 
 /**
- * abgeleitet: neues Dokument aus Seiten eines anderen (server/seiten/), das Original bleibt; import: aus einem anderen
+ * abgeleitet: neues Dokument aus Seiten eines anderen (server/page-editing/), das Original bleibt; import: aus einem anderen
  * Archiv übernommen (server/paperless/)
  */
 export const QUELLEN = ["upload", "mail", "ordner", "api", "abgeleitet", "import"] as const;
@@ -52,7 +52,7 @@ export async function aufnehmen(umgebung: Umgebung, eingang: Eingang): Promise<D
 
 /**
  * Die Zeile eines Dokuments, dessen Datei schon unter sha256 im Speicher liegt, in einer laufenden Transaktion mit
- * Akteur; für mehrere Dokumente in einer Transaktion (server/seiten/ableiten.ts)
+ * Akteur; für mehrere Dokumente in einer Transaktion (server/page-editing/derivations.ts)
  */
 export async function zeileAnlegen(tx: Tx, sha256: string, eingang: Omit<Eingang, "akteur">): Promise<Dokument> {
   const [neu] = await tx

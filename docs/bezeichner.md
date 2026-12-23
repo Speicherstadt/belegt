@@ -22,6 +22,7 @@ noch nicht hat, gelten für diese.
 | Begriff | Im Code | Anmerkung |
 | --- | --- | --- |
 | Ähnliche Dokumente | `similar` | `similarDocuments`; Oberfläche: „Similar documents“. |
+| Ableitung, abgeleitetes Dokument | `derivation` | `Derivation`, `deriveDocuments`; Oberfläche: „Derivations“. |
 | Akteur | `actor` | Wer eine Änderung auslöst; steht im Audit-Log. |
 | Art | `kind` | Nur mit Zusatz, damit klar ist, wovon: `RetentionKind` (Aufbewahrungsart), `DateKind` (Datumsart). |
 | Archiv, Ablage | `archive` | „Ablage“ ist das Alltagswort, die Oberfläche sagt „Archive“. |
@@ -54,6 +55,7 @@ noch nicht hat, gelten für diese.
 | Regel (Vorschlag beim Einordnen) | `rule` | `Rule`; der Vorschlag heißt `Suggestion`, vorschlagen `suggest`. |
 | Rolle | `role` | `owner` (Inhaber), `taxAdvisor` (Steuerberatung), `auditor` (Prüfer), `employee` (Mitarbeiter) für Variablen und Funktionen; die Werte (`"inhaber"`, `"pruefer"` …) bleiben. |
 | Seitengröße (je Seite) | `pageSize` | `DEFAULT_PAGE_SIZE`, `PAGE_SIZE_OPTIONS`. |
+| Seitenbearbeitung | `pageEditing` | `PageOperation`, `editPages`, Ordner `page-editing/`. Operationswerte wie `"drehen"`, JSON-Felder wie `drehungen` und der Auftrag und die Rückmeldung des Hilfsprozesses bleiben kompatibel. |
 | Sichtbereich | `scope` | Was ein Mitarbeiter sieht; die Oberfläche sagt im Text „scope“. |
 | Siegel | `seal` | Oberfläche: „Seal“. |
 | Sortierung | `SortOrder` | `SORT_ORDERS`. |

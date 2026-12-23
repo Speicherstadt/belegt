@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { DerivedDocuments } from "../../shared/api/documents.ts";
 import { laden } from "../dokumente/dokumente.ts";
-import { ableiten, ableitungenZu, istAbleitungsFehler } from "../seiten/ableiten.ts";
-import { SeitenOperation } from "../seiten/seiten.ts";
+import { deriveDocuments, getDerivations, isDerivationError } from "../page-editing/derivations.ts";
+import { PageOperation } from "../page-editing/operations.ts";
 import { similarDocuments } from "../similar/similar.ts";
 import { sichtVon } from "../zugang/sicht.ts";
 import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
@@ -19,17 +19,17 @@ export function seitenRouten(app: App, umgebung: AppUmgebung) {
   app.post("/api/dokumente/:id/seiten", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
-    const auftrag = SeitenOperation.safeParse(await c.req.json().catch(() => null));
+    const auftrag = PageOperation.safeParse(await c.req.json().catch(() => null));
     if (!auftrag.success) return c.json({ fehler: "Ungültige Operation", details: auftrag.error.issues }, 400);
     try {
-      const dokumente = await ableiten(umgebung, {
-        quellen: [id.data],
-        auftrag: auftrag.data,
-        akteur: akteur(c.get("nutzer")),
+      const dokumente = await deriveDocuments(umgebung, {
+        sourceIds: [id.data],
+        job: auftrag.data,
+        actor: akteur(c.get("nutzer")),
       });
       return c.json({ dokumente } satisfies DerivedDocuments, 201);
     } catch (err) {
-      if (istAbleitungsFehler(err)) return c.json({ fehler: err.message }, err.status);
+      if (isDerivationError(err)) return c.json({ fehler: err.message }, err.status);
       throw err;
     }
   });
@@ -39,14 +39,14 @@ export function seitenRouten(app: App, umgebung: AppUmgebung) {
     if (!eingabe.success || new Set(eingabe.data.ids).size !== eingabe.data.ids.length)
       return c.json({ fehler: "ids: 2 bis 20 verschiedene PDFs" }, 400);
     try {
-      const [dokument] = await ableiten(umgebung, {
-        quellen: eingabe.data.ids,
-        auftrag: { operation: "zusammenfuegen" },
-        akteur: akteur(c.get("nutzer")),
+      const [dokument] = await deriveDocuments(umgebung, {
+        sourceIds: eingabe.data.ids,
+        job: { operation: "zusammenfuegen" },
+        actor: akteur(c.get("nutzer")),
       });
       return c.json(dokument, 201);
     } catch (err) {
-      if (istAbleitungsFehler(err)) return c.json({ fehler: err.message }, err.status);
+      if (isDerivationError(err)) return c.json({ fehler: err.message }, err.status);
       throw err;
     }
   });
@@ -63,6 +63,6 @@ export function seitenRouten(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    return c.json(await ableitungenZu(umgebung.db, dokument.id, sichtVon(c.get("nutzer"))));
+    return c.json(await getDerivations(umgebung.db, dokument.id, sichtVon(c.get("nutzer"))));
   });
 }

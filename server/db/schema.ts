@@ -547,7 +547,7 @@ export const vorschaubilder = pgTable("vorschaubilder", {
 
 /**
  * Woraus ein Dokument abgeleitet ist: Seiten gedreht, entfernt, geteilt oder mehrere PDFs zusammengefügt
- * (server/seiten/). Das neue Dokument ist ein eigenes Original mit Quelle „abgeleitet“, die Quelle bleibt unverändert.
+ * (server/page-editing/). Das neue Dokument ist ein eigenes Original mit Quelle „abgeleitet“, die Quelle bleibt unverändert.
  * Eine Zeile je Quelle, position ist ihre Reihenfolge beim Zusammenfügen. Versiegelt ab dem Einfügen.
  */
 export const ableitungen = pgTable(
@@ -562,7 +562,7 @@ export const ableitungen = pgTable(
       .references(() => dokumente.id),
     position: smallint("position").notNull().default(1),
     operation: text("operation").notNull(),
-    /** Seiten und Drehungen, wie sie die Operation bekam (server/seiten/seiten.ts) */
+    /** Seiten und Drehungen, wie sie die Operation bekam (server/page-editing/operations.ts) */
     parameter: jsonb("parameter").notNull().default({}),
     akteur: text("akteur").notNull(),
     erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
