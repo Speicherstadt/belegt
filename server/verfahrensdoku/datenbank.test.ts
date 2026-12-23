@@ -1,9 +1,9 @@
 import { datenbankRollenText } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { describe, expect, it } from "vitest";
-import type { Datenbankzugriff, TabellenRechte } from "../db/rollen.ts";
+import type { DatabaseAccess, TablePermissions } from "../db/permissions.ts";
 import { rechteBeschreiben } from "./datenbank.ts";
 
-const tabelle = (name: string, rechte: Partial<TabellenRechte>): TabellenRechte => ({
+const tabelle = (name: string, rechte: Partial<TablePermissions>): TablePermissions => ({
   tabelle: name,
   select: true,
   insert: false,
@@ -16,7 +16,7 @@ const tabelle = (name: string, rechte: Partial<TabellenRechte>): TabellenRechte 
 
 describe("Datenbankrollen in der Verfahrensdokumentation", () => {
   it("nennt die App-Rolle und die Tabellen je Art", () => {
-    const z: Datenbankzugriff = {
+    const z: DatabaseAccess = {
       rolle: "belegt_app",
       anmeldung: "belegt_app",
       eingeschraenkt: true,

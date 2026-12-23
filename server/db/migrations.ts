@@ -4,23 +4,23 @@ import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
-import { appAnmeldungPruefen, type Datenbankzugriff, rechteVergeben, zugriffLesen } from "./rollen.ts";
+import { type DatabaseAccess, grantAppPermissions, readDatabaseAccess, validateAppLogin } from "./permissions.ts";
 
 /** Ordner mit den Migrationen von drizzle-kit */
-export const MIGRATIONEN = fileURLToPath(new URL("../../drizzle", import.meta.url));
+export const MIGRATIONS_DIR = fileURLToPath(new URL("../../drizzle", import.meta.url));
 
 /** Zwei gleichzeitig startende Server migrieren nacheinander statt gegeneinander („belegt“ als Zahl) */
-const SPERRE = 0x62656c656774;
+const MIGRATION_LOCK = 0x62656c656774;
 
-const journal = (ordner: string) => join(ordner, "meta", "_journal.json");
+const journal = (folder: string) => join(folder, "meta", "_journal.json");
 
 /** Wendet alle Migrationen an; ohne Migrationen (Journal von drizzle-kit fehlt) geschieht nichts */
-export async function migrieren(url: string, ordner = MIGRATIONEN): Promise<void> {
-  if (!existsSync(journal(ordner))) return;
+export async function runMigrations(url: string, folder = MIGRATIONS_DIR): Promise<void> {
+  if (!existsSync(journal(folder))) return;
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
-    await sql`select pg_advisory_lock(${SPERRE})`;
-    await migrate(drizzle(sql), { migrationsFolder: ordner });
+    await sql`select pg_advisory_lock(${MIGRATION_LOCK})`;
+    await migrate(drizzle(sql), { migrationsFolder: folder });
   } finally {
     await sql.end();
   }
@@ -31,31 +31,31 @@ export async function migrieren(url: string, ordner = MIGRATIONEN): Promise<void
  * wenn keine Migration neu war. Beide Anmeldungen werden vor der ersten Änderung geprüft; stimmt etwas nicht, bricht
  * der Start ab, statt mit dem Eigentümer weiterzulaufen.
  */
-export async function migrierenMitRechten(
+export async function migrateAndGrantPermissions(
   migrationUrl: string,
   appUrl: string,
-  ordner = MIGRATIONEN,
-): Promise<Datenbankzugriff> {
-  const eigentuemer = postgres(migrationUrl, { max: 1, onnotice: () => {} });
+  folder = MIGRATIONS_DIR,
+): Promise<DatabaseAccess> {
+  const owner = postgres(migrationUrl, { max: 1, onnotice: () => {} });
   const app = postgres(appUrl, { max: 1, onnotice: () => {} });
   try {
-    await eigentuemer`select pg_advisory_lock(${SPERRE})`;
-    const anmeldung = await appAnmeldungPruefen(eigentuemer, app, SPERRE);
-    if (existsSync(journal(ordner))) await migrate(drizzle(eigentuemer), { migrationsFolder: ordner });
-    return await rechteVergeben(eigentuemer, anmeldung);
+    await owner`select pg_advisory_lock(${MIGRATION_LOCK})`;
+    const appIdentity = await validateAppLogin(owner, app, MIGRATION_LOCK);
+    if (existsSync(journal(folder))) await migrate(drizzle(owner), { migrationsFolder: folder });
+    return await grantAppPermissions(owner, appIdentity);
   } finally {
-    await Promise.all([eigentuemer.end(), app.end()]);
+    await Promise.all([owner.end(), app.end()]);
   }
 }
 
 /** Ob die neueste Migration aus dem Journal angewendet ist; drizzle speichert ihren Zeitpunkt (when) als created_at */
-export async function migrationenAktuell(sql: postgres.Sql, ordner = MIGRATIONEN): Promise<boolean> {
-  if (!existsSync(journal(ordner))) return true;
-  const eintraege: { when: number }[] = JSON.parse(readFileSync(journal(ordner), "utf8")).entries;
-  const neueste = Math.max(...eintraege.map((e) => e.when));
+export async function migrationsAreCurrent(sql: postgres.Sql, folder = MIGRATIONS_DIR): Promise<boolean> {
+  if (!existsSync(journal(folder))) return true;
+  const entries: { when: number }[] = JSON.parse(readFileSync(journal(folder), "utf8")).entries;
+  const latest = Math.max(...entries.map((e) => e.when));
   const [z] = await sql<{ letzte: string | null }[]>`
     select max(created_at)::text as letzte from drizzle.__drizzle_migrations`.catch(() => [{ letzte: null }]);
-  return z?.letzte !== null && z?.letzte !== undefined && Number(z.letzte) >= neueste;
+  return z?.letzte !== null && z?.letzte !== undefined && Number(z.letzte) >= latest;
 }
 
 /**
@@ -66,29 +66,29 @@ export async function migrationenAktuell(sql: postgres.Sql, ordner = MIGRATIONEN
  * - ohne und mit Eigentümer-Anmeldung (bestehende Installationen): migrieren wie bisher, mit Warnung im Log.
  * Gibt die Warnung für Log und Oberfläche zurück.
  */
-export async function datenbankVorbereiten(
+export async function prepareDatabase(
   { appUrl, migrationUrl }: { appUrl: string; migrationUrl?: string },
-  ordner = MIGRATIONEN,
-): Promise<Datenbankzugriff> {
-  if (migrationUrl) return migrierenMitRechten(migrationUrl, appUrl, ordner);
+  folder = MIGRATIONS_DIR,
+): Promise<DatabaseAccess> {
+  if (migrationUrl) return migrateAndGrantPermissions(migrationUrl, appUrl, folder);
   const sql = postgres(appUrl, { max: 1, onnotice: () => {} });
   try {
-    const zugriff = await zugriffLesen(sql);
+    const access = await readDatabaseAccess(sql);
     // Migrieren kann nur eine Anmeldung mit Eigentum oder Adminrechten; jede andere ist eine App-Anmeldung, auch mit Befunden
-    if (!zugriff.probleme.some((p) => p === "admin" || p === "eigentuemer")) {
-      if (!(await migrationenAktuell(sql, ordner)))
+    if (!access.probleme.some((p) => p === "admin" || p === "eigentuemer")) {
+      if (!(await migrationsAreCurrent(sql, folder)))
         throw new Error(
           "Migrationen fehlen und die App-Anmeldung darf sie nicht anwenden: MIGRATION_DATABASE_URL setzen (Eigentümer der Datenbank).",
         );
-      return zugriff;
+      return access;
     }
   } finally {
     await sql.end();
   }
-  await migrieren(appUrl, ordner);
+  await runMigrations(appUrl, folder);
   const sql2 = postgres(appUrl, { max: 1, onnotice: () => {} });
   try {
-    return await zugriffLesen(sql2);
+    return await readDatabaseAccess(sql2);
   } finally {
     await sql2.end();
   }

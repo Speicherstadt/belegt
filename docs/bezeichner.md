@@ -30,6 +30,7 @@ noch nicht hat, gelten für diese.
 | Bedingung | `condition` | `Condition` (Regel), `WorkflowConditions` (Workflow). |
 | Betrag | `amount` | Immer ganze Cent: `parseAmount`, `formatAmount`. |
 | Betrieb | `operations`, `company` | `operations` für die Sicherung (`server/operations/backup.ts`), `company` für die Angaben zum Betrieb (`CompanySettings`). |
+| Datenbankzugriff | `databaseAccess` | `readDatabaseAccess`, `grantAppPermissions`. Spaltennamen und SQL-Aliase sowie die Antwortschlüssel von `/api/betrieb` bleiben erhalten. |
 | Dokumenttyp | `documentType` | Oberfläche: „Document type“. |
 | Eigenes Feld | `field` | `FieldType`, `FieldValue`; Oberfläche: „Custom fields“. |
 | Eingabe (einer Anfrage) | `Input` | Als Endung des Schemas: `NoteInput`, `SettingsInput`. |

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MIGRATIONEN, migrieren } from "../db/migrieren.ts";
+import { MIGRATIONS_DIR, runMigrations } from "../db/migrations.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 
 describe.skipIf(!testDatenbankUrl)("Migration der Korrespondenten", () => {
@@ -28,7 +28,7 @@ describe.skipIf(!testDatenbankUrl)("Migration der Korrespondenten", () => {
     });
     // Stand vor dieser Migration: dieselben Dateien, das Journal ohne 0040 und alles danach
     ordner = await mkdtemp(join(tmpdir(), "belegt-migration-"));
-    await cp(MIGRATIONEN, ordner, { recursive: true });
+    await cp(MIGRATIONS_DIR, ordner, { recursive: true });
     const journal = JSON.parse(await readFile(join(ordner, "meta", "_journal.json"), "utf8"));
     const bis = journal.entries.findIndex((e: { tag: string }) => e.tag === "0040_korrespondenten");
     await writeFile(
@@ -42,7 +42,7 @@ describe.skipIf(!testDatenbankUrl)("Migration der Korrespondenten", () => {
   });
 
   it("legt aus den Freitexten Korrespondenten an und ordnet sie zu, ohne versiegelte Zeilen zu ändern", async () => {
-    await migrieren(ziel, ordner);
+    await runMigrations(ziel, ordner);
     const sql = postgres(ziel, { max: 1, onnotice: () => {} });
     try {
       const dokument = (dateiname: string, ...einordnungen: (string | null)[]) =>
@@ -72,7 +72,7 @@ describe.skipIf(!testDatenbankUrl)("Migration der Korrespondenten", () => {
       const einordnungenVorher = await sql`select * from einordnungen order by id`;
       const siegelVorher = await sql`select * from seals order by table_name, row_id`;
 
-      await migrieren(ziel);
+      await runMigrations(ziel);
 
       const liste = await sql`select name, abgleich from korrespondenten order by lower(name)`;
       expect(liste).toEqual([

@@ -6,7 +6,7 @@ import { verfahrensdoku } from "../verfahrensdoku/verfahrensdoku.ts";
 
 /*
  * GET /api/betrieb gegen Postgres. Die Testdatenbank gehört dem Superuser der Tests: Die Anzeige muss genau das als
- * „mehr Rechte als nötig“ melden. Die eingeschränkte App-Rolle prüft server/db/rollen.test.ts.
+ * „mehr Rechte als nötig“ melden. Die eingeschränkte App-Rolle prüft server/db/permissions.test.ts.
  */
 describe.skipIf(!testDatenbankUrl)("Betrieb: GET /api/betrieb", { timeout: 30_000 }, () => {
   let t: Awaited<ReturnType<typeof testApp>>;

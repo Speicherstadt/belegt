@@ -1,5 +1,5 @@
 import postgres from "postgres";
-import { migrieren } from "./db/migrieren.ts";
+import { runMigrations } from "./db/migrations.ts";
 
 /*
  * Tests gegen Postgres laufen nur mit TEST_DATABASE_URL. Die Datenbank dort ist nur der Einstieg: Daneben legt der Lauf
@@ -35,7 +35,7 @@ async function neuAnlegen(url: string, datenbank: string, aus?: string): Promise
 export async function setup(): Promise<void> {
   if (!basis) return;
   await neuAnlegen(basis, vorlage(basis));
-  await migrieren(mitDatenbank(basis, vorlage(basis)));
+  await runMigrations(mitDatenbank(basis, vorlage(basis)));
 }
 
 /** In einer Testdatei: eigene Datenbank aus der Vorlage; die Verbindung schließt der Test */

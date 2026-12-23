@@ -7,12 +7,12 @@ import type postgres from "postgres";
  * ändern oder leeren; was sie schreiben darf, prüfen weiterhin die Trigger.
  */
 
-type Leser = postgres.Sql | postgres.TransactionSql;
+type SqlReader = postgres.Sql | postgres.TransactionSql;
 
-const REPLIKA =
+const REPLICATION_SETTING =
   "Der Replikationsmodus dieser Sitzung ist replica: Sperr-, Siegel- und Audit-Trigger laufen nicht (Vorgabe der Rolle oder Datenbank korrigieren).";
 
-export interface Identitaet {
+export interface DatabaseIdentity {
   rolle: string;
   anmeldung: string;
   datenbank: string;
@@ -20,7 +20,7 @@ export interface Identitaet {
 }
 
 /** Wirksame Rechte einer Tabelle für die angemeldete Rolle */
-export interface TabellenRechte {
+export interface TablePermissions {
   tabelle: string;
   select: boolean;
   insert: boolean;
@@ -31,9 +31,9 @@ export interface TabellenRechte {
 }
 
 /** Was die Anmeldung über Lesen und Schreiben hinaus darf; die Oberfläche übersetzt die Codes */
-export const PROBLEME = {
+export const ACCESS_PROBLEM_MESSAGES = {
   rollenwechsel: "Die Sitzung nutzt einen Rollenwechsel statt einer eigenen Anmeldung.",
-  replika: REPLIKA,
+  replika: REPLICATION_SETTING,
   admin: "Die Anmeldung oder eine erreichbare Rolle hat administrative Rechte (etwa SUPERUSER).",
   eigentuemer: "Die Anmeldung ist Eigentümer der Datenbank oder ihrer Tabellen.",
   anlegen: "Die Anmeldung kann Objekte in der Datenbank anlegen.",
@@ -47,23 +47,23 @@ export const PROBLEME = {
     "Die Anmeldung darf Tabellen schreiben, die sie nur lesen oder ergänzen soll (etwa über pg_write_all_data oder ein Recht für PUBLIC).",
 } as const;
 
-export type Problem = keyof typeof PROBLEME;
+export type AccessProblem = keyof typeof ACCESS_PROBLEM_MESSAGES;
 
 /** Die Befunde als Text für Log, Fehlermeldungen und Verfahrensdokumentation */
-export const problemText = (probleme: Problem[]) => probleme.map((p) => PROBLEME[p]).join(" ");
+export const problemText = (problems: AccessProblem[]) => problems.map((p) => ACCESS_PROBLEM_MESSAGES[p]).join(" ");
 
-export interface Datenbankzugriff {
+export interface DatabaseAccess {
   rolle: string;
   anmeldung: string;
   /** Keine Rechte über Lesen und Schreiben hinaus: getrennte Rollen sind wirksam */
   eingeschraenkt: boolean;
-  probleme: Problem[];
-  tabellen: TabellenRechte[];
+  probleme: AccessProblem[];
+  tabellen: TablePermissions[];
 }
 
 /** Eine echte Anmeldung statt SET ROLE: RESET ROLE darf keinen Eigentümerzugang öffnen */
-async function identitaet(sql: Leser): Promise<Identitaet> {
-  const [z] = await sql<Identitaet[]>`select current_user as rolle, session_user as anmeldung,
+async function readIdentity(sql: SqlReader): Promise<DatabaseIdentity> {
+  const [z] = await sql<DatabaseIdentity[]>`select current_user as rolle, session_user as anmeldung,
     current_database() as datenbank, current_setting('session_replication_role') as replikation`;
   return z!;
 }
@@ -79,7 +79,7 @@ async function identitaet(sql: Leser): Promise<Identitaet> {
  * (https://www.postgresql.org/docs/16/catalog-pg-shdepend.html), ohne Large Objects: Die darf jede Rolle anlegen
  * (lo_create), und ein eigenes gibt keine Macht über Tabellen; sonst verhinderte die App ihren nächsten Start.
  */
-async function zugriffFuer(sql: Leser, wer: Identitaet): Promise<Datenbankzugriff> {
+async function readAccessForIdentity(sql: SqlReader, identity: DatabaseIdentity): Promise<DatabaseAccess> {
   const [r] = await sql<
     {
       admin: boolean;
@@ -91,7 +91,7 @@ async function zugriffFuer(sql: Leser, wer: Identitaet): Promise<Datenbankzugrif
       vorgaben: boolean;
     }[]
   >`with erreichbar as (
-      select r.* from pg_roles r join pg_roles a on a.rolname = ${wer.anmeldung}
+      select r.* from pg_roles r join pg_roles a on a.rolname = ${identity.anmeldung}
        where pg_has_role(a.oid, r.oid, 'SET')
     ), eigentuemer as (
       select datdba as oid from pg_database where datname = current_database()
@@ -112,12 +112,12 @@ async function zugriffFuer(sql: Leser, wer: Identitaet): Promise<Datenbankzugrif
               where f.rolname in ('pg_read_server_files', 'pg_write_server_files', 'pg_execute_server_program')
                 and pg_has_role(r.oid, f.oid, 'USAGE')) as dateien,
       exists(select 1 from pg_db_role_setting s join pg_roles a on a.oid = s.setrole
-              where a.rolname = ${wer.anmeldung}
+              where a.rolname = ${identity.anmeldung}
                 and s.setdatabase in (0, (select oid from pg_database where datname = current_database()))) as vorgaben`;
   // Über alle per SET erreichbaren Rollen: pg_write_all_data oder ein Recht für PUBLIC zählen mit
-  const tabellen = await sql<TabellenRechte[]>`
+  const tables = await sql<TablePermissions[]>`
     with erreichbar as (
-      select r.oid from pg_roles r join pg_roles a on a.rolname = ${wer.anmeldung} where pg_has_role(a.oid, r.oid, 'SET')
+      select r.oid from pg_roles r join pg_roles a on a.rolname = ${identity.anmeldung} where pg_has_role(a.oid, r.oid, 'SET')
     ) select c.relname as tabelle,
            bool_or(has_table_privilege(r.oid, c.oid, 'SELECT')) as select, bool_or(has_table_privilege(r.oid, c.oid, 'INSERT')) as insert,
            bool_or(has_table_privilege(r.oid, c.oid, 'UPDATE')) as update, bool_or(has_table_privilege(r.oid, c.oid, 'DELETE')) as delete,
@@ -126,33 +126,39 @@ async function zugriffFuer(sql: Leser, wer: Identitaet): Promise<Datenbankzugrif
      where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
      group by c.relname
      order by c.relname`;
-  const soll = new Map((await tabellenRechte(sql)).map((t) => [t.tabelle, t.rechte]));
-  const probleme: Problem[] = [];
-  if (wer.rolle !== wer.anmeldung) probleme.push("rollenwechsel");
-  if (wer.replikation === "replica") probleme.push("replika");
-  if (r!.admin) probleme.push("admin");
-  else if (r!.eigentuemer) probleme.push("eigentuemer");
+  const expected = new Map((await loadTablePermissions(sql)).map((t) => [t.tabelle, t.rechte]));
+  const problems: AccessProblem[] = [];
+  if (identity.rolle !== identity.anmeldung) problems.push("rollenwechsel");
+  if (identity.replikation === "replica") problems.push("replika");
+  if (r!.admin) problems.push("admin");
+  else if (r!.eigentuemer) problems.push("eigentuemer");
   else {
-    if (r!.anlegen) probleme.push("anlegen");
-    if (r!.temporaer) probleme.push("temporaer");
-    if (r!.replikation) probleme.push("replikation");
-    if (r!.dateien) probleme.push("dateien");
-    if (r!.vorgaben) probleme.push("vorgaben");
-    if (tabellen.some((t) => t.truncate || t.trigger)) probleme.push("leeren");
-    const zuViel = (t: TabellenRechte) =>
-      (["insert", "update", "delete"] as const).some((r) => t[r] && !soll.get(t.tabelle)?.includes(r));
-    if (tabellen.some(zuViel)) probleme.push("schreiben");
+    if (r!.anlegen) problems.push("anlegen");
+    if (r!.temporaer) problems.push("temporaer");
+    if (r!.replikation) problems.push("replikation");
+    if (r!.dateien) problems.push("dateien");
+    if (r!.vorgaben) problems.push("vorgaben");
+    if (tables.some((t) => t.truncate || t.trigger)) problems.push("leeren");
+    const excessivePrivileges = (t: TablePermissions) =>
+      (["insert", "update", "delete"] as const).some((r) => t[r] && !expected.get(t.tabelle)?.includes(r));
+    if (tables.some(excessivePrivileges)) problems.push("schreiben");
   }
-  return { rolle: wer.rolle, anmeldung: wer.anmeldung, eingeschraenkt: probleme.length === 0, probleme, tabellen };
+  return {
+    rolle: identity.rolle,
+    anmeldung: identity.anmeldung,
+    eingeschraenkt: problems.length === 0,
+    probleme: problems,
+    tabellen: tables,
+  };
 }
 
 /** Die wirksamen Rechte der eigenen Anmeldung; keine Verbindungsadresse */
-export async function zugriffLesen(sql: Leser): Promise<Datenbankzugriff> {
-  return zugriffFuer(sql, await identitaet(sql));
+export async function readDatabaseAccess(sql: SqlReader): Promise<DatabaseAccess> {
+  return readAccessForIdentity(sql, await readIdentity(sql));
 }
 
 /** Für Log und Oberfläche: Warnung, wenn die App mit mehr Rechten läuft als nötig, sonst null */
-export function zugriffWarnung(z: Datenbankzugriff): string | null {
+export function databaseAccessWarning(z: DatabaseAccess): string | null {
   if (z.eingeschraenkt) return null;
   return `Warnung: Die Datenbankanmeldung ${z.anmeldung} hat mehr Rechte als nötig (${problemText(z.probleme)}) Getrennte Rollen einrichten: docs/betrieb.md, „Getrennte Datenbankrollen“.`;
 }
@@ -162,23 +168,23 @@ export function zugriffWarnung(z: Datenbankzugriff): string | null {
  * sind. Dieselbe Datenbank belegt die Sperre, die die Migration schon hält: pg_locks darf jede Rolle lesen
  * (https://www.postgresql.org/docs/16/view-pg-locks.html).
  */
-export async function appAnmeldungPruefen(
-  eigentuemer: postgres.Sql,
+export async function validateAppLogin(
+  owner: postgres.Sql,
   app: postgres.Sql,
-  sperre: number,
-): Promise<Identitaet> {
-  const migration = await identitaet(eigentuemer);
-  const a = await identitaet(app);
+  lockId: number,
+): Promise<DatabaseIdentity> {
+  const migration = await readIdentity(owner);
+  const a = await readIdentity(app);
   if (a.rolle !== a.anmeldung || a.anmeldung === migration.anmeldung)
     throw new Error("DATABASE_URL und MIGRATION_DATABASE_URL müssen verschiedene Datenbankanmeldungen sein.");
   // Eine Vorgabe der Rolle wirkt auch ohne das Recht, den Parameter selbst zu setzen
-  if (a.replikation === "replica") throw new Error(REPLIKA);
-  const [pid] = await eigentuemer<{ pid: number }[]>`select pg_backend_pid() as pid`;
-  const [beweis] = await app<{ gleich: boolean }[]>`select exists(select 1 from pg_locks
+  if (a.replikation === "replica") throw new Error(REPLICATION_SETTING);
+  const [pid] = await owner<{ pid: number }[]>`select pg_backend_pid() as pid`;
+  const [lockCheck] = await app<{ gleich: boolean }[]>`select exists(select 1 from pg_locks
     where locktype = 'advisory' and pid = ${pid!.pid} and granted and objsubid = 1
-      and classid = (${sperre}::bigint >> 32)::oid and objid = (${sperre}::bigint & 4294967295)::oid
+      and classid = (${lockId}::bigint >> 32)::oid and objid = (${lockId}::bigint & 4294967295)::oid
       and database = (select oid from pg_database where datname = current_database())) as gleich`;
-  if (a.datenbank !== migration.datenbank || !beweis!.gleich)
+  if (a.datenbank !== migration.datenbank || !lockCheck!.gleich)
     throw new Error("DATABASE_URL und MIGRATION_DATABASE_URL müssen auf dieselbe Datenbank zeigen.");
   return a;
 }
@@ -188,7 +194,7 @@ export async function appAnmeldungPruefen(
  * Audit-Log, Kopf der Kette, Siegel, ihre Dokumente und Inhalte schreiben nur die Trigger, deren Funktionen mit den
  * Rechten des Eigentümers laufen; Formate meldet nur eine Migration an (drizzle/0060_siegel_dokumente.sql).
  */
-export const NUR_LESEN = [
+export const READ_ONLY_TABLES = [
   "backup_status",
   "audit_log",
   "audit_chain",
@@ -199,13 +205,18 @@ export const NUR_LESEN = [
 ];
 
 /** Funktionen des GoBD-Kerns, mit denen nur die Migration Tabellen und Formate anmeldet */
-const NUR_MIGRATION = ["belegt_seal_table", "belegt_audit_table", "belegt_seal_format", "belegt_seal_triggers"];
+const MIGRATION_ONLY_FUNCTIONS = [
+  "belegt_seal_table",
+  "belegt_audit_table",
+  "belegt_seal_format",
+  "belegt_seal_triggers",
+];
 
 /**
  * Einstellungen in genau einer Zeile, die die App ändert, aber nie löscht: Ohne die Zeile fiele etwa die Pflicht zum
  * zweiten Faktor still weg (server/zugang/zwei-faktor.ts)
  */
-export const OHNE_LOESCHEN = ["anmeldung_einstellungen", "benachrichtigung_einstellungen"];
+export const TABLES_WITHOUT_DELETE = ["anmeldung_einstellungen", "benachrichtigung_einstellungen"];
 
 /**
  * Rechte je Tabelle aus ihren Triggern: Wer per belegt_append_only nur ergänzt werden darf (versiegelte Tabellen ohne
@@ -213,8 +224,8 @@ export const OHNE_LOESCHEN = ["anmeldung_einstellungen", "benachrichtigung_einst
  * REFERENCES gibt es nie.
  * tgtype: Bit 8 DELETE, Bit 16 UPDATE (src/include/catalog/pg_trigger.h).
  */
-async function tabellenRechte(tx: Leser): Promise<{ tabelle: string; rechte: string[] }[]> {
-  const zeilen = await tx<{ tabelle: string; ohne_update: boolean; ohne_delete: boolean }[]>`
+async function loadTablePermissions(tx: SqlReader): Promise<{ tabelle: string; rechte: string[] }[]> {
+  const rows = await tx<{ tabelle: string; ohne_update: boolean; ohne_delete: boolean }[]>`
     select c.relname as tabelle,
            coalesce(bool_or(p.proname = 'belegt_append_only' and t.tgtype & 16 <> 0), false) as ohne_update,
            coalesce(bool_or(p.proname = 'belegt_append_only' and t.tgtype & 8 <> 0), false) as ohne_delete
@@ -224,12 +235,12 @@ async function tabellenRechte(tx: Leser): Promise<{ tabelle: string; rechte: str
      where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
      group by c.relname
      order by c.relname`;
-  return zeilen.map((z) => {
-    if (NUR_LESEN.includes(z.tabelle)) return { tabelle: z.tabelle, rechte: ["select"] };
-    const ohneDelete = z.ohne_delete || OHNE_LOESCHEN.includes(z.tabelle);
+  return rows.map((z) => {
+    if (READ_ONLY_TABLES.includes(z.tabelle)) return { tabelle: z.tabelle, rechte: ["select"] };
+    const withoutDelete = z.ohne_delete || TABLES_WITHOUT_DELETE.includes(z.tabelle);
     return {
       tabelle: z.tabelle,
-      rechte: ["select", "insert", ...(z.ohne_update ? [] : ["update"]), ...(ohneDelete ? [] : ["delete"])],
+      rechte: ["select", "insert", ...(z.ohne_update ? [] : ["update"]), ...(withoutDelete ? [] : ["delete"])],
     };
   });
 }
@@ -240,49 +251,49 @@ async function tabellenRechte(tx: Leser): Promise<{ tabelle: string; rechte: str
  * eigene Funktion unqualifizierte Namen in Triggerfunktionen überdecken könnte
  * (https://www.postgresql.org/docs/16/ddl-schemas.html#DDL-SCHEMAS-PATH).
  */
-export async function rechteVergeben(eigentuemer: postgres.Sql, app: Identitaet): Promise<Datenbankzugriff> {
-  return eigentuemer.begin(async (tx) => {
-    const rolle = tx(app.anmeldung);
-    await vorgabenZuruecksetzen(tx, app);
+export async function grantAppPermissions(owner: postgres.Sql, app: DatabaseIdentity): Promise<DatabaseAccess> {
+  return owner.begin(async (tx) => {
+    const role = tx(app.anmeldung);
+    await resetRoleSettings(tx, app);
     await tx`revoke create on schema public from public`;
     await tx`revoke temporary on database ${tx(app.datenbank)} from public`;
-    await tx`grant connect on database ${tx(app.datenbank)} to ${rolle}`;
-    await tx`grant usage on schema public to ${rolle}`;
-    await tx`revoke all on all tables in schema public from ${rolle}`;
-    for (const t of await tabellenRechte(tx))
+    await tx`grant connect on database ${tx(app.datenbank)} to ${role}`;
+    await tx`grant usage on schema public to ${role}`;
+    await tx`revoke all on all tables in schema public from ${role}`;
+    for (const t of await loadTablePermissions(tx))
       await tx.unsafe(`grant ${t.rechte.join(", ")} on table public.${quote(t.tabelle)} to ${quote(app.anmeldung)}`);
-    await tx`revoke all on all sequences in schema public from ${rolle}`;
-    await tx`grant usage on all sequences in schema public to ${rolle}`;
+    await tx`revoke all on all sequences in schema public from ${role}`;
+    await tx`grant usage on all sequences in schema public to ${role}`;
     // Nummern für Audit-Log und Siegel zieht nur der Trigger; sonst könnte die App Lücken in die Nummerierung reißen
-    const sequenzen = await tx<{ befehl: string }[]>`
+    const sequenceRevocations = await tx<{ befehl: string }[]>`
       select format('revoke all on sequence %s from %I', c.oid::regclass, ${app.anmeldung}::text) as befehl
         from pg_class c join pg_depend d on d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype in ('a', 'i')
        where c.relkind = 'S' and c.relnamespace = 'public'::regnamespace
-         and d.refobjid in (select t.oid from pg_class t where t.relnamespace = 'public'::regnamespace and t.relname = any(${NUR_LESEN}))`;
-    for (const s of sequenzen) await tx.unsafe(s.befehl);
-    // Den Stand der Migrationen prüft der Server beim Start (migrieren.ts), ohne die übrigen Spalten
-    await tx`grant usage on schema drizzle to ${rolle}`;
-    await tx`grant select (created_at) on drizzle.__drizzle_migrations to ${rolle}`;
+         and d.refobjid in (select t.oid from pg_class t where t.relnamespace = 'public'::regnamespace and t.relname = any(${READ_ONLY_TABLES}))`;
+    for (const s of sequenceRevocations) await tx.unsafe(s.befehl);
+    // Den Stand der Migrationen prüft der Server beim Start (migrations.ts), ohne die übrigen Spalten
+    await tx`grant usage on schema drizzle to ${role}`;
+    await tx`grant select (created_at) on drizzle.__drizzle_migrations to ${role}`;
     // Tabellen und Formate anmelden darf nur die Migration; ohnehin scheiterte es am fehlenden Eigentum. Die
     // Trigger-Funktionen mit den Rechten des Eigentümers (SECURITY DEFINER) bekommt die App nicht: An einer eigenen
     // Tabelle schriebe sie damit Audit-Log und Siegel. Die Signaturen liest der Katalog, sie ändern sich mit dem Kern.
-    const gesperrt = await tx<{ funktion: string }[]>`
+    const restrictedFunctions = await tx<{ funktion: string }[]>`
       select p.oid::regprocedure::text as funktion from pg_proc p
        where p.pronamespace = 'public'::regnamespace and pg_has_role(current_user, p.proowner, 'USAGE')
-         and (p.prosecdef or p.proname = any(${NUR_MIGRATION}))`;
-    await tx`revoke execute on all functions in schema public from ${rolle}`;
-    for (const g of gesperrt) await tx.unsafe(`revoke execute on function ${g.funktion} from public`);
+         and (p.prosecdef or p.proname = any(${MIGRATION_ONLY_FUNCTIONS}))`;
+    await tx`revoke execute on all functions in schema public from ${role}`;
+    for (const g of restrictedFunctions) await tx.unsafe(`revoke execute on function ${g.funktion} from public`);
     // Ein Eigentümer ohne Superuser gibt nur seine eigenen Funktionen frei
-    const freigaben = await tx<{ befehl: string }[]>`
+    const functionGrants = await tx<{ befehl: string }[]>`
       select format('grant execute on function %s to %I', p.oid::regprocedure, ${app.anmeldung}::text) as befehl
         from pg_proc p
        where p.pronamespace = 'public'::regnamespace and pg_has_role(current_user, p.proowner, 'USAGE')
-         and not p.prosecdef and p.proname <> all(${NUR_MIGRATION})`;
-    for (const f of freigaben) await tx.unsafe(f.befehl);
-    const zugriff = await zugriffFuer(tx, app);
-    if (!zugriff.eingeschraenkt)
-      throw new Error(`Die App-Anmeldung ist nicht eingeschränkt: ${problemText(zugriff.probleme)}`);
-    return zugriff;
+         and not p.prosecdef and p.proname <> all(${MIGRATION_ONLY_FUNCTIONS})`;
+    for (const f of functionGrants) await tx.unsafe(f.befehl);
+    const access = await readAccessForIdentity(tx, app);
+    if (!access.eingeschraenkt)
+      throw new Error(`Die App-Anmeldung ist nicht eingeschränkt: ${problemText(access.probleme)}`);
+    return access;
   });
 }
 
@@ -290,16 +301,16 @@ export async function rechteVergeben(eigentuemer: postgres.Sql, app: Identitaet)
  * Vorgaben der App-Rolle per ALTER ROLE … SET (pg_db_role_setting) wirken bei jeder Anmeldung: ein Suchpfad ohne public,
  * nur lesende Transaktionen oder eine andere Isolationsstufe legen Belegt lahm. Die App kann sie für sich selbst setzen;
  * der Migrationsschritt nimmt sie zurück und nennt die Namen, nie die Werte. session_replication_role bricht schon vorher
- * ab (appAnmeldungPruefen), weil nur ein Superuser sie setzen kann.
+ * ab (validateAppLogin), weil nur ein Superuser sie setzen kann.
  * https://www.postgresql.org/docs/16/catalog-pg-db-role-setting.html
  */
-async function vorgabenZuruecksetzen(tx: postgres.TransactionSql, app: Identitaet): Promise<void> {
-  const vorgaben = await tx<{ alle: boolean; namen: string[] }[]>`
+async function resetRoleSettings(tx: postgres.TransactionSql, app: DatabaseIdentity): Promise<void> {
+  const roleSettings = await tx<{ alle: boolean; namen: string[] }[]>`
     select s.setdatabase = 0 as alle, array(select split_part(c, '=', 1) from unnest(s.setconfig) c) as namen
       from pg_db_role_setting s join pg_roles a on a.oid = s.setrole
      where a.rolname = ${app.anmeldung}
        and s.setdatabase in (0, (select oid from pg_database where datname = current_database()))`;
-  for (const v of vorgaben) {
+  for (const v of roleSettings) {
     if (v.alle) await tx`alter role ${tx(app.anmeldung)} reset all`;
     else await tx`alter role ${tx(app.anmeldung)} in database ${tx(app.datenbank)} reset all`;
     console.warn(`Vorgaben der App-Anmeldung ${app.anmeldung} zurückgesetzt: ${v.namen.join(", ")}`);

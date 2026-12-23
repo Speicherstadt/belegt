@@ -11,7 +11,7 @@ import { sql } from "drizzle-orm";
 import { countLabel } from "../../shared/count.ts";
 import { type RetentionKind, statutoryYears } from "../../shared/retention.ts";
 import type { Datenbank } from "../db/client.ts";
-import { zugriffLesen } from "../db/rollen.ts";
+import { readDatabaseAccess } from "../db/permissions.ts";
 import { pruefen } from "../dokumente/dokumente.ts";
 import { sperrenListen } from "../einordnung/einordnung.ts";
 import { ZIP_MAX_BYTES, ZIP_MAX_DOKUMENTE } from "../export/auswahl.ts";
@@ -163,7 +163,7 @@ export async function verfahrensdoku(
     workflowsBeschreiben(db),
     describeMatchingRules(db),
     klassifikatorStand(db),
-    zugriffLesen(db.$client),
+    readDatabaseAccess(db.$client),
     backupState(db, jetzt),
     anmeldungBeschreiben(db),
     benachrichtigungenBeschreiben(db, mail),

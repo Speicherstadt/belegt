@@ -90,7 +90,7 @@ löschen sie wieder.
 | --- | --- | --- |
 | `PORT` | Port des Servers | `3000` |
 | `DATABASE_URL` | Postgres; Pflicht für Server, Worker und SMTP-Journal. Mit getrennten Rollen die App-Anmeldung (docs/betrieb.md) | – |
-| `MIGRATION_DATABASE_URL` | Eigentümer der Datenbank, nur für Migrationen und die Rechte der App-Anmeldung; `bun server/migrieren.ts` oder der Server selbst | – |
+| `MIGRATION_DATABASE_URL` | Eigentümer der Datenbank, nur für Migrationen und die Rechte der App-Anmeldung; `bun server/migrate.ts` oder der Server selbst | – |
 | `DOCUMENTS_DIR` | Wurzel des Dateispeichers | `data/dokumente` |
 | `BETTER_AUTH_SECRET` | Schlüssel für Sitzungen, mindestens 32 Zeichen; Pflicht für den Server | – |
 | `BETTER_AUTH_URL` | Adresse, unter der Belegt erreichbar ist | `http://localhost:3000` |
@@ -126,8 +126,8 @@ Eine Migration an einer versiegelten Tabelle steht zwischen `SELECT belegt_migra
 `SELECT belegt_migration_check()`; ändert sie, was ins Dokument gehört, meldet sie mit `SELECT belegt_seal_format('…')`
 ein neues Format an. Die Regeln stehen in der README des Kerns,
 [„Schema einer versiegelten Tabelle ändern“](https://github.com/Speicherstadt/bausteine/blob/main/packages/gobd-kern/README.md#schema-einer-versiegelten-tabelle-ändern).
-Rechte vergibt keine Migration: Nach jedem Lauf leitet `server/db/rollen.ts` sie aus den Triggern ab (`belegt_append_only` nimmt UPDATE und
-DELETE); `server/db/rollen.test.ts` versucht als App-Rolle, was verboten ist. Eine Migration, die schon
+Rechte vergibt keine Migration: Nach jedem Lauf leitet `server/db/permissions.ts` sie aus den Triggern ab (`belegt_append_only` nimmt UPDATE und
+DELETE); `server/db/permissions.test.ts` versucht als App-Rolle, was verboten ist. Eine Migration, die schon
 auf `main` ist, wird nie mehr geändert.
 
 Der Kern kommt als Datei vom Release in `Speicherstadt/bausteine` (`package.json`); eine neue Version trägt man dort mit der neuen URL ein. Ändert

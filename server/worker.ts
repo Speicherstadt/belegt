@@ -5,7 +5,7 @@ import { benachrichtigen } from "./benachrichtigungen/benachrichtigen.ts";
 import { mailAusEnv, type Versender } from "./benachrichtigungen/versand.ts";
 import { schluesselAus } from "./crypto.ts";
 import { verbinden } from "./db/client.ts";
-import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
+import { databaseAccessWarning, readDatabaseAccess } from "./db/permissions.ts";
 import { readEnv } from "./env.ts";
 import { erechnungenPruefen } from "./erechnung/pruefung.ts";
 import { inhalteErzeugen } from "./inhalt/inhalt.ts";
@@ -42,7 +42,7 @@ if (!env.BELEGT_SCHLUESSEL) throw new Error("BELEGT_SCHLUESSEL fehlt");
 const schluessel = schluesselAus(env.BELEGT_SCHLUESSEL);
 const { db, sql } = verbinden(env.DATABASE_URL);
 // Mehr Rechte als nötig: Warnung im Log, Betrieb wie bisher (docs/betrieb.md, „Getrennte Datenbankrollen“)
-const warnung = zugriffWarnung(await zugriffLesen(sql));
+const warnung = databaseAccessWarning(await readDatabaseAccess(sql));
 if (warnung) console.warn(`Worker: ${warnung}`);
 const { speicher, sperrbar } = speicherAusEnv(env);
 

@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Status } from "../shared/api/access.ts";
-import { eingerichtet } from "./db/status.ts";
+import { isSetupComplete } from "./db/status.ts";
 import { archivansichtenRouten } from "./http/archivansichten.ts";
 import { benachrichtigungenRouten } from "./http/benachrichtigungen.ts";
 import { betriebRouten } from "./http/betrieb.ts";
@@ -54,7 +54,7 @@ export function createApp(umgebung?: AppUmgebung) {
     /** Öffentlich: ob es schon einen Inhaber gibt (Anmelden oder Einrichten), dazu die Version */
     app.get("/api/status", async (c) =>
       c.json({
-        eingerichtet: await eingerichtet(umgebung.db),
+        eingerichtet: await isSetupComplete(umgebung.db),
         oidc: umgebung.oidcName ? { name: umgebung.oidcName } : null,
         embedOrigin: umgebung.embedOrigin ?? null,
         version: VERSION,

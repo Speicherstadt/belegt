@@ -27,7 +27,7 @@ function starten(env: Record<string, string>) {
 describe("Start im Image (server/start.sh)", () => {
   it("migriert mit MIGRATION_DATABASE_URL zuerst und startet den Server ohne sie", () => {
     expect(starten({ MIGRATION_DATABASE_URL: "postgres://belegt:geheim@db/belegt" })).toEqual([
-      "server/migrieren.ts MIGRATION=[postgres://belegt:geheim@db/belegt]",
+      "server/migrate.ts MIGRATION=[postgres://belegt:geheim@db/belegt]",
       "server/index.ts MIGRATION=[]",
     ]);
   });

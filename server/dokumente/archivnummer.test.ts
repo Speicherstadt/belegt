@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MIGRATIONEN, migrieren } from "../db/migrieren.ts";
+import { MIGRATIONS_DIR, runMigrations } from "../db/migrations.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { archivnummerAus } from "./dokumente.ts";
@@ -102,7 +102,7 @@ describe.skipIf(!testDatenbankUrl)("Migration der Archivnummern", () => {
     });
     // Stand vor dieser Migration: dieselben Dateien, das Journal ohne 0026 und alles danach
     ordner = await mkdtemp(join(tmpdir(), "belegt-migration-"));
-    await cp(MIGRATIONEN, ordner, { recursive: true });
+    await cp(MIGRATIONS_DIR, ordner, { recursive: true });
     const journal = JSON.parse(await readFile(join(ordner, "meta", "_journal.json"), "utf8"));
     const bis = journal.entries.findIndex((e: { tag: string }) => e.tag === "0026_archivnummern");
     await writeFile(
@@ -116,7 +116,7 @@ describe.skipIf(!testDatenbankUrl)("Migration der Archivnummern", () => {
   });
 
   it("gibt dem Altbestand Nummern in der Reihenfolge des Eingangs, neue Dokumente zählen weiter", async () => {
-    await migrieren(ziel, ordner);
+    await runMigrations(ziel, ordner);
     const sql = postgres(ziel, { max: 1, onnotice: () => {} });
     try {
       const neu = (dateiname: string, am: string) =>
@@ -131,7 +131,7 @@ describe.skipIf(!testDatenbankUrl)("Migration der Archivnummern", () => {
       const frueh = await neu("früh", "2024-01-01T10:00:00Z");
       const mitte = await neu("mitte", "2024-06-01T10:00:00Z");
 
-      await migrieren(ziel);
+      await runMigrations(ziel);
       const nummern = await sql`select dokument_id, nummer::int from archivnummern order by nummer`;
       expect(nummern).toEqual([
         { dokument_id: frueh, nummer: 1 },

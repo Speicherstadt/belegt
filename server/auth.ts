@@ -10,7 +10,7 @@ import type { Me } from "../shared/api/access.ts";
 import type { Role } from "../shared/roles.ts";
 import type { Datenbank } from "./db/client.ts";
 import * as schema from "./db/schema.ts";
-import { eingerichtet } from "./db/status.ts";
+import { isSetupComplete } from "./db/status.ts";
 import { CLIENT_IP_HEADER } from "./http/client-ip.ts";
 import { EINLADUNG_HEADER, EINRICHTUNGSCODE_HEADER, einloesen, offen, zugangLaden } from "./zugang/einladungen.ts";
 import { anmeldewegAus, nurPasskey } from "./zugang/zwei-faktor.ts";
@@ -123,7 +123,7 @@ export function createAuth({
             if (token) {
               if (!(await offen(db, token)))
                 throw verboten("Die Einladung ist ungültig, abgelaufen oder schon eingelöst.");
-            } else if (await eingerichtet(db)) {
+            } else if (await isSetupComplete(db)) {
               throw verboten("Belegt ist bereits eingerichtet. Weitere Zugänge gibt es nur per Einladung.");
             } else if (!checkSetupCode(ctx.headers?.get(EINRICHTUNGSCODE_HEADER), einrichtungscode)) {
               throw verboten("Der Einrichtungscode stimmt nicht.");
@@ -174,7 +174,7 @@ export function createAuth({
                   };
                 }
                 // Der eindeutige Index user_inhaber_single verhindert zwei Inhaber auch bei gleichzeitiger Einrichtung
-                if (await eingerichtet(db))
+                if (await isSetupComplete(db))
                   throw verboten("Belegt ist bereits eingerichtet. Weitere Zugänge gibt es nur per Einladung.");
                 return { data: { ...user, role: "inhaber" satisfies Role } };
               },

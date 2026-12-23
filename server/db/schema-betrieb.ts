@@ -14,7 +14,7 @@ import {
 
 /**
  * Ergebnis je Lauf des Backup-Containers (deploy/backup): Sicherung oder Test-Restore. Den Eintrag schreibt der
- * Container mit dem Eigentümerzugang; die App liest nur (server/db/rollen.ts). Nur ergänzen, mit Audit-Log.
+ * Container mit dem Eigentümerzugang; die App liest nur (server/db/permissions.ts). Nur ergänzen, mit Audit-Log.
  */
 export const backupStatus = pgTable(
   "backup_status",
@@ -41,7 +41,7 @@ export const backupStatus = pgTable(
 
 /**
  * Benachrichtigungen per Mail (docs/betrieb.md#benachrichtigungen): je Anlass an oder aus mit Schwellen, Empfänger.
- * Genau eine Zeile, protokolliert; die App ändert sie, löscht sie aber nie (server/db/rollen.ts).
+ * Genau eine Zeile, protokolliert; die App ändert sie, löscht sie aber nie (server/db/permissions.ts).
  */
 export const benachrichtigungEinstellungen = pgTable(
   "benachrichtigung_einstellungen",

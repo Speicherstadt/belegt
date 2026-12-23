@@ -4,44 +4,44 @@ import { join } from "node:path";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testDatenbank, testDatenbankUrl } from "../test-db.ts";
-import { datenbankVorbereiten, migrierenMitRechten } from "./migrieren.ts";
-import { zugriffLesen, zugriffWarnung } from "./rollen.ts";
+import { migrateAndGrantPermissions, prepareDatabase } from "./migrations.ts";
+import { databaseAccessWarning, readDatabaseAccess } from "./permissions.ts";
 
 /*
  * Getrennte Datenbankrollen gegen Postgres: Die App-Rolle legt der Test selbst an (eigener Name je Prozess) und entfernt
  * sie am Ende. Alles, was die Unveränderbarkeit an den Triggern vorbei aufheben könnte, muss als App-Rolle scheitern.
  */
 describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () => {
-  const appRolle = `belegt_rollentest_${process.pid}`;
-  const passwort = "rollen-test-passwort";
+  const appRole = `belegt_rollentest_${process.pid}`;
+  const password = "rollen-test-passwort";
   let admin: postgres.Sql;
   let app: postgres.Sql;
   let appUrl: string;
 
   beforeAll(async () => {
     admin = await testDatenbank();
-    await admin`drop role if exists ${admin(appRolle)}`.catch(() => {});
+    await admin`drop role if exists ${admin(appRole)}`.catch(() => {});
     await admin.unsafe(
-      `create role "${appRolle}" login password '${passwort}' nosuperuser nocreatedb nocreaterole noinherit`,
+      `create role "${appRole}" login password '${password}' nosuperuser nocreatedb nocreaterole noinherit`,
     );
     const u = new URL(testDatenbankUrl!);
-    u.username = appRolle;
-    u.password = passwort;
+    u.username = appRole;
+    u.password = password;
     appUrl = u.toString();
-    await migrierenMitRechten(testDatenbankUrl!, appUrl);
+    await migrateAndGrantPermissions(testDatenbankUrl!, appUrl);
     app = postgres(appUrl, { max: 1, onnotice: () => {} });
   }, 60_000);
 
   afterAll(async () => {
     await app?.end();
     if (!admin) return;
-    await admin`drop owned by ${admin(appRolle)}`;
+    await admin`drop owned by ${admin(appRole)}`;
     await admin.end();
     // Die Rolle hat Rechte nur in dieser Datenbank; die Verbindung zur Datenbank des Workers ist zu
     const u = new URL(testDatenbankUrl!);
     u.pathname = "/postgres";
     const p = postgres(u.toString(), { max: 1, onnotice: () => {} });
-    await p.unsafe(`drop role if exists "${appRolle}"`);
+    await p.unsafe(`drop role if exists "${appRole}"`);
     await p.end();
   });
 
@@ -54,20 +54,20 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
         throw new Error("__zurueck__");
       });
     } catch (err) {
-      const meldung = err instanceof Error ? err.message : String(err);
-      return meldung === "__zurueck__" ? null : meldung;
+      const message = err instanceof Error ? err.message : String(err);
+      return message === "__zurueck__" ? null : message;
     }
     return null;
   }
 
   const sha = "a".repeat(64);
-  const dokumentAnlegen = `insert into dokumente (sha256, groesse, mime_type, dateiname, quelle)
+  const insertDocument = `insert into dokumente (sha256, groesse, mime_type, dateiname, quelle)
     values ('${sha}', 1, 'application/pdf', 'rolle.pdf', 'upload')`;
 
   it("meldet die App-Anmeldung als eingeschränkt, ohne Warnung", async () => {
-    const z = await zugriffLesen(app);
-    expect(z).toMatchObject({ rolle: appRolle, anmeldung: appRolle, eingeschraenkt: true, probleme: [] });
-    expect(zugriffWarnung(z)).toBeNull();
+    const z = await readDatabaseAccess(app);
+    expect(z).toMatchObject({ rolle: appRole, anmeldung: appRole, eingeschraenkt: true, probleme: [] });
+    expect(databaseAccessWarning(z)).toBeNull();
   });
 
   it.each([
@@ -130,7 +130,7 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
 
   it("erlaubt der App-Rolle, Dokumente aufzunehmen; Siegel und Kette entstehen dabei", async () => {
     expect(
-      await alsApp(`${dokumentAnlegen}; set constraints all immediate;
+      await alsApp(`${insertDocument}; set constraints all immediate;
         do $$ begin
           if not exists (select 1 from seals where table_name = 'dokumente') then raise exception 'kein Siegel'; end if;
           if exists (select 1 from belegt_integrity_problems(1)) then raise exception 'Kette beschädigt'; end if;
@@ -145,25 +145,25 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
   });
 
   it("zeigt die wirksamen Rechte je Tabellenart", async () => {
-    const { tabellen } = await zugriffLesen(app);
-    const t = (name: string) => tabellen.find((x) => x.tabelle === name);
-    const nurErgaenzen = { select: true, insert: true, update: false, delete: false, truncate: false, trigger: false };
-    const nurLesen = { select: true, insert: false, update: false, delete: false };
-    expect(t("audit_log")).toMatchObject(nurLesen);
-    expect(t("seals")).toMatchObject(nurLesen);
-    expect(t("dokumente")).toMatchObject(nurErgaenzen);
-    expect(t("freigaben")).toMatchObject(nurErgaenzen);
-    expect(t("audit_chain")).toMatchObject(nurLesen);
-    for (const name of ["seal_formats", "seal_documents", "seal_contents"]) expect(t(name)).toMatchObject(nurLesen);
+    const { tabellen: tables } = await readDatabaseAccess(app);
+    const t = (name: string) => tables.find((x) => x.tabelle === name);
+    const appendOnly = { select: true, insert: true, update: false, delete: false, truncate: false, trigger: false };
+    const readOnly = { select: true, insert: false, update: false, delete: false };
+    expect(t("audit_log")).toMatchObject(readOnly);
+    expect(t("seals")).toMatchObject(readOnly);
+    expect(t("dokumente")).toMatchObject(appendOnly);
+    expect(t("freigaben")).toMatchObject(appendOnly);
+    expect(t("audit_chain")).toMatchObject(readOnly);
+    for (const name of ["seal_formats", "seal_documents", "seal_contents"]) expect(t(name)).toMatchObject(readOnly);
     expect(t("sealed_tables")).toBeUndefined();
-    expect(t("backup_status")).toMatchObject(nurLesen);
+    expect(t("backup_status")).toMatchObject(readOnly);
     // Festschreibung über eine Spalte: ändern, solange nicht festgeschrieben, prüft der Trigger
     expect(t("loeschungen")).toMatchObject({ select: true, insert: true, update: true, delete: true });
     expect(t("einstellungen")).toMatchObject({ select: true, insert: true, update: true, delete: true });
     // Zweiter Faktor: Better Auth legt an, ändert (Fehlversuche, Zähler) und löscht; die Pflicht nur ändern
-    const alles = { select: true, insert: true, update: true, delete: true };
-    expect(t("two_factor")).toMatchObject(alles);
-    expect(t("passkey")).toMatchObject(alles);
+    const all = { select: true, insert: true, update: true, delete: true };
+    expect(t("two_factor")).toMatchObject(all);
+    expect(t("passkey")).toMatchObject(all);
     expect(t("anmeldung_einstellungen")).toMatchObject({ select: true, insert: true, update: true, delete: false });
     // Benachrichtigungen: Einstellungen nur ändern, das Protokoll nur ergänzen
     expect(t("benachrichtigung_einstellungen")).toMatchObject({
@@ -172,62 +172,62 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
       update: true,
       delete: false,
     });
-    expect(t("benachrichtigungen")).toMatchObject(nurErgaenzen);
+    expect(t("benachrichtigungen")).toMatchObject(appendOnly);
     // Läufe der Prüfung von Kette, Kopf und Siegeln: nur ergänzen
-    expect(t("kettenpruefungen")).toMatchObject(nurErgaenzen);
-    expect(tabellen.every((x) => !x.truncate && !x.trigger)).toBe(true);
+    expect(t("kettenpruefungen")).toMatchObject(appendOnly);
+    expect(tables.every((x) => !x.truncate && !x.trigger)).toBe(true);
   });
 
   it("vergibt die Rechte idempotent: ein zweiter Lauf ändert nichts", async () => {
-    const vorher = await admin`select table_name, privilege_type from information_schema.role_table_grants
-      where grantee = ${appRolle} order by 1, 2`;
-    await migrierenMitRechten(testDatenbankUrl!, appUrl);
-    const nachher = await admin`select table_name, privilege_type from information_schema.role_table_grants
-      where grantee = ${appRolle} order by 1, 2`;
-    expect(nachher).toEqual(vorher);
-    expect(vorher.length).toBeGreaterThan(0);
+    const before = await admin`select table_name, privilege_type from information_schema.role_table_grants
+      where grantee = ${appRole} order by 1, 2`;
+    await migrateAndGrantPermissions(testDatenbankUrl!, appUrl);
+    const after = await admin`select table_name, privilege_type from information_schema.role_table_grants
+      where grantee = ${appRole} order by 1, 2`;
+    expect(after).toEqual(before);
+    expect(before.length).toBeGreaterThan(0);
   });
 
   it("nimmt der App-Rolle zu viel vergebene Rechte beim nächsten Lauf wieder", async () => {
-    await admin.unsafe(`grant update, delete, truncate on audit_log, dokumente to "${appRolle}"`);
-    await migrierenMitRechten(testDatenbankUrl!, appUrl);
+    await admin.unsafe(`grant update, delete, truncate on audit_log, dokumente to "${appRole}"`);
+    await migrateAndGrantPermissions(testDatenbankUrl!, appUrl);
     expect(await alsApp("truncate audit_log")).not.toBeNull();
-    const { tabellen } = await zugriffLesen(app);
-    expect(tabellen.find((x) => x.tabelle === "dokumente")).toMatchObject({ update: false, delete: false });
+    const { tabellen: tables } = await readDatabaseAccess(app);
+    expect(tables.find((x) => x.tabelle === "dokumente")).toMatchObject({ update: false, delete: false });
   });
 
   it("startet ohne MIGRATION_DATABASE_URL mit eingeschränkter Anmeldung, wenn alle Migrationen angewendet sind", async () => {
-    const z = await datenbankVorbereiten({ appUrl });
+    const z = await prepareDatabase({ appUrl });
     expect(z.eingeschraenkt).toBe(true);
   });
 
   it("startet nicht, wenn eine Migration fehlt und nur die App-Anmeldung da ist", async () => {
-    const ordner = mkdtempSync(join(tmpdir(), "belegt-rollen-"));
-    mkdirSync(join(ordner, "meta"));
+    const folder = mkdtempSync(join(tmpdir(), "belegt-rollen-"));
+    mkdirSync(join(folder, "meta"));
     writeFileSync(
-      join(ordner, "meta", "_journal.json"),
+      join(folder, "meta", "_journal.json"),
       JSON.stringify({ entries: [{ idx: 0, version: "7", when: 9_000_000_000_000, tag: "9999_zukunft" }] }),
     );
-    await expect(datenbankVorbereiten({ appUrl }, ordner)).rejects.toThrow(/MIGRATION_DATABASE_URL/);
+    await expect(prepareDatabase({ appUrl }, folder)).rejects.toThrow(/MIGRATION_DATABASE_URL/);
   });
 
   it("läuft mit nur der Eigentümer-Anmeldung weiter wie bisher, mit Warnung", async () => {
-    const z = await datenbankVorbereiten({ appUrl: testDatenbankUrl! });
+    const z = await prepareDatabase({ appUrl: testDatenbankUrl! });
     expect(z.eingeschraenkt).toBe(false);
-    expect(zugriffWarnung(z)).toMatch(/mehr Rechte als nötig/);
-    expect(zugriffWarnung(z)).not.toContain(passwort);
+    expect(databaseAccessWarning(z)).toMatch(/mehr Rechte als nötig/);
+    expect(databaseAccessWarning(z)).not.toContain(password);
   });
 
   it("lehnt dieselbe Anmeldung für App und Migration ab", async () => {
-    await expect(migrierenMitRechten(testDatenbankUrl!, testDatenbankUrl!)).rejects.toThrow(/verschiedene/);
+    await expect(migrateAndGrantPermissions(testDatenbankUrl!, testDatenbankUrl!)).rejects.toThrow(/verschiedene/);
   });
 
   it("lehnt eine App-Rolle mit der Vorgabe session_replication_role = replica ab", async () => {
-    await admin.unsafe(`alter role "${appRolle}" set session_replication_role = replica`);
+    await admin.unsafe(`alter role "${appRole}" set session_replication_role = replica`);
     try {
-      await expect(migrierenMitRechten(testDatenbankUrl!, appUrl)).rejects.toThrow(/replica/);
+      await expect(migrateAndGrantPermissions(testDatenbankUrl!, appUrl)).rejects.toThrow(/replica/);
     } finally {
-      await admin.unsafe(`alter role "${appRolle}" reset session_replication_role`);
+      await admin.unsafe(`alter role "${appRole}" reset session_replication_role`);
     }
   });
 
@@ -237,18 +237,18 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
     ["geerbt", "with inherit true, set false"],
     ["per SET ROLE", "with inherit false, set true"],
   ])("lehnt eine App-Rolle mit pg_write_all_data (%s) ab", async (_wie, option) => {
-    await admin.unsafe(`grant pg_write_all_data to "${appRolle}" ${option}`);
+    await admin.unsafe(`grant pg_write_all_data to "${appRole}" ${option}`);
     try {
-      await expect(migrierenMitRechten(testDatenbankUrl!, appUrl)).rejects.toThrow(/nicht eingeschränkt/);
+      await expect(migrateAndGrantPermissions(testDatenbankUrl!, appUrl)).rejects.toThrow(/nicht eingeschränkt/);
     } finally {
-      await admin.unsafe(`revoke pg_write_all_data from "${appRolle}"`);
+      await admin.unsafe(`revoke pg_write_all_data from "${appRole}"`);
     }
   });
 
   it("lehnt eine App-Rolle ab, die über PUBLIC den Stand der Sicherung schreiben darf", async () => {
     await admin.unsafe("grant insert on backup_status to public");
     try {
-      await expect(migrierenMitRechten(testDatenbankUrl!, appUrl)).rejects.toThrow(/nicht eingeschränkt/);
+      await expect(migrateAndGrantPermissions(testDatenbankUrl!, appUrl)).rejects.toThrow(/nicht eingeschränkt/);
     } finally {
       await admin.unsafe("revoke insert on backup_status from public");
     }
@@ -258,7 +258,9 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
   it("startet weiter, wenn die App-Rolle ein Large Object angelegt hat", async () => {
     const [lo] = await app<{ oid: number }[]>`select lo_create(0) as oid`;
     try {
-      await expect(migrierenMitRechten(testDatenbankUrl!, appUrl)).resolves.toMatchObject({ eingeschraenkt: true });
+      await expect(migrateAndGrantPermissions(testDatenbankUrl!, appUrl)).resolves.toMatchObject({
+        eingeschraenkt: true,
+      });
     } finally {
       await admin`select lo_unlink(${lo!.oid})`;
     }
@@ -267,36 +269,38 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
   // Vorgaben per ALTER ROLE … SET wirken bei jeder Anmeldung, etwa ein Suchpfad ohne public oder nur lesende Transaktionen
   it("setzt Vorgaben der App-Rolle im Migrationsschritt zurück", async () => {
     const [z] = await admin<{ db: string }[]>`select current_database() as db`;
-    await admin.unsafe(`alter role "${appRolle}" set search_path = pg_catalog`);
-    await admin.unsafe(`alter role "${appRolle}" in database "${z!.db}" set default_transaction_read_only = on`);
+    await admin.unsafe(`alter role "${appRole}" set search_path = pg_catalog`);
+    await admin.unsafe(`alter role "${appRole}" in database "${z!.db}" set default_transaction_read_only = on`);
     try {
-      await expect(migrierenMitRechten(testDatenbankUrl!, appUrl)).resolves.toMatchObject({ eingeschraenkt: true });
+      await expect(migrateAndGrantPermissions(testDatenbankUrl!, appUrl)).resolves.toMatchObject({
+        eingeschraenkt: true,
+      });
       expect(
-        await admin`select 1 from pg_db_role_setting where setrole = (select oid from pg_roles where rolname = ${appRolle})`,
+        await admin`select 1 from pg_db_role_setting where setrole = (select oid from pg_roles where rolname = ${appRole})`,
       ).toEqual([]);
     } finally {
-      await admin.unsafe(`alter role "${appRolle}" reset all`);
-      await admin.unsafe(`alter role "${appRolle}" in database "${z!.db}" reset all`);
+      await admin.unsafe(`alter role "${appRole}" reset all`);
+      await admin.unsafe(`alter role "${appRole}" in database "${z!.db}" reset all`);
     }
   });
 
   it("warnt ohne Migrationsschritt vor Vorgaben der App-Rolle und startet trotzdem", async () => {
-    await admin.unsafe(`alter role "${appRolle}" set statement_timeout = '1s'`);
+    await admin.unsafe(`alter role "${appRole}" set statement_timeout = '1s'`);
     try {
-      const z = await datenbankVorbereiten({ appUrl });
+      const z = await prepareDatabase({ appUrl });
       expect(z).toMatchObject({ eingeschraenkt: false, probleme: ["vorgaben"] });
-      expect(zugriffWarnung(z)).toMatch(/ALTER ROLE/);
+      expect(databaseAccessWarning(z)).toMatch(/ALTER ROLE/);
     } finally {
-      await admin.unsafe(`alter role "${appRolle}" reset all`);
+      await admin.unsafe(`alter role "${appRole}" reset all`);
     }
   });
 
   it("lehnt eine App-Rolle mit Rechten zum Anlegen von Rollen ab", async () => {
-    await admin.unsafe(`alter role "${appRolle}" createrole`);
+    await admin.unsafe(`alter role "${appRole}" createrole`);
     try {
-      await expect(migrierenMitRechten(testDatenbankUrl!, appUrl)).rejects.toThrow(/nicht eingeschränkt/);
+      await expect(migrateAndGrantPermissions(testDatenbankUrl!, appUrl)).rejects.toThrow(/nicht eingeschränkt/);
     } finally {
-      await admin.unsafe(`alter role "${appRolle}" nocreaterole`);
+      await admin.unsafe(`alter role "${appRole}" nocreaterole`);
     }
   });
 });

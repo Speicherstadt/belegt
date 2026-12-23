@@ -4,7 +4,7 @@ import { join } from "node:path";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testDatenbankUrl } from "../test-db.ts";
-import { MIGRATIONEN, migrieren, migrierenMitRechten } from "./migrieren.ts";
+import { MIGRATIONS_DIR, migrateAndGrantPermissions, runMigrations } from "./migrations.ts";
 
 /*
  * Rechte der App-Rolle nach dem Upgrade eines Bestands auf Siegel über Dokumente (drizzle/0060_siegel_dokumente.sql):
@@ -13,14 +13,14 @@ import { MIGRATIONEN, migrieren, migrierenMitRechten } from "./migrieren.ts";
  * hängen bleiben. Eigentümer ist hier eine Rolle ohne Superuser, wie bei einer eigenen Postgres-Installation.
  */
 describe.skipIf(!testDatenbankUrl)("Rechte der App nach der Umstellung auf Siegel über Dokumente", () => {
-  const basis = new URL(testDatenbankUrl!);
-  const name = `${decodeURIComponent(basis.pathname.slice(1))}_rechte`;
+  const baseUrl = new URL(testDatenbankUrl!);
+  const name = `${decodeURIComponent(baseUrl.pathname.slice(1))}_rechte`;
   const app = `belegt_upgrade_app_${process.pid}`;
-  const eigentuemer = `belegt_upgrade_eig_${process.pid}`;
-  const adresse = (rolle: string) =>
-    Object.assign(new URL(basis), { pathname: `/${name}`, username: rolle, password: "upgrade-test" }).toString();
-  let ordner: string;
-  let alsApp: postgres.Sql;
+  const owner = `belegt_upgrade_eig_${process.pid}`;
+  const connectionUrl = (role: string) =>
+    Object.assign(new URL(baseUrl), { pathname: `/${name}`, username: role, password: "upgrade-test" }).toString();
+  let folder: string;
+  let asApp: postgres.Sql;
 
   async function superuser<T>(f: (sql: postgres.Sql) => Promise<T>): Promise<T> {
     const a = postgres(testDatenbankUrl!, { max: 1, onnotice: () => {} });
@@ -34,25 +34,25 @@ describe.skipIf(!testDatenbankUrl)("Rechte der App nach der Umstellung auf Siege
   beforeAll(async () => {
     await superuser(async (a) => {
       await a`drop database if exists ${a(name)} with (force)`;
-      for (const r of [app, eigentuemer]) await a.unsafe(`drop role if exists "${r}"`);
-      await a.unsafe(`create role "${eigentuemer}" login password 'upgrade-test' nosuperuser`);
+      for (const r of [app, owner]) await a.unsafe(`drop role if exists "${r}"`);
+      await a.unsafe(`create role "${owner}" login password 'upgrade-test' nosuperuser`);
       await a.unsafe(
         `create role "${app}" login password 'upgrade-test' nosuperuser nocreatedb nocreaterole noinherit`,
       );
-      await a.unsafe(`create database "${name}" owner "${eigentuemer}"`);
+      await a.unsafe(`create database "${name}" owner "${owner}"`);
     });
     // Stand vor 0060: das Journal ohne sie und alles danach
-    ordner = await mkdtemp(join(tmpdir(), "belegt-rechte-"));
-    await cp(MIGRATIONEN, ordner, { recursive: true });
-    const journal = JSON.parse(await readFile(join(ordner, "meta", "_journal.json"), "utf8"));
-    const bis = journal.entries.findIndex((e: { tag: string }) => e.tag === "0060_siegel_dokumente");
+    folder = await mkdtemp(join(tmpdir(), "belegt-rechte-"));
+    await cp(MIGRATIONS_DIR, folder, { recursive: true });
+    const journal = JSON.parse(await readFile(join(folder, "meta", "_journal.json"), "utf8"));
+    const lastMigration = journal.entries.findIndex((e: { tag: string }) => e.tag === "0060_siegel_dokumente");
     await writeFile(
-      join(ordner, "meta", "_journal.json"),
-      JSON.stringify({ ...journal, entries: journal.entries.slice(0, bis) }),
+      join(folder, "meta", "_journal.json"),
+      JSON.stringify({ ...journal, entries: journal.entries.slice(0, lastMigration) }),
     );
-    await migrieren(adresse(eigentuemer), ordner);
+    await runMigrations(connectionUrl(owner), folder);
     // Was ältere Stände der App gaben, als Obermenge
-    const e = postgres(adresse(eigentuemer), { max: 1, onnotice: () => {} });
+    const e = postgres(connectionUrl(owner), { max: 1, onnotice: () => {} });
     try {
       await e.unsafe(`grant execute on all functions in schema public to "${app}";
         grant usage on all sequences in schema public to "${app}";
@@ -61,21 +61,21 @@ describe.skipIf(!testDatenbankUrl)("Rechte der App nach der Umstellung auf Siege
     } finally {
       await e.end();
     }
-    await migrierenMitRechten(adresse(eigentuemer), adresse(app));
-    alsApp = postgres(adresse(app), { max: 1, onnotice: () => {} });
+    await migrateAndGrantPermissions(connectionUrl(owner), connectionUrl(app));
+    asApp = postgres(connectionUrl(app), { max: 1, onnotice: () => {} });
   }, 60_000);
 
   afterAll(async () => {
-    await alsApp?.end();
+    await asApp?.end();
     await superuser(async (a) => {
       await a`drop database if exists ${a(name)} with (force)`;
-      for (const r of [app, eigentuemer]) await a.unsafe(`drop role if exists "${r}"`);
+      for (const r of [app, owner]) await a.unsafe(`drop role if exists "${r}"`);
     });
-    await rm(ordner, { recursive: true, force: true });
+    await rm(folder, { recursive: true, force: true });
   });
 
   it("behält keine Rechte an Trigger-Funktionen, Funktionen der Migration, Nummern oder Tabellen der Kette", async () => {
-    const [r] = await alsApp`select
+    const [r] = await asApp`select
       array(select p.oid::regprocedure::text from pg_proc p
              where p.pronamespace = 'public'::regnamespace and has_function_privilege(p.oid, 'EXECUTE')
                and (p.prosecdef or p.proname in ('belegt_seal_table', 'belegt_audit_table', 'belegt_seal_format', 'belegt_seal_triggers'))
@@ -105,6 +105,6 @@ describe.skipIf(!testDatenbankUrl)("Rechte der App nach der Umstellung auf Siege
     ["eine Nummer der Siegel ziehen", "select nextval('seals_id_seq')"],
     ["den Kopf der Kette ändern", "update audit_chain set seq = seq"],
   ])("verbietet der App nach dem Upgrade: %s", async (_was, befehl) => {
-    await expect(alsApp.unsafe(befehl)).rejects.toThrow(/permission denied/);
+    await expect(asApp.unsafe(befehl)).rejects.toThrow(/permission denied/);
   });
 });

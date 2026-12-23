@@ -1,6 +1,6 @@
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { migrierenMitRechten } from "../db/migrieren.ts";
+import { migrateAndGrantPermissions } from "../db/migrations.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
@@ -64,7 +64,7 @@ describe.skipIf(!testDatenbankUrl)("Verlängerte Aufbewahrung: Angriffe gegen Po
     const u = new URL(testDatenbankUrl!);
     u.username = appRolle;
     u.password = passwort;
-    await migrierenMitRechten(testDatenbankUrl!, u.toString());
+    await migrateAndGrantPermissions(testDatenbankUrl!, u.toString());
     app = postgres(u.toString(), { max: 1, onnotice: () => {} });
     inhaber = (await t.registrieren("anna@example.org")).cookie;
     kanzlei = await zugangAnlegen(t, inhaber, "kanzlei@example.org", { rolle: "steuerberatung" });

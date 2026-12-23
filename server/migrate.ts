@@ -1,5 +1,5 @@
-import { datenbankVorbereiten } from "./db/migrieren.ts";
-import { zugriffWarnung } from "./db/rollen.ts";
+import { prepareDatabase } from "./db/migrations.ts";
+import { databaseAccessWarning } from "./db/permissions.ts";
 import { readEnv } from "./env.ts";
 
 /*
@@ -9,9 +9,9 @@ import { readEnv } from "./env.ts";
  */
 const env = readEnv();
 if (!env.DATABASE_URL) throw new Error("DATABASE_URL fehlt");
-const zugriff = await datenbankVorbereiten({ appUrl: env.DATABASE_URL, migrationUrl: env.MIGRATION_DATABASE_URL });
-const warnung = zugriffWarnung(zugriff);
-if (warnung) console.warn(warnung);
+const access = await prepareDatabase({ appUrl: env.DATABASE_URL, migrationUrl: env.MIGRATION_DATABASE_URL });
+const warning = databaseAccessWarning(access);
+if (warning) console.warn(warning);
 console.log(
-  `Migrationen angewendet; App-Anmeldung ${zugriff.anmeldung}${zugriff.eingeschraenkt ? " ist eingeschränkt" : ""}`,
+  `Migrationen angewendet; App-Anmeldung ${access.anmeldung}${access.eingeschraenkt ? " ist eingeschränkt" : ""}`,
 );

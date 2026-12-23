@@ -13,7 +13,7 @@ import { archivfassungenErzeugen } from "../server/archivfassung/archivfassung.t
 import { createAuth } from "../server/auth.ts";
 import { smtpVersender } from "../server/benachrichtigungen/versand.ts";
 import { verbinden } from "../server/db/client.ts";
-import { migrierenMitRechten } from "../server/db/migrieren.ts";
+import { migrateAndGrantPermissions } from "../server/db/migrations.ts";
 import { erechnungenPruefen } from "../server/erechnung/pruefung.ts";
 import { inhalteErzeugen } from "../server/inhalt/inhalt.ts";
 import type { Oeffnen } from "../server/mail/abruf.ts";
@@ -55,7 +55,7 @@ const appUrl = new URL(basis);
 appUrl.username = appRolle;
 appUrl.password = "e2e-app";
 
-await migrierenMitRechten(basis, appUrl.toString());
+await migrateAndGrantPermissions(basis, appUrl.toString());
 const { db } = verbinden(appUrl.toString());
 const verzeichnis = mkdtempSync(join(tmpdir(), "belegt-e2e-"));
 const speicher = dateispeicher({ verzeichnis: () => verzeichnis });

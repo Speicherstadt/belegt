@@ -1,12 +1,12 @@
-import type { Datenbankzugriff } from "../../server/db/rollen.ts";
+import type { DatabaseAccess } from "../../server/db/permissions.ts";
 
 /* Stand des Betriebs (GET /api/betrieb): Rechte der Datenbankanmeldung und Sicherung (docs/betrieb.md) */
 
 export type {
-  Datenbankzugriff as DatabaseAccess,
-  Problem as DatabaseProblem,
-  TabellenRechte as TablePrivileges,
-} from "../../server/db/rollen.ts";
+  AccessProblem as DatabaseProblem,
+  DatabaseAccess,
+  TablePermissions as TablePrivileges,
+} from "../../server/db/permissions.ts";
 
 export type BackupKind = "backup" | "restore_check";
 
@@ -33,6 +33,6 @@ export interface BackupState {
 }
 
 export interface Health {
-  datenbank: Datenbankzugriff;
+  datenbank: DatabaseAccess;
   backup: BackupState;
 }
