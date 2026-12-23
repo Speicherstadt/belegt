@@ -48,6 +48,7 @@ noch nicht hat, gelten für diese.
 | Korrespondent | `correspondent` | Oberfläche: „Correspondent“. |
 | Merkmale | `attributes` | `MailAttributes`, `DocumentAttributes`: was eine Bedingung prüft. |
 | Notiz | `note` | `createNote`, `withdrawNote` (zurückziehen); Oberfläche: „Note“. |
+| Öffnen mit … | `openWith` | `OpenWith` für die App-Einstellungen, `redeemOpenWithLink` für den Originalabruf. |
 | Ordnung | `organization` | Tags, Dokumenttypen, Korrespondenten und Felder; Oberfläche: „Organization“. |
 | Postfach | `mailbox` | Oberfläche: „Mailbox“. |
 | Recht | `permission` | Oberfläche: „Permission“. |
@@ -59,6 +60,7 @@ noch nicht hat, gelten für diese.
 | Sortierung | `SortOrder` | `SORT_ORDERS`. |
 | Sperre | `hold` | Ein gesperrtes Dokument: `held`. Oberfläche: „Hold“. |
 | Steuerpflichtiger | `taxpayer` | `Taxpayer`. |
+| Teilen per Link | `sharing`, `sharedLink` | Ordner `sharing/`, Antworttyp `SharedLink`. Beide Linkarten beruhen auf einer Freigabe (`linkGrant`). |
 | Verlängerung (der Aufbewahrung) | `extension` | `RetentionExtension`, `extendRetention`; bis wann ein Dokument damit bleibt: `keptUntil`. Oberfläche: „Extended retention“. |
 | Verfahrensdokumentation | `procedureDocumentation` | Oberfläche: „Procedure documentation“. |
 | Workflow | `workflow` | Quellen eines Dokuments: `WORKFLOW_SOURCES`. |
@@ -67,6 +69,9 @@ noch nicht hat, gelten für diese.
 | Zuordnung, Zuordnungsregel | `matching` | `MatchingRule`, `MatchAlgorithm`; „unscharf“ heißt `fuzzy`. Oberfläche: „Matching“. |
 
 ## Ausnahmen
+
+- **Linkfreigaben**: Die gespeicherten Zwecke `"oeffnen"` und `"teilen"` sowie die API-, SQL- und
+  Berichtsfelder wie `gueltigBis` und `letzterAbruf` sind Teil der jeweiligen Verträge.
 
 Diese Namen bleiben, wie sie sind, weil sie Eigennamen sind und kein gutes englisches Gegenstück haben:
 

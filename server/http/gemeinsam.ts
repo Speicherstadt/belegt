@@ -8,9 +8,9 @@ import type { PdfReader } from "@speicherstadt/pdf";
 import type { Angemeldet, Auth } from "../auth.ts";
 import type { Versender } from "../benachrichtigungen/versand.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
-import type { OeffnenMit } from "../freigabe/freigabe.ts";
 import type { Oeffnen } from "../mail/abruf.ts";
 import type { OAuthKonfig } from "../mail/oauth.ts";
+import type { OpenWith } from "../sharing/open-with.ts";
 
 /** Was die HTTP-Schnittstelle von außen bekommt */
 export type AppUmgebung = Umgebung & {
@@ -43,7 +43,7 @@ export type AppUmgebung = Umgebung & {
   /** Origin, der Belegt in einem Frame zeigen darf */
   embedOrigin?: string;
   /** App für „Öffnen mit …“ (Name und Adresse mit {url}), wenn eingerichtet */
-  oeffnenMit?: OeffnenMit;
+  oeffnenMit?: OpenWith;
   /** Ordner für hochgeladene Exporte aus Paperless-ngx (IMPORT_ORDNER), den Server und Worker teilen */
   importOrdner?: string;
   /** Größte Datei eines Exports in Bytes (IMPORT_MAX_GB) */
