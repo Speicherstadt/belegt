@@ -17,7 +17,7 @@ import { imapOeffnen } from "./mail/imapflow.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
 import { createMatchingSuggestions } from "./matching/suggestions.ts";
 import { ordnerEinlesen, type Zustand } from "./ordner/ordner.ts";
-import { naechsterImport } from "./paperless/ausfuehren.ts";
+import { runNextImport } from "./paperless/run-import.ts";
 import { leserSchliessen } from "./pdf/leser.ts";
 import { kettePruefen } from "./pruefung/kette.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
@@ -284,10 +284,12 @@ async function eingangsordner(ordner: string) {
 /** Importe aus Paperless-ngx (API und Export), einer nach dem anderen; alle 10 Sekunden ein Blick, ob einer wartet */
 async function paperless() {
   for (;;) {
-    const r = await naechsterImport({ db, speicher }, { schluessel, importOrdner: env.IMPORT_ORDNER }).catch((err) => {
-      console.error(`Import aus Paperless-ngx fehlgeschlagen: ${meldung(err)}`);
-      return null;
-    });
+    const r = await runNextImport({ db, speicher }, { key: schluessel, importDirectory: env.IMPORT_ORDNER }).catch(
+      (err) => {
+        console.error(`Import aus Paperless-ngx fehlgeschlagen: ${meldung(err)}`);
+        return null;
+      },
+    );
     if (r) console.log(`Import aus Paperless-ngx ${r.id}: ${r.status}${r.meldung ? `, ${r.meldung}` : ""}`);
     else await Bun.sleep(10_000);
   }

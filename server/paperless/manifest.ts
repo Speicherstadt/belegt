@@ -1,6 +1,6 @@
 import { speicherbar } from "../inhalt/erechnung.ts";
-import type { PaperlessFeld } from "./abbildung.ts";
-import type { PaperlessDokument } from "./kern.ts";
+import type { PaperlessField } from "./field-mapping.ts";
+import type { PaperlessDocument } from "./import-document.ts";
 
 /*
  * manifest.json aus dem document_exporter von Paperless-ngx (src/documents/management/commands/document_exporter.py):
@@ -13,10 +13,10 @@ import type { PaperlessDokument } from "./kern.ts";
 
 export const DATEINAME = "__exported_file_name__";
 
-export type ExportDokument = PaperlessDokument & { datei: string | null };
+export type ExportDokument = PaperlessDocument & { datei: string | null };
 
 export interface Export {
-  felder: PaperlessFeld[];
+  felder: PaperlessField[];
   dokumente: ExportDokument[];
   /** Dokumente im Papierkorb von Paperless-ngx, nicht übernommen */
   papierkorb: number;
@@ -79,16 +79,16 @@ export function manifestLesen(teile: unknown[]): Export {
   const typen = namen("documents.documenttype", "name");
   const tags = namen("documents.tag", "name");
   const nutzer = namen("auth.user", "username");
-  const felder: PaperlessFeld[] = saetze
+  const felder: PaperlessField[] = saetze
     .filter((s) => s.model === "documents.customfield")
     .map((s) => ({
       id: s.pk,
       name: text(s.fields.name) ?? `Feld ${s.pk}`,
-      typ: text(s.fields.data_type) ?? "string",
-      optionen: optionenAus(s.fields.extra_data),
-      waehrung: waehrungAus(s.fields.extra_data),
+      type: text(s.fields.data_type) ?? "string",
+      options: optionenAus(s.fields.extra_data),
+      currency: waehrungAus(s.fields.extra_data),
     }));
-  const typJeFeld = new Map(felder.map((f) => [f.id, f.typ]));
+  const typJeFeld = new Map(felder.map((f) => [f.id, f.type]));
 
   const jeDokument = <T>(model: string, abbilden: (s: Satz) => T | null) => {
     const m = new Map<number, T[]>();
@@ -103,13 +103,13 @@ export function manifestLesen(teile: unknown[]): Export {
   const notizen = jeDokument("documents.note", (s) => {
     const t = text(s.fields.note);
     const u = zahl(s.fields.user);
-    return t ? { text: t, autor: u === null ? null : (nutzer.get(u) ?? null), erstellt: text(s.fields.created) } : null;
+    return t ? { text: t, author: u === null ? null : (nutzer.get(u) ?? null), created: text(s.fields.created) } : null;
   });
   const werte = jeDokument("documents.customfieldinstance", (s) => {
     const feldId = zahl(s.fields.field);
     if (feldId === null) return null;
     const spalte = WERTSPALTE[typJeFeld.get(feldId) ?? ""];
-    return { feldId, wert: spalte ? s.fields[spalte] : null };
+    return { fieldId: feldId, value: spalte ? s.fields[spalte] : null };
   });
 
   const alle = saetze.filter((s) => s.model === "documents.document");
@@ -132,16 +132,16 @@ export function manifestLesen(teile: unknown[]): Export {
     const name = (m: Map<number, string>, id: unknown) => (zahl(id) === null ? null : (m.get(id as number) ?? null));
     return {
       id: s.pk,
-      titel: text(f.title),
-      korrespondent: name(korrespondenten, f.correspondent),
-      dokumenttyp: name(typen, f.document_type),
+      title: text(f.title),
+      correspondent: name(korrespondenten, f.correspondent),
+      documentType: name(typen, f.document_type),
       tags: ids(f.tags).flatMap((t) => (tags.get(t) ? [tags.get(t)!] : [])),
       created: text(f.created),
       asn: zahl(f.archive_serial_number),
-      dateiname: text(neueste.fields.original_filename) ?? (datei ? (datei.split("/").pop() ?? null) : null),
-      pruefsumme: text(neueste.fields.checksum),
-      notizen: notizen.get(s.pk) ?? [],
-      felder: werte.get(s.pk) ?? [],
+      fileName: text(neueste.fields.original_filename) ?? (datei ? (datei.split("/").pop() ?? null) : null),
+      checksum: text(neueste.fields.checksum),
+      notes: notizen.get(s.pk) ?? [],
+      fields: werte.get(s.pk) ?? [],
       datei,
     };
   });

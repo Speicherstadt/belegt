@@ -6,7 +6,7 @@ import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { quellen, startKacheln } from "../db/schema.ts";
 import { keptUntil } from "../einordnung/retention-extension.ts";
-import { laeufeListen } from "../paperless/laeufe.ts";
+import { listImportRuns } from "../paperless/import-runs.ts";
 import { sichtBedingung, sichtVon } from "../zugang/sicht.ts";
 
 /*
@@ -87,7 +87,7 @@ export async function startCounts(
           sql`select max(eingegangen_am) as zuletzt from dokumente where quelle = 'ordner'`,
         )
       : null,
-    laeufeListen(db, { limit: 1 }),
+    listImportRuns(db, { limit: 1 }),
   ]);
   const run = runs[0];
   return {

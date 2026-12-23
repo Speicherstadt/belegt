@@ -3,21 +3,21 @@ import { mkdir, open, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Context } from "hono";
 import {
-  abbrechen,
-  apiLaufStarten,
-  exportLaufAnlegen,
-  exportPfad,
-  fehlerListen,
-  istBelegt,
-  laeufeListen,
-  QuelleEingabe,
-  quelleAnlegen,
-  quellenListen,
-  ZuordnungEingabe,
-  zuordnungAnlegen,
-  zuordnungenListen,
-  zuordnungLoeschen,
-} from "../paperless/laeufe.ts";
+  cancelImportRun,
+  createApiImportRun,
+  createExportImportRun,
+  createImportMapping,
+  createPaperlessSource,
+  deleteImportMapping,
+  ImportMappingInput,
+  importArchivePath,
+  isImportBusyError,
+  listImportErrors,
+  listImportMappings,
+  listImportRuns,
+  listPaperlessSources,
+  PaperlessSourceInput,
+} from "../paperless/import-runs.ts";
 import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
 
 /** Pfad des Uploads eines Exports; für ihn gilt die Grenze IMPORT_MAX_GB statt der für andere Anfragen */
@@ -67,19 +67,19 @@ const nurInhaber = (c: Context) =>
 export function paperlessRouten(app: App, umgebung: AppUmgebung) {
   const { db } = umgebung;
 
-  app.get("/api/paperless/quellen", async (c) => nurInhaber(c) ?? c.json(await quellenListen(db)));
+  app.get("/api/paperless/quellen", async (c) => nurInhaber(c) ?? c.json(await listPaperlessSources(db)));
 
   app.post("/api/paperless/quellen", async (c) => {
     const verboten = nurInhaber(c);
     if (verboten) return verboten;
     if (!umgebung.schluessel) return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
-    const e = QuelleEingabe.safeParse(await c.req.json().catch(() => null));
+    const e = PaperlessSourceInput.safeParse(await c.req.json().catch(() => null));
     if (!e.success)
       return c.json(
         { fehler: "Ungültige Quelle", details: e.error.issues.map((i) => ({ path: i.path, message: i.message })) },
         400,
       );
-    return c.json(await quelleAnlegen(db, umgebung.schluessel, e.data, akteur(c.get("nutzer"))), 201);
+    return c.json(await createPaperlessSource(db, umgebung.schluessel, e.data, akteur(c.get("nutzer"))), 201);
   });
 
   app.post("/api/paperless/quellen/:id/starten", async (c) => {
@@ -87,10 +87,10 @@ export function paperlessRouten(app: App, umgebung: AppUmgebung) {
     if (verboten) return verboten;
     const id = Id.safeParse(c.req.param("id"));
     try {
-      const lauf = id.success ? await apiLaufStarten(db, id.data, akteur(c.get("nutzer"))) : null;
+      const lauf = id.success ? await createApiImportRun(db, id.data, akteur(c.get("nutzer"))) : null;
       return lauf ? c.json(lauf, 201) : c.json({ fehler: "Nicht gefunden" }, 404);
     } catch (err) {
-      if (!istBelegt(err)) throw err;
+      if (!isImportBusyError(err)) throw err;
       return c.json({ fehler: err.message }, 409);
     }
   });
@@ -106,8 +106,8 @@ export function paperlessRouten(app: App, umgebung: AppUmgebung) {
       const r = await stromInDatei(c.req.raw.body, teil, umgebung.importMax ?? IMPORT_MAX);
       if ("fehler" in r) return c.json({ fehler: r.fehler }, r.status);
       const name = c.req.query("name")?.trim() || null;
-      const lauf = await exportLaufAnlegen(db, name, akteur(c.get("nutzer")), (importId) =>
-        rename(teil, exportPfad(ordner, importId)),
+      const lauf = await createExportImportRun(db, name, akteur(c.get("nutzer")), (importId) =>
+        rename(teil, importArchivePath(ordner, importId)),
       );
       return c.json(lauf, 201);
     } finally {
@@ -121,34 +121,34 @@ export function paperlessRouten(app: App, umgebung: AppUmgebung) {
 /** Stand, Fehler und Abbrechen der Läufe, Zuordnungen zur Art */
 function laeufeRouten(app: App, umgebung: AppUmgebung) {
   const { db } = umgebung;
-  app.get("/api/paperless/importe", async (c) => nurInhaber(c) ?? c.json(await laeufeListen(db)));
+  app.get("/api/paperless/importe", async (c) => nurInhaber(c) ?? c.json(await listImportRuns(db)));
 
   app.get("/api/paperless/importe/:id/fehler", async (c) => {
     const verboten = nurInhaber(c);
     if (verboten) return verboten;
     const id = Id.safeParse(c.req.param("id"));
-    return c.json(id.success ? await fehlerListen(db, id.data) : []);
+    return c.json(id.success ? await listImportErrors(db, id.data) : []);
   });
 
   app.post("/api/paperless/importe/:id/abbrechen", async (c) => {
     const verboten = nurInhaber(c);
     if (verboten) return verboten;
     const id = Id.safeParse(c.req.param("id"));
-    const ok = id.success && (await abbrechen(db, id.data, akteur(c.get("nutzer")), umgebung.importOrdner));
+    const ok = id.success && (await cancelImportRun(db, id.data, akteur(c.get("nutzer")), umgebung.importOrdner));
     return ok ? c.json({ ok: true }) : c.json({ fehler: "Kein laufender Import mit dieser ID" }, 404);
   });
 
-  app.get("/api/paperless/zuordnungen", async (c) => nurInhaber(c) ?? c.json(await zuordnungenListen(db)));
+  app.get("/api/paperless/zuordnungen", async (c) => nurInhaber(c) ?? c.json(await listImportMappings(db)));
 
   app.post("/api/paperless/zuordnungen", async (c) => {
     const verboten = nurInhaber(c);
     if (verboten) return verboten;
-    const e = ZuordnungEingabe.safeParse(await c.req.json().catch(() => null));
+    const e = ImportMappingInput.safeParse(await c.req.json().catch(() => null));
     if (!e.success) return c.json({ fehler: "art (dokumenttyp oder tag), name und zielArt angeben" }, 400);
     try {
-      return c.json(await zuordnungAnlegen(db, e.data, akteur(c.get("nutzer"))), 201);
+      return c.json(await createImportMapping(db, e.data, akteur(c.get("nutzer"))), 201);
     } catch (err) {
-      if (!istBelegt(err)) throw err;
+      if (!isImportBusyError(err)) throw err;
       return c.json({ fehler: err.message }, 409);
     }
   });
@@ -157,7 +157,7 @@ function laeufeRouten(app: App, umgebung: AppUmgebung) {
     const verboten = nurInhaber(c);
     if (verboten) return verboten;
     const id = Id.safeParse(c.req.param("id"));
-    const ok = id.success && (await zuordnungLoeschen(db, id.data, akteur(c.get("nutzer"))));
+    const ok = id.success && (await deleteImportMapping(db, id.data, akteur(c.get("nutzer"))));
     return ok ? c.json({ ok: true }) : c.json({ fehler: "Nicht gefunden" }, 404);
   });
 }

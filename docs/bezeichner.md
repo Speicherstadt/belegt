@@ -49,6 +49,7 @@ noch nicht hat, gelten für diese.
 | Merkmale | `attributes` | `MailAttributes`, `DocumentAttributes`: was eine Bedingung prüft. |
 | Notiz | `note` | `createNote`, `withdrawNote` (zurückziehen); Oberfläche: „Note“. |
 | Ordnung | `organization` | Tags, Dokumenttypen, Korrespondenten und Felder; Oberfläche: „Organization“. |
+| Paperless-Importlauf | `importRun` | `createApiImportRun`, `runNextImport`; Statuswerte, API-Schlüssel und Datenbankfelder bleiben erhalten. |
 | Postfach | `mailbox` | Oberfläche: „Mailbox“. |
 | Recht | `permission` | Oberfläche: „Permission“. |
 | Regel (Vorschlag beim Einordnen) | `rule` | `Rule`; der Vorschlag heißt `Suggestion`, vorschlagen `suggest`. |

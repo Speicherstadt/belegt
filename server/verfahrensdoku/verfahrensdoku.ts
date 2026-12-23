@@ -21,7 +21,7 @@ import { listen as quellenListen } from "../mail/abruf.ts";
 import { listen as regelnListen } from "../mail/regeln.ts";
 import { describeMatchingRules } from "../matching/suggestions.ts";
 import { backupState } from "../operations/backup.ts";
-import { laeufeFuerVerfahrensdoku } from "../paperless/laeufe.ts";
+import { listImportsForProcedureDocumentation } from "../paperless/import-runs.ts";
 import { letztePruefung } from "../pruefung/kette.ts";
 import { loadSettings as einstellungenLaden } from "../settings/settings.ts";
 import { workflowsBeschreiben } from "../workflows/beschreibung.ts";
@@ -159,7 +159,7 @@ export async function verfahrensdoku(
     pruefen(db),
     zeitstempelListen(db),
     geteiltZahlen(db),
-    laeufeFuerVerfahrensdoku(db),
+    listImportsForProcedureDocumentation(db),
     workflowsBeschreiben(db),
     describeMatchingRules(db),
     klassifikatorStand(db),

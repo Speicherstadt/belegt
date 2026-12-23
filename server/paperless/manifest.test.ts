@@ -78,31 +78,31 @@ describe("manifest.json", () => {
         { model: "documents.customfieldinstance", pk: 2, fields: { document: 1, field: 11, value_select: "o1" } },
       ],
     ]);
-    expect(exp.felder.map((f) => [f.name, f.typ])).toEqual([
+    expect(exp.felder.map((f) => [f.name, f.type])).toEqual([
       ["Betrag", "monetary"],
       ["Status", "select"],
       ["Alt", "select"],
     ]);
-    expect(exp.felder[0]!.waehrung).toBe("EUR");
-    expect(exp.felder[2]!.optionen).toEqual([
+    expect(exp.felder[0]!.currency).toBe("EUR");
+    expect(exp.felder[2]!.options).toEqual([
       { id: "0", label: "Ja" },
       { id: "1", label: "Nein" },
     ]);
     expect(exp.dokumente).toEqual([
       {
         id: 1,
-        titel: "Dokument 1",
-        korrespondent: "Stadtwerke",
-        dokumenttyp: "Rechnung",
+        title: "Dokument 1",
+        correspondent: "Stadtwerke",
+        documentType: "Rechnung",
         tags: ["Strom", "2026"],
         created: "2026-01-15",
         asn: 17,
-        dateiname: "1.pdf",
-        pruefsumme: "a".repeat(32),
-        notizen: [{ text: "Bezahlt am 3.2.", autor: "anna", erstellt: "2026-02-03T09:00:00Z" }],
-        felder: [
-          { feldId: 10, wert: "EUR89.90" },
-          { feldId: 11, wert: "o1" },
+        fileName: "1.pdf",
+        checksum: "a".repeat(32),
+        notes: [{ text: "Bezahlt am 3.2.", author: "anna", created: "2026-02-03T09:00:00Z" }],
+        fields: [
+          { fieldId: 10, value: "EUR89.90" },
+          { fieldId: 11, value: "o1" },
         ],
         datei: "originals/1.pdf",
       },
@@ -134,10 +134,10 @@ describe("manifest.json", () => {
     expect(exp.dokumente).toHaveLength(1);
     expect(exp.dokumente[0]).toMatchObject({
       id: 1,
-      titel: "Dokument 1",
-      pruefsumme: "b".repeat(64),
+      title: "Dokument 1",
+      checksum: "b".repeat(64),
       datei: "originals/v2.pdf",
-      dateiname: "v2.pdf",
+      fileName: "v2.pdf",
     });
   });
 
@@ -152,7 +152,7 @@ describe("manifest.json", () => {
     expect(exp.dokumente[0]).toMatchObject({
       id: 7,
       tags: ["Strom"],
-      notizen: [{ text: "Aus der eigenen Datei", autor: null }],
+      notes: [{ text: "Aus der eigenen Datei", author: null }],
     });
     expect(istManifest("manifest.json")).toBe(true);
     expect(istManifest("json/7-manifest.json")).toBe(true);

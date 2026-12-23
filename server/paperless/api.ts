@@ -1,6 +1,6 @@
 import { MAX_UPLOAD } from "../grundlagen.ts";
-import type { PaperlessFeld } from "./abbildung.ts";
-import type { PaperlessDokument } from "./kern.ts";
+import type { PaperlessField } from "./field-mapping.ts";
+import type { PaperlessDocument } from "./import-document.ts";
 import { jsonLesen, optionenAus, waehrungAus } from "./manifest.ts";
 
 /*
@@ -64,11 +64,11 @@ async function bytesBis(res: Response, max: number): Promise<Uint8Array> {
 
 export interface PaperlessApi {
   /** Alle Felder, Namen von Tags, Korrespondenten und Dokumenttypen und die Zahl der Dokumente */
-  bestand(): Promise<{ felder: PaperlessFeld[]; namen: Namen; anzahl: number }>;
+  bestand(): Promise<{ felder: PaperlessField[]; namen: Namen; anzahl: number }>;
   /** Eine Seite Dokumente (ab 1), aufsteigend nach ID */
-  seite(nummer: number, namen: Namen): Promise<{ dokumente: PaperlessDokument[]; weiter: boolean }>;
+  seite(nummer: number, namen: Namen): Promise<{ dokumente: PaperlessDocument[]; weiter: boolean }>;
   /** Prüfsumme und Original eines Dokuments, nie die Archivversion */
-  original(d: PaperlessDokument): Promise<{ pruefsumme: string | null; bytes: Uint8Array }>;
+  original(d: PaperlessDocument): Promise<{ pruefsumme: string | null; bytes: Uint8Array }>;
 }
 
 export interface Namen {
@@ -108,23 +108,23 @@ type Roh = {
 type RohNotiz = { note: string; created?: string; user?: { username?: string } | number | null };
 
 /** Ein Dokument aus der Liste mit Namen statt IDs */
-function dokumentAus(r: Roh, notizen: RohNotiz[], n: Namen): PaperlessDokument {
+function dokumentAus(r: Roh, notizen: RohNotiz[], n: Namen): PaperlessDocument {
   return {
     id: r.id,
-    titel: r.title ?? null,
-    korrespondent: r.correspondent ? (n.korrespondenten.get(r.correspondent) ?? null) : null,
-    dokumenttyp: r.document_type ? (n.typen.get(r.document_type) ?? null) : null,
+    title: r.title ?? null,
+    correspondent: r.correspondent ? (n.korrespondenten.get(r.correspondent) ?? null) : null,
+    documentType: r.document_type ? (n.typen.get(r.document_type) ?? null) : null,
     tags: (r.tags ?? []).flatMap((t) => (n.tags.has(t) ? [n.tags.get(t)!] : [])),
     created: r.created ?? null,
     asn: typeof r.archive_serial_number === "number" ? r.archive_serial_number : null,
-    dateiname: r.original_file_name ?? null,
-    pruefsumme: null,
-    notizen: notizen.map((x) => ({
+    fileName: r.original_file_name ?? null,
+    checksum: null,
+    notes: notizen.map((x) => ({
       text: String(x.note ?? ""),
-      autor: typeof x.user === "object" && x.user ? (x.user.username ?? null) : null,
-      erstellt: x.created ?? null,
+      author: typeof x.user === "object" && x.user ? (x.user.username ?? null) : null,
+      created: x.created ?? null,
     })),
-    felder: (r.custom_fields ?? []).map((c) => ({ feldId: c.field, wert: c.value })),
+    fields: (r.custom_fields ?? []).map((c) => ({ fieldId: c.field, value: c.value })),
   };
 }
 
@@ -209,9 +209,9 @@ export function paperlessApi({
       const felder = rohFelder.map((f) => ({
         id: f.id,
         name: String(f.name),
-        typ: String(f.data_type),
-        optionen: optionenAus(f.extra_data),
-        waehrung: waehrungAus(f.extra_data),
+        type: String(f.data_type),
+        options: optionenAus(f.extra_data),
+        currency: waehrungAus(f.extra_data),
       }));
       return { felder, namen: { tags, korrespondenten, typen }, anzahl: Number(erste.count ?? 0) };
     },

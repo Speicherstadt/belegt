@@ -7,8 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { zugangAnlegen } from "../test-zugaenge.ts";
-import { naechsterImport } from "./ausfuehren.ts";
-import { fehlerMeldung } from "./kern.ts";
+import { importErrorMessage } from "./import-document.ts";
+import { runNextImport } from "./run-import.ts";
 
 const text = (t: string) => new TextEncoder().encode(t);
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
@@ -81,12 +81,12 @@ describe("Meldung eines Fehlers am Import", () => {
     const drizzle = new Error('Failed query: insert into "notizen" ...\nparams: Geheime Notiz', {
       cause: Object.assign(new Error("invalid byte sequence"), { severity: "ERROR", code: "22021" }),
     });
-    expect(fehlerMeldung(drizzle)).toBe("Die Datenbank lehnt ab (22021)");
+    expect(importErrorMessage(drizzle)).toBe("Die Datenbank lehnt ab (22021)");
     const trigger = new Error("Failed query: ...", {
       cause: Object.assign(new Error("Das Dokument ist gelöscht"), { severity: "ERROR", code: "23514" }),
     });
-    expect(fehlerMeldung(trigger)).toBe("Das Dokument ist gelöscht");
-    expect(fehlerMeldung(Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" }))).toBe(
+    expect(importErrorMessage(trigger)).toBe("Das Dokument ist gelöscht");
+    expect(importErrorMessage(Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" }))).toBe(
       "ENOENT: no such file",
     );
   });
@@ -94,21 +94,20 @@ describe("Meldung eines Fehlers am Import", () => {
 
 describe.skipIf(!testDatenbankUrl)("Import aus einem Export von Paperless-ngx", { timeout: 60_000 }, () => {
   let t: Awaited<ReturnType<typeof testApp>>;
-  let inhaber: string;
+  let owner: string;
   let ordner: string;
-  const hochladen = (bytes: Uint8Array, cookie = inhaber, name = "export.zip") =>
+  const hochladen = (bytes: Uint8Array, cookie = owner, name = "export.zip") =>
     t.anfrage(
       `/api/paperless/export?name=${name}`,
       { method: "POST", headers: { "content-type": "application/zip" }, body: Buffer.from(bytes) },
       cookie,
     );
-  const lauf = () =>
-    naechsterImport({ db: t.db, speicher: t.speicher }, { schluessel: t.schluessel, importOrdner: ordner });
+  const run = () => runNextImport({ db: t.db, speicher: t.speicher }, { key: t.schluessel, importDirectory: ordner });
 
   beforeAll(async () => {
     ordner = await mkdtemp(join(tmpdir(), "belegt-export-"));
     t = await testApp({ importOrdner: ordner });
-    inhaber = (await t.registrieren("anna@example.org")).cookie;
+    owner = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(async () => {
     await t?.aufraeumen();
@@ -116,7 +115,7 @@ describe.skipIf(!testDatenbankUrl)("Import aus einem Export von Paperless-ngx", 
   });
 
   it("nimmt nur ZIPs vom Inhaber an", async () => {
-    const steuer = await zugangAnlegen(t, inhaber, "stb@example.org", { rolle: "steuerberatung" });
+    const steuer = await zugangAnlegen(t, owner, "stb@example.org", { rolle: "steuerberatung" });
     expect((await hochladen(exportZip(), steuer)).status).toBe(403);
     const keins = await hochladen(text("kein zip"));
     expect(keins.status).toBe(400);
@@ -130,10 +129,10 @@ describe.skipIf(!testDatenbankUrl)("Import aus einem Export von Paperless-ngx", 
     expect(l).toMatchObject({ status: "wartet", dateiname: "export.zip" });
     expect(await readdir(ordner)).toEqual([`${l.id}.zip`]);
 
-    expect(await lauf()).toMatchObject({ id: l.id, status: "fertig" });
+    expect(await run()).toMatchObject({ id: l.id, status: "fertig" });
     // Der Export liegt danach nicht mehr im Importordner
     expect(await readdir(ordner)).toEqual([]);
-    const [stand] = (await (await t.anfrage("/api/paperless/importe", {}, inhaber)).json()) as {
+    const [stand] = (await (await t.anfrage("/api/paperless/importe", {}, owner)).json()) as {
       gesamt: number;
       uebernommen: number;
       fehler: number;
@@ -141,7 +140,7 @@ describe.skipIf(!testDatenbankUrl)("Import aus einem Export von Paperless-ngx", 
     }[];
     expect(stand).toMatchObject({ gesamt: 3, uebernommen: 1, fehler: 2 });
     expect(stand!.hinweise).toContain("1 Dokument im Papierkorb von Paperless-ngx nicht übernommen");
-    const fehler = await (await t.anfrage(`/api/paperless/importe/${l.id}/fehler`, {}, inhaber)).json();
+    const fehler = await (await t.anfrage(`/api/paperless/importe/${l.id}/fehler`, {}, owner)).json();
     expect(fehler).toEqual([
       { paperlessId: 12, titel: "Kaputt", grund: "Prüfsumme passt nicht zum geladenen Original" },
       { paperlessId: 13, titel: "Ohne Datei", grund: "Original fehlt im Export (exportiert mit --data-only?)" },
@@ -154,7 +153,7 @@ describe.skipIf(!testDatenbankUrl)("Import aus einem Export von Paperless-ngx", 
       quelle: "import",
       sha256: sha(text("%PDF-1.4\n% Versicherung\n")),
     });
-    const dok = (await (await t.anfrage(`/api/dokumente/${d!.id}`, {}, inhaber)).json()) as {
+    const dok = (await (await t.anfrage(`/api/dokumente/${d!.id}`, {}, owner)).json()) as {
       tags: { name: string }[];
       dokumenttyp: { name: string };
       felder: { name: string; wert: unknown }[];
@@ -164,18 +163,18 @@ describe.skipIf(!testDatenbankUrl)("Import aus einem Export von Paperless-ngx", 
     expect(dok.dokumenttyp.name).toBe("Police");
     expect(dok.einordnung).toBeNull();
     expect(Object.fromEntries(dok.felder.map((f) => [f.name, f.wert]))).toEqual({ Beitrag: 12000, "Paperless-ASN": 5 });
-    const notizen = (await (await t.anfrage(`/api/dokumente/${d!.id}/notizen`, {}, inhaber)).json()) as {
+    const notizen = (await (await t.anfrage(`/api/dokumente/${d!.id}/notizen`, {}, owner)).json()) as {
       text: string;
     }[];
     expect(notizen[0]!.text).toBe("Kündigungsfrist 3 Monate\n\n(Paperless-ngx: bernd, 2026-01-05T08:00:00Z)");
-    const vorschlag = await (await t.anfrage(`/api/dokumente/${d!.id}/vorschlag`, {}, inhaber)).json();
+    const vorschlag = await (await t.anfrage(`/api/dokumente/${d!.id}/vorschlag`, {}, owner)).json();
     expect(vorschlag).toMatchObject({
       import: { titel: "Police 2026", korrespondent: "Versicherung AG", entstanden: "2026-01-02" },
     });
 
     // Derselbe Export ein zweites Mal: nichts doppelt, nur verknüpft
     const zweiter = (await (await hochladen(exportZip())).json()) as { id: string };
-    expect(await lauf()).toMatchObject({ id: zweiter.id, status: "fertig" });
+    expect(await run()).toMatchObject({ id: zweiter.id, status: "fertig" });
     expect((await t.sql`select id from dokumente`).length).toBe(1);
     const [e] = await t.sql<{ ergebnis: string }[]>`
       select ergebnis from import_eintraege where import_id = ${zweiter.id} and paperless_id = 11`;
@@ -204,7 +203,7 @@ describe.skipIf(!testDatenbankUrl)("Import aus einem Export von Paperless-ngx", 
     ];
     const zip = zipSync({ "manifest.json": text(JSON.stringify(manifest)), "originals/null.pdf": original });
     const l = (await (await hochladen(zip)).json()) as { id: string };
-    expect(await lauf()).toMatchObject({ id: l.id, status: "fertig" });
+    expect(await run()).toMatchObject({ id: l.id, status: "fertig" });
     const [e] = await t.sql<{ ergebnis: string; titel: string; korrespondent: string; dokument_id: string }[]>`
       select ergebnis, titel, korrespondent, dokument_id from import_eintraege where import_id = ${l.id}`;
     expect(e).toMatchObject({ ergebnis: "uebernommen", titel: "Rechnung", korrespondent: "Firma GmbH" });
@@ -226,18 +225,18 @@ describe.skipIf(!testDatenbankUrl)("Import aus einem Export von Paperless-ngx", 
     ];
     const zip = zipSync({ "manifest.json": text(JSON.stringify(manifest)), "originals/weg.pdf": original });
     const l = (await (await hochladen(zip)).json()) as { id: string };
-    expect(await lauf()).toMatchObject({ id: l.id, status: "fertig" });
+    expect(await run()).toMatchObject({ id: l.id, status: "fertig" });
     const [e] = await t.sql<
       { dokument_id: string }[]
     >`select dokument_id from import_eintraege where import_id = ${l.id}`;
     const id = e!.dokument_id;
-    const vorschlag = async () => (await t.anfrage(`/api/dokumente/${id}/vorschlag`, {}, inhaber)).json();
+    const vorschlag = async () => (await t.anfrage(`/api/dokumente/${id}/vorschlag`, {}, owner)).json();
     expect((await vorschlag()).import).toMatchObject({ titel: "Privates Schreiben" });
     const post = (pfad: string, body?: unknown) =>
       t.anfrage(
         pfad,
         { method: "POST", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : null },
-        inhaber,
+        owner,
       );
     expect((await post(`/api/dokumente/${id}/einordnung`, { art: "frei", entstanden: "2026-02-03" })).status).toBe(201);
     expect((await post(`/api/dokumente/${id}/loeschung`)).status).toBe(201);
@@ -248,14 +247,14 @@ describe.skipIf(!testDatenbankUrl)("Import aus einem Export von Paperless-ngx", 
 
   it("beendet den Lauf mit Fehler, wenn das Manifest fehlt, und bricht einen wartenden sofort ab", async () => {
     const ohne = (await (await hochladen(zipSync({ "a.pdf": text("a") }))).json()) as { id: string };
-    const r = await lauf();
+    const r = await run();
     expect(r).toMatchObject({ id: ohne.id, status: "fehler" });
     expect(r!.meldung).toContain("manifest.json fehlt");
 
     const wartet = (await (await hochladen(exportZip())).json()) as { id: string };
-    const ab = await t.anfrage(`/api/paperless/importe/${wartet.id}/abbrechen`, { method: "POST" }, inhaber);
+    const ab = await t.anfrage(`/api/paperless/importe/${wartet.id}/abbrechen`, { method: "POST" }, owner);
     expect(ab.status).toBe(200);
     expect(await readdir(ordner)).toEqual([]);
-    expect(await lauf()).toBeNull();
+    expect(await run()).toBeNull();
   });
 });
