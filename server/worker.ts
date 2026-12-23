@@ -8,6 +8,7 @@ import { verbinden } from "./db/client.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
 import { readEnv } from "./env.ts";
 import { erechnungenPruefen } from "./erechnung/pruefung.ts";
+import { type FolderState, readInboxFolder } from "./inbox-folder/inbox-folder.ts";
 import { inhalteErzeugen } from "./inhalt/inhalt.ts";
 import { ocrVerfuegbar } from "./inhalt/ocr.ts";
 import { klassifikatorLernen } from "./lernen/lernen.ts";
@@ -16,7 +17,6 @@ import { alleAbrufen } from "./mail/abruf.ts";
 import { imapOeffnen } from "./mail/imapflow.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
 import { createMatchingSuggestions } from "./matching/suggestions.ts";
-import { ordnerEinlesen, type Zustand } from "./ordner/ordner.ts";
 import { naechsterImport } from "./paperless/ausfuehren.ts";
 import { leserSchliessen } from "./pdf/leser.ts";
 import { kettePruefen } from "./pruefung/kette.ts";
@@ -245,7 +245,7 @@ async function archivfassungen() {
  * PDFs mit Trennblättern werden vorher geteilt; scheitert das, kommt der Stapel unverändert ins Archiv.
  */
 async function eingangsordner(ordner: string) {
-  let zustand: Zustand = new Map();
+  let zustand: FolderState = new Map();
   let letzterFehler = "";
   // Ein unlesbarer Unterordner steht einmal im Log, nicht alle 5 Sekunden
   let letzteUebersprungen = "";
@@ -256,19 +256,19 @@ async function eingangsordner(ordner: string) {
     });
   for (;;) {
     try {
-      const r = await ordnerEinlesen(
+      const r = await readInboxFolder(
         { db, speicher },
-        { ordner, zustand, teilen, ordnerTags: env.EINGANG_ORDNER_TAGS },
+        { directory: ordner, state: zustand, split: teilen, tagSubfolders: env.EINGANG_ORDNER_TAGS },
       );
-      zustand = r.zustand;
+      zustand = r.state;
       letzterFehler = "";
-      const { neu, doppelt, fehler, spaeter } = r.ergebnis;
-      if (neu || doppelt) console.log(`Eingangsordner: ${neu} aufgenommen, ${doppelt} schon im Archiv`);
-      for (const t of r.ergebnis.treffer)
-        console.log(`Eingangsordner: ${t.datei} liegt schon als ASN ${t.asn} im Archiv, nicht neu aufgenommen`);
-      for (const f of fehler) console.error(`Eingangsordner: ${f.datei} nach fehler/ verschoben: ${f.meldung}`);
-      for (const f of spaeter) console.error(`Eingangsordner: ${f.datei} später noch einmal: ${f.meldung}`);
-      const uebersprungen = r.ergebnis.uebersprungen.map((u) => `${u.ordner} (${u.meldung})`).join(", ");
+      const { imported, duplicates, failed, retry } = r.result;
+      if (imported || duplicates) console.log(`Eingangsordner: ${imported} aufgenommen, ${duplicates} schon im Archiv`);
+      for (const t of r.result.duplicateFiles)
+        console.log(`Eingangsordner: ${t.path} liegt schon als ASN ${t.asn} im Archiv, nicht neu aufgenommen`);
+      for (const f of failed) console.error(`Eingangsordner: ${f.path} nach fehler/ verschoben: ${f.message}`);
+      for (const f of retry) console.error(`Eingangsordner: ${f.path} später noch einmal: ${f.message}`);
+      const uebersprungen = r.result.skippedFolders.map((u) => `${u.path} (${u.message})`).join(", ");
       if (uebersprungen && uebersprungen !== letzteUebersprungen)
         console.error(`Eingangsordner: Unterordner übersprungen, nicht lesbar: ${uebersprungen}`);
       letzteUebersprungen = uebersprungen;

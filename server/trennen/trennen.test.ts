@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ordnerEinlesen, type Zustand } from "../ordner/ordner.ts";
+import { type FolderState, readInboxFolder } from "../inbox-folder/inbox-folder.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { seitenPng } from "../test-seitenbild.ts";
@@ -193,9 +193,10 @@ describe("Trennblätter", { timeout: 60_000 }, () => {
       const ordner = join(wurzel, "eingang");
       await mkdir(ordner);
       await writeFile(join(ordner, "stapel.pdf"), mitTrenner);
-      let zustand: Zustand = new Map();
+      let zustand: FolderState = new Map();
       const teilen = (bytes: Uint8Array, name: string) => dateiTeilen(bytes, name, { code: TRENNBLATT_CODE });
-      for (let i = 0; i < 2; i++) zustand = (await ordnerEinlesen(t, { ordner, zustand, teilen })).zustand;
+      for (let i = 0; i < 2; i++)
+        zustand = (await readInboxFolder(t, { directory: ordner, state: zustand, split: teilen })).state;
       expect(await readdir(ordner)).toEqual([]);
       const d = await dokumente("stapel%");
       expect(d.map((x) => [x.dateiname, x.quelle])).toEqual([
