@@ -10,7 +10,7 @@ import type { Versender } from "../benachrichtigungen/versand.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import type { OeffnenMit } from "../freigabe/freigabe.ts";
 import type { Oeffnen } from "../mail/abruf.ts";
-import type { OAuthKonfig } from "../mail/oauth.ts";
+import type { OAuthConfig } from "../mail/oauth.ts";
 
 /** Was die HTTP-Schnittstelle von außen bekommt */
 export type AppUmgebung = Umgebung & {
@@ -21,7 +21,7 @@ export type AppUmgebung = Umgebung & {
   /** Wie lange die Prüfung beim Anlegen eines Postfachs höchstens dauert (ms); Tests setzen es kurz */
   pruefZeitMs?: number;
   /** Bei Microsoft und Google registrierte Apps für IMAP mit OAuth */
-  oauth?: OAuthKonfig;
+  oauth?: OAuthConfig;
   /** HTTP nach außen (OAuth); Tests geben eigenes */
   abfragen?: (url: string, init: RequestInit) => Promise<Response>;
   /** Name des OIDC-Anbieters, wenn die Anmeldung darüber eingerichtet ist */

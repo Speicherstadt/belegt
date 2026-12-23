@@ -50,6 +50,7 @@ noch nicht hat, gelten für diese.
 | Notiz | `note` | `createNote`, `withdrawNote` (zurückziehen); Oberfläche: „Note“. |
 | Ordnung | `organization` | Tags, Dokumenttypen, Korrespondenten und Felder; Oberfläche: „Organization“. |
 | Postfach | `mailbox` | Oberfläche: „Mailbox“. |
+| Postfachquelle | `mailboxSource` | `MailboxSourceUpdateInput`, `updateMailboxSource`. Die Namen im OAuth-Cookie, in Formularen und in HTTP-Antworten bleiben erhalten. |
 | Recht | `permission` | Oberfläche: „Permission“. |
 | Regel (Vorschlag beim Einordnen) | `rule` | `Rule`; der Vorschlag heißt `Suggestion`, vorschlagen `suggest`. |
 | Rolle | `role` | `owner` (Inhaber), `taxAdvisor` (Steuerberatung), `auditor` (Prüfer), `employee` (Mitarbeiter) für Variablen und Funktionen; die Werte (`"inhaber"`, `"pruefer"` …) bleiben. |

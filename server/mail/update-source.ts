@@ -7,7 +7,7 @@ import { postfachAktionen, postfachMails, quellen } from "../db/schema.ts";
 import { ohneGeheimnis, QuelleEingabe, type QuelleOhneGeheimnis } from "./abruf.ts";
 
 /** Ändern: alles optional, art und Zustand nicht; das Passwort nur, wenn es neu gesetzt wird */
-export const QuelleAenderung = z
+export const MailboxSourceUpdateInput = z
   .object({
     name: QuelleEingabe.shape.name,
     host: QuelleEingabe.shape.host,
@@ -25,58 +25,58 @@ export const QuelleAenderung = z
  * Ändert ein Postfach. Das Chiffrat bleibt, außer es kommt ein Passwort. Ändert sich, woher abgeholt wird, beginnt der
  * Abruf von vorn (der Import erkennt Doppelte). null: gibt es nicht; fehler: bei OAuth nicht änderbar.
  */
-export async function aendern(
+export async function updateMailboxSource(
   db: Datenbank,
-  schluessel: Buffer,
+  key: Buffer,
   id: string,
-  eingabe: z.infer<typeof QuelleAenderung>,
-  akteur: string,
+  input: z.infer<typeof MailboxSourceUpdateInput>,
+  actor: string,
 ): Promise<QuelleOhneGeheimnis | { fehler: string } | null> {
-  const { passwort, ...felder } = eingabe;
-  return mitAkteur(db, akteur, async (tx) => {
-    const [alt] = await tx.select().from(quellen).where(eq(quellen.id, id)).for("update");
-    if (!alt) return null;
-    const andererServer = (["host", "port", "benutzer"] as const).some(
-      (k) => felder[k] !== undefined && felder[k] !== alt[k],
+  const { passwort: password, ...fields } = input;
+  return mitAkteur(db, actor, async (tx) => {
+    const [previous] = await tx.select().from(quellen).where(eq(quellen.id, id)).for("update");
+    if (!previous) return null;
+    const serverChanged = (["host", "port", "benutzer"] as const).some(
+      (k) => fields[k] !== undefined && fields[k] !== previous[k],
     );
     // Beim Refresh-Token hängt die Anmeldung am Konto; Anbieter, Benutzer und Passwort bleiben, wie sie sind
-    if (alt.oauth && (passwort !== undefined || andererServer || (felder.tls ?? alt.tls) !== alt.tls))
+    if (previous.oauth && (password !== undefined || serverChanged || (fields.tls ?? previous.tls) !== previous.tls))
       return {
         fehler:
           "Passwort, Server, Port, Verschlüsselung und Benutzer eines Postfachs mit Microsoft- oder Google-Anmeldung lassen sich nicht ändern",
       };
     // Sonst ginge das gespeicherte Passwort an einen anderen Server oder Benutzer, oder unverschlüsselt ins Netz
-    if ((andererServer || (alt.tls && felder.tls === false)) && passwort === undefined)
+    if ((serverChanged || (previous.tls && fields.tls === false)) && password === undefined)
       return {
         fehler:
           "Server, Port, Benutzer oder das Abschalten von TLS lassen sich nur mit neuem Passwort ändern: Das Passwort muss neu eingegeben werden, damit es nicht an einen anderen Server oder unverschlüsselt geht",
       };
-    const andereAdresse = (["host", "port", "benutzer", "ordner"] as const).some(
-      (k) => felder[k] !== undefined && felder[k] !== alt[k],
+    const addressChanged = (["host", "port", "benutzer", "ordner"] as const).some(
+      (k) => fields[k] !== undefined && fields[k] !== previous[k],
     );
-    const [neu] = await tx
+    const [updated] = await tx
       .update(quellen)
       .set({
-        ...felder,
-        ...(passwort === undefined ? {} : { ciphertext: verschluesseln(schluessel, Buffer.from(passwort)) }),
-        ...(andereAdresse ? { letzteUid: 0, uidValidity: null, jmapStand: null, letzterFehler: null } : {}),
+        ...fields,
+        ...(password === undefined ? {} : { ciphertext: verschluesseln(key, Buffer.from(password)) }),
+        ...(addressChanged ? { letzteUid: 0, uidValidity: null, jmapStand: null, letzterFehler: null } : {}),
       })
       .where(eq(quellen.id, id))
       .returning();
     // Vorgemerkte Aktionen gelten dem alten Postfach (UID, Benutzer); im neuen träfen sie fremde Mails
-    if (andererServer) {
-      const offen = await tx
+    if (serverChanged) {
+      const pending = await tx
         .select()
         .from(postfachMails)
         .where(and(eq(postfachMails.quelleId, id), eq(postfachMails.status, "offen")));
-      if (offen.length) {
+      if (pending.length) {
         await tx.insert(postfachAktionen).values(
-          offen.map((e) => ({
+          pending.map((e) => ({
             postfachMailId: e.id,
             quelleId: id,
             dokumentId: e.dokumentId,
-            aktion: alt.aktion,
-            ziel: alt.aktion === "verschieben" ? (alt.aktionZielPfad ?? alt.aktionZiel) : null,
+            aktion: previous.aktion,
+            ziel: previous.aktion === "verschieben" ? (previous.aktionZielPfad ?? previous.aktionZiel) : null,
             ordner: e.ordner,
             uidValidity: e.uidValidity,
             uid: e.uid,
@@ -91,6 +91,6 @@ export async function aendern(
           .where(and(eq(postfachMails.quelleId, id), eq(postfachMails.status, "offen")));
       }
     }
-    return ohneGeheimnis(neu!);
+    return ohneGeheimnis(updated!);
   });
 }

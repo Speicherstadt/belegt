@@ -3,14 +3,14 @@ import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import type { Oeffnen, Postfach } from "./abruf.ts";
 import {
-  abrufFehler,
-  bereinigen,
-  fehlerGrund,
-  GEHEIMNIS_MELDUNG,
-  GRUND_MELDUNG,
-  verbindungPruefen,
-} from "./pruefen.ts";
-import { mailRoh, testPostfaecher } from "./test-postfach.ts";
+  checkMailboxConnection,
+  classifyMailboxError,
+  describePollError,
+  REASON_MESSAGES,
+  REDACTED_REPLY_MESSAGE,
+  sanitizeMailboxError,
+} from "./check-connection.ts";
+import { createTestMailboxes, rawEmail } from "./test-mailboxes.ts";
 
 const PASSWORT = "geheim-im-test";
 
@@ -58,19 +58,19 @@ describe("Fehler einem Grund zuordnen", () => {
     ["etwas anderes", new Error("boom"), "unbekannt"],
     ["kein Fehlerobjekt", "text", "unbekannt"],
   ])("%s", (_, err, grund) => {
-    expect(fehlerGrund(err)).toBe(grund);
+    expect(classifyMailboxError(err)).toBe(grund);
   });
 
   it("nimmt den Text der Antwort statt „Command failed“ und kürzt auf 500 Zeichen", () => {
-    expect(bereinigen(imapFehler({ responseText: "Login failed" }), [PASSWORT])).toBe("Login failed");
-    expect(bereinigen(new Error("x".repeat(900)), [PASSWORT])).toHaveLength(500);
-    expect(bereinigen(new Error(`Kennwort ${PASSWORT} falsch`), [""])).toBe(`Kennwort ${PASSWORT} falsch`);
+    expect(sanitizeMailboxError(imapFehler({ responseText: "Login failed" }), [PASSWORT])).toBe("Login failed");
+    expect(sanitizeMailboxError(new Error("x".repeat(900)), [PASSWORT])).toHaveLength(500);
+    expect(sanitizeMailboxError(new Error(`Kennwort ${PASSWORT} falsch`), [""])).toBe(`Kennwort ${PASSWORT} falsch`);
   });
 
   it("wirft nicht bei einem Geheimnis mit einzelnem Ersatzzeichen", () => {
-    expect(bereinigen(new Error("Login abgelehnt"), ["ab\uD800cd"])).toBe("Login abgelehnt");
+    expect(sanitizeMailboxError(new Error("Login abgelehnt"), ["ab\uD800cd"])).toBe("Login abgelehnt");
     // So kommt es beim Server an (UTF-8 mit U+FFFD) und so käme es zurück
-    expect(bereinigen(new Error('LOGIN "u" "ab�cd"'), ["ab\uD800cd"])).toBe(GEHEIMNIS_MELDUNG);
+    expect(sanitizeMailboxError(new Error('LOGIN "u" "ab�cd"'), ["ab\uD800cd"])).toBe(REDACTED_REPLY_MESSAGE);
   });
 
   const b64 = (s: string) => Buffer.from(s).toString("base64");
@@ -84,12 +84,12 @@ describe("Fehler einem Grund zuordnen", () => {
     ["Base64 ohne Auffüllung", PASSWORT, `x ${b64(`u:${PASSWORT}`).replace(/=+$/, "")} y`],
     ["URL-kodiert", SCHWER, `?pw=${encodeURIComponent(SCHWER)}`],
   ])("ersetzt den ganzen Text durch den festen Satz: %s", (_, passwort, text) => {
-    expect(bereinigen(imapFehler({ responseText: text }), [passwort])).toBe(GEHEIMNIS_MELDUNG);
+    expect(sanitizeMailboxError(imapFehler({ responseText: text }), [passwort])).toBe(REDACTED_REPLY_MESSAGE);
   });
 
   it("ersetzt bei einem kurzen Passwort den ganzen Text, statt Teile zu schwärzen", () => {
-    const r = bereinigen(imapFehler({ responseText: "Invalid credentials for mail.example" }), ["a"]);
-    expect(r).toBe(GEHEIMNIS_MELDUNG);
+    const r = sanitizeMailboxError(imapFehler({ responseText: "Invalid credentials for mail.example" }), ["a"]);
+    expect(r).toBe(REDACTED_REPLY_MESSAGE);
   });
 
   it("erkennt ein Access-Token roh, als Base64 und in XOAUTH2- und OAUTHBEARER-Zeilen mit jeder Benutzerlänge", () => {
@@ -99,43 +99,47 @@ describe("Fehler einem Grund zuordnen", () => {
       b64(`n,a=${u},\x01host=imap.gmail.com\x01port=993\x01auth=Bearer ${token}\x01\x01`),
     ]);
     for (const text of [`bad ${token}`, b64(token), ...zeilen])
-      expect(bereinigen(imapFehler({ responseText: text }), ["", token])).toBe(GEHEIMNIS_MELDUNG);
+      expect(sanitizeMailboxError(imapFehler({ responseText: text }), ["", token])).toBe(REDACTED_REPLY_MESSAGE);
   });
 
   it("erkennt ein als latin1 gelesenes Passwort, roh und IMAP-quoted, und ändert Groß-/Kleinschreibung nicht zum Schlupfloch", () => {
     const passwort = 'pä"ssw€rt';
     const latin1 = Buffer.from(passwort).toString("latin1");
     for (const text of [latin1, latin1.replace(/"/g, '\\"'), PASSWORT.toUpperCase()])
-      expect(bereinigen(imapFehler({ responseText: text }), [passwort, PASSWORT])).toBe(GEHEIMNIS_MELDUNG);
+      expect(sanitizeMailboxError(imapFehler({ responseText: text }), [passwort, PASSWORT])).toBe(
+        REDACTED_REPLY_MESSAGE,
+      );
   });
 
   it("lässt einen Text ohne Geheimnis durch, auch mit Base64-Zeichen", () => {
-    expect(bereinigen(imapFehler({ responseText: b64("etwas anderes") }), [PASSWORT])).toBe(b64("etwas anderes"));
+    expect(sanitizeMailboxError(imapFehler({ responseText: b64("etwas anderes") }), [PASSWORT])).toBe(
+      b64("etwas anderes"),
+    );
   });
 });
 
 describe("Text am Postfach nach einem Abruf", () => {
   it("nennt bei erkanntem Grund nur den festen Satz, nie die Rohantwort", () => {
     const err = imapFehler({ authenticationFailed: true, responseText: `Login ${PASSWORT} abgelehnt` });
-    expect(abrufFehler(err, [PASSWORT])).toBe(GRUND_MELDUNG.anmeldung);
+    expect(describePollError(err, [PASSWORT])).toBe(REASON_MESSAGES.anmeldung);
   });
 
   it("nimmt sonst nur message, nie responseText, und entfernt Geheimnisse daraus", () => {
-    expect(abrufFehler(imapFehler({ responseText: `roh ${PASSWORT}` }), [PASSWORT])).toBe("Command failed");
-    expect(abrufFehler(new Error(`Kennwort ${PASSWORT}`), [PASSWORT])).toBe(GEHEIMNIS_MELDUNG);
-    expect(abrufFehler(new Error("boom"), [PASSWORT])).toBe("boom");
+    expect(describePollError(imapFehler({ responseText: `roh ${PASSWORT}` }), [PASSWORT])).toBe("Command failed");
+    expect(describePollError(new Error(`Kennwort ${PASSWORT}`), [PASSWORT])).toBe(REDACTED_REPLY_MESSAGE);
+    expect(describePollError(new Error("boom"), [PASSWORT])).toBe("boom");
   });
 });
 
 describe("JMAP-Prüfung mit Frist", () => {
-  it("bricht nach zeitMs mit Grund zeit ab und bricht den Abruf selbst ab", async () => {
+  it("bricht nach timeoutMs mit Grund zeit ab und bricht den Abruf selbst ab", async () => {
     let signal: AbortSignal | undefined;
-    const abfragen = (_url: string, init: RequestInit) =>
+    const fetchRequest = (_url: string, init: RequestInit) =>
       new Promise<Response>((_, nein) => {
         signal = init.signal as AbortSignal;
         signal.addEventListener("abort", () => nein(signal!.reason));
       });
-    const r = await verbindungPruefen(
+    const r = await checkMailboxConnection(
       {
         name: "x",
         host: "jmap.example.org",
@@ -149,7 +153,7 @@ describe("JMAP-Prüfung mit Frist", () => {
       async () => {
         throw new Error("nicht benutzt");
       },
-      { abfragen, zeitMs: 300 },
+      { fetchRequest: fetchRequest, timeoutMs: 300 },
     );
     expect(r).toMatchObject({ ok: false, grund: "zeit" });
     await vi.waitFor(() => expect(signal?.aborted).toBe(true));
@@ -158,8 +162,8 @@ describe("JMAP-Prüfung mit Frist", () => {
 
 /* POST /api/quellen prüft die Verbindung vor dem Speichern, gegen Postgres */
 describe.skipIf(!testDatenbankUrl)("Postfach anlegen mit Prüfung", () => {
-  const p = testPostfaecher();
-  let oeffnen: Oeffnen = p.oeffnen;
+  const p = createTestMailboxes();
+  let openMailbox: Oeffnen = p.openMailbox;
   let t: Awaited<ReturnType<typeof testApp>>;
   let cookie: string;
   let jmapAntwort: (url: string, init: RequestInit) => Promise<Response> = async () =>
@@ -195,7 +199,7 @@ describe.skipIf(!testDatenbankUrl)("Postfach anlegen mit Prüfung", () => {
 
   beforeAll(async () => {
     t = await testApp({
-      oeffnen: (z) => oeffnen(z),
+      oeffnen: (z) => openMailbox(z),
       pruefZeitMs: 300,
       abfragen: (url, init) => jmapAntwort(url, init),
     });
@@ -204,15 +208,15 @@ describe.skipIf(!testDatenbankUrl)("Postfach anlegen mit Prüfung", () => {
   afterAll(() => t?.aufraeumen());
 
   it("lehnt falsche Zugangsdaten mit 422 und Grund anmeldung ab und speichert nichts", async () => {
-    oeffnen = async () => {
+    openMailbox = async () => {
       throw imapFehler({
         authenticationFailed: true,
         serverResponseCode: "AUTHENTICATIONFAILED",
         responseText: "Invalid credentials",
       });
     };
-    const { antwort } = await abgelehnt(eingabe());
-    expect(antwort).toEqual({
+    const { antwort: response } = await abgelehnt(eingabe());
+    expect(response).toEqual({
       fehler: "Die Anmeldung beim Postfach ist fehlgeschlagen",
       grund: "anmeldung",
       details: "Invalid credentials",
@@ -220,12 +224,12 @@ describe.skipIf(!testDatenbankUrl)("Postfach anlegen mit Prüfung", () => {
   });
 
   it("nennt einen fehlenden Ordner, einen nicht erreichbaren Server und eine Zeitüberschreitung als eigenen Grund", async () => {
-    oeffnen = async () => {
+    openMailbox = async () => {
       throw imapFehler({ serverResponseCode: "NONEXISTENT", responseText: "Mailbox doesn't exist: Gibtsnicht" });
     };
     expect((await abgelehnt(eingabe({ ordner: "Gibtsnicht" }))).antwort.grund).toBe("ordner");
 
-    oeffnen = async () => {
+    openMailbox = async () => {
       throw Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:1"), { code: "ECONNREFUSED" });
     };
     expect((await abgelehnt(eingabe())).antwort.grund).toBe("server");
@@ -233,42 +237,42 @@ describe.skipIf(!testDatenbankUrl)("Postfach anlegen mit Prüfung", () => {
     // Der Server antwortet nie; die Verbindung, die doch noch aufgeht, wird geschlossen
     const schliessen = vi.fn(async () => {});
     const spaet: Postfach = { uidValidity: 1, async *neue() {}, schliessen };
-    oeffnen = () => new Promise((ok) => setTimeout(() => ok(spaet), 600));
+    openMailbox = () => new Promise((ok) => setTimeout(() => ok(spaet), 600));
     expect((await abgelehnt(eingabe())).antwort.grund).toBe("zeit");
     await vi.waitFor(() => expect(schliessen).toHaveBeenCalled());
   });
 
   it("zeigt das Passwort weder in der Antwort noch in details, auch wenn der Server es zurückgibt", async () => {
-    oeffnen = async () => {
+    openMailbox = async () => {
       throw imapFehler({
         authenticationFailed: true,
         responseText: `Login ${PASSWORT} abgelehnt für rechnung@example.org`,
       });
     };
-    const { text, antwort } = await abgelehnt(eingabe());
-    expect(antwort.details).toBe(GEHEIMNIS_MELDUNG);
+    const { text, antwort: response } = await abgelehnt(eingabe());
+    expect(response.details).toBe(REDACTED_REPLY_MESSAGE);
     expect(text).not.toContain(PASSWORT);
   });
 
   it("meldet ein nicht erreichbares Postfach (502) nur mit festem Satz, nie mit dem Text des Servers", async () => {
-    oeffnen = p.oeffnen;
+    openMailbox = p.openMailbox;
     const res = await anlegen(eingabe({ name: "Ordnerliste", benutzer: "ordnerliste@example.org" }));
     expect(res.status).toBe(201);
     const { id } = (await res.json()) as { id: string };
-    oeffnen = async () => {
+    openMailbox = async () => {
       throw imapFehler({ responseText: `Login ${PASSWORT} abgelehnt` });
     };
-    const antwort = await t.anfrage(`/api/quellen/${id}/ordner`, {}, cookie);
-    expect(antwort.status).toBe(502);
-    const text = await antwort.text();
+    const response = await t.anfrage(`/api/quellen/${id}/ordner`, {}, cookie);
+    expect(response.status).toBe(502);
+    const text = await response.text();
     expect(text).not.toContain(PASSWORT);
-    expect(JSON.parse(text)).toEqual({ fehler: GRUND_MELDUNG.unbekannt });
+    expect(JSON.parse(text)).toEqual({ fehler: REASON_MESSAGES.unbekannt });
   });
 
   it("legt bei Erfolg an (201) und ruft die Mails des Postfachs von selbst ab", async () => {
-    oeffnen = p.oeffnen;
-    p.einliefern("rechnung@example.org", mailRoh(1));
-    p.einliefern("rechnung@example.org", mailRoh(2));
+    openMailbox = p.openMailbox;
+    p.deliver("rechnung@example.org", rawEmail(1));
+    p.deliver("rechnung@example.org", rawEmail(2));
     const res = await anlegen(eingabe());
     expect(res.status).toBe(201);
     const q = (await res.json()) as { id: string };
@@ -294,13 +298,13 @@ describe.skipIf(!testDatenbankUrl)("Postfach anlegen mit Prüfung", () => {
           primaryAccounts: { "urn:ietf:params:jmap:mail": "k1" },
         });
       const { methodCalls } = JSON.parse(String(init.body)) as { methodCalls: [string, unknown, string][] };
-      const antwort = (name: string) =>
+      const response = (name: string) =>
         name === "Mailbox/get"
           ? { list: [{ id: "m1", name: "Posteingang", role: "inbox" }] }
           : name === "Email/get"
             ? { state: "1", list: [] }
             : { ids: [], total: 0 };
-      return json({ methodResponses: methodCalls.map(([name, , id]) => [name, antwort(name), id]) });
+      return json({ methodResponses: methodCalls.map(([name, , id]) => [name, response(name), id]) });
     };
     const jmap = eingabe({ art: "jmap", host: "jmap.example.org", benutzer: "jmap@example.org" });
     expect((await abgelehnt({ ...jmap, passwort: "falsch-im-test" })).antwort.grund).toBe("anmeldung");

@@ -14,7 +14,7 @@ import { klassifikatorLernen } from "./lernen/lernen.ts";
 import { entfernenNachholen } from "./loeschung/loeschung.ts";
 import { alleAbrufen } from "./mail/abruf.ts";
 import { imapOeffnen } from "./mail/imapflow.ts";
-import { oauthAusEnv } from "./mail/oauth.ts";
+import { oauthConfigFromEnv } from "./mail/oauth.ts";
 import { createMatchingSuggestions } from "./matching/suggestions.ts";
 import { ordnerEinlesen, type Zustand } from "./ordner/ordner.ts";
 import { naechsterImport } from "./paperless/ausfuehren.ts";
@@ -47,7 +47,7 @@ if (warnung) console.warn(`Worker: ${warnung}`);
 const { speicher, sperrbar } = speicherAusEnv(env);
 
 async function runde() {
-  const ergebnisse = await alleAbrufen({ db, speicher }, schluessel, imapOeffnen, { oauth: oauthAusEnv(env) });
+  const ergebnisse = await alleAbrufen({ db, speicher }, schluessel, imapOeffnen, { oauth: oauthConfigFromEnv(env) });
   for (const [name, e] of Object.entries(ergebnisse)) {
     const vorhanden = e.anhaengeVorhanden ? `, ${e.anhaengeVorhanden} Anhänge schon im Archiv` : "";
     console.log(

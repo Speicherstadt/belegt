@@ -4,15 +4,15 @@ import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { abrufen, type Oeffnen } from "./abruf.ts";
 import { aktionenAusfuehren } from "./aktionen-ausfuehren.ts";
-import { mailRoh, testPostfaecher } from "./test-postfach.ts";
+import { createTestMailboxes, rawEmail } from "./test-mailboxes.ts";
 
 /* Postfächer ändern und entfernen (PATCH und DELETE /api/quellen/:id), gegen Postgres */
 describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
-  const p = testPostfaecher();
+  const p = createTestMailboxes();
   let t: Awaited<ReturnType<typeof testApp>>;
-  let inhaber: string;
+  let owner: string;
   const unbekannt = "00000000-0000-4000-8000-000000000000";
-  const senden = (methode: string, pfad: string, body?: unknown, cookie = inhaber) =>
+  const senden = (methode: string, pfad: string, body?: unknown, cookie = owner) =>
     t.anfrage(
       pfad,
       body === undefined
@@ -21,7 +21,7 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
       cookie,
     );
 
-  async function quelle(benutzer: string) {
+  async function source(benutzer: string) {
     const res = await senden("POST", "/api/quellen", {
       name: benutzer,
       host: "imap.example.org",
@@ -50,13 +50,13 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
     )[0]!;
 
   beforeAll(async () => {
-    t = await testApp({ oeffnen: p.oeffnen });
-    inhaber = (await t.registrieren("anna@example.org")).cookie;
+    t = await testApp({ oeffnen: p.openMailbox });
+    owner = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());
 
   it("ändert ohne Passwort nur die Felder; das Chiffrat bleibt, Antwort und Audit ohne Geheimnis", async () => {
-    const id = await quelle("ohne-passwort@example.org");
+    const id = await source("ohne-passwort@example.org");
     const vorher = await zeile(id);
     const res = await senden("PATCH", `/api/quellen/${id}`, { name: "Neuer Name", ordner: "Rechnungen", tls: true });
     expect(res.status).toBe(200);
@@ -80,7 +80,7 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
   });
 
   it("verschlüsselt ein neues Passwort neu und nennt es nirgends im Klartext", async () => {
-    const id = await quelle("mit-passwort@example.org");
+    const id = await source("mit-passwort@example.org");
     const vorher = await zeile(id);
     expect(entschluesseln(t.schluessel, vorher.ciphertext).toString()).toBe("altes-passwort-1");
     const res = await senden("PATCH", `/api/quellen/${id}`, { passwort: "neues-passwort-2" });
@@ -95,7 +95,7 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
   });
 
   it("setzt den Abrufstand zurück, wenn Server, Port, Benutzer oder Ordner sich ändern, sonst nicht", async () => {
-    const id = await quelle("stand@example.org");
+    const id = await source("stand@example.org");
     await t.sql`update quellen set letzte_uid = 7, uid_validity = 3, jmap_stand = 's1', letzter_fehler = 'kaputt'
                 where id = ${id}`;
     // Nur der Name oder gleiche Werte lassen den Stand stehen
@@ -128,7 +128,7 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
   });
 
   it("ändert Server, Port oder Benutzer eines Passwort-Postfachs nur mit neuem Passwort", async () => {
-    const id = await quelle("fremd@example.org");
+    const id = await source("fremd@example.org");
     const vorher = await zeile(id);
     for (const body of [{ host: "boese.example.org" }, { port: 1993 }, { benutzer: "anderer" }]) {
       const res = await senden("PATCH", `/api/quellen/${id}`, body);
@@ -158,9 +158,9 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
 
   it("lässt vorgemerkte Aktionen entfallen, wenn Server, Port oder Benutzer wechseln, und führt sie nicht aus", async () => {
     const benutzer = "wechsel@example.org";
-    const id = await quelle(benutzer);
+    const id = await source(benutzer);
     expect((await senden("POST", `/api/quellen/${id}/aktion`, { aktion: "gelesen" })).status).toBe(200);
-    p.einliefern(benutzer, mailRoh(1, "wechsel"));
+    p.deliver(benutzer, rawEmail(1, "wechsel"));
     expect((await senden("POST", `/api/quellen/${id}/abrufen`)).status).toBe(200);
     const status = () => t.sql`select status from postfach_mails where quelle_id = ${id}`;
     expect(await status()).toEqual([{ status: "offen" }]);
@@ -171,18 +171,18 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
     expect(await status()).toEqual([{ status: "entfallen" }]);
     const [pro] = await t.sql`select ergebnis, aktion from postfach_aktionen where quelle_id = ${id}`;
     expect(pro).toMatchObject({ ergebnis: "entfallen", aktion: "gelesen" });
-    const ergebnis = await aktionenAusfuehren({ db: t.db, speicher: t.speicher }, t.schluessel, id, p.oeffnen);
-    expect(ergebnis).toEqual({ ausgefuehrt: 0, entfallen: 0, fehler: 0 });
-    expect(p.konto(benutzer).aufrufe).toEqual([]);
-    expect(p.konto("anderer@example.org").aufrufe).toEqual([]);
+    const result = await aktionenAusfuehren({ db: t.db, speicher: t.speicher }, t.schluessel, id, p.openMailbox);
+    expect(result).toEqual({ ausgefuehrt: 0, entfallen: 0, fehler: 0 });
+    expect(p.getAccount(benutzer).writes).toEqual([]);
+    expect(p.getAccount("anderer@example.org").writes).toEqual([]);
   });
 
   it("lässt den zurückgesetzten Abrufstand stehen, wenn das Postfach mitten im Abruf geändert wird", async () => {
     const benutzer = "rennen@example.org";
-    const id = await quelle(benutzer);
-    p.einliefern(benutzer, mailRoh(1, "rennen"));
+    const id = await source(benutzer);
+    p.deliver(benutzer, rawEmail(1, "rennen"));
     const mittendrin: Oeffnen = async (zugang) => {
-      const postfach = await p.oeffnen(zugang);
+      const postfach = await p.openMailbox(zugang);
       return {
         ...postfach,
         async *neue(seit) {
@@ -200,13 +200,13 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
 
   it("merkt nichts vor, wenn Server und Benutzer mitten im Abruf wechseln", async () => {
     const benutzer = "wechselt@example.org";
-    const id = await quelle(benutzer);
+    const id = await source(benutzer);
     expect((await senden("POST", `/api/quellen/${id}/aktion`, { aktion: "gelesen" })).status).toBe(200);
-    p.einliefern(benutzer, mailRoh(1, "wechselt"));
+    p.deliver(benutzer, rawEmail(1, "wechselt"));
     const stand = () => t.sql`select letzter_abruf, letzter_fehler from quellen where id = ${id}`;
     const vorher = await stand();
     const mittendrin: Oeffnen = async (zugang) => {
-      const postfach = await p.oeffnen(zugang);
+      const postfach = await p.openMailbox(zugang);
       return {
         ...postfach,
         async *neue(seit) {
@@ -231,7 +231,7 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
   });
 
   it("antwortet 404 für unbekannte Nummern und 400 für ungültige Eingaben, art bleibt unveränderbar", async () => {
-    const id = await quelle("ungueltig@example.org");
+    const id = await source("ungueltig@example.org");
     expect((await senden("PATCH", `/api/quellen/${unbekannt}`, { name: "x" })).status).toBe(404);
     expect((await senden("PATCH", "/api/quellen/keine-id", { name: "x" })).status).toBe(404);
     for (const body of [
@@ -274,7 +274,7 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
   });
 
   it("entfernt ein frisches Postfach mit 204, ohne Chiffrat im Audit-Log; danach 404", async () => {
-    const id = await quelle("weg@example.org");
+    const id = await source("weg@example.org");
     expect((await senden("DELETE", `/api/quellen/${id}`)).status).toBe(204);
     expect(await t.sql`select 1 from quellen where id = ${id}`).toHaveLength(0);
     expect((await senden("DELETE", `/api/quellen/${id}`)).status).toBe(404);
@@ -286,14 +286,14 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
   });
 
   it("entfernt ein Postfach, aus dem nur abgeholt wurde, aber keines mit Protokoll der Aktionen (409)", async () => {
-    const abgeholt = await quelle("abgeholt@example.org");
-    p.einliefern("abgeholt@example.org", mailRoh(1, "abgeholt"));
+    const abgeholt = await source("abgeholt@example.org");
+    p.deliver("abgeholt@example.org", rawEmail(1, "abgeholt"));
     expect((await senden("POST", `/api/quellen/${abgeholt}/abrufen`)).status).toBe(200);
     expect((await senden("DELETE", `/api/quellen/${abgeholt}`)).status).toBe(204);
 
-    const mitAktion = await quelle("aktion@example.org");
+    const mitAktion = await source("aktion@example.org");
     expect((await senden("POST", `/api/quellen/${mitAktion}/aktion`, { aktion: "gelesen" })).status).toBe(200);
-    p.einliefern("aktion@example.org", mailRoh(1, "aktion"));
+    p.deliver("aktion@example.org", rawEmail(1, "aktion"));
     expect((await senden("POST", `/api/quellen/${mitAktion}/abrufen`)).status).toBe(200);
     const res = await senden("DELETE", `/api/quellen/${mitAktion}`);
     expect(res.status).toBe(409);
@@ -302,7 +302,7 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
   });
 
   it("lässt Ändern und Entfernen nur den Inhaber mit Sitzung, nicht Steuerberatung oder Token", async () => {
-    const id = await quelle("geschuetzt@example.org");
+    const id = await source("geschuetzt@example.org");
     const { pfad } = await (await senden("POST", "/api/einladungen", { rolle: "steuerberatung" })).json();
     const kanzlei = (
       await t.registrieren("kanzlei@example.org", "ein-langes-passwort", {
@@ -327,10 +327,10 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
 
 describe.skipIf(!testDatenbankUrl)("Postfach ändern ohne BELEGT_SCHLUESSEL", () => {
   let t: Awaited<ReturnType<typeof testApp>>;
-  let inhaber: string;
+  let owner: string;
   beforeAll(async () => {
     t = await testApp({ ohneSchluessel: true });
-    inhaber = (await t.registrieren("anna@example.org")).cookie;
+    owner = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());
 
@@ -343,7 +343,7 @@ describe.skipIf(!testDatenbankUrl)("Postfach ändern ohne BELEGT_SCHLUESSEL", ()
       t.anfrage(
         `/api/quellen/${id}`,
         { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
-        inhaber,
+        owner,
       );
     const res = await aendern({ host: "neu.example.org", passwort: "neues-passwort-1" });
     expect(res.status).toBe(503);

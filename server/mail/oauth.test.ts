@@ -4,8 +4,8 @@ import { entschluesseln } from "../crypto.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { abrufen, type Zugang } from "./abruf.ts";
-import { starten, vorgangLesen } from "./oauth.ts";
-import { GEHEIMNIS_MELDUNG, GRUND_MELDUNG } from "./pruefen.ts";
+import { REASON_MESSAGES, REDACTED_REPLY_MESSAGE } from "./check-connection.ts";
+import { readMailboxOAuthCookie, startMailboxOAuth } from "./oauth.ts";
 
 const schluessel = Buffer.alloc(32, 7);
 const google = { clientId: "client-g", clientSecret: "geheim-g" };
@@ -14,22 +14,28 @@ const idToken = (email: string) => `kopf.${Buffer.from(JSON.stringify({ email })
 
 describe("OAuth-Vorgang", () => {
   it("baut die Adresse mit PKCE (S256) und legt den Verifier nur ins verschlüsselte Cookie", () => {
-    const { url, cookie } = starten("google", google, "https://belegt.example/api/oauth/rueckkehr", schluessel, {
-      name: "Gmail",
-      ordner: "INBOX",
-    });
+    const { url, cookie } = startMailboxOAuth(
+      "google",
+      google,
+      "https://belegt.example/api/oauth/rueckkehr",
+      schluessel,
+      {
+        name: "Gmail",
+        ordner: "INBOX",
+      },
+    );
     const u = new URL(url);
     expect(u.origin + u.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
     expect(u.searchParams.get("scope")).toContain("https://mail.google.com/");
     expect(u.searchParams.get("access_type")).toBe("offline");
-    const v = vorgangLesen(cookie, u.searchParams.get("state")!, schluessel)!;
+    const v = readMailboxOAuthCookie(cookie, u.searchParams.get("state")!, schluessel)!;
     expect(u.searchParams.get("code_challenge")).toBe(createHash("sha256").update(v.verifier).digest("base64url"));
     expect(url).not.toContain(v.verifier);
-    expect(vorgangLesen(cookie, "anderer-state", schluessel)).toBeNull();
-    expect(vorgangLesen(cookie, v.state, Buffer.alloc(32, 8))).toBeNull();
+    expect(readMailboxOAuthCookie(cookie, "anderer-state", schluessel)).toBeNull();
+    expect(readMailboxOAuthCookie(cookie, v.state, Buffer.alloc(32, 8))).toBeNull();
     const mitte = Math.floor(cookie.length / 2);
     const verfaelscht = cookie.slice(0, mitte) + (cookie[mitte] === "A" ? "B" : "A") + cookie.slice(mitte + 1);
-    expect(vorgangLesen(verfaelscht, v.state, schluessel)).toBeNull();
+    expect(readMailboxOAuthCookie(verfaelscht, v.state, schluessel)).toBeNull();
   });
 });
 
@@ -38,7 +44,7 @@ describe.skipIf(!testDatenbankUrl)("OAuth gegen Postgres", () => {
   let cookie: string;
   const anfragen: { url: string; felder: URLSearchParams }[] = [];
   let naechstesRefresh = "refresh-1";
-  const abfragen = async (url: string, init: RequestInit) => {
+  const fetchRequest = async (url: string, init: RequestInit) => {
     const felder = new URLSearchParams(String(init.body));
     anfragen.push({ url, felder });
     if (felder.get("code") === "falsch") return Response.json({ error: "invalid_grant" }, { status: 400 });
@@ -49,20 +55,20 @@ describe.skipIf(!testDatenbankUrl)("OAuth gegen Postgres", () => {
       id_token: idToken(email),
     });
   };
-  const zuletzt: { zugang: Zugang | null } = { zugang: null };
-  const oeffnen = async (zugang: Zugang) => {
-    zuletzt.zugang = zugang;
+  const lastOpened: { zugang: Zugang | null } = { zugang: null };
+  const openMailbox = async (connection: Zugang) => {
+    lastOpened.zugang = connection;
     return { uidValidity: 1, async *neue() {}, async schliessen() {} };
   };
 
   beforeAll(async () => {
-    t = await testApp({ oauth: { google, microsoft }, abfragen, oeffnen });
+    t = await testApp({ oauth: { google, microsoft }, abfragen: fetchRequest, oeffnen: openMailbox });
     cookie = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());
 
-  async function verbinden(anbieter: string, code = "richtig") {
-    const start = await t.anfrage(`/api/oauth/${anbieter}/start?name=${anbieter}-Postfach`, {}, cookie);
+  async function verbinden(provider: string, code = "richtig") {
+    const start = await t.anfrage(`/api/oauth/${provider}/start?name=${provider}-Postfach`, {}, cookie);
     expect(start.status).toBe(302);
     const ziel = new URL(start.headers.get("location")!);
     const oauthCookie = start.headers.get("set-cookie")!.split(";")[0]!;
@@ -92,7 +98,7 @@ describe.skipIf(!testDatenbankUrl)("OAuth gegen Postgres", () => {
     });
     expect(entschluesseln(t.schluessel, q!.ciphertext).toString()).toBe("refresh-1");
     // Der erste Abruf lief mit dem Access-Token des Kontos
-    expect(zuletzt.zugang).toMatchObject({
+    expect(lastOpened.zugang).toMatchObject({
       benutzer: "anna@gmail.example",
       accessToken: "access-für-anna@gmail.example",
     });
@@ -113,9 +119,12 @@ describe.skipIf(!testDatenbankUrl)("OAuth gegen Postgres", () => {
     await verbinden("microsoft");
     const [q] = await t.sql`select id from quellen where oauth = 'microsoft'`;
     naechstesRefresh = "refresh-m2";
-    const ergebnis = await abrufen(t, t.schluessel, q!.id, oeffnen, { oauth: { microsoft }, abfragen });
+    const ergebnis = await abrufen(t, t.schluessel, q!.id, openMailbox, {
+      oauth: { microsoft },
+      abfragen: fetchRequest,
+    });
     expect(ergebnis.fehler).toBeNull();
-    expect(zuletzt.zugang).toMatchObject({
+    expect(lastOpened.zugang).toMatchObject({
       host: "outlook.office365.com",
       benutzer: "anna@firma.example",
       accessToken: "access-für-anna@firma.example",
@@ -126,33 +135,33 @@ describe.skipIf(!testDatenbankUrl)("OAuth gegen Postgres", () => {
 
     // Das Access-Token steht auch in der XOAUTH2-Zeile nie in letzter_fehler oder im Audit-Log
     const token = "access-für-anna@firma.example";
-    const zeile = Buffer.from(
+    const row = Buffer.from(
       `n,a=anna@firma.example,\x01host=outlook.office365.com\x01port=993\x01auth=Bearer ${token}\x01\x01`,
     ).toString("base64");
     const lecken = async () => {
       throw Object.assign(new Error("Command failed"), {
         authenticationFailed: true,
-        responseText: `AUTHENTICATE OAUTHBEARER ${zeile} refresh-m2`,
+        responseText: `AUTHENTICATE OAUTHBEARER ${row} refresh-m2`,
       });
     };
-    const leck = await abrufen(t, t.schluessel, q!.id, lecken, { oauth: { microsoft }, abfragen });
-    expect(leck.fehler).toBe(GRUND_MELDUNG.anmeldung);
+    const leck = await abrufen(t, t.schluessel, q!.id, lecken, { oauth: { microsoft }, abfragen: fetchRequest });
+    expect(leck.fehler).toBe(REASON_MESSAGES.anmeldung);
     const gespeichert = JSON.stringify(await t.sql`select letzter_fehler from quellen where id = ${q!.id}`);
     const audit = JSON.stringify(await t.sql`select old_value, new_value from audit_log where table_name = 'quellen'`);
     for (const text of [gespeichert, audit]) {
       expect(text).not.toContain(token);
-      expect(text).not.toContain(zeile);
+      expect(text).not.toContain(row);
       expect(text).not.toContain("refresh-m2");
     }
 
     // Das gespeicherte Refresh-Token ist auch dann ein Geheimnis, wenn schon der Tausch scheitert
-    const tauschFehler = await abrufen(t, t.schluessel, q!.id, oeffnen, {
+    const tauschFehler = await abrufen(t, t.schluessel, q!.id, openMailbox, {
       oauth: { microsoft },
       abfragen: async () => {
         throw new Error("Tausch von refresh-m2 abgelehnt");
       },
     });
-    expect(tauschFehler.fehler).toBe(GEHEIMNIS_MELDUNG);
+    expect(tauschFehler.fehler).toBe(REDACTED_REPLY_MESSAGE);
 
     // Auch das neue Refresh-Token, das dieser Abruf erst erhält, ist ein Geheimnis
     naechstesRefresh = "refresh-m3";
@@ -163,12 +172,12 @@ describe.skipIf(!testDatenbankUrl)("OAuth gegen Postgres", () => {
       async () => {
         throw new Error("Zugriff mit refresh-m3 abgelehnt");
       },
-      { oauth: { microsoft }, abfragen },
+      { oauth: { microsoft }, abfragen: fetchRequest },
     );
-    expect(neuesToken.fehler).toBe(GEHEIMNIS_MELDUNG);
+    expect(neuesToken.fehler).toBe(REDACTED_REPLY_MESSAGE);
 
     // Ohne eingerichtete App ein Fehler am Postfach, kein Abruf mit leerem Passwort
-    const ohne = await abrufen(t, t.schluessel, q!.id, oeffnen, { abfragen });
+    const ohne = await abrufen(t, t.schluessel, q!.id, openMailbox, { abfragen: fetchRequest });
     expect(ohne.fehler).toBe("OAuth für microsoft ist auf dem Server nicht eingerichtet");
   });
 

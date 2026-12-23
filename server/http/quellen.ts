@@ -9,8 +9,8 @@ import {
   aktivSetzen as quelleSchalten,
 } from "../mail/abruf.ts";
 import { AktionEingabe, aktionEinstellen, ordnerListen, protokoll } from "../mail/aktionen.ts";
-import { fehlerGrund, GRUND_MELDUNG, verbindungPruefen } from "../mail/pruefen.ts";
-import { QuelleAenderung, aendern as quelleAendern } from "../mail/quelle-aendern.ts";
+import { checkMailboxConnection, classifyMailboxError, REASON_MESSAGES } from "../mail/check-connection.ts";
+import { MailboxSourceUpdateInput, updateMailboxSource } from "../mail/update-source.ts";
 import { type App, type AppUmgebung, akteur, Id, nurInhaber } from "./gemeinsam.ts";
 
 /** Startet den ersten Abruf einer neuen Quelle, ohne auf ihn zu warten; ein Fehler steht danach in letzter_fehler */
@@ -19,7 +19,7 @@ export function ersterAbruf(umgebung: AppUmgebung, quelleId: string) {
   abrufen(umgebung, umgebung.schluessel, quelleId, umgebung.oeffnen, {
     oauth: umgebung.oauth,
     abfragen: umgebung.abfragen,
-  }).catch(() => console.error(`Erster Abruf der Quelle ${quelleId}: ${GRUND_MELDUNG.unbekannt}`));
+  }).catch(() => console.error(`Erster Abruf der Quelle ${quelleId}: ${REASON_MESSAGES.unbekannt}`));
 }
 
 export function quellenRouten(app: App, umgebung: AppUmgebung) {
@@ -47,12 +47,12 @@ function verwaltungRouten(app: App, umgebung: AppUmgebung) {
       );
     if (!umgebung.oeffnen) return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
     // Erst prüfen, dann speichern: bei einem Fehler gibt es weder eine Zeile noch einen Audit-Eintrag
-    const pruefung = await verbindungPruefen(eingabe.data, umgebung.oeffnen, {
-      abfragen: umgebung.abfragen,
-      zeitMs: umgebung.pruefZeitMs,
+    const pruefung = await checkMailboxConnection(eingabe.data, umgebung.oeffnen, {
+      fetchRequest: umgebung.abfragen,
+      timeoutMs: umgebung.pruefZeitMs,
     });
     if (!pruefung.ok)
-      return c.json({ fehler: GRUND_MELDUNG[pruefung.grund], grund: pruefung.grund, details: pruefung.details }, 422);
+      return c.json({ fehler: REASON_MESSAGES[pruefung.grund], grund: pruefung.grund, details: pruefung.details }, 422);
     const q = await quelleAnlegen(umgebung.db, umgebung.schluessel, eingabe.data, akteur(c.get("nutzer")));
     ersterAbruf(umgebung, q.id);
     return c.json(q, 201);
@@ -63,7 +63,7 @@ function verwaltungRouten(app: App, umgebung: AppUmgebung) {
     if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
-    const eingabe = QuelleAenderung.safeParse(await c.req.json().catch(() => null));
+    const eingabe = MailboxSourceUpdateInput.safeParse(await c.req.json().catch(() => null));
     if (!eingabe.success)
       return c.json(
         {
@@ -74,7 +74,7 @@ function verwaltungRouten(app: App, umgebung: AppUmgebung) {
       );
     if (eingabe.data.passwort !== undefined && !umgebung.schluessel)
       return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
-    const q = await quelleAendern(
+    const q = await updateMailboxSource(
       umgebung.db,
       umgebung.schluessel ?? Buffer.alloc(0),
       id.data,
@@ -130,7 +130,7 @@ function abrufRouten(app: App, umgebung: AppUmgebung) {
       });
       return ordner ? c.json({ ordner } satisfies MailboxFolders) : c.json({ fehler: "Nicht gefunden" }, 404);
     } catch (err) {
-      return c.json({ fehler: GRUND_MELDUNG[fehlerGrund(err)] }, 502);
+      return c.json({ fehler: REASON_MESSAGES[classifyMailboxError(err)] }, 502);
     }
   });
 }
@@ -161,7 +161,7 @@ function aktionRouten(app: App, umgebung: AppUmgebung) {
           abfragen: umgebung.abfragen,
         });
       } catch (err) {
-        return c.json({ fehler: GRUND_MELDUNG[fehlerGrund(err)] }, 502);
+        return c.json({ fehler: REASON_MESSAGES[classifyMailboxError(err)] }, 502);
       }
       if (!ordner) return c.json({ fehler: "Nicht gefunden" }, 404);
       ziel = ordner.find((o) => o.id === eingabe.data.ziel) ?? null;

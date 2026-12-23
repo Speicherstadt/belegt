@@ -18,7 +18,7 @@ import { erechnungenPruefen } from "../server/erechnung/pruefung.ts";
 import { inhalteErzeugen } from "../server/inhalt/inhalt.ts";
 import type { Oeffnen } from "../server/mail/abruf.ts";
 import { imapOeffnen } from "../server/mail/imapflow.ts";
-import { testPostfaecher } from "../server/mail/test-postfach.ts";
+import { createTestMailboxes } from "../server/mail/test-mailboxes.ts";
 import { createMatchingSuggestions } from "../server/matching/suggestions.ts";
 import { naechsterImport } from "../server/paperless/ausfuehren.ts";
 import { testPaperless } from "../server/paperless/test-paperless.ts";
@@ -78,7 +78,7 @@ const mail = { absender, versender: smtpVersender({ url: `smtp://127.0.0.1:${SMT
  * Postfächer: Hosts unter .test sind nachgebaut (e2e/postfach-zugang.ts), damit „Postfach anlegen“ seine Prüfung
  * besteht; alle anderen gehen ins echte Netz. Fehler haben die Form der Fehler von imapflow.
  */
-const attrappe = testPostfaecher();
+const attrappe = createTestMailboxes();
 const schonGeoeffnet = new Set<string>();
 const oeffnen: Oeffnen = async (zugang) => {
   if (!zugang.host.endsWith(".test")) return imapOeffnen(zugang);
@@ -88,7 +88,7 @@ const oeffnen: Oeffnen = async (zugang) => {
       serverResponseCode: "AUTHENTICATIONFAILED",
       responseText: "Invalid credentials",
     });
-  if (!attrappe.konto(zugang.benutzer).ordner.has(zugang.ordner))
+  if (!attrappe.getAccount(zugang.benutzer).folders.has(zugang.ordner))
     throw Object.assign(new Error("Command failed"), {
       serverResponseCode: "NONEXISTENT",
       responseText: `Mailbox doesn't exist: ${zugang.ordner}`,
@@ -98,7 +98,7 @@ const oeffnen: Oeffnen = async (zugang) => {
       throw Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
     schonGeoeffnet.add(zugang.benutzer);
   }
-  return attrappe.oeffnen(zugang);
+  return attrappe.openMailbox(zugang);
 };
 const auth = createAuth({
   db,

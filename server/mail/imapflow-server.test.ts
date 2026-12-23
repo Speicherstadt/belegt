@@ -3,8 +3,13 @@ import { imapOptions } from "@speicherstadt/mail/imap";
 import { ImapFlow } from "imapflow";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Oeffnen } from "./abruf.ts";
+import {
+  checkMailboxConnection,
+  describePollError,
+  REDACTED_REPLY_MESSAGE,
+  sanitizeMailboxError,
+} from "./check-connection.ts";
 import { imapOeffnen } from "./imapflow.ts";
-import { abrufFehler, bereinigen, GEHEIMNIS_MELDUNG, verbindungPruefen } from "./pruefen.ts";
 
 /*
  * Echtes imapflow gegen einen lokalen TCP-Server:
@@ -121,12 +126,12 @@ describe("Prüfung mit imapflow gegen einen lokalen Server", () => {
   it("liefert ein Passwort mit Umlaut nicht in details, wenn der Server ohne Tag mit NO antwortet (latin1)", async () => {
     const port = await starten(antwortet((_, text) => `NO bad cmd: ${text}\r\n`));
     const passwort = "pässwört€x";
-    const r = await verbindungPruefen(
+    const r = await checkMailboxConnection(
       { name: "x", host: "127.0.0.1", port, tls: false, benutzer: "u", passwort, ordner: "INBOX", art: "imap" },
       klartextOeffnen,
-      { zeitMs: 4000 },
+      { timeoutMs: 4000 },
     );
-    expect(r).toMatchObject({ ok: false, details: GEHEIMNIS_MELDUNG });
+    expect(r).toMatchObject({ ok: false, details: REDACTED_REPLY_MESSAGE });
   });
 
   it.each(["u@example.org", "ab@example.org", "abc@example.org", "rechnung@gmail.com"])(
@@ -148,8 +153,8 @@ describe("Prüfung mit imapflow gegen einen lokalen Server", () => {
       expect(fehler).toBeInstanceOf(Error);
       // Die Zeile mit dem Token kommt tatsächlich zurück, nur eben kodiert
       expect(String((fehler as { responseText?: unknown }).responseText)).toContain("OAUTHBEARER");
-      expect(abrufFehler(fehler, ["", token])).not.toContain("AUTHENTICATE");
-      expect(bereinigen(fehler, ["", token])).toBe(GEHEIMNIS_MELDUNG);
+      expect(describePollError(fehler, ["", token])).not.toContain("AUTHENTICATE");
+      expect(sanitizeMailboxError(fehler, ["", token])).toBe(REDACTED_REPLY_MESSAGE);
     },
   );
 
@@ -158,11 +163,11 @@ describe("Prüfung mit imapflow gegen einen lokalen Server", () => {
     await new Promise<void>((ok) => server!.listen(0, "127.0.0.1", ok));
     const { port } = server.address() as net.AddressInfo;
     const passwort = 'pa"ss\\wort';
-    const r = await verbindungPruefen(
+    const r = await checkMailboxConnection(
       { name: "x", host: "127.0.0.1", port, tls: false, benutzer: "u", passwort, ordner: "INBOX", art: "imap" },
       klartextOeffnen,
-      { zeitMs: 4000 },
+      { timeoutMs: 4000 },
     );
-    expect(r).toEqual({ ok: false, grund: "anmeldung", details: GEHEIMNIS_MELDUNG });
+    expect(r).toEqual({ ok: false, grund: "anmeldung", details: REDACTED_REPLY_MESSAGE });
   });
 });

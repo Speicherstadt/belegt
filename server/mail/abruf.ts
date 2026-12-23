@@ -9,10 +9,10 @@ import type { Umgebung } from "../dokumente/dokumente.ts";
 import { freigeben, herzschlag, sperren, TAKT_MS } from "./abruf-sperre.ts";
 import { type Adresse, vormerken } from "./aktionen.ts";
 import { type AktionenErgebnis, aktionenAusfuehren } from "./aktionen-ausfuehren.ts";
+import { describePollError } from "./check-connection.ts";
 import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
-import { accessToken, type OAuthKonfig } from "./oauth.ts";
-import { abrufFehler } from "./pruefen.ts";
+import { type OAuthConfig, refreshAccessToken } from "./oauth.ts";
 
 /** Ein geöffnetes Postfach; die Umsetzung mit imapflow steht in imapflow.ts, Tests nehmen eine eigene */
 export interface Postfach {
@@ -60,7 +60,7 @@ export interface Zugang {
 /** Was ein Abruf neben dem Postfach braucht: HTTP für JMAP und OAuth (Tests geben eigenes), die OAuth-Apps */
 export interface AbrufOptionen {
   abfragen?: Abfragen;
-  oauth?: OAuthKonfig;
+  oauth?: OAuthConfig;
 }
 
 export type Oeffnen = (zugang: Zugang) => Promise<Postfach>;
@@ -179,7 +179,7 @@ export async function zugangZu(
   if (!q.oauth) return { ...zugang, passwort: geheimnis };
   const app = oauth?.[q.oauth];
   if (!app) throw new Error(`OAuth für ${q.oauth} ist auf dem Server nicht eingerichtet`);
-  const t = await accessToken(q.oauth, app, geheimnis, abfragen);
+  const t = await refreshAccessToken(q.oauth, app, geheimnis, abfragen);
   if (t.refreshToken)
     await mitAkteur(db, akteur, (tx) =>
       tx
@@ -301,7 +301,7 @@ async function abrufDurchfuehren(
     }
   } catch (err) {
     // Nie das Objekt, nie die Rohantwort des Servers: bei erkanntem Grund ein fester Satz
-    ergebnis.fehler = abrufFehler(err, geheimnisse);
+    ergebnis.fehler = describePollError(err, geheimnisse);
   } finally {
     await postfach?.schliessen().catch(() => {});
     await mitAkteur(db, akteur, (tx) =>

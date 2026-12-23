@@ -3,14 +3,14 @@ import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
 import { aktionenAusfuehren } from "./aktionen-ausfuehren.ts";
-import { mailRoh, testPostfaecher } from "./test-postfach.ts";
+import { createTestMailboxes, rawEmail } from "./test-mailboxes.ts";
 
 /*
  * Löschen im Postfach nach dem Abholen: nur ausdrücklich bestätigt, erst nach der Wartezeit, auf Wunsch erst mit Sperre
  * im Bucket, und nur, was Byte für Byte dem Original im Archiv gleicht. Dazu, wer Aktionen einstellen darf.
  */
 describe.skipIf(!testDatenbankUrl)("Löschen im Postfach über IMAP", () => {
-  const p = testPostfaecher();
+  const p = createTestMailboxes();
   let t: Awaited<ReturnType<typeof testApp>>;
   let cookie: string;
   const STUNDE = 3_600_000;
@@ -33,10 +33,10 @@ describe.skipIf(!testDatenbankUrl)("Löschen im Postfach über IMAP", () => {
     anfrage(`/api/quellen/${id}/aktion`, json(aktion), mit);
   const abholen = async (id: string) => (await anfrage(`/api/quellen/${id}/abrufen`, { method: "POST" })).json();
   const ausfuehren = (id: string, jetzt: Date) =>
-    aktionenAusfuehren({ db: t.db, speicher: t.speicher }, t.schluessel, id, p.oeffnen, { jetzt });
+    aktionenAusfuehren({ db: t.db, speicher: t.speicher }, t.schluessel, id, p.openMailbox, { jetzt });
 
   beforeAll(async () => {
-    t = await testApp({ oeffnen: p.oeffnen, objektsperre: true });
+    t = await testApp({ oeffnen: p.openMailbox, objektsperre: true });
     cookie = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());
@@ -67,7 +67,7 @@ describe.skipIf(!testDatenbankUrl)("Löschen im Postfach über IMAP", () => {
     const [audit] = await t.sql`select actor, new_value from audit_log where table_name = 'quellen'
                                  order by seq desc limit 1`;
     expect(audit).toMatchObject({ actor: "nutzer:anna@example.org", new_value: { aktion: "loeschen" } });
-    p.einliefern(benutzer, mailRoh(1, "loeschen"));
+    p.deliver(benutzer, rawEmail(1, "loeschen"));
     await abholen(id);
     const jetzt = new Date();
     expect(await ausfuehren(id, jetzt)).toEqual({ ausgefuehrt: 0, entfallen: 0, fehler: 0 });
@@ -76,14 +76,14 @@ describe.skipIf(!testDatenbankUrl)("Löschen im Postfach über IMAP", () => {
       entfallen: 0,
       fehler: 0,
     });
-    expect(p.konto(benutzer).ordner.get("INBOX")!.mails.size).toBe(1);
+    expect(p.getAccount(benutzer).folders.get("INBOX")!.messages.size).toBe(1);
     expect(await ausfuehren(id, new Date(jetzt.getTime() + 25 * STUNDE))).toEqual({
       ausgefuehrt: 1,
       entfallen: 0,
       fehler: 0,
     });
-    expect(p.konto(benutzer).aufrufe).toEqual(["loeschen 1"]);
-    expect(p.konto(benutzer).ordner.get("INBOX")!.mails.size).toBe(0);
+    expect(p.getAccount(benutzer).writes).toEqual(["loeschen 1"]);
+    expect(p.getAccount(benutzer).folders.get("INBOX")!.messages.size).toBe(0);
     // Im Archiv bleibt die Mail
     const [d] =
       await t.sql`select count(*)::int as n from mails m join postfach_mails pm on pm.dokument_id = m.dokument_id
@@ -104,9 +104,9 @@ describe.skipIf(!testDatenbankUrl)("Löschen im Postfach über IMAP", () => {
     const benutzer = "abweichung@example.org";
     const id = await quelle(benutzer);
     await einstellen(id, { aktion: "loeschen", warteStunden: 1, loeschenBestaetigt: true });
-    const uid = p.einliefern(benutzer, mailRoh(1, "abweichung"));
+    const uid = p.deliver(benutzer, rawEmail(1, "abweichung"));
     await abholen(id);
-    p.konto(benutzer).ordner.get("INBOX")!.mails.get(uid)!.roh = mailRoh(2, "abweichung");
+    p.getAccount(benutzer).folders.get("INBOX")!.messages.get(uid)!.raw = rawEmail(2, "abweichung");
     expect(await ausfuehren(id, new Date(Date.now() + 2 * STUNDE))).toEqual({
       ausgefuehrt: 0,
       entfallen: 0,
@@ -114,15 +114,15 @@ describe.skipIf(!testDatenbankUrl)("Löschen im Postfach über IMAP", () => {
     });
     const [e] = await t.sql`select status from postfach_mails where quelle_id = ${id}`;
     expect(e!.status).toBe("fehlgeschlagen");
-    expect(p.konto(benutzer).aufrufe).toEqual([]);
+    expect(p.getAccount(benutzer).writes).toEqual([]);
   });
 
   it("löscht nicht, wenn die Mail im Archiv gelöscht ist, auch wenn die Datei noch im Speicher liegt", async () => {
     const benutzer = "archivgeloescht@example.org";
     const id = await quelle(benutzer);
     await einstellen(id, { aktion: "loeschen", warteStunden: 1, loeschenBestaetigt: true });
-    const roh = mailRoh(1, "archivgeloescht");
-    p.einliefern(benutzer, roh);
+    const roh = rawEmail(1, "archivgeloescht");
+    p.deliver(benutzer, roh);
     await abholen(id);
     const [e] = await t.sql`select dokument_id from postfach_mails where quelle_id = ${id}`;
     await anfrage(`/api/dokumente/${e!.dokument_id}/einordnung`, json({ art: "frei", entstanden: "2026-01-02" }));
@@ -130,29 +130,29 @@ describe.skipIf(!testDatenbankUrl)("Löschen im Postfach über IMAP", () => {
     // Das Entfernen der Datei läuft nach der Löschung und kann scheitern (offene Entfernung, S3 noch gesperrt)
     await t.speicher.speichern(roh);
     expect(await ausfuehren(id, new Date(Date.now() + 2 * STUNDE))).toMatchObject({ ausgefuehrt: 0 });
-    expect(p.konto(benutzer).aufrufe).toEqual([]);
-    expect(p.konto(benutzer).ordner.get("INBOX")!.mails.size).toBe(1);
+    expect(p.getAccount(benutzer).writes).toEqual([]);
+    expect(p.getAccount(benutzer).folders.get("INBOX")!.messages.size).toBe(1);
   });
 
   it("löscht mit „erst nach Sperre“ erst, wenn die Datei im Bucket gesperrt ist", async () => {
     const benutzer = "sperre@example.org";
     const id = await quelle(benutzer);
     await einstellen(id, { aktion: "loeschen", warteStunden: 1, nachSperre: true, loeschenBestaetigt: true });
-    p.einliefern(benutzer, mailRoh(1, "sperre"));
+    p.deliver(benutzer, rawEmail(1, "sperre"));
     await abholen(id);
     const spaeter = new Date(Date.now() + 2 * STUNDE);
     expect(await ausfuehren(id, spaeter)).toEqual({ ausgefuehrt: 0, entfallen: 0, fehler: 0 });
     const [e] = await t.sql`select sha256 from postfach_mails where quelle_id = ${id}`;
     await t.sql`insert into objektsperren (sha256, bis) values (${e!.sha256}, current_date + 3650)`;
     expect(await ausfuehren(id, spaeter)).toEqual({ ausgefuehrt: 1, entfallen: 0, fehler: 0 });
-    expect(p.konto(benutzer).aufrufe).toEqual(["loeschen 1"]);
+    expect(p.getAccount(benutzer).writes).toEqual(["loeschen 1"]);
     expect((await (await anfrage(`/api/quellen/${id}/aktionen`)).json()).objektsperre).toBe(true);
   });
 
   it("behandelt Verschieben in den Papierkorb wie Löschen: Bestätigung, Wartezeit, gleicher Inhalt", async () => {
     const benutzer = "papierkorb@example.org";
     const id = await quelle(benutzer);
-    p.konto(benutzer).ordner.set("Papierkorb", p.neuerOrdner());
+    p.getAccount(benutzer).folders.set("Papierkorb", p.createFolder());
     const ohne = await einstellen(id, { aktion: "verschieben", ziel: "Papierkorb" });
     expect(ohne.status).toBe(400);
     expect((await ohne.json()).fehler).toContain("bestätigt");
@@ -164,19 +164,19 @@ describe.skipIf(!testDatenbankUrl)("Löschen im Postfach über IMAP", () => {
     });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ loeschenBestaetigtVon: "nutzer:anna@example.org" });
-    p.einliefern(benutzer, mailRoh(1, "papierkorb"));
-    const geaendert = p.einliefern(benutzer, mailRoh(2, "papierkorb"));
+    p.deliver(benutzer, rawEmail(1, "papierkorb"));
+    const geaendert = p.deliver(benutzer, rawEmail(2, "papierkorb"));
     await abholen(id);
-    p.konto(benutzer).ordner.get("INBOX")!.mails.get(geaendert)!.roh = mailRoh(3, "papierkorb");
+    p.getAccount(benutzer).folders.get("INBOX")!.messages.get(geaendert)!.raw = rawEmail(3, "papierkorb");
     const jetzt = new Date();
     expect(await ausfuehren(id, jetzt)).toEqual({ ausgefuehrt: 0, entfallen: 0, fehler: 0 });
-    expect(p.konto(benutzer).aufrufe).toEqual([]);
+    expect(p.getAccount(benutzer).writes).toEqual([]);
     expect(await ausfuehren(id, new Date(jetzt.getTime() + 25 * STUNDE))).toEqual({
       ausgefuehrt: 1,
       entfallen: 0,
       fehler: 1,
     });
-    expect(p.konto(benutzer).aufrufe).toEqual(["verschieben 1 Papierkorb"]);
+    expect(p.getAccount(benutzer).writes).toEqual(["verschieben 1 Papierkorb"]);
     // Auch an der Datenbank vorbei nicht ohne Bestätigung
     await expect(
       t.sql`update quellen set loeschen_bestaetigt_von = null, loeschen_bestaetigt_am = null where id = ${id}`,
@@ -186,13 +186,13 @@ describe.skipIf(!testDatenbankUrl)("Löschen im Postfach über IMAP", () => {
   it("verschiebt nicht in einen Papierkorb, der ohne Bestätigung als Ziel eingetragen ist", async () => {
     const benutzer = "papierkorb-sql@example.org";
     const id = await quelle(benutzer);
-    p.konto(benutzer).ordner.set("Trash", p.neuerOrdner());
+    p.getAccount(benutzer).folders.set("Trash", p.createFolder());
     await t.sql`update quellen set aktion = 'verschieben', aktion_ziel = 'Trash', aktion_ziel_pfad = 'Trash'
                  where id = ${id}`;
-    p.einliefern(benutzer, mailRoh(1, "papierkorb-sql"));
+    p.deliver(benutzer, rawEmail(1, "papierkorb-sql"));
     await abholen(id);
     expect(await ausfuehren(id, new Date(Date.now() + 25 * STUNDE))).toMatchObject({ ausgefuehrt: 0, fehler: 1 });
-    expect(p.konto(benutzer).aufrufe).toEqual([]);
+    expect(p.getAccount(benutzer).writes).toEqual([]);
   });
 
   it("nimmt die Bestätigung mit einer anderen Aktion zurück", async () => {

@@ -3,7 +3,7 @@ import { entschluesseln } from "../crypto.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import type { Oeffnen, Zugang } from "./abruf.ts";
-import { GRUND_MELDUNG } from "./pruefen.ts";
+import { REASON_MESSAGES } from "./check-connection.ts";
 
 const roh = (n: number) =>
   new TextEncoder().encode(
@@ -140,7 +140,7 @@ describe.skipIf(!testDatenbankUrl)("IMAP-Abruf gegen Postgres", () => {
         p.zustand.fehlerMerkmale = merkmale;
         const { fehler } = await abrufen();
         // Erkannter Grund: fester Satz; sonst nur message, nie responseText
-        const erwartet = "authenticationFailed" in merkmale ? GRUND_MELDUNG.anmeldung : "Command failed";
+        const erwartet = "authenticationFailed" in merkmale ? REASON_MESSAGES.anmeldung : "Command failed";
         expect(fehler).toBe(erwartet);
         const [q] = await t.sql`select letzter_fehler from quellen where id = ${quelle}`;
         expect(q!.letzter_fehler).toBe(erwartet);
@@ -148,7 +148,7 @@ describe.skipIf(!testDatenbankUrl)("IMAP-Abruf gegen Postgres", () => {
     }
     // Der Audit-Trigger kopiert letzter_fehler in das append-only Log
     const audit = JSON.stringify(await t.sql`select old_value, new_value from audit_log where table_name = 'quellen'`);
-    expect(audit).toContain(GRUND_MELDUNG.anmeldung);
+    expect(audit).toContain(REASON_MESSAGES.anmeldung);
     for (const f of [passwort, ...formen.slice(1, 5)]) expect(audit).not.toContain(f);
     p.zustand.fehler = null;
     p.zustand.fehlerAntwort = null;

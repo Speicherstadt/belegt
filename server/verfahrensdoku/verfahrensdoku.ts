@@ -18,7 +18,7 @@ import { ZIP_MAX_BYTES, ZIP_MAX_DOKUMENTE } from "../export/auswahl.ts";
 import { geteiltZahlen } from "../freigabe/teilen.ts";
 import { klassifikatorStand } from "../lernen/lernen.ts";
 import { listen as quellenListen } from "../mail/abruf.ts";
-import { listen as regelnListen } from "../mail/regeln.ts";
+import { listMailRules } from "../mail/rules.ts";
 import { describeMatchingRules } from "../matching/suggestions.ts";
 import { backupState } from "../operations/backup.ts";
 import { laeufeFuerVerfahrensdoku } from "../paperless/laeufe.ts";
@@ -153,7 +153,7 @@ export async function verfahrensdoku(
     zugaengeBeschreiben(db),
     tokensListen(db),
     quellenListen(db),
-    regelnListen(db),
+    listMailRules(db),
     sperrenListen(db),
     zahlen(db),
     pruefen(db),

@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { abrufen } from "./abruf.ts";
+import { REASON_MESSAGES } from "./check-connection.ts";
 import { jmapHolen } from "./jmap.ts";
-import { GRUND_MELDUNG } from "./pruefen.ts";
 
 const roh = (n: number) =>
   new TextEncoder().encode(
@@ -200,9 +200,9 @@ describe.skipIf(!testDatenbankUrl)("JMAP-Abruf gegen Postgres", () => {
 
   it("hält einen Fehler fest, etwa ein falsches Passwort", async () => {
     await t.sql`update quellen set ciphertext = ${(await import("../crypto.ts")).verschluesseln(t.schluessel, Buffer.from("falsch"))} where id = ${quelle}`;
-    expect(await holen()).toEqual({ neu: 0, doppelt: 0, anhaengeVorhanden: 0, fehler: GRUND_MELDUNG.anmeldung });
+    expect(await holen()).toEqual({ neu: 0, doppelt: 0, anhaengeVorhanden: 0, fehler: REASON_MESSAGES.anmeldung });
     const [q] = await t.sql`select letzter_fehler from quellen where id = ${quelle}`;
-    expect(q!.letzter_fehler).toBe(GRUND_MELDUNG.anmeldung);
+    expect(q!.letzter_fehler).toBe(REASON_MESSAGES.anmeldung);
   });
 });
 

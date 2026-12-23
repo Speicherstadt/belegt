@@ -8,18 +8,18 @@ import type { Env } from "../env.ts";
  * und holt vor jedem Abruf ein Access-Token. Anmeldung mit Authorization Code und PKCE (RFC 7636).
  */
 
-export const ANBIETER = ["microsoft", "google"] as const;
-export type Anbieter = (typeof ANBIETER)[number];
+export const OAUTH_PROVIDERS = ["microsoft", "google"] as const;
+export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
 
-export interface AnbieterKonfig {
+export interface OAuthProviderConfig {
   clientId: string;
   clientSecret: string;
   /** Microsoft: Mandant (common, organizations oder die ID) */
   tenant?: string;
 }
-export type OAuthKonfig = Partial<Record<Anbieter, AnbieterKonfig>>;
+export type OAuthConfig = Partial<Record<OAuthProvider, OAuthProviderConfig>>;
 
-export const oauthAusEnv = (env: Env): OAuthKonfig => ({
+export const oauthConfigFromEnv = (env: Env): OAuthConfig => ({
   ...(env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET
     ? {
         microsoft: {
@@ -35,19 +35,19 @@ export const oauthAusEnv = (env: Env): OAuthKonfig => ({
 });
 
 /** Endpunkte, Scopes und IMAP-Server; Microsoft: Entra ID v2, Google: OAuth 2.0 für Gmail IMAP */
-export function endpunkte(anbieter: Anbieter, k: AnbieterKonfig) {
-  if (anbieter === "microsoft") {
-    const basis = `https://login.microsoftonline.com/${encodeURIComponent(k.tenant ?? "common")}/oauth2/v2.0`;
+export function providerEndpoints(provider: OAuthProvider, k: OAuthProviderConfig) {
+  if (provider === "microsoft") {
+    const baseUrl = `https://login.microsoftonline.com/${encodeURIComponent(k.tenant ?? "common")}/oauth2/v2.0`;
     return {
-      autorisieren: `${basis}/authorize`,
-      token: `${basis}/token`,
+      authorize: `${baseUrl}/authorize`,
+      token: `${baseUrl}/token`,
       scope: "openid email offline_access https://outlook.office.com/IMAP.AccessAsUser.All",
       extra: {} as Record<string, string>,
       host: "outlook.office365.com",
     };
   }
   return {
-    autorisieren: "https://accounts.google.com/o/oauth2/v2/auth",
+    authorize: "https://accounts.google.com/o/oauth2/v2/auth",
     token: "https://oauth2.googleapis.com/token",
     scope: "openid email https://mail.google.com/",
     // Ohne offline und consent gibt Google beim zweiten Verbinden kein Refresh-Token mehr
@@ -56,11 +56,11 @@ export function endpunkte(anbieter: Anbieter, k: AnbieterKonfig) {
   };
 }
 
-export type Abfragen = (url: string, init: RequestInit) => Promise<Response>;
+export type OAuthFetch = (url: string, init: RequestInit) => Promise<Response>;
 
 /** Was zwischen Start und Rückkehr im verschlüsselten Cookie liegt */
-export interface Vorgang {
-  anbieter: Anbieter;
+export interface OAuthCookieFlow {
+  anbieter: OAuthProvider;
   state: string;
   verifier: string;
   name: string;
@@ -70,52 +70,52 @@ export interface Vorgang {
 
 const b64url = (b: Buffer) => b.toString("base64url");
 
-export function starten(
-  anbieter: Anbieter,
-  k: AnbieterKonfig,
-  rueckkehr: string,
-  schluessel: Buffer,
-  { name, ordner }: { name: string; ordner: string },
+export function startMailboxOAuth(
+  provider: OAuthProvider,
+  k: OAuthProviderConfig,
+  redirectUri: string,
+  key: Buffer,
+  { name, ordner: folder }: { name: string; ordner: string },
 ) {
-  const e = endpunkte(anbieter, k);
-  const vorgang: Vorgang = {
-    anbieter,
+  const e = providerEndpoints(provider, k);
+  const flow: OAuthCookieFlow = {
+    anbieter: provider,
     state: b64url(randomBytes(24)),
     verifier: b64url(randomBytes(48)),
     name,
-    ordner,
+    ordner: folder,
     bis: Date.now() + 10 * 60_000,
   };
-  const url = new URL(e.autorisieren);
+  const url = new URL(e.authorize);
   url.search = new URLSearchParams({
     client_id: k.clientId,
     response_type: "code",
-    redirect_uri: rueckkehr,
+    redirect_uri: redirectUri,
     scope: e.scope,
-    state: vorgang.state,
-    code_challenge: b64url(createHash("sha256").update(vorgang.verifier).digest()),
+    state: flow.state,
+    code_challenge: b64url(createHash("sha256").update(flow.verifier).digest()),
     code_challenge_method: "S256",
     ...e.extra,
   }).toString();
-  return { url: url.toString(), cookie: b64url(verschluesseln(schluessel, Buffer.from(JSON.stringify(vorgang)))) };
+  return { url: url.toString(), cookie: b64url(verschluesseln(key, Buffer.from(JSON.stringify(flow)))) };
 }
 
 /** Der Vorgang aus dem Cookie, wenn er echt, nicht abgelaufen und zu diesem state ist */
-export function vorgangLesen(
+export function readMailboxOAuthCookie(
   cookie: string | undefined,
   state: string | undefined,
-  schluessel: Buffer,
-): Vorgang | null {
+  key: Buffer,
+): OAuthCookieFlow | null {
   if (!cookie || !state) return null;
   try {
-    const v = JSON.parse(entschluesseln(schluessel, Buffer.from(cookie, "base64url")).toString()) as Vorgang;
-    return v.state === state && v.bis > Date.now() && ANBIETER.includes(v.anbieter) ? v : null;
+    const v = JSON.parse(entschluesseln(key, Buffer.from(cookie, "base64url")).toString()) as OAuthCookieFlow;
+    return v.state === state && v.bis > Date.now() && OAUTH_PROVIDERS.includes(v.anbieter) ? v : null;
   } catch {
     return null;
   }
 }
 
-interface TokenAntwort {
+interface TokenResponse {
   access_token?: string;
   refresh_token?: string;
   id_token?: string;
@@ -123,50 +123,60 @@ interface TokenAntwort {
   error_description?: string;
 }
 
-async function tokenAnfrage(anbieter: Anbieter, k: AnbieterKonfig, felder: Record<string, string>, abfragen: Abfragen) {
-  const res = await abfragen(endpunkte(anbieter, k).token, {
+async function requestTokens(
+  provider: OAuthProvider,
+  k: OAuthProviderConfig,
+  fields: Record<string, string>,
+  fetchRequest: OAuthFetch,
+) {
+  const res = await fetchRequest(providerEndpoints(provider, k).token, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-    body: new URLSearchParams({ client_id: k.clientId, client_secret: k.clientSecret, ...felder }).toString(),
+    body: new URLSearchParams({ client_id: k.clientId, client_secret: k.clientSecret, ...fields }).toString(),
   });
-  const t = (await res.json().catch(() => ({}))) as TokenAntwort;
+  const t = (await res.json().catch(() => ({}))) as TokenResponse;
   // Nur der Fehlercode, nie die Beschreibung im Ganzen: sie kann Kennungen des Mandanten enthalten
   if (!res.ok || t.error || !t.access_token) throw new Error(`OAuth: ${t.error ?? `Antwort ${res.status}`}`);
   return t;
 }
 
 /** Tauscht den Code gegen Tokens; die Adresse kommt aus dem ID-Token, das direkt vom Anbieter kommt */
-export async function codeTauschen(
-  v: Vorgang,
-  k: AnbieterKonfig,
+export async function exchangeAuthorizationCode(
+  v: OAuthCookieFlow,
+  k: OAuthProviderConfig,
   code: string,
-  rueckkehr: string,
-  abfragen: Abfragen = fetch,
-): Promise<{ adresse: string; refreshToken: string }> {
-  const t = await tokenAnfrage(
+  redirectUri: string,
+  fetchRequest: OAuthFetch = fetch,
+): Promise<{ email: string; refreshToken: string }> {
+  const t = await requestTokens(
     v.anbieter,
     k,
-    { grant_type: "authorization_code", code, redirect_uri: rueckkehr, code_verifier: v.verifier },
-    abfragen,
+    { grant_type: "authorization_code", code, redirect_uri: redirectUri, code_verifier: v.verifier },
+    fetchRequest,
   );
   if (!t.refresh_token) throw new Error("OAuth: kein Refresh-Token erhalten");
-  const ansprueche = JSON.parse(Buffer.from(t.id_token?.split(".")[1] ?? "", "base64url").toString() || "{}") as {
+  const claims = JSON.parse(Buffer.from(t.id_token?.split(".")[1] ?? "", "base64url").toString() || "{}") as {
     email?: string;
     preferred_username?: string;
   };
-  const adresse = ansprueche.email ?? ansprueche.preferred_username;
-  if (!adresse) throw new Error("OAuth: keine Adresse im ID-Token");
-  return { adresse, refreshToken: t.refresh_token };
+  const email = claims.email ?? claims.preferred_username;
+  if (!email) throw new Error("OAuth: keine Adresse im ID-Token");
+  return { email, refreshToken: t.refresh_token };
 }
 
 /** Access-Token für einen Abruf; gibt der Anbieter ein neues Refresh-Token (Microsoft rotiert), kommt es mit */
-export async function accessToken(
-  anbieter: Anbieter,
-  k: AnbieterKonfig,
+export async function refreshAccessToken(
+  provider: OAuthProvider,
+  k: OAuthProviderConfig,
   refreshToken: string,
-  abfragen: Abfragen = fetch,
+  fetchRequest: OAuthFetch = fetch,
 ): Promise<{ accessToken: string; refreshToken: string | null }> {
-  const t = await tokenAnfrage(anbieter, k, { grant_type: "refresh_token", refresh_token: refreshToken }, abfragen);
+  const t = await requestTokens(
+    provider,
+    k,
+    { grant_type: "refresh_token", refresh_token: refreshToken },
+    fetchRequest,
+  );
   return {
     accessToken: t.access_token!,
     refreshToken: t.refresh_token && t.refresh_token !== refreshToken ? t.refresh_token : null,

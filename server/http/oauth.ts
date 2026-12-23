@@ -2,7 +2,13 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import type { OAuthProviders } from "../../shared/api/operations.ts";
 import { oauthAnlegen } from "../mail/abruf.ts";
-import { ANBIETER, codeTauschen, endpunkte, starten, vorgangLesen } from "../mail/oauth.ts";
+import {
+  exchangeAuthorizationCode,
+  OAUTH_PROVIDERS,
+  providerEndpoints,
+  readMailboxOAuthCookie,
+  startMailboxOAuth,
+} from "../mail/oauth.ts";
 import { type App, type AppUmgebung, akteur } from "./gemeinsam.ts";
 import { ersterAbruf } from "./quellen.ts";
 
@@ -22,19 +28,19 @@ export function oauthRouten(app: App, umgebung: AppUmgebung) {
   app.get("/api/oauth", (c) => {
     if (!nurInhaber(c.get("nutzer").role) || c.get("nutzer").token)
       return c.json({ fehler: "Nur für den Inhaber" }, 403);
-    return c.json({ anbieter: ANBIETER.filter((a) => umgebung.oauth?.[a]), rueckkehr } satisfies OAuthProviders);
+    return c.json({ anbieter: OAUTH_PROVIDERS.filter((a) => umgebung.oauth?.[a]), rueckkehr } satisfies OAuthProviders);
   });
 
   app.get("/api/oauth/:anbieter/start", (c) => {
     if (!nurInhaber(c.get("nutzer").role) || c.get("nutzer").token)
       return c.json({ fehler: "Nur für den Inhaber" }, 403);
-    const anbieter = z.enum(ANBIETER).safeParse(c.req.param("anbieter"));
+    const anbieter = z.enum(OAUTH_PROVIDERS).safeParse(c.req.param("anbieter"));
     const konfig = anbieter.success ? umgebung.oauth?.[anbieter.data] : undefined;
     if (!anbieter.success || !konfig) return c.json({ fehler: "Anbieter nicht eingerichtet" }, 404);
     if (!umgebung.schluessel) return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
     const eingabe = Start.safeParse({ name: c.req.query("name"), ordner: c.req.query("ordner") || undefined });
     if (!eingabe.success) return c.json({ fehler: "name angeben" }, 400);
-    const { url, cookie } = starten(anbieter.data, konfig, rueckkehr, umgebung.schluessel, eingabe.data);
+    const { url, cookie } = startMailboxOAuth(anbieter.data, konfig, rueckkehr, umgebung.schluessel, eingabe.data);
     // Der PKCE-Verifier steht nur im verschlüsselten Cookie, nie in einer Adresse
     setCookie(c, COOKIE, cookie, {
       httpOnly: true,
@@ -54,22 +60,22 @@ export function oauthRouten(app: App, umgebung: AppUmgebung) {
     if (!nurInhaber(c.get("nutzer").role) || c.get("nutzer").token)
       return c.json({ fehler: "Nur für den Inhaber" }, 403);
     if (!umgebung.schluessel) return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
-    const v = vorgangLesen(getCookie(c, COOKIE), c.req.query("state"), umgebung.schluessel);
+    const v = readMailboxOAuthCookie(getCookie(c, COOKIE), c.req.query("state"), umgebung.schluessel);
     if (!v) return zurueck("abgelaufen");
     const fehler = c.req.query("error");
     const code = c.req.query("code");
     const konfig = umgebung.oauth?.[v.anbieter];
     if (fehler || !code || !konfig) return zurueck("abgelehnt");
     try {
-      const { adresse, refreshToken } = await codeTauschen(v, konfig, code, rueckkehr, umgebung.abfragen);
+      const { email, refreshToken } = await exchangeAuthorizationCode(v, konfig, code, rueckkehr, umgebung.abfragen);
       const q = await oauthAnlegen(
         umgebung.db,
         umgebung.schluessel,
         {
-          name: `${v.name} (${adresse})`,
+          name: `${v.name} (${email})`,
           ordner: v.ordner,
-          host: endpunkte(v.anbieter, konfig).host,
-          benutzer: adresse,
+          host: providerEndpoints(v.anbieter, konfig).host,
+          benutzer: email,
           refreshToken,
           oauth: v.anbieter,
         },
