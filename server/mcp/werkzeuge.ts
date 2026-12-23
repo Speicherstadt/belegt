@@ -1,9 +1,9 @@
 import { toolError } from "@speicherstadt/mcp";
 import { z } from "zod";
 import type { Angemeldet } from "../auth.ts";
+import { ClassificationInput, classify, currentClassification, ListGroup } from "../classification/classification.ts";
 import { laden, listen, type Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal } from "../dokumente/doppelt.ts";
-import { aktuelle, EinordnungEingabe, einordnen, Gruppe } from "../einordnung/einordnung.ts";
 import { akteur, heute, MAX_UPLOAD } from "../grundlagen.ts";
 import { inhaltZu, textZu } from "../inhalt/inhalt.ts";
 import { fuerDokument, regelVerletzt } from "../loeschung/loeschung.ts";
@@ -65,10 +65,10 @@ export const WERKZEUGE: Werkzeug[] = [
     schreibt: false,
     eingabe: z.object({
       suche: z.string().max(500).optional(),
-      gruppe: Gruppe.optional(),
+      gruppe: ListGroup.optional(),
       limit: z.number().int().min(1).max(100).default(20),
     }),
-    ausfuehren: async ({ db }, _n, e: { suche?: string; gruppe?: z.infer<typeof Gruppe>; limit: number }) => ({
+    ausfuehren: async ({ db }, _n, e: { suche?: string; gruppe?: z.infer<typeof ListGroup>; limit: number }) => ({
       ergebnis: (
         await listen(db, { suche: e.suche, gruppe: e.gruppe, limit: e.limit, heute: heute(), notizen: true })
       ).map((d) => ({
@@ -96,7 +96,7 @@ export const WERKZEUGE: Werkzeug[] = [
     ausfuehren: async (umgebung, _n, e: { id: string }) => {
       const d = await dokumentOderFehler(umgebung, e.id);
       const [einordnung, loeschung, mail, inhalt, ordnung] = await Promise.all([
-        aktuelle(umgebung.db, d.id),
+        currentClassification(umgebung.db, d.id),
         fuerDokument(umgebung.db, d.id),
         mailZuDokument(umgebung.db, d.id),
         inhaltZu(umgebung.db, d.id),
@@ -212,12 +212,12 @@ export const WERKZEUGE: Werkzeug[] = [
       "Ordnet ein Dokument ein; die Frist rechnet Belegt nach § 147 AO. art: buecher, zoll, beleg (Buchungsbeleg), geschaeftsbrief, sonstige, freiwillig (mit freiwilligBis), frei. entstanden: Tag der Entstehung, des Empfangs oder Versands (JJJJ-MM-TT). Eine neue Einordnung ersetzt die alte nicht, beide bleiben. Braucht ein Token mit dem Recht schreiben.",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     schreibt: true,
-    eingabe: EinordnungEingabe.extend({ id: Id }),
-    ausfuehren: async (umgebung, nutzer, e: z.infer<typeof EinordnungEingabe> & { id: string }) => {
+    eingabe: ClassificationInput.extend({ id: Id }),
+    ausfuehren: async (umgebung, nutzer, e: z.infer<typeof ClassificationInput> & { id: string }) => {
       const { id, ...eingabe } = e;
       const d = await dokumentOderFehler(umgebung, id);
       try {
-        return await einordnen(umgebung.db, d.id, eingabe, akteur(nutzer));
+        return await classify(umgebung.db, d.id, eingabe, akteur(nutzer));
       } catch (err) {
         const meldung = regelVerletzt(err);
         if (meldung) throw toolError(meldung);

@@ -3,10 +3,10 @@ import { eq, sql } from "drizzle-orm";
 import type { Document, Entry, Event } from "../../shared/api/documents.ts";
 import type { Finding } from "../../shared/api/operations.ts";
 import type { SortOrder } from "../../shared/archive-view.ts";
+import { type ListGroup, listGroupCondition } from "../classification/classification.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { archivnummern, dokumente, dokumentTags, einlieferungen } from "../db/schema.ts";
-import { type Gruppe, gruppenBedingung } from "../einordnung/einordnung.ts";
 import { noteMatches } from "../notes/notes.ts";
 import { filterBedingung, type OrdnungFilter } from "../ordnung/filter.ts";
 import { tagMitNamen } from "../ordnung/ordnung.ts";
@@ -89,7 +89,7 @@ export function archivnummerAus(suche: string | undefined): number | null {
 /** Suche und Filter der Liste: dieselben für die Seite und die Gesamtzahl */
 export interface ListenAbfrage {
   suche?: string;
-  gruppe?: Gruppe;
+  gruppe?: ListGroup;
   heute: string;
   /** Was der Zugang sieht (server/zugang/sicht.ts) */
   sicht?: Sicht;
@@ -133,7 +133,7 @@ function listenQuelle({ suche, gruppe = "alle", heute, sicht, ordnung, notizen =
       join archivnummern a on a.dokument_id = d.id
       left join lateral (select * from einordnungen x where x.dokument_id = d.id order by x.erstellt_am desc, x.id desc limit 1) e on true
       left join suchtexte st on st.dokument_id = d.id
-     where ${gruppenBedingung(gruppe, heute)}
+     where ${listGroupCondition(gruppe, heute)}
        and ${filterBedingung(ordnung)}
        and ${sichtBedingung("d.id", sicht)}
        and (${muster}::text is null or d.dateiname ilike ${muster} or e.titel ilike ${muster}

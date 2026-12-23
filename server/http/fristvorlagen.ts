@@ -1,5 +1,5 @@
 import { isNameTaken } from "../archive-views/archive-views.ts";
-import { FristVorschauEingabe, fristVorschau } from "../einordnung/einordnung.ts";
+import { previewRetention, RetentionPreviewInput } from "../classification/classification.ts";
 import {
   createRetentionTemplate,
   deleteRetentionTemplate,
@@ -15,14 +15,14 @@ const FELD_MELDUNG: Record<string, string> = {
 };
 
 /**
- * Fristen beim Einordnen: die Vorschau (server/einordnung/) und eigene Fristvorlagen (server/retention-templates/); lesen
+ * Fristen beim Einordnen: die Vorschau (server/classification/) und eigene Fristvorlagen (server/retention-templates/); lesen
  * alle, die einordnen; Vorlagen anlegen und löschen der Inhaber
  */
 export function fristvorlagenRouten(app: App, umgebung: AppUmgebung) {
   app.get("/api/fristen/vorschau", async (c) => {
     // Ein leeres Feld „bis wann“ zählt wie ein fehlendes
     const { freiwilligBis, ...rest } = c.req.query();
-    const eingabe = FristVorschauEingabe.safeParse({ ...rest, ...(freiwilligBis ? { freiwilligBis } : {}) });
+    const eingabe = RetentionPreviewInput.safeParse({ ...rest, ...(freiwilligBis ? { freiwilligBis } : {}) });
     if (!eingabe.success) {
       const feld = String(eingabe.error.issues[0]?.path[0] ?? "");
       return c.json({ fehler: FELD_MELDUNG[feld] ?? "Die Angaben für die Frist stimmen nicht" }, 400);
@@ -30,8 +30,8 @@ export function fristvorlagenRouten(app: App, umgebung: AppUmgebung) {
     try {
       // Mitarbeiter und Tokens sehen nie Sperren (docs/zugaenge.md, tokenDarf): Für sie wird keine geprüft
       const nutzer = c.get("nutzer");
-      const sperrenPruefen = nutzer.role !== "mitarbeiter" && !nutzer.token;
-      return c.json(await fristVorschau(umgebung.db, eingabe.data, { sperrenPruefen }));
+      const checkHolds = nutzer.role !== "mitarbeiter" && !nutzer.token;
+      return c.json(await previewRetention(umgebung.db, eingabe.data, { checkHolds }));
     } catch (err) {
       // Wie bei der Einordnung: Meldungen von retentionEnd sind für Menschen, Datenbankfehler gehen nie nach außen
       if (err instanceof Error && !("code" in err) && !("cause" in err && err.cause))

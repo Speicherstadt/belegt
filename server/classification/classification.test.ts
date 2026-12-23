@@ -101,25 +101,25 @@ describe.skipIf(!testDatenbankUrl)("Einordnung, Sperren und Übersicht gegen Pos
   });
 
   it("legt Sperren an, hebt sie einmal auf und zählt gesperrte und löschbare Dokumente", async () => {
-    const alt = await hochladen("alter Beleg", "beleg-2017.pdf");
-    await anfrage(`/api/dokumente/${alt}/einordnung`, json({ art: "beleg", entstanden: "2017-05-10" }));
+    const oldDocument = await hochladen("alter Beleg", "beleg-2017.pdf");
+    await anfrage(`/api/dokumente/${oldDocument}/einordnung`, json({ art: "beleg", entstanden: "2017-05-10" }));
     let u = await (await anfrage("/api/fristen/uebersicht")).json();
     expect(u.loeschbar).toBeGreaterThanOrEqual(1);
-    const vorher = u.loeschbar;
+    const before = u.loeschbar;
 
-    const sperre = await (
+    const hold = await (
       await anfrage("/api/sperren", json({ grund: "Betriebsprüfung 2017", von: "2017-01-01", bis: "2017-12-31" }))
     ).json();
     u = await (await anfrage("/api/fristen/uebersicht")).json();
     expect(u.gesperrt).toBe(1);
-    expect(u.loeschbar).toBe(vorher - 1);
+    expect(u.loeschbar).toBe(before - 1);
 
-    expect((await anfrage(`/api/sperren/${sperre.id}/aufheben`, { method: "POST" })).status).toBe(200);
-    expect((await anfrage(`/api/sperren/${sperre.id}/aufheben`, { method: "POST" })).status).toBe(404);
-    await expect(t.sql`update sperren set grund = 'anders' where id = ${sperre.id}`).rejects.toThrow(
+    expect((await anfrage(`/api/sperren/${hold.id}/aufheben`, { method: "POST" })).status).toBe(200);
+    expect((await anfrage(`/api/sperren/${hold.id}/aufheben`, { method: "POST" })).status).toBe(404);
+    await expect(t.sql`update sperren set grund = 'anders' where id = ${hold.id}`).rejects.toThrow(
       /nur einmal aufheben/,
     );
-    await expect(t.sql`delete from sperren where id = ${sperre.id}`).rejects.toThrow(/nicht gelöscht/);
+    await expect(t.sql`delete from sperren where id = ${hold.id}`).rejects.toThrow(/nicht gelöscht/);
     expect((await anfrage("/api/sperren", json({ grund: "x", von: "2020-02-01", bis: "2020-01-01" }))).status).toBe(
       400,
     );

@@ -1,12 +1,12 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Workflow as SharedWorkflow, WorkflowAction, WorkflowRun } from "../../shared/api/workflows.ts";
+import { RETENTION_KINDS } from "../../shared/retention.ts";
 import { WORKFLOW_SOURCES, WORKFLOW_TRIGGERS, type WorkflowConditions } from "../../shared/workflows.ts";
 import { verschluesseln } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { workflowGeheimnisse, workflows } from "../db/schema.ts";
-import { ARTEN } from "../einordnung/einordnung.ts";
 import { konflikt } from "../ordnung/ordnung.ts";
 import { aenderungPruefen } from "../ordnung/zuordnung.ts";
 
@@ -121,7 +121,7 @@ export const Aktion = z.discriminatedUnion("art", [
     .object({
       art: z.literal("einordnen"),
       /** Art der Aufbewahrung; bestimmt die Frist */
-      als: z.enum(ARTEN),
+      als: z.enum(RETENTION_KINDS),
       /** Tag der Entstehung: der des Eingangs oder das Datum einer erkannten E-Rechnung (sonst Eingang) */
       entstanden: z.enum(["eingang", "erechnung"]),
       freiwilligBis: Datum.optional(),

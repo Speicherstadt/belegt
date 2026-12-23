@@ -1,10 +1,10 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isFuzzyShortEnough, isValidRegex } from "../../shared/matching.ts";
+import type { Correspondent } from "../classification/set-correspondent.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumentKorrespondenten, korrespondenten, regeln, workflows } from "../db/schema.ts";
-import type { Korrespondent } from "../einordnung/korrespondent-setzen.ts";
 import type { Sicht } from "../zugang/sicht.ts";
 import {
   Abgleich,
@@ -16,7 +16,10 @@ import {
   UNSCHARF_ZU_LANG,
 } from "./ordnung.ts";
 
-export { korrespondentMitNamen, korrespondentSetzen } from "../einordnung/korrespondent-setzen.ts";
+export {
+  correspondentByName as korrespondentMitNamen,
+  setCorrespondent as korrespondentSetzen,
+} from "../classification/set-correspondent.ts";
 
 /*
  * Korrespondenten als Liste (docs/ordnung.md#korrespondenten): anlegen, umbenennen, zusammenführen, löschen. Die
@@ -41,7 +44,7 @@ export const KorrespondentAenderung = z
   .refine(isFuzzyShortEnough, UNSCHARF_ZU_LANG);
 export const Zusammenfuehrung = z.object({ ziel: z.uuid() });
 
-export type { Korrespondent };
+export type { Correspondent as Korrespondent };
 
 /**
  * Korrespondenten mit der Zahl ihrer Dokumente (ohne gelöschte); mit Zeitraum (Prüfer) nur die mit Dokumenten darin,
@@ -50,7 +53,7 @@ export type { Korrespondent };
 export async function korrespondentenListen(
   db: Datenbank,
   sicht?: Sicht,
-): Promise<(Korrespondent & { anzahl: number })[]> {
+): Promise<(Correspondent & { anzahl: number })[]> {
   const zeilen = await db
     .select({
       k: korrespondenten,
@@ -74,7 +77,7 @@ export async function korrespondentAnlegen(
   db: Datenbank,
   eingabe: z.infer<typeof KorrespondentEingabe>,
   akteur: string,
-): Promise<Korrespondent> {
+): Promise<Correspondent> {
   const [neu] = await eindeutig(
     mitAkteur(db, akteur, (tx) => tx.insert(korrespondenten).values(sauber(eingabe)).returning()),
   );
@@ -87,7 +90,7 @@ export async function korrespondentAendern(
   id: string,
   eingabe: z.infer<typeof KorrespondentAenderung>,
   akteur: string,
-): Promise<Korrespondent | null> {
+): Promise<Correspondent | null> {
   const [k] = await eindeutig(
     mitAkteur(db, akteur, (tx) =>
       tx.update(korrespondenten).set(sauber(eingabe)).where(eq(korrespondenten.id, id)).returning(),
@@ -135,7 +138,7 @@ export function zusammenfuehren(
   id: string,
   ziel: string,
   akteur: string,
-): Promise<Korrespondent | null> {
+): Promise<Correspondent | null> {
   if (id === ziel) return Promise.reject(konflikt("Ein Korrespondent lässt sich nicht mit sich selbst zusammenführen"));
   return mitAkteur(db, akteur, async (tx) => {
     const da = await tx

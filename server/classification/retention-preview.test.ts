@@ -5,8 +5,8 @@ import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
 
 describe.skipIf(!testDatenbankUrl)("Fristvorschau gegen Postgres", () => {
   let t: Awaited<ReturnType<typeof testApp>>;
-  let inhaber: string;
-  const vorschau = (abfrage: Record<string, string>, cookie = inhaber) =>
+  let owner: string;
+  const preview = (abfrage: Record<string, string>, cookie = owner) =>
     t.anfrage(`/api/fristen/vorschau?${new URLSearchParams(abfrage)}`, {}, cookie);
   const json = (body: unknown): RequestInit => ({
     method: "POST",
@@ -16,17 +16,17 @@ describe.skipIf(!testDatenbankUrl)("Fristvorschau gegen Postgres", () => {
 
   beforeAll(async () => {
     t = await testApp();
-    inhaber = (await t.registrieren("anna@example.org")).cookie;
+    owner = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());
 
   it("rechnet die gesetzliche Frist; Institute unter Aufsicht zehn Jahre", async () => {
-    const res = await vorschau({ art: "beleg", entstanden: "2026-03-12" });
+    const res = await preview({ art: "beleg", entstanden: "2026-03-12" });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ bis: "2034-12-31", grund: "gesetz", jahre: 8, gesperrt: false });
     await t.sql`update einstellungen set aufsicht = true where id = 1`;
     try {
-      expect(await (await vorschau({ art: "beleg", entstanden: "2026-03-12" })).json()).toEqual({
+      expect(await (await preview({ art: "beleg", entstanden: "2026-03-12" })).json()).toEqual({
         bis: "2036-12-31",
         grund: "gesetz",
         jahre: 10,
@@ -39,9 +39,9 @@ describe.skipIf(!testDatenbankUrl)("Fristvorschau gegen Postgres", () => {
 
   it("nimmt bei freiwillig das gewählte Datum (leeres Feld bei anderen Arten zählt als fehlend) und bei frei keine Frist", async () => {
     expect(
-      await (await vorschau({ art: "freiwillig", entstanden: "2026-03-12", freiwilligBis: "2030-06-30" })).json(),
+      await (await preview({ art: "freiwillig", entstanden: "2026-03-12", freiwilligBis: "2030-06-30" })).json(),
     ).toEqual({ bis: "2030-06-30", grund: "freiwillig", jahre: null, gesperrt: false });
-    expect(await (await vorschau({ art: "frei", entstanden: "2026-03-12", freiwilligBis: "" })).json()).toEqual({
+    expect(await (await preview({ art: "frei", entstanden: "2026-03-12", freiwilligBis: "" })).json()).toEqual({
       bis: null,
       grund: "keine",
       jahre: null,
@@ -71,43 +71,43 @@ describe.skipIf(!testDatenbankUrl)("Fristvorschau gegen Postgres", () => {
       "Das Datum „bis wann“ hat nicht das Format JJJJ-MM-TT",
     ],
   ])("lehnt %j mit 400 und verständlicher Meldung ab", async (abfrage, meldung) => {
-    const res = await vorschau(abfrage);
+    const res = await preview(abfrage);
     expect(res.status).toBe(400);
     expect(((await res.json()) as { fehler: string }).fehler).toBe(meldung);
   });
 
   it("meldet eine offene Sperre über dem Entstehungstag, nicht daneben und nicht nach dem Aufheben", async () => {
-    const sperre = (await (
-      await t.anfrage("/api/sperren", json({ grund: "Prüfung", von: "2026-01-01", bis: "2026-12-31" }), inhaber)
+    const hold = (await (
+      await t.anfrage("/api/sperren", json({ grund: "Prüfung", von: "2026-01-01", bis: "2026-12-31" }), owner)
     ).json()) as { id: string };
-    const gesperrt = async (entstanden: string) =>
-      ((await (await vorschau({ art: "beleg", entstanden })).json()) as { gesperrt: boolean }).gesperrt;
+    const gesperrt = async (documentDate: string) =>
+      ((await (await preview({ art: "beleg", entstanden: documentDate })).json()) as { gesperrt: boolean }).gesperrt;
     expect(await gesperrt("2026-03-12")).toBe(true);
     expect(await gesperrt("2026-12-31")).toBe(true); // `bis` gilt einschließlich
     expect(await gesperrt("2027-01-01")).toBe(false);
-    await t.anfrage(`/api/sperren/${sperre.id}/aufheben`, { method: "POST" }, inhaber);
+    await t.anfrage(`/api/sperren/${hold.id}/aufheben`, { method: "POST" }, owner);
     expect(await gesperrt("2026-03-12")).toBe(false);
   });
 
   it("Mitarbeiter mit bearbeiten bekommt die Frist ohne gesperrt, mit lesen 403, ein Token mit lesen 200 ohne gesperrt", async () => {
-    await t.anfrage("/api/sperren", json({ grund: "Prüfung", von: "2026-01-01", bis: "2026-12-31" }), inhaber);
+    await t.anfrage("/api/sperren", json({ grund: "Prüfung", von: "2026-01-01", bis: "2026-12-31" }), owner);
     const bereich = { tags: [] };
-    const bearbeiter = await zugangAnlegen(t, inhaber, "bearbeiter@example.org", {
+    const bearbeiter = await zugangAnlegen(t, owner, "bearbeiter@example.org", {
       rolle: "mitarbeiter",
       recht: "bearbeiten",
       sichtbereich: bereich,
     });
-    const leser = await zugangAnlegen(t, inhaber, "leser@example.org", {
+    const leser = await zugangAnlegen(t, owner, "leser@example.org", {
       rolle: "mitarbeiter",
       recht: "lesen",
       sichtbereich: bereich,
     });
     const abfrage = { art: "beleg", entstanden: "2026-03-12" };
-    const res = await vorschau(abfrage, bearbeiter);
+    const res = await preview(abfrage, bearbeiter);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ bis: "2034-12-31", grund: "gesetz", jahre: 8 });
-    expect((await vorschau(abfrage, leser)).status).toBe(403);
-    const token = await tokenAnlegen(t, inhaber, "lesen");
+    expect((await preview(abfrage, leser)).status).toBe(403);
+    const token = await tokenAnlegen(t, owner, "lesen");
     const mitToken = await t.anfrage(`/api/fristen/vorschau?${new URLSearchParams(abfrage)}`, {
       headers: { authorization: `Bearer ${token}` },
     });
@@ -115,20 +115,20 @@ describe.skipIf(!testDatenbankUrl)("Fristvorschau gegen Postgres", () => {
     // Tokens dürfen Sperren nicht lesen (tokenDarf): auch dann kein `gesperrt`, wenn eine offene Sperre greift
     expect(await mitToken.json()).toEqual({ bis: "2034-12-31", grund: "gesetz", jahre: 8 });
     // Ein Token mit schreiben hat intern die Rolle Inhaber, darf Sperren aber ebenso wenig sehen
-    const schreibToken = await tokenAnlegen(t, inhaber, "schreiben");
+    const schreibToken = await tokenAnlegen(t, owner, "schreiben");
     const mitSchreibToken = await t.anfrage(`/api/fristen/vorschau?${new URLSearchParams(abfrage)}`, {
       headers: { authorization: `Bearer ${schreibToken}` },
     });
     expect(mitSchreibToken.status).toBe(200);
     expect(await mitSchreibToken.json()).toEqual({ bis: "2034-12-31", grund: "gesetz", jahre: 8 });
     // Steuerberatung sieht Sperren; Prüfer und nicht Angemeldete kommen nicht an die Route
-    const beratung = await zugangAnlegen(t, inhaber, "beratung@example.org", { rolle: "steuerberatung" });
-    expect(await (await vorschau(abfrage, beratung)).json()).toMatchObject({ gesperrt: true });
-    const pruefer = await zugangAnlegen(t, inhaber, "pruefer@example.org", {
+    const beratung = await zugangAnlegen(t, owner, "beratung@example.org", { rolle: "steuerberatung" });
+    expect(await (await preview(abfrage, beratung)).json()).toMatchObject({ gesperrt: true });
+    const auditor = await zugangAnlegen(t, owner, "pruefer@example.org", {
       rolle: "pruefer",
       zeitraum: { von: "2026-01-01", bis: "2026-12-31" },
     });
-    expect((await vorschau(abfrage, pruefer)).status).toBe(403);
+    expect((await preview(abfrage, auditor)).status).toBe(403);
     expect((await t.anfrage(`/api/fristen/vorschau?${new URLSearchParams(abfrage)}`, {})).status).toBe(401);
   });
 });

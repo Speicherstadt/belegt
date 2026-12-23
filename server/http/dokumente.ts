@@ -4,19 +4,19 @@ import type { Content, DocumentDetail } from "../../shared/api/documents.ts";
 import { SORT_ORDERS } from "../../shared/archive-view.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
+import {
+  ClassificationInput,
+  classify,
+  createHold,
+  HoldInput,
+  ListGroup,
+  listHolds,
+  releaseHold,
+  retentionOverview,
+} from "../classification/classification.ts";
+import { retentionState } from "../classification/retention-extension.ts";
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, sha256Von, type Vorhanden, vorhandenes } from "../dokumente/doppelt.ts";
-import {
-  EinordnungEingabe,
-  einordnen,
-  Gruppe,
-  SperreEingabe,
-  sperreAnlegen,
-  sperreAufheben,
-  sperrenListen,
-  uebersicht,
-} from "../einordnung/einordnung.ts";
-import { retentionState } from "../einordnung/retention-extension.ts";
 import { pruefungZu } from "../erechnung/pruefung.ts";
 import { auswahlZip, ZIP_MAX_BYTES, ZIP_MAX_DOKUMENTE } from "../export/auswahl.ts";
 import { inhaltZu } from "../inhalt/inhalt.ts";
@@ -127,7 +127,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     );
     const seite = Seite.safeParse(c.req.query("seite") ?? "1");
     if (!seite.success) return c.json({ fehler: "Ungültige Seite" }, 400);
-    const gruppe = Gruppe.catch("alle").parse(c.req.query("gruppe") ?? "alle");
+    const gruppe = ListGroup.catch("alle").parse(c.req.query("gruppe") ?? "alle");
     const sortierung = z.enum(SORT_ORDERS).safeParse(c.req.query("sortierung") ?? "neu");
     if (!sortierung.success) return c.json({ fehler: "Ungültige Sortierung" }, 400);
     const parameter = c.req.queries();
@@ -196,11 +196,11 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    const eingabe = EinordnungEingabe.safeParse(await c.req.json().catch(() => null));
+    const eingabe = ClassificationInput.safeParse(await c.req.json().catch(() => null));
     if (!eingabe.success) return c.json({ fehler: "Ungültige Einordnung", details: eingabe.error.issues }, 400);
     try {
       const nutzer = c.get("nutzer");
-      return c.json(await einordnen(umgebung.db, dokument.id, eingabe.data, akteur(nutzer), sichtVon(nutzer)), 201);
+      return c.json(await classify(umgebung.db, dokument.id, eingabe.data, akteur(nutzer), sichtVon(nutzer)), 201);
     } catch (err) {
       if (istSichtbereichsFehler(err)) return c.json({ fehler: err.message }, 409);
       // Ein Trigger lehnt ab (etwa: schon gelöscht); seine Meldung ist für Menschen geschrieben
@@ -250,21 +250,21 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     return ok ? c.json({ ok: true }) : c.json({ fehler: "Kein offener Antrag mit dieser ID" }, 404);
   });
 
-  app.get("/api/sperren", async (c) => c.json(await sperrenListen(umgebung.db)));
+  app.get("/api/sperren", async (c) => c.json(await listHolds(umgebung.db)));
 
   app.post("/api/sperren", async (c) => {
-    const eingabe = SperreEingabe.safeParse(await c.req.json().catch(() => null));
+    const eingabe = HoldInput.safeParse(await c.req.json().catch(() => null));
     if (!eingabe.success) return c.json({ fehler: "Ungültige Sperre", details: eingabe.error.issues }, 400);
-    return c.json(await sperreAnlegen(umgebung.db, eingabe.data, akteur(c.get("nutzer"))), 201);
+    return c.json(await createHold(umgebung.db, eingabe.data, akteur(c.get("nutzer"))), 201);
   });
 
   app.post("/api/sperren/:id/aufheben", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const sperre = id.success ? await sperreAufheben(umgebung.db, id.data, akteur(c.get("nutzer"))) : null;
+    const sperre = id.success ? await releaseHold(umgebung.db, id.data, akteur(c.get("nutzer"))) : null;
     return sperre ? c.json(sperre) : c.json({ fehler: "Keine offene Sperre mit dieser ID" }, 404);
   });
 
-  app.get("/api/fristen/uebersicht", async (c) => c.json(await uebersicht(umgebung.db, heute())));
+  app.get("/api/fristen/uebersicht", async (c) => c.json(await retentionOverview(umgebung.db, heute())));
 
   app.get("/api/dokumente/:id/datei", async (c) => {
     const id = Id.safeParse(c.req.param("id"));

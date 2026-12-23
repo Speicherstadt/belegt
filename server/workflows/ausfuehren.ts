@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
 import { conditionsMet, type DocumentAttributes, needsText, type WorkflowTrigger } from "../../shared/workflows.ts";
+import { classifyInTransaction, currentClassification } from "../classification/classification.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { notizen, webhookEreignisse, weitergaben, workflowLaeufe } from "../db/schema.ts";
-import { aktuelle, einordnenIn } from "../einordnung/einordnung.ts";
 import { LESBAR } from "../inhalt/inhalt.ts";
 import { ocrVerfuegbar } from "../inhalt/ocr.ts";
 import { mailZuDokument } from "../mail/import.ts";
@@ -139,8 +139,8 @@ async function aktionAusfuehren(
       return { art: a.art, feldId: a.feldId };
     case "einordnen": {
       // Nur im Eingang: eine Einordnung durch einen Menschen ersetzt kein Workflow
-      if (await aktuelle(tx, dokumentId)) return { art: a.art, uebersprungen: "schon eingeordnet" };
-      const e = await einordnenIn(tx, dokumentId, {
+      if (await currentClassification(tx, dokumentId)) return { art: a.art, uebersprungen: "schon eingeordnet" };
+      const e = await classifyInTransaction(tx, dokumentId, {
         art: a.als,
         entstanden: await entstehung(tx, dokumentId, a.entstanden),
         freiwilligBis: a.freiwilligBis,

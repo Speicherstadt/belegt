@@ -1,6 +1,8 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { BulkResult, Organization } from "../../shared/api/organization.ts";
+import { ClassificationInput, classifyInTransaction, currentClassification } from "../classification/classification.ts";
+import { setCorrespondent } from "../classification/set-correspondent.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import {
@@ -13,8 +15,6 @@ import {
   korrespondenten,
   tags,
 } from "../db/schema.ts";
-import { aktuelle, EinordnungEingabe, einordnenIn } from "../einordnung/einordnung.ts";
-import { korrespondentSetzen } from "../einordnung/korrespondent-setzen.ts";
 import { imSichtbereichBleiben, type Sicht } from "../zugang/sicht.ts";
 import { type Feld, felderListen, feldwertAus, feldwertSpalten, konflikt } from "./ordnung.ts";
 
@@ -27,8 +27,8 @@ import { type Feld, felderListen, feldwertAus, feldwertSpalten, konflikt } from 
 const Id = z.uuid();
 
 /** Einordnung in der Sammelbearbeitung: entstanden „eingang“ nimmt den Tag des Eingangs jedes Dokuments */
-const SammelEinordnung = EinordnungEingabe.extend({
-  entstanden: z.union([EinordnungEingabe.shape.entstanden, z.literal("eingang")]),
+const SammelEinordnung = ClassificationInput.extend({
+  entstanden: z.union([ClassificationInput.shape.entstanden, z.literal("eingang")]),
   /** Nur Dokumente im Eingang; schon eingeordnete werden übersprungen. false ordnet alle neu ein (neue Version) */
   nurOffene: z.boolean().default(true),
 });
@@ -177,7 +177,7 @@ async function anwenden(
         // Gleicher Typ: keine Änderung, kein Eintrag im Audit-Log
         setWhere: sql`${dokumentDokumenttypen.dokumenttypId} is distinct from excluded.dokumenttyp_id`,
       });
-  if (a.korrespondent !== undefined) await korrespondentSetzen(tx, id, a.korrespondent);
+  if (a.korrespondent !== undefined) await setCorrespondent(tx, id, a.korrespondent);
   for (const { feldId, spalten } of werte) {
     const wo = and(eq(feldwerte.dokumentId, id), eq(feldwerte.feldId, feldId));
     if (!spalten) await tx.delete(feldwerte).where(wo);
@@ -194,8 +194,8 @@ async function anwenden(
   }
   if (!a.einordnung) return { eingeordnet: false };
   const { nurOffene, ...einordnung } = a.einordnung;
-  if (nurOffene && (await aktuelle(tx, id))) return { eingeordnet: false };
-  await einordnenIn(
+  if (nurOffene && (await currentClassification(tx, id))) return { eingeordnet: false };
+  await classifyInTransaction(
     tx,
     id,
     { ...einordnung, entstanden: einordnung.entstanden === "eingang" ? tag : einordnung.entstanden },

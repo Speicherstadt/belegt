@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { FieldType } from "../../shared/organization.ts";
+import { classifyInTransaction } from "../classification/classification.ts";
+import { correspondentByName, setCorrespondent } from "../classification/set-correspondent.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumentDokumenttypen, felder, feldwerte, importEintraege, importZuordnungen, notizen } from "../db/schema.ts";
 import { type Umgebung, zeileAnlegen } from "../dokumente/dokumente.ts";
-import { einordnenIn } from "../einordnung/einordnung.ts";
-import { korrespondentMitNamen, korrespondentSetzen } from "../einordnung/korrespondent-setzen.ts";
 import { dokumenttypMitNamen, feldwertSpalten } from "../ordnung/ordnung.ts";
 import {
   type Feldabbildung,
@@ -252,14 +252,14 @@ export async function dokumentUebernehmen(
       await tx.insert(dokumentDokumenttypen).values({ dokumentId: dok.id, dokumenttypId: typ.id });
     }
     // Korrespondent aus Paperless-ngx in die Liste (vorhandene Schreibweise ohne Groß- und Kleinschreibung) und zum Dokument
-    if (v0.korrespondent) await korrespondentSetzen(tx, dok.id, (await korrespondentMitNamen(tx, v0.korrespondent)).id);
+    if (v0.korrespondent) await setCorrespondent(tx, dok.id, (await correspondentByName(tx, v0.korrespondent)).id);
     await ordnungSetzen(tx, dok.id, v, d);
     const art = artFuer(v, d);
     if (art) {
       const [eingang] = await tx.execute<{ tag: string }>(
         sql`select (now() at time zone 'Europe/Berlin')::date::text as tag`,
       );
-      await einordnenIn(tx, dok.id, {
+      await classifyInTransaction(tx, dok.id, {
         art,
         entstanden: v0.entstanden ?? eingang!.tag,
         titel: v0.titel ?? undefined,

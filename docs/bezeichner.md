@@ -34,7 +34,7 @@ noch nicht hat, gelten für diese.
 | Eigenes Feld | `field` | `FieldType`, `FieldValue`; Oberfläche: „Custom fields“. |
 | Eingabe (einer Anfrage) | `Input` | Als Endung des Schemas: `NoteInput`, `SettingsInput`. |
 | Eingang | `inbox` | |
-| Einordnung | `classification` | Einordnen: `classify`. |
+| Einordnung | `classification` | Einordnen: `classify`. Das Server-Modul enthält auch die Fristvorschau, die Verlängerung und Sperren. |
 | Einstellungen | `settings` | `loadSettings`, `saveSettings`. |
 | Farbe | `color` | `COLORS`; die Namen der Farben (`"grau"`, `"rot"`) bleiben, sie stehen in der Datenbank. |
 | Frist | `retention` | Die Zeitspanne: `RetentionPeriod`. Oberfläche: „Retention“. |

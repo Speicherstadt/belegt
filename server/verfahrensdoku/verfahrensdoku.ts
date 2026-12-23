@@ -10,10 +10,10 @@ import {
 import { sql } from "drizzle-orm";
 import { countLabel } from "../../shared/count.ts";
 import { type RetentionKind, statutoryYears } from "../../shared/retention.ts";
+import { listHolds } from "../classification/classification.ts";
 import type { Datenbank } from "../db/client.ts";
 import { zugriffLesen } from "../db/rollen.ts";
 import { pruefen } from "../dokumente/dokumente.ts";
-import { sperrenListen } from "../einordnung/einordnung.ts";
 import { ZIP_MAX_BYTES, ZIP_MAX_DOKUMENTE } from "../export/auswahl.ts";
 import { geteiltZahlen } from "../freigabe/teilen.ts";
 import { klassifikatorStand } from "../lernen/lernen.ts";
@@ -154,7 +154,7 @@ export async function verfahrensdoku(
     tokensListen(db),
     quellenListen(db),
     regelnListen(db),
-    sperrenListen(db),
+    listHolds(db),
     zahlen(db),
     pruefen(db),
     zeitstempelListen(db),

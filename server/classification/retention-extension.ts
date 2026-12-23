@@ -3,7 +3,7 @@ import { z } from "zod";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { verlaengerungen } from "../db/schema.ts";
-import { aktuelle } from "./einordnung.ts";
+import { currentClassification } from "./classification.ts";
 
 /*
  * Verlängerte Aufbewahrung je Dokument (docs/fristen.md): „mindestens bis“ oder „bis auf Weiteres“, etwa bis ein
@@ -30,38 +30,38 @@ export type Extension = typeof verlaengerungen.$inferSelect;
 /** Neue Zeile; die Regeln (nur verlängern, nicht nach der Löschung) prüft der Trigger und meldet check_violation */
 export async function extendRetention(
   db: Datenbank,
-  dokumentId: string,
-  eingabe: ExtensionInput,
-  akteur: string,
+  documentId: string,
+  input: ExtensionInput,
+  actor: string,
 ): Promise<Extension> {
-  const [neu] = await mitAkteur(db, akteur, (tx) =>
+  const [created] = await mitAkteur(db, actor, (tx) =>
     tx
       .insert(verlaengerungen)
       .values({
-        dokumentId,
-        bis: eingabe.art === "bis" ? eingabe.bis : null,
-        unbefristet: eingabe.art === "unbefristet",
+        dokumentId: documentId,
+        bis: input.art === "bis" ? input.bis : null,
+        unbefristet: input.art === "unbefristet",
       })
       .returning(),
   );
-  return neu!;
+  return created!;
 }
 
 /** Die geltende Verlängerung; null ohne Verlängerung oder nach dem Aufheben */
-export async function currentExtension(db: Datenbank, dokumentId: string): Promise<Extension | null> {
+export async function currentExtension(db: Datenbank, documentId: string): Promise<Extension | null> {
   const [v] = await db
     .select()
     .from(verlaengerungen)
-    .where(eq(verlaengerungen.dokumentId, dokumentId))
+    .where(eq(verlaengerungen.dokumentId, documentId))
     .orderBy(desc(verlaengerungen.erstelltAm), desc(verlaengerungen.id))
     .limit(1);
   return v && (v.unbefristet || v.bis) ? v : null;
 }
 
 /** Einordnung und Verlängerung, wie die Dokumentseite sie braucht */
-export const retentionState = async (db: Datenbank, dokumentId: string) => ({
-  einordnung: await aktuelle(db, dokumentId),
-  verlaengerung: await currentExtension(db, dokumentId),
+export const retentionState = async (db: Datenbank, documentId: string) => ({
+  einordnung: await currentClassification(db, documentId),
+  verlaengerung: await currentExtension(db, documentId),
 });
 
 /**
@@ -71,4 +71,4 @@ export const retentionState = async (db: Datenbank, dokumentId: string) => ({
 export const keptUntil = sql`greatest(e.frist_bis, belegt_verlaengert_bis(d.id))`;
 
 /** SQL: keine Verlängerung steht am Tag `heute` einer Löschung im Weg; d ist die Zeile aus dokumente */
-export const extensionOver = (heute: string) => sql`coalesce(belegt_verlaengert_bis(d.id) < ${heute}::date, true)`;
+export const extensionOver = (today: string) => sql`coalesce(belegt_verlaengert_bis(d.id) < ${today}::date, true)`;

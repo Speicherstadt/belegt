@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ARTEN } from "../einordnung/einordnung.ts";
+import { RETENTION_KINDS } from "../../shared/retention.ts";
 
 /**
  * Vorschläge zur Einordnung von einem Sprachmodell, das der Betreiber selbst betreibt (Ollama-Schnittstelle,
@@ -33,7 +33,7 @@ const isRealDate = (t: string) => {
 };
 
 export const ModelSuggestion = z.object({
-  art: z.enum(ARTEN),
+  art: z.enum(RETENTION_KINDS),
   entstanden: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -55,7 +55,7 @@ export function schema(choices: AiContext["auswahl"]) {
   return {
     type: "object",
     properties: {
-      art: { type: "string", enum: [...ARTEN] },
+      art: { type: "string", enum: [...RETENTION_KINDS] },
       entstanden: { type: ["string", "null"], description: "JJJJ-MM-TT" },
       titel: { type: ["string", "null"] },
       korrespondent: { type: ["string", "null"] },
