@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { NewSharedLink } from "../../shared/api/documents.ts";
+import { deletionForDocument } from "../deletion/deletion.ts";
 import { laden } from "../dokumente/dokumente.ts";
 import { abrufFesthalten, einloesenGeteilt, geteilteListen, TAGE, teilen, widerrufen } from "../freigabe/teilen.ts";
-import { fuerDokument } from "../loeschung/loeschung.ts";
 import { type App, type AppUmgebung, akteur, dateinameKodiert, Id } from "./gemeinsam.ts";
 
 const Eingabe = z.object({ tage: z.union(TAGE.map((t) => z.literal(t))) });
@@ -34,7 +34,7 @@ export function teilenRouten(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
+    if ((await deletionForDocument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
     const link = await teilen(umgebung.db, dokument.id, akteur(c.get("nutzer")), eingabe.data.tage);
     // Den Link gibt es nur in dieser Antwort; gespeichert ist nur sein Hash
@@ -64,7 +64,7 @@ export function teilenRouten(app: App, umgebung: AppUmgebung) {
     const link = await einloesenGeteilt(umgebung.db, c.req.param("token"));
     const dokument = link ? await laden(umgebung.db, link.dokumentId) : null;
     if (!link || !dokument) return text("Der Link ist ungültig, abgelaufen oder widerrufen.", 404);
-    if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
+    if ((await deletionForDocument(umgebung.db, dokument.id))?.bestaetigtAm)
       return text("Das Dokument ist nach Ablauf seiner Frist gelöscht.", 410);
     const kopf = {
       "Content-Type": dokument.mimeType,

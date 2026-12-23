@@ -4,6 +4,14 @@ import type { Content, DocumentDetail } from "../../shared/api/documents.ts";
 import { SORT_ORDERS } from "../../shared/archive-view.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
+import {
+  confirmDeletion,
+  constraintViolationMessage,
+  deletionForDocument,
+  listDeletions as loeschungenListen,
+  withdrawDeletionRequest as loeschungZurueckziehen,
+  requestDeletion,
+} from "../deletion/deletion.ts";
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, sha256Von, type Vorhanden, vorhandenes } from "../dokumente/doppelt.ts";
 import {
@@ -20,14 +28,6 @@ import { retentionState } from "../einordnung/retention-extension.ts";
 import { pruefungZu } from "../erechnung/pruefung.ts";
 import { auswahlZip, ZIP_MAX_BYTES, ZIP_MAX_DOKUMENTE } from "../export/auswahl.ts";
 import { inhaltZu } from "../inhalt/inhalt.ts";
-import {
-  beantragen,
-  bestaetigen,
-  fuerDokument,
-  listen as loeschungenListen,
-  zurueckziehen as loeschungZurueckziehen,
-  regelVerletzt,
-} from "../loeschung/loeschung.ts";
 import { nachweisZu } from "../nachweis/nachweis.ts";
 import { nachweisPdf } from "../nachweis/nachweis-pdf.ts";
 import { filterAus } from "../ordnung/filter.ts";
@@ -185,7 +185,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       ...dokument,
       ...(await retentionState(umgebung.db, dokument.id)),
       vormalsAnders: await vormalsAnders(umgebung.db, dokument.id),
-      loeschung: await fuerDokument(umgebung.db, dokument.id),
+      loeschung: await deletionForDocument(umgebung.db, dokument.id),
       ansicht: await hatAnsicht(umgebung.db, dokument.id),
       archivfassung: await hatArchivfassung(umgebung.db, dokument.id),
       ...(await ordnungZu(umgebung.db, dokument.id)),
@@ -204,7 +204,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     } catch (err) {
       if (istSichtbereichsFehler(err)) return c.json({ fehler: err.message }, 409);
       // Ein Trigger lehnt ab (etwa: schon gelöscht); seine Meldung ist für Menschen geschrieben
-      const meldung = regelVerletzt(err);
+      const meldung = constraintViolationMessage(err);
       if (meldung) return c.json({ fehler: meldung }, 409);
       // retentionEnd lehnt etwa einen Tag ab, den es nicht gibt, oder freiwillig ohne Datum; Datenbankfehler (mit cause
       // oder code) gehen nie mit ihrem Text an den Aufrufer, sie könnten SQL enthalten
@@ -218,12 +218,12 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    if (await fuerDokument(umgebung.db, dokument.id))
+    if (await deletionForDocument(umgebung.db, dokument.id))
       return c.json({ fehler: "Für dieses Dokument gibt es schon eine Löschung" }, 409);
     try {
-      return c.json(await beantragen(umgebung.db, umgebung.speicher, dokument.id, akteur(c.get("nutzer"))), 201);
+      return c.json(await requestDeletion(umgebung.db, umgebung.speicher, dokument.id, akteur(c.get("nutzer"))), 201);
     } catch (err) {
-      const meldung = regelVerletzt(err);
+      const meldung = constraintViolationMessage(err);
       if (meldung) return c.json({ fehler: meldung }, 409);
       throw err;
     }
@@ -235,10 +235,10 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
     try {
-      const l = await bestaetigen(umgebung.db, umgebung.speicher, id.data, akteur(c.get("nutzer")));
+      const l = await confirmDeletion(umgebung.db, umgebung.speicher, id.data, akteur(c.get("nutzer")));
       return l ? c.json(l) : c.json({ fehler: "Kein offener Antrag mit dieser ID" }, 404);
     } catch (err) {
-      const meldung = regelVerletzt(err);
+      const meldung = constraintViolationMessage(err);
       if (meldung) return c.json({ fehler: meldung }, 409);
       throw err;
     }
@@ -270,7 +270,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
+    if ((await deletionForDocument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
     const bytes = await umgebung.speicher.laden(dokument.sha256).catch(() => null);
     // Fehlt die Datei oder passt ihr Hash nicht mehr, wird nichts ausgeliefert, was als Original gelten könnte
@@ -288,7 +288,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
+    if ((await deletionForDocument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
     const pdf = await ansichtZu(umgebung.db, dokument.id);
     if (!pdf) return c.json({ fehler: "Keine Ansicht" }, 404);
@@ -305,7 +305,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
+    if ((await deletionForDocument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
     const pdf = await archivfassungZu(umgebung.db, dokument.id);
     if (!pdf) return c.json({ fehler: "Keine Archivfassung" }, 404);
@@ -322,7 +322,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
+    if ((await deletionForDocument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
     const bild = await vorschaubildZu(umgebung.db, dokument.id);
     if (!bild) return c.json({ fehler: "Kein Vorschaubild" }, 404);

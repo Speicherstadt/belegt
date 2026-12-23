@@ -1,7 +1,7 @@
 import type { IssuedLink } from "../../shared/api/documents.ts";
+import { deletionForDocument } from "../deletion/deletion.ts";
 import { laden } from "../dokumente/dokumente.ts";
 import { einloesen, freigeben, zielAdresse } from "../freigabe/freigabe.ts";
-import { fuerDokument } from "../loeschung/loeschung.ts";
 import { type App, type AppUmgebung, akteur, dateinameKodiert, Id } from "./gemeinsam.ts";
 
 /** „Öffnen mit …“: Link anlegen (angemeldet) und die Datei über den Link holen (ohne Anmeldung, nur mit dem Link) */
@@ -14,7 +14,7 @@ export function freigabeRouten(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
+    if ((await deletionForDocument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
     const { token, gueltigBis } = await freigeben(umgebung.db, dokument.id, akteur(c.get("nutzer")));
     const url = zielAdresse(oeffnenMit.url, {
@@ -28,7 +28,7 @@ export function freigabeRouten(app: App, umgebung: AppUmgebung) {
     const dokumentId = await einloesen(umgebung.db, c.req.param("token"));
     const dokument = dokumentId ? await laden(umgebung.db, dokumentId) : null;
     if (!dokument) return c.json({ fehler: "Der Link ist ungültig oder abgelaufen" }, 404);
-    if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
+    if ((await deletionForDocument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
     const bytes = await umgebung.speicher.laden(dokument.sha256).catch(() => null);
     if (!bytes) return c.json({ fehler: "Die Datei fehlt oder wurde verändert" }, 409);

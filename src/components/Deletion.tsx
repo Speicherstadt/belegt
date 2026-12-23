@@ -38,7 +38,7 @@ export function Deletion({
   const fehler = beantragen.error ?? bestaetigen.error ?? zurueckziehen.error;
   const abgelaufen =
     einordnung && (einordnung.art === "frei" || (einordnung.fristBis !== null && einordnung.fristBis < heute()));
-  // Der Server löscht sofort nur, wenn alle Einordnungen frei waren (server/loeschung/loeschung.ts)
+  // Der Server löscht sofort nur, wenn alle Einordnungen frei waren (server/deletion/deletion.ts)
   const sofort = einordnung?.art === "frei" && !vormalsAnders;
   const zeigeBestaetigen = !!loeschung && !loeschung.bestaetigtAm && kannBestaetigen(loeschung, ich.data);
   const zeigeJetzt = !loeschung && ich.data?.role === "inhaber" && sofort;

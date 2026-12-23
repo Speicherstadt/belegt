@@ -46,6 +46,7 @@ noch nicht hat, gelten für diese.
 | Kachel (Startseite) | `tile` | `listTiles`, `setTiles`; Oberfläche: „tile“. |
 | KI, Sprachmodell | `ai` | `askAi`, `AiConfig`. Die Oberfläche sagt „language model“; der Code sagt kurz `ai`, wie schon `AiSuggestion` in `shared/api`. |
 | Korrespondent | `correspondent` | Oberfläche: „Correspondent“. |
+| Löschung | `deletion` | `requestDeletion` für den Antrag, `confirmDeletion` für die Bestätigung. Das Löschen der Datei im Speicher heißt `removeOriginal`. |
 | Merkmale | `attributes` | `MailAttributes`, `DocumentAttributes`: was eine Bedingung prüft. |
 | Notiz | `note` | `createNote`, `withdrawNote` (zurückziehen); Oberfläche: „Note“. |
 | Ordnung | `organization` | Tags, Dokumenttypen, Korrespondenten und Felder; Oberfläche: „Organization“. |

@@ -5,8 +5,8 @@ import type { PageCount } from "../../shared/api/documents.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
 import type { Angemeldet } from "../auth.ts";
+import { deletionForDocument } from "../deletion/deletion.ts";
 import { laden } from "../dokumente/dokumente.ts";
-import { fuerDokument } from "../loeschung/loeschung.ts";
 import { istPdfFehler, oberflaechenLeser, pdfMeldung } from "../pdf/leser.ts";
 import { type FehlerMerker, fehlerMerker } from "../pdf/merker.ts";
 import { reihenJePerson } from "../pdf/reihe.ts";
@@ -84,7 +84,8 @@ async function quelleZu(umgebung: AppUmgebung, c: Anfrage): Promise<PdfSource | 
   if (!fassung.success) return ablehnung(400, "Ungültige Fassung");
   const dokument = id.success ? await laden(umgebung.db, id.data) : null;
   if (!dokument) return ablehnung(404, "Nicht gefunden");
-  if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm) return ablehnung(410, "Das Dokument ist gelöscht");
+  if ((await deletionForDocument(umgebung.db, dokument.id))?.bestaetigtAm)
+    return ablehnung(410, "Das Dokument ist gelöscht");
   const oderFehlt = (bytes: Uint8Array | Buffer | null) => {
     if (!bytes) throw DATEI_FEHLT;
     return new Uint8Array(bytes);

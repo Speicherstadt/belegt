@@ -1,5 +1,5 @@
+import { constraintViolationMessage } from "../deletion/deletion.ts";
 import { laden } from "../dokumente/dokumente.ts";
-import { regelVerletzt } from "../loeschung/loeschung.ts";
 import { createNote, NoteInput, notesFor, withdrawNote } from "../notes/notes.ts";
 import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
 
@@ -24,7 +24,7 @@ export function notizenRouten(app: App, umgebung: AppUmgebung) {
     try {
       return c.json(await createNote(umgebung.db, dokument.id, eingabe.data.text, akteur(c.get("nutzer"))), 201);
     } catch (err) {
-      const meldung = regelVerletzt(err);
+      const meldung = constraintViolationMessage(err);
       if (meldung) return c.json({ fehler: meldung }, 409);
       throw err;
     }

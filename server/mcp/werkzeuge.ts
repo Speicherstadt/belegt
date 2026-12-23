@@ -1,12 +1,12 @@
 import { toolError } from "@speicherstadt/mcp";
 import { z } from "zod";
 import type { Angemeldet } from "../auth.ts";
+import { constraintViolationMessage, deletionForDocument } from "../deletion/deletion.ts";
 import { laden, listen, type Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal } from "../dokumente/doppelt.ts";
 import { aktuelle, EinordnungEingabe, einordnen, Gruppe } from "../einordnung/einordnung.ts";
 import { akteur, heute, MAX_UPLOAD } from "../grundlagen.ts";
 import { inhaltZu, textZu } from "../inhalt/inhalt.ts";
-import { fuerDokument, regelVerletzt } from "../loeschung/loeschung.ts";
 import { mailZuDokument } from "../mail/import.ts";
 import { createNote, NoteInput, notesFor } from "../notes/notes.ts";
 import { korrespondentenListen } from "../ordnung/korrespondenten.ts";
@@ -97,7 +97,7 @@ export const WERKZEUGE: Werkzeug[] = [
       const d = await dokumentOderFehler(umgebung, e.id);
       const [einordnung, loeschung, mail, inhalt, ordnung] = await Promise.all([
         aktuelle(umgebung.db, d.id),
-        fuerDokument(umgebung.db, d.id),
+        deletionForDocument(umgebung.db, d.id),
         mailZuDokument(umgebung.db, d.id),
         inhaltZu(umgebung.db, d.id),
         ordnungZu(umgebung.db, d.id),
@@ -172,7 +172,7 @@ export const WERKZEUGE: Werkzeug[] = [
       try {
         return await createNote(umgebung.db, d.id, e.text, akteur(nutzer));
       } catch (err) {
-        const meldung = regelVerletzt(err);
+        const meldung = constraintViolationMessage(err);
         if (meldung) throw toolError(meldung);
         throw err;
       }
@@ -219,7 +219,7 @@ export const WERKZEUGE: Werkzeug[] = [
       try {
         return await einordnen(umgebung.db, d.id, eingabe, akteur(nutzer));
       } catch (err) {
-        const meldung = regelVerletzt(err);
+        const meldung = constraintViolationMessage(err);
         if (meldung) throw toolError(meldung);
         // retentionEnd lehnt etwa einen Tag ab, den es nicht gibt; Datenbankfehler gehen nicht mit ihrem Text hinaus
         if (err instanceof Error && !("code" in err) && !("cause" in err && err.cause)) throw toolError(err.message);

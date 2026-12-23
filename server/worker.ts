@@ -6,12 +6,12 @@ import { mailAusEnv, type Versender } from "./benachrichtigungen/versand.ts";
 import { schluesselAus } from "./crypto.ts";
 import { verbinden } from "./db/client.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
+import { retryOriginalRemovals } from "./deletion/deletion.ts";
 import { readEnv } from "./env.ts";
 import { erechnungenPruefen } from "./erechnung/pruefung.ts";
 import { inhalteErzeugen } from "./inhalt/inhalt.ts";
 import { ocrVerfuegbar } from "./inhalt/ocr.ts";
 import { klassifikatorLernen } from "./lernen/lernen.ts";
-import { entfernenNachholen } from "./loeschung/loeschung.ts";
 import { alleAbrufen } from "./mail/abruf.ts";
 import { imapOeffnen } from "./mail/imapflow.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
@@ -148,11 +148,11 @@ async function objektsperren(speicher: SperrbarerSpeicher) {
 }
 
 /** Dateien gelöschter Dokumente, die der Speicher noch nicht entfernen durfte (S3: gesperrt), stündlich wieder */
-async function entfernungen() {
+async function runRemovalRetries() {
   for (;;) {
-    const r = await entfernenNachholen(db, speicher).catch((err) => ({ entfernt: 0, fehler: meldung(err) }));
-    if (r.entfernt || r.fehler)
-      console.log(`Gelöschte Dateien: ${r.entfernt} entfernt${r.fehler ? `, noch nicht: ${r.fehler}` : ""}`);
+    const r = await retryOriginalRemovals(db, speicher).catch((err) => ({ removed: 0, error: meldung(err) }));
+    if (r.removed || r.error)
+      console.log(`Gelöschte Dateien: ${r.removed} entfernt${r.error ? `, noch nicht: ${r.error}` : ""}`);
     await Bun.sleep(3_600_000);
   }
 }
@@ -357,7 +357,7 @@ await Promise.all([
   workflows(),
   zuordnungen(),
   lernen(),
-  entfernungen(),
+  runRemovalRetries(),
   kettenpruefung(),
   vorschaubilder(),
   ...(env.ARCHIVFASSUNG && ocrVerfuegbar() ? [archivfassungen()] : []),

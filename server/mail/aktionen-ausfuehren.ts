@@ -78,7 +78,7 @@ async function faellige({ db }: Umgebung, q: QuelleZeile, jetzt: Date) {
 /**
  * Liegt die Mail nachweislich im Archiv? Dokument als Mail mit diesem Hash, nicht gelöscht, Datei gelesen und Hash
  * gleich. Nach einer bestätigten Löschung bleibt die Zeile in dokumente als Nachweis, und die Datei kann noch im
- * Speicher liegen (Entfernen gescheitert oder nachgeholt, server/loeschung/loeschung.ts); im Archiv ist die Mail nicht.
+ * Speicher liegen (Entfernen gescheitert oder nachgeholt, server/deletion/deletion.ts); im Archiv ist die Mail nicht.
  */
 async function imArchiv({ db, speicher }: Umgebung, e: Eintrag) {
   const [d] = await db

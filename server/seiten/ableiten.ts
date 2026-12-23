@@ -6,9 +6,9 @@ import { sql } from "drizzle-orm";
 import type { Derivation } from "../../shared/api/documents.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import { ableitungen } from "../db/schema.ts";
+import { deletionForDocument } from "../deletion/deletion.ts";
 import { type Dokument, laden, type Umgebung, zeileAnlegen } from "../dokumente/dokumente.ts";
 import { ausfuehren } from "../inhalt/ocr.ts";
-import { fuerDokument } from "../loeschung/loeschung.ts";
 import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { neuerName, type Operation, type SeitenOperation } from "./seiten.ts";
 
@@ -54,7 +54,7 @@ async function quelleLaden({ db, speicher }: Umgebung, id: string): Promise<{ do
   const dokument = await laden(db, id);
   if (!dokument) throw ableitungsFehler(404, "Nicht gefunden");
   if (dokument.mimeType !== "application/pdf") throw ableitungsFehler(400, "Nur PDFs lassen sich bearbeiten");
-  if ((await fuerDokument(db, id))?.bestaetigtAm) throw ableitungsFehler(410, "Das Dokument ist gelöscht");
+  if ((await deletionForDocument(db, id))?.bestaetigtAm) throw ableitungsFehler(410, "Das Dokument ist gelöscht");
   const bytes = await speicher.laden(dokument.sha256).catch(() => null);
   if (!bytes) throw ableitungsFehler(409, "Die Datei fehlt oder wurde verändert");
   return { dokument, pdf: new Uint8Array(bytes) };
