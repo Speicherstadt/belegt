@@ -195,9 +195,9 @@ describe.skipIf(!testDatenbankUrl)("Postfach anlegen mit Prüfung", () => {
 
   beforeAll(async () => {
     t = await testApp({
-      oeffnen: (z) => oeffnen(z),
-      pruefZeitMs: 300,
-      abfragen: (url, init) => jmapAntwort(url, init),
+      openMailbox: (z) => oeffnen(z),
+      mailboxCheckTimeoutMs: 300,
+      fetchRequest: (url, init) => jmapAntwort(url, init),
     });
     cookie = (await t.registrieren("anna@example.org")).cookie;
   });

@@ -107,7 +107,7 @@ describe.skipIf(!testDatenbankUrl)("Import aus einem Export von Paperless-ngx", 
 
   beforeAll(async () => {
     ordner = await mkdtemp(join(tmpdir(), "belegt-export-"));
-    t = await testApp({ importOrdner: ordner });
+    t = await testApp({ importDirectory: ordner });
     inhaber = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(async () => {

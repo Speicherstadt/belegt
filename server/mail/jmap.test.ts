@@ -142,7 +142,7 @@ describe.skipIf(!testDatenbankUrl)("JMAP-Abruf gegen Postgres", () => {
   const holen = () => abrufen(t, t.schluessel, quelle, keinImap, { abfragen: s.abfragen });
 
   beforeAll(async () => {
-    t = await testApp({ oeffnen: keinImap, abfragen: s.abfragen });
+    t = await testApp({ openMailbox: keinImap, fetchRequest: s.abfragen });
     cookie = (await t.registrieren("anna@example.org")).cookie;
     const res = await t.anfrage(
       "/api/quellen",

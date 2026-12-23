@@ -33,9 +33,9 @@ import {
 } from "../ordnung/ordnung.ts";
 import { Aenderung, gibtEs, ordnungZu, Sammlung, sammeln } from "../ordnung/zuordnung.ts";
 import { type Sicht, sichtbareIds, sichtVon } from "../zugang/sicht.ts";
-import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, Id } from "./common.ts";
 
-type Ctx = Context<{ Variables: { nutzer: import("../auth.ts").Angemeldet } }>;
+type Ctx = Context<{ Variables: { nutzer: import("../auth.ts").AuthenticatedUser } }>;
 
 /** Antwort auf einen Konflikt aus dem Modul (doppelter Name, unbekannter Tag, ungültiger Wert); alles andere wirft weiter */
 function konfliktAntwort(c: Ctx, err: unknown) {
@@ -94,7 +94,7 @@ function verwalten<E extends z.ZodType, A extends z.ZodType, T>(
   });
 }
 
-export function ordnungRouten(app: App, { db }: AppUmgebung) {
+export function ordnungRouten(app: App, { db }: AppEnvironment) {
   verwalten(app, "/api/tags", {
     listen: (sicht) => tagsListen(db, sicht),
     Eingabe: TagEingabe,

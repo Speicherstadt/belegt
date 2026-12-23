@@ -1,13 +1,13 @@
 import { laden } from "../dokumente/dokumente.ts";
 import { regelVerletzt } from "../loeschung/loeschung.ts";
 import { createNote, NoteInput, notesFor, withdrawNote } from "../notes/notes.ts";
-import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, Id } from "./common.ts";
 
 /*
  * Notizen zu einem Dokument (docs/dokument.md#notizen). Lesen und schreiben Inhaber und Steuerberatung, Tokens nach
  * ihrem Recht; Prüfer nicht (server/zugang/pruefer.ts lässt den Pfad nicht zu): Notizen sind keine Unterlage.
  */
-export function notizenRouten(app: App, umgebung: AppUmgebung) {
+export function notizenRouten(app: App, umgebung: AppEnvironment) {
   app.get("/api/dokumente/:id/notizen", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;

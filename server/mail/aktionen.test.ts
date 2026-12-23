@@ -43,7 +43,7 @@ describe.skipIf(!testDatenbankUrl)("Aktionen im Postfach über IMAP", () => {
            order by zeit, id`;
 
   beforeAll(async () => {
-    t = await testApp({ oeffnen: p.oeffnen });
+    t = await testApp({ openMailbox: p.oeffnen });
     cookie = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());

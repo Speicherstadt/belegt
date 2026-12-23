@@ -49,7 +49,7 @@ describe.skipIf(!testDatenbankUrl)("Import aus Paperless-ngx über die API", { t
 
   beforeAll(async () => {
     ordner = await mkdtemp(join(tmpdir(), "belegt-import-"));
-    t = await testApp({ importOrdner: ordner });
+    t = await testApp({ importDirectory: ordner });
     inhaber = (await t.registrieren("anna@example.org")).cookie;
     steuer = await zugangAnlegen(t, inhaber, "stb@example.org", { rolle: "steuerberatung" });
     const md5Original = pdf("Steuerbescheid");

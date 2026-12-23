@@ -39,7 +39,16 @@ import { bildTyp } from "../vorschaubild/raster.ts";
 import { vorschaubildZu } from "../vorschaubild/vorschaubild.ts";
 import { istSichtbereichsFehler, sichtVon } from "../zugang/sicht.ts";
 
-import { ANSICHT, type App, type AppUmgebung, akteur, dateinameKodiert, heute, Id, MAX_UPLOAD } from "./gemeinsam.ts";
+import {
+  type App,
+  type AppEnvironment,
+  akteur,
+  encodeFileName,
+  heute,
+  Id,
+  INLINE_IMAGE_TYPES,
+  MAX_UPLOAD,
+} from "./common.ts";
 
 /** Wie beim Verlauf: Prüfer sehen keine Notizen, Mitarbeiter nur Ableitungen in ihrer Sicht */
 const nachweisSicht = (n: Parameters<typeof sichtVon>[0] & { zeitraum?: unknown }) => ({
@@ -54,7 +63,7 @@ const Seite = z
   .transform(Number)
   .pipe(z.number().int().min(1));
 
-export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
+export function dokumenteRouten(app: App, umgebung: AppEnvironment) {
   // Teilen kostet CPU: höchstens zwei Stapel zugleich, vier warten. Ungeteilt aufnehmen wäre keine Ausweichlösung,
   // denn ein aufgenommener Stapel bleibt als Original; darüber hinaus antwortet der Upload mit 503
   const teilenTor = begrenzt(2, 4);
@@ -89,7 +98,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       const name = datei.name || "scan.pdf";
       const geteilt = await teilenTor(async () => ({
         teile: await dateiTeilen(bytes, name, {
-          code: umgebung.trennblattCode ?? TRENNBLATT_CODE,
+          code: umgebung.separatorSheetCode ?? TRENNBLATT_CODE,
           zeitlimit: 2 * 60_000,
         }).catch(() => null),
       }));
@@ -112,7 +121,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
 
   /** Ein Trennblatt zum Ausdrucken: Belegt teilt gescannte Stapel an dieser Seite */
   app.get("/api/trennblatt.pdf", async (c) =>
-    c.body(new Uint8Array(await trennblattPdf(umgebung.trennblattCode ?? TRENNBLATT_CODE)), 200, {
+    c.body(new Uint8Array(await trennblattPdf(umgebung.separatorSheetCode ?? TRENNBLATT_CODE)), 200, {
       "Content-Type": "application/pdf",
       "Content-Disposition": "attachment; filename=trennblatt.pdf",
     }),
@@ -278,7 +287,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     return c.body(new Uint8Array(bytes), 200, {
       "Content-Type": dokument.mimeType,
       // ?ansicht=1 zeigt Bilder im Browser an, alles andere (auch PDFs) wird immer heruntergeladen
-      "Content-Disposition": `${c.req.query("ansicht") === "1" && ANSICHT.has(dokument.mimeType) ? "inline" : "attachment"}; filename*=UTF-8''${dateinameKodiert(dokument.dateiname ?? dokument.sha256)}`,
+      "Content-Disposition": `${c.req.query("ansicht") === "1" && INLINE_IMAGE_TYPES.has(dokument.mimeType) ? "inline" : "attachment"}; filename*=UTF-8''${encodeFileName(dokument.dateiname ?? dokument.sha256)}`,
       "X-Content-Type-Options": "nosniff",
     });
   });
@@ -295,7 +304,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const name = `${(dokument.dateiname ?? dokument.sha256).replace(/\.[^.]*$/, "")} (Ansicht).pdf`;
     return c.body(new Uint8Array(pdf), 200, {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename*=UTF-8''${dateinameKodiert(name)}`,
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeFileName(name)}`,
       "X-Content-Type-Options": "nosniff",
     });
   });
@@ -312,7 +321,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const name = `${(dokument.dateiname ?? dokument.sha256).replace(/\.[^.]*$/, "")} (durchsuchbar).pdf`;
     return c.body(new Uint8Array(pdf), 200, {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename*=UTF-8''${dateinameKodiert(name)}`,
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeFileName(name)}`,
       "X-Content-Type-Options": "nosniff",
     });
   });

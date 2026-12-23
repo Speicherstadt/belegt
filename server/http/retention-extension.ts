@@ -1,14 +1,14 @@
 import { laden } from "../dokumente/dokumente.ts";
 import { ExtensionInput, extendRetention } from "../einordnung/retention-extension.ts";
 import { regelVerletzt } from "../loeschung/loeschung.ts";
-import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, Id } from "./common.ts";
 
 /**
  * Aufbewahrung eines Dokuments über die Frist hinaus verlängern, ändern oder entfernen (docs/fristen.md). Schreiben
  * darf nur der Inhaber mit Sitzung: Steuerberatung und Prüfer lesen nur, Mitarbeiter und Tokens haben eigene Listen
  * erlaubter Aufrufe, in denen diese Route nicht steht (server/http/zugang.ts).
  */
-export function retentionExtensionRoutes(app: App, umgebung: AppUmgebung) {
+export function retentionExtensionRoutes(app: App, umgebung: AppEnvironment) {
   app.post("/api/dokumente/:id/verlaengerung", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;

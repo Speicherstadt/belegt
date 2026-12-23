@@ -104,7 +104,7 @@ const auth = createAuth({
   db,
   secret: "e2e-".repeat(8),
   baseURL: process.env.E2E_APP_URL ?? "http://localhost:5185",
-  einrichtungscode: "e2e-einrichtungscode",
+  setupCode: "e2e-einrichtungscode",
 });
 Bun.serve({
   port,
@@ -112,19 +112,19 @@ Bun.serve({
     db,
     speicher,
     auth,
-    schluessel,
-    importOrdner,
-    speicherOrdner: verzeichnis,
+    encryptionKey: schluessel,
+    importDirectory: importOrdner,
+    storageDirectory: verzeichnis,
     mail,
-    oeffnen,
-    erechnungPruefung: true,
+    openMailbox: oeffnen,
+    invoiceValidation: true,
     // Die Seite, die Belegt im Frame zeigen darf; der Test baut sie im Browser nach (e2e/einbetten.spec.ts)
     embedOrigin: "http://localhost:5199",
     // „Öffnen mit …“: die App fängt der Test im Browser ab (e2e/ansicht.spec.ts)
-    oeffnenMit: { name: "Office im Browser", url: "https://office.example/oeffnen?datei={url}&name={name}" },
+    openWith: { name: "Office im Browser", url: "https://office.example/oeffnen?datei={url}&name={name}" },
     // Google mit nachgebautem Token-Endpunkt; die Anmeldeseite des Anbieters fängt der Test im Browser ab
     oauth: { google: { clientId: "e2e-client", clientSecret: "e2e-geheim" } },
-    abfragen: async () =>
+    fetchRequest: async () =>
       Response.json({
         access_token: "e2e-access",
         refresh_token: "e2e-refresh",

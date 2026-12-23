@@ -1,7 +1,7 @@
 import { createOriginCheck } from "@speicherstadt/auth-security/origin";
 import type { AccessesWithTwoFactor, NewApiToken, NewInvitation } from "../../shared/api/access.ts";
 import { canWrite, type Role } from "../../shared/roles.ts";
-import type { Angemeldet } from "../auth.ts";
+import type { AuthenticatedUser } from "../auth.ts";
 import {
   einladen,
   entziehen,
@@ -24,20 +24,12 @@ import {
 } from "../zugang/tokens.ts";
 import { einrichtungNoetig, pflichtLaden, staende } from "../zugang/zwei-faktor.ts";
 
-import {
-  type App,
-  type AppUmgebung,
-  akteur,
-  Id,
-  MitarbeiterEingabe,
-  SichtbereichEingabe,
-  ZugangEingabe,
-} from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, EmployeeInput, Id, InvitationInput, ScopeInput } from "./common.ts";
 
 /** Der Inhaber mit seiner Sitzung, kein Programm mit Token */
-const nurInhaber = (n: Angemeldet) => n.role === "inhaber" && !n.token;
+const nurInhaber = (n: AuthenticatedUser) => n.role === "inhaber" && !n.token;
 
-export function zugangRouten(app: App, umgebung: AppUmgebung) {
+export function zugangRouten(app: App, umgebung: AppEnvironment) {
   const { auth } = umgebung;
   const pruefeHerkunft = createOriginCheck({ allowed: [auth.options.baseURL as string] });
 
@@ -75,7 +67,7 @@ export function zugangRouten(app: App, umgebung: AppUmgebung) {
     // Recht, Sichtbereich und Entzug gelten sofort, deshalb frisch aus der Datenbank und nicht aus der Sitzung
     const frisch = role === "inhaber" ? null : await zugangLaden(umgebung.db, sitzung.user.id);
     if (role !== "inhaber" && (!frisch || frisch.entzogenAm)) return c.json({ fehler: "Zugang entzogen" }, 401);
-    const bereich = role === "mitarbeiter" ? SichtbereichEingabe.safeParse(frisch?.sichtbereich) : null;
+    const bereich = role === "mitarbeiter" ? ScopeInput.safeParse(frisch?.sichtbereich) : null;
     if (bereich && (!bereich.success || !frisch?.recht))
       return c.json({ fehler: "Sichtbereich ungültig; bitte den Inhaber fragen" }, 403);
     // Pflicht zum zweiten Faktor: Ohne ihn erreicht die Sitzung nur das eigene Konto, bis er eingerichtet ist
@@ -86,7 +78,7 @@ export function zugangRouten(app: App, umgebung: AppUmgebung) {
     );
     if (einrichten && !EIGENES_KONTO.test(c.req.path))
       return c.json({ fehler: "Zuerst den zweiten Faktor einrichten (Konto)", zweiFaktorEinrichten: true }, 403);
-    const nutzer: Angemeldet = {
+    const nutzer: AuthenticatedUser = {
       id: sitzung.user.id,
       email: sitzung.user.email,
       role,
@@ -150,7 +142,7 @@ export function zugangRouten(app: App, umgebung: AppUmgebung) {
   });
 
   app.post("/api/einladungen", async (c) => {
-    const zugang = ZugangEingabe.safeParse(await c.req.json().catch(() => null));
+    const zugang = InvitationInput.safeParse(await c.req.json().catch(() => null));
     if (!zugang.success || (zugang.data.rolle === "pruefer" && zugang.data.zeitraum.von > zugang.data.zeitraum.bis))
       return c.json(
         { fehler: "Rolle steuerberatung, pruefer mit zeitraum (von, bis) oder mitarbeiter mit recht und sichtbereich" },
@@ -170,7 +162,7 @@ export function zugangRouten(app: App, umgebung: AppUmgebung) {
   /** Recht und Sichtbereich eines Mitarbeiters ändern (im Audit-Log) */
   app.patch("/api/zugaenge/:id", async (c) => {
     if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
-    const eingabe = MitarbeiterEingabe.safeParse(await c.req.json().catch(() => null));
+    const eingabe = EmployeeInput.safeParse(await c.req.json().catch(() => null));
     if (!eingabe.success) return c.json({ fehler: "recht (lesen oder bearbeiten) und sichtbereich angeben" }, 400);
     const ok = await mitarbeiterAendern(umgebung.db, c.req.param("id"), eingabe.data, akteur(c.get("nutzer")));
     return ok ? c.json({ ok: true }) : c.json({ fehler: "Kein Mitarbeiter mit dieser ID" }, 404);

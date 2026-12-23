@@ -18,7 +18,7 @@ describe("Oberfläche ausliefern", () => {
     db: {} as never,
     speicher: {} as never,
     auth: { options: { baseURL: "http://x" }, api: { getSession: async () => null } } as never,
-    oberflaeche: dist,
+    frontendDirectory: dist,
   });
 
   it("liefert Dateien mit Typ und langem Cache für assets/", async () => {
@@ -37,7 +37,7 @@ describe("Oberfläche ausliefern", () => {
       db: {} as never,
       speicher: {} as never,
       auth: { options: { baseURL: "http://x" }, api: { getSession: async () => null } } as never,
-      oberflaeche: dist,
+      frontendDirectory: dist,
       embedOrigin: "https://portal.example",
     });
     const res = await eingebettet.request("/archiv");

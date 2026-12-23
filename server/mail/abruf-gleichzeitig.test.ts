@@ -55,7 +55,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf: höchstens einer je Postfach", () => 
     };
   };
   beforeAll(async () => {
-    t = await testApp({ oeffnen });
+    t = await testApp({ openMailbox: oeffnen });
     cookie = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());

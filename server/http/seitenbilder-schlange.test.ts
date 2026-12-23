@@ -67,7 +67,7 @@ describe.skipIf(!testDatenbankUrl)(
   () => {
     async function aufbau() {
       const { leser, zustand, frei } = zaehlenderLeser();
-      const t = await testApp({ pdfLeser: leser });
+      const t = await testApp({ pdfReader: leser });
       const anna = (await t.registrieren("anna@example.org")).cookie;
       const hoch = async (titel: string) => {
         const f = new FormData();

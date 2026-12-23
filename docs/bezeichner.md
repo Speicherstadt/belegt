@@ -25,6 +25,7 @@ noch nicht hat, gelten für diese.
 | Akteur | `actor` | Wer eine Änderung auslöst; steht im Audit-Log. |
 | Art | `kind` | Nur mit Zusatz, damit klar ist, wovon: `RetentionKind` (Aufbewahrungsart), `DateKind` (Datumsart). |
 | Archiv, Ablage | `archive` | „Ablage“ ist das Alltagswort, die Oberfläche sagt „Archive“. |
+| App-Umgebung | `AppEnvironment` | Abhängigkeiten und Optionen des HTTP-Servers. Namen in HTTP- und Better-Auth-Verträgen bleiben bestehen. |
 | Ansicht (gespeichert) | `view` | `ArchiveView`; Ansichten zählt die Oberfläche als „Saved views“. |
 | Auslöser (Workflow) | `trigger` | `WorkflowTrigger`. |
 | Bedingung | `condition` | `Condition` (Regel), `WorkflowConditions` (Workflow). |

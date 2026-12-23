@@ -2,11 +2,11 @@ import type { IssuedLink } from "../../shared/api/documents.ts";
 import { laden } from "../dokumente/dokumente.ts";
 import { einloesen, freigeben, zielAdresse } from "../freigabe/freigabe.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
-import { type App, type AppUmgebung, akteur, dateinameKodiert, Id } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, encodeFileName, Id } from "./common.ts";
 
 /** „Öffnen mit …“: Link anlegen (angemeldet) und die Datei über den Link holen (ohne Anmeldung, nur mit dem Link) */
-export function freigabeRouten(app: App, umgebung: AppUmgebung) {
-  const { oeffnenMit } = umgebung;
+export function freigabeRouten(app: App, umgebung: AppEnvironment) {
+  const { openWith: oeffnenMit } = umgebung;
   const basis = String(umgebung.auth.options.baseURL).replace(/\/$/, "");
 
   app.post("/api/dokumente/:id/freigabe", async (c) => {
@@ -34,7 +34,7 @@ export function freigabeRouten(app: App, umgebung: AppUmgebung) {
     if (!bytes) return c.json({ fehler: "Die Datei fehlt oder wurde verändert" }, 409);
     return c.body(new Uint8Array(bytes), 200, {
       "Content-Type": dokument.mimeType,
-      "Content-Disposition": `attachment; filename*=UTF-8''${dateinameKodiert(dokument.dateiname ?? dokument.sha256)}`,
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeFileName(dokument.dateiname ?? dokument.sha256)}`,
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "no-store",
       "Referrer-Policy": "no-referrer",

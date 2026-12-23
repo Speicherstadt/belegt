@@ -56,7 +56,7 @@ describe.skipIf(!testDatenbankUrl)("OAuth gegen Postgres", () => {
   };
 
   beforeAll(async () => {
-    t = await testApp({ oauth: { google, microsoft }, abfragen, oeffnen });
+    t = await testApp({ oauth: { google, microsoft }, fetchRequest: abfragen, openMailbox: oeffnen });
     cookie = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());

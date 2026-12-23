@@ -11,31 +11,31 @@ import {
 import { AktionEingabe, aktionEinstellen, ordnerListen, protokoll } from "../mail/aktionen.ts";
 import { fehlerGrund, GRUND_MELDUNG, verbindungPruefen } from "../mail/pruefen.ts";
 import { QuelleAenderung, aendern as quelleAendern } from "../mail/quelle-aendern.ts";
-import { type App, type AppUmgebung, akteur, Id, nurInhaber } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, Id, isOwner } from "./common.ts";
 
 /** Startet den ersten Abruf einer neuen Quelle, ohne auf ihn zu warten; ein Fehler steht danach in letzter_fehler */
-export function ersterAbruf(umgebung: AppUmgebung, quelleId: string) {
-  if (!umgebung.schluessel || !umgebung.oeffnen) return;
-  abrufen(umgebung, umgebung.schluessel, quelleId, umgebung.oeffnen, {
+export function ersterAbruf(umgebung: AppEnvironment, quelleId: string) {
+  if (!umgebung.encryptionKey || !umgebung.openMailbox) return;
+  abrufen(umgebung, umgebung.encryptionKey, quelleId, umgebung.openMailbox, {
     oauth: umgebung.oauth,
-    abfragen: umgebung.abfragen,
+    abfragen: umgebung.fetchRequest,
   }).catch(() => console.error(`Erster Abruf der Quelle ${quelleId}: ${GRUND_MELDUNG.unbekannt}`));
 }
 
-export function quellenRouten(app: App, umgebung: AppUmgebung) {
+export function quellenRouten(app: App, umgebung: AppEnvironment) {
   verwaltungRouten(app, umgebung);
   abrufRouten(app, umgebung);
   aktionRouten(app, umgebung);
 }
 
 // Postfächer: das Passwort geht nur hinein, nie hinaus; ohne BELEGT_SCHLUESSEL lassen sie sich nicht anlegen
-function verwaltungRouten(app: App, umgebung: AppUmgebung) {
+function verwaltungRouten(app: App, umgebung: AppEnvironment) {
   app.get("/api/quellen", async (c) => c.json(await quellenListen(umgebung.db)));
 
   // Die Prüfung verbindet sich mit jedem Host, den der Server erreicht: nur der Inhaber
   app.post("/api/quellen", async (c) => {
-    if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
-    if (!umgebung.schluessel) return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
+    if (!isOwner(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
+    if (!umgebung.encryptionKey) return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
     const eingabe = QuelleEingabe.safeParse(await c.req.json().catch(() => null));
     if (!eingabe.success)
       return c.json(
@@ -45,22 +45,22 @@ function verwaltungRouten(app: App, umgebung: AppUmgebung) {
         },
         400,
       );
-    if (!umgebung.oeffnen) return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
+    if (!umgebung.openMailbox) return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
     // Erst prüfen, dann speichern: bei einem Fehler gibt es weder eine Zeile noch einen Audit-Eintrag
-    const pruefung = await verbindungPruefen(eingabe.data, umgebung.oeffnen, {
-      abfragen: umgebung.abfragen,
-      zeitMs: umgebung.pruefZeitMs,
+    const pruefung = await verbindungPruefen(eingabe.data, umgebung.openMailbox, {
+      abfragen: umgebung.fetchRequest,
+      zeitMs: umgebung.mailboxCheckTimeoutMs,
     });
     if (!pruefung.ok)
       return c.json({ fehler: GRUND_MELDUNG[pruefung.grund], grund: pruefung.grund, details: pruefung.details }, 422);
-    const q = await quelleAnlegen(umgebung.db, umgebung.schluessel, eingabe.data, akteur(c.get("nutzer")));
+    const q = await quelleAnlegen(umgebung.db, umgebung.encryptionKey, eingabe.data, akteur(c.get("nutzer")));
     ersterAbruf(umgebung, q.id);
     return c.json(q, 201);
   });
 
   // Ändern und Entfernen wie die Aktionen: nur der Inhaber mit Sitzung
   app.patch("/api/quellen/:id", async (c) => {
-    if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
+    if (!isOwner(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
     const eingabe = QuelleAenderung.safeParse(await c.req.json().catch(() => null));
@@ -72,11 +72,11 @@ function verwaltungRouten(app: App, umgebung: AppUmgebung) {
         },
         400,
       );
-    if (eingabe.data.passwort !== undefined && !umgebung.schluessel)
+    if (eingabe.data.passwort !== undefined && !umgebung.encryptionKey)
       return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
     const q = await quelleAendern(
       umgebung.db,
-      umgebung.schluessel ?? Buffer.alloc(0),
+      umgebung.encryptionKey ?? Buffer.alloc(0),
       id.data,
       eingabe.data,
       akteur(c.get("nutzer")),
@@ -86,7 +86,7 @@ function verwaltungRouten(app: App, umgebung: AppUmgebung) {
   });
 
   app.delete("/api/quellen/:id", async (c) => {
-    if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
+    if (!isOwner(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
     const id = Id.safeParse(c.req.param("id"));
     const r = id.success ? await quelleEntfernen(umgebung.db, id.data, akteur(c.get("nutzer"))) : "unbekannt";
     if (r === "unbekannt") return c.json({ fehler: "Nicht gefunden" }, 404);
@@ -102,31 +102,31 @@ function verwaltungRouten(app: App, umgebung: AppUmgebung) {
   });
 }
 
-function abrufRouten(app: App, umgebung: AppUmgebung) {
+function abrufRouten(app: App, umgebung: AppEnvironment) {
   app.post("/api/quellen/:id/abrufen", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
-    if (!umgebung.schluessel || !umgebung.oeffnen)
+    if (!umgebung.encryptionKey || !umgebung.openMailbox)
       return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
     return c.json(
-      await abrufen(umgebung, umgebung.schluessel, id.data, umgebung.oeffnen, {
+      await abrufen(umgebung, umgebung.encryptionKey, id.data, umgebung.openMailbox, {
         oauth: umgebung.oauth,
-        abfragen: umgebung.abfragen,
+        abfragen: umgebung.fetchRequest,
       }),
     );
   });
 
   // Ordner des Kontos, für die Wahl des Zielordners beim Verschieben
   app.get("/api/quellen/:id/ordner", async (c) => {
-    if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
+    if (!isOwner(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
-    if (!umgebung.schluessel || !umgebung.oeffnen)
+    if (!umgebung.encryptionKey || !umgebung.openMailbox)
       return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
     try {
-      const ordner = await ordnerListen(umgebung, umgebung.schluessel, id.data, umgebung.oeffnen, {
+      const ordner = await ordnerListen(umgebung, umgebung.encryptionKey, id.data, umgebung.openMailbox, {
         oauth: umgebung.oauth,
-        abfragen: umgebung.abfragen,
+        abfragen: umgebung.fetchRequest,
       });
       return ordner ? c.json({ ordner } satisfies MailboxFolders) : c.json({ fehler: "Nicht gefunden" }, 404);
     } catch (err) {
@@ -135,10 +135,10 @@ function abrufRouten(app: App, umgebung: AppUmgebung) {
   });
 }
 
-function aktionRouten(app: App, umgebung: AppUmgebung) {
+function aktionRouten(app: App, umgebung: AppEnvironment) {
   // Aktion nach dem Abholen; verschieben nur in einen Ordner, den es gibt, löschen nur mit Bestätigung
   app.post("/api/quellen/:id/aktion", async (c) => {
-    if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
+    if (!isOwner(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
     const eingabe = AktionEingabe.safeParse(await c.req.json().catch(() => null));
@@ -152,13 +152,13 @@ function aktionRouten(app: App, umgebung: AppUmgebung) {
       );
     let ziel: Ordner | null = null;
     if (eingabe.data.aktion === "verschieben") {
-      if (!umgebung.schluessel || !umgebung.oeffnen)
+      if (!umgebung.encryptionKey || !umgebung.openMailbox)
         return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
       let ordner: Ordner[] | null;
       try {
-        ordner = await ordnerListen(umgebung, umgebung.schluessel, id.data, umgebung.oeffnen, {
+        ordner = await ordnerListen(umgebung, umgebung.encryptionKey, id.data, umgebung.openMailbox, {
           oauth: umgebung.oauth,
-          abfragen: umgebung.abfragen,
+          abfragen: umgebung.fetchRequest,
         });
       } catch (err) {
         return c.json({ fehler: GRUND_MELDUNG[fehlerGrund(err)] }, 502);
@@ -176,7 +176,7 @@ function aktionRouten(app: App, umgebung: AppUmgebung) {
         );
     }
     // Ohne S3 mit Object Lock gibt es keine Sperre, auf die das Löschen warten könnte; es würde nie gelöscht
-    if ((eingabe.data.aktion === "loeschen" || ziel?.papierkorb) && eingabe.data.nachSperre && !umgebung.objektsperre)
+    if ((eingabe.data.aktion === "loeschen" || ziel?.papierkorb) && eingabe.data.nachSperre && !umgebung.objectLock)
       return c.json({ fehler: "„Erst nach Sperre“ geht nur mit S3 und Object Lock" }, 400);
     const q = await aktionEinstellen(umgebung.db, id.data, eingabe.data, akteur(c.get("nutzer")), ziel);
     if (!q) return c.json({ fehler: "Nicht gefunden" }, 404);
@@ -189,7 +189,7 @@ function aktionRouten(app: App, umgebung: AppUmgebung) {
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
     return c.json({
       ...(await protokoll(umgebung.db, id.data)),
-      objektsperre: umgebung.objektsperre ?? false,
+      objektsperre: umgebung.objectLock ?? false,
     } satisfies MailboxActionLog);
   });
 

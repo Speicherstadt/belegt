@@ -9,26 +9,26 @@ import {
   WebhookAenderung,
   WebhookEingabe,
 } from "../webhooks/webhooks.ts";
-import { type App, type AppUmgebung, akteur, Id, nurInhaber } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, Id, isOwner } from "./common.ts";
 
 /** Webhooks verwaltet nur der Inhaber; das Geheimnis gibt es einmal beim Anlegen */
-export function schnittstelleRouten(app: App, umgebung: AppUmgebung) {
+export function schnittstelleRouten(app: App, umgebung: AppEnvironment) {
   // MCP für KI-Assistenten, zustandslos (@speicherstadt/mcp prüft Origin, Methode, Größe und JSON-RPC)
   const mcp = mcpEndpunkt(umgebung, new URL(umgebung.auth.options.baseURL as string).origin);
   app.on(["GET", "POST", "DELETE"], "/api/mcp", (c) => mcp(c.req.raw, c.get("nutzer")));
 
   app.get("/api/webhooks", async (c) => {
-    if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
+    if (!isOwner(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
     return c.json(await listen(umgebung.db));
   });
 
   app.post("/api/webhooks", async (c) => {
-    if (!umgebung.schluessel) return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
+    if (!umgebung.encryptionKey) return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
     const eingabe = WebhookEingabe.safeParse(await c.req.json().catch(() => null));
     if (!eingabe.success) return c.json({ fehler: "name, url (http oder https) und arten angeben" }, 400);
     const { webhook, geheimnis } = await anlegen(
       umgebung.db,
-      umgebung.schluessel,
+      umgebung.encryptionKey,
       eingabe.data,
       akteur(c.get("nutzer")),
     );
@@ -37,7 +37,7 @@ export function schnittstelleRouten(app: App, umgebung: AppUmgebung) {
 
   // Ändern und Entfernen wie die Aktionen im Postfach: nur der Inhaber mit Sitzung; das Geheimnis bleibt
   app.patch("/api/webhooks/:id", async (c) => {
-    if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
+    if (!isOwner(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
     const eingabe = WebhookAenderung.safeParse(await c.req.json().catch(() => null));
@@ -48,7 +48,7 @@ export function schnittstelleRouten(app: App, umgebung: AppUmgebung) {
   });
 
   app.delete("/api/webhooks/:id", async (c) => {
-    if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
+    if (!isOwner(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
     const id = Id.safeParse(c.req.param("id"));
     const r = id.success ? await entfernen(umgebung.db, id.data, akteur(c.get("nutzer"))) : "unbekannt";
     if (r === "unbekannt") return c.json({ fehler: "Nicht gefunden" }, 404);

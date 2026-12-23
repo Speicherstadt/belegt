@@ -151,7 +151,7 @@ describe.skipIf(!testDatenbankUrl)("Aktionen im Postfach über JMAP", () => {
   beforeAll(async () => {
     await new Promise<void>((fertig) => j.server.listen(0, "127.0.0.1", fertig));
     port = (j.server.address() as AddressInfo).port;
-    t = await testApp({ oeffnen: keinImap });
+    t = await testApp({ openMailbox: keinImap });
     cookie = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(async () => {

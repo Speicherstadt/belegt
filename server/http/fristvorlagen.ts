@@ -6,7 +6,7 @@ import {
   listRetentionTemplates,
   RetentionTemplateInput,
 } from "../retention-templates/retention-templates.ts";
-import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, Id } from "./common.ts";
 
 const FELD_MELDUNG: Record<string, string> = {
   art: "Die Art fehlt oder ist unbekannt",
@@ -18,7 +18,7 @@ const FELD_MELDUNG: Record<string, string> = {
  * Fristen beim Einordnen: die Vorschau (server/einordnung/) und eigene Fristvorlagen (server/retention-templates/); lesen
  * alle, die einordnen; Vorlagen anlegen und löschen der Inhaber
  */
-export function fristvorlagenRouten(app: App, umgebung: AppUmgebung) {
+export function fristvorlagenRouten(app: App, umgebung: AppEnvironment) {
   app.get("/api/fristen/vorschau", async (c) => {
     // Ein leeres Feld „bis wann“ zählt wie ein fehlendes
     const { freiwilligBis, ...rest } = c.req.query();

@@ -50,7 +50,7 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
     )[0]!;
 
   beforeAll(async () => {
-    t = await testApp({ oeffnen: p.oeffnen });
+    t = await testApp({ openMailbox: p.oeffnen });
     inhaber = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());

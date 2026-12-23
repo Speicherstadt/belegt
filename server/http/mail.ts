@@ -17,7 +17,7 @@ import { istKonflikt, vorschlagImSichtbereich } from "../ordnung/ordnung.ts";
 import { importVorschlagZu } from "../paperless/kern.ts";
 import { sichtbareIds, sichtVon } from "../zugang/sicht.ts";
 
-import { type App, type AppUmgebung, akteur, Id, MAX_UPLOAD } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, Id, MAX_UPLOAD } from "./common.ts";
 
 const KEIN_VORSCHLAG: Suggestions = {
   vorschlag: null,
@@ -28,7 +28,7 @@ const KEIN_VORSCHLAG: Suggestions = {
   import: null,
 };
 
-export function mailRouten(app: App, umgebung: AppUmgebung) {
+export function mailRouten(app: App, umgebung: AppEnvironment) {
   app.post(
     "/api/mails",
     bodyLimit({ maxSize: MAX_UPLOAD, onError: (c) => c.json({ fehler: "Datei zu groß" }, 413) }),

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
-import type { AppUmgebung } from "../http/gemeinsam.ts";
+import type { AppEnvironment } from "../http/common.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { zugangAnlegen } from "../test-zugaenge.ts";
@@ -24,7 +24,7 @@ const ROUTEN: Record<string, "offen" | "dokument" | "sicht" | "verboten"> = {
   "POST /api/passwort/:token": "offen",
   "GET /api/freigabe/:token": "offen",
   "GET /api/geteilt/:token": "offen",
-  // Die Oberfläche (statisch.ts): Dateien aus dist, keine Dokumente; /api reicht sie an die Routen oben weiter
+  // Die Oberfläche (static.ts): Dateien aus dist, keine Dokumente; /api reicht sie an die Routen oben weiter
   "GET /*": "offen",
   "POST /teilen": "offen",
 
@@ -181,9 +181,9 @@ function registriert(): string[] {
     db: {},
     speicher: {},
     auth: { options: { baseURL: "http://localhost:3000" }, handler: () => new Response() },
-    // Mit Oberfläche, damit auch die Routen der statischen Auslieferung (server/http/statisch.ts) hier stehen
-    oberflaeche: "/gibt-es-nicht",
-  } as unknown as AppUmgebung;
+    // Mit Oberfläche, damit auch die Routen der statischen Auslieferung (server/http/static.ts) hier stehen
+    frontendDirectory: "/gibt-es-nicht",
+  } as unknown as AppEnvironment;
   const app = createApp(umgebung);
   return [...new Set(app.routes.filter((r) => r.method !== "ALL").map((r) => `${r.method} ${r.path}`))];
 }

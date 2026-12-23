@@ -190,11 +190,11 @@ describe.skipIf(!testDatenbankUrl)("Anmeldung über OpenID Connect", () => {
         db: t.db,
         secret: "x".repeat(32),
         baseURL: "http://localhost:3000",
-        einrichtungscode: EINRICHTUNGSCODE,
-        begrenzen: false,
+        setupCode: EINRICHTUNGSCODE,
+        rateLimit: false,
         oidc: { issuer: b.zustand.issuer, clientId: "belegt-client", clientSecret: "geheim", name: "Neu" },
       });
-      const app = createApp({ db: t.db, speicher: t.speicher, auth, schluessel: t.schluessel, oidcName: "Neu" });
+      const app = createApp({ db: t.db, speicher: t.speicher, auth, encryptionKey: t.schluessel, oidcName: "Neu" });
       const anfrage: typeof t.anfrage = (pfad, init = {}, cookie) =>
         app.request(`http://localhost:3000${pfad}`, {
           ...init,

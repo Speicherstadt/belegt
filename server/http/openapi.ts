@@ -1,5 +1,5 @@
 import { RETENTION_KINDS } from "../../shared/retention.ts";
-import { VERSION } from "./gemeinsam.ts";
+import { VERSION } from "./common.ts";
 import { fristenPfade } from "./openapi-fristen.ts";
 import { feldwert, listenParameter, ordnungPfade, ordnungsFelder } from "./openapi-ordnung.ts";
 import { paperlessPfade } from "./openapi-paperless.ts";

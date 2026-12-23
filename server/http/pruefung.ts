@@ -12,9 +12,9 @@ import { verfahrensdoku } from "../verfahrensdoku/verfahrensdoku.ts";
 import { listen as zeitstempelListen, token as zeitstempelToken } from "../zeitstempel/zeitstempel.ts";
 import { schnitt } from "../zugang/pruefer.ts";
 
-import { type App, type AppUmgebung, akteur, Id, VERSION, Zeitraum } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, DateRangeInput, Id, VERSION } from "./common.ts";
 
-export function pruefungRouten(app: App, umgebung: AppUmgebung) {
+export function pruefungRouten(app: App, umgebung: AppEnvironment) {
   // Angaben zum Betrieb: lesen dürfen Inhaber und Steuerberatung, ändern nur der Inhaber
   app.get("/api/einstellungen", async (c) => c.json(await einstellungenLaden(umgebung.db)));
 
@@ -27,21 +27,21 @@ export function pruefungRouten(app: App, umgebung: AppUmgebung) {
   app.get("/api/verfahrensdoku", async (c) =>
     c.json(
       await verfahrensdoku(umgebung.db, {
-        abrufMinuten: umgebung.abrufMinuten ?? 5,
+        abrufMinuten: umgebung.pollIntervalMinutes ?? 5,
         version: VERSION,
-        objektsperre: umgebung.objektsperre ?? false,
-        s3Verschluesselt: umgebung.s3Verschluesselt ?? false,
-        kiModell: umgebung.kiModell,
-        eingangsordner: umgebung.eingangsordner ?? false,
-        trennblattCode: umgebung.trennblattCode,
-        erechnungPruefung: umgebung.erechnungPruefung ?? false,
+        objektsperre: umgebung.objectLock ?? false,
+        s3Verschluesselt: umgebung.s3Encrypted ?? false,
+        kiModell: umgebung.aiModel && { modell: umgebung.aiModel.model, host: umgebung.aiModel.host },
+        eingangsordner: umgebung.inboxFolder ?? false,
+        trennblattCode: umgebung.separatorSheetCode,
+        erechnungPruefung: umgebung.invoiceValidation ?? false,
         mail: !!umgebung.mail,
       }),
     ),
   );
 
   app.get("/api/export", async (c) => {
-    const zeitraum = Zeitraum.safeParse({ von: c.req.query("von"), bis: c.req.query("bis") });
+    const zeitraum = DateRangeInput.safeParse({ von: c.req.query("von"), bis: c.req.query("bis") });
     if (!zeitraum.success || zeitraum.data.von > zeitraum.data.bis)
       return c.json({ fehler: "Zeitraum mit von und bis (JJJJ-MM-TT) angeben" }, 400);
     // Der Prüfer bekommt nur den Teil, der in seinem Zeitraum liegt

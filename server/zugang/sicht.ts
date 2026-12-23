@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import type { Scope } from "../../shared/roles.ts";
-import type { Angemeldet } from "../auth.ts";
+import type { AuthenticatedUser } from "../auth.ts";
 import type { Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import type { Zeitraum } from "./einladungen.ts";
@@ -17,7 +17,7 @@ export type Sicht =
   | { zeitraum?: undefined; bereich: Scope; nutzerId: string };
 
 /** Die Sicht eines Zugangs; undefined heißt: sieht alles */
-export function sichtVon(n: Pick<Angemeldet, "id" | "zeitraum" | "sichtbereich">): Sicht | undefined {
+export function sichtVon(n: Pick<AuthenticatedUser, "id" | "zeitraum" | "sichtbereich">): Sicht | undefined {
   if (n.zeitraum) return { zeitraum: n.zeitraum };
   if (n.sichtbereich) return { bereich: n.sichtbereich, nutzerId: n.id };
   return undefined;

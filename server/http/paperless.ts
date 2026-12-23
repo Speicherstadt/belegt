@@ -18,7 +18,7 @@ import {
   zuordnungenListen,
   zuordnungLoeschen,
 } from "../paperless/laeufe.ts";
-import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, Id } from "./common.ts";
 
 /** Pfad des Uploads eines Exports; für ihn gilt die Grenze IMPORT_MAX_GB statt der für andere Anfragen */
 export const EXPORT_PFAD = "/api/paperless/export";
@@ -64,7 +64,7 @@ const nurInhaber = (c: Context) =>
   c.get("nutzer").role === "inhaber" && !c.get("nutzer").token ? null : c.json({ fehler: "Nur für den Inhaber" }, 403);
 
 /** Quellen, Start über die API und Upload eines Exports; dazu die Läufe */
-export function paperlessRouten(app: App, umgebung: AppUmgebung) {
+export function paperlessRouten(app: App, umgebung: AppEnvironment) {
   const { db } = umgebung;
 
   app.get("/api/paperless/quellen", async (c) => nurInhaber(c) ?? c.json(await quellenListen(db)));
@@ -72,14 +72,14 @@ export function paperlessRouten(app: App, umgebung: AppUmgebung) {
   app.post("/api/paperless/quellen", async (c) => {
     const verboten = nurInhaber(c);
     if (verboten) return verboten;
-    if (!umgebung.schluessel) return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
+    if (!umgebung.encryptionKey) return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
     const e = QuelleEingabe.safeParse(await c.req.json().catch(() => null));
     if (!e.success)
       return c.json(
         { fehler: "Ungültige Quelle", details: e.error.issues.map((i) => ({ path: i.path, message: i.message })) },
         400,
       );
-    return c.json(await quelleAnlegen(db, umgebung.schluessel, e.data, akteur(c.get("nutzer"))), 201);
+    return c.json(await quelleAnlegen(db, umgebung.encryptionKey, e.data, akteur(c.get("nutzer"))), 201);
   });
 
   app.post("/api/paperless/quellen/:id/starten", async (c) => {
@@ -98,12 +98,12 @@ export function paperlessRouten(app: App, umgebung: AppUmgebung) {
   app.post(EXPORT_PFAD, async (c) => {
     const verboten = nurInhaber(c);
     if (verboten) return verboten;
-    const ordner = umgebung.importOrdner;
+    const ordner = umgebung.importDirectory;
     if (!ordner) return c.json({ fehler: "IMPORT_ORDNER fehlt auf dem Server" }, 503);
     await mkdir(ordner, { recursive: true });
     const teil = join(ordner, `upload-${randomUUID()}.teil`);
     try {
-      const r = await stromInDatei(c.req.raw.body, teil, umgebung.importMax ?? IMPORT_MAX);
+      const r = await stromInDatei(c.req.raw.body, teil, umgebung.importMaxBytes ?? IMPORT_MAX);
       if ("fehler" in r) return c.json({ fehler: r.fehler }, r.status);
       const name = c.req.query("name")?.trim() || null;
       const lauf = await exportLaufAnlegen(db, name, akteur(c.get("nutzer")), (importId) =>
@@ -119,7 +119,7 @@ export function paperlessRouten(app: App, umgebung: AppUmgebung) {
 }
 
 /** Stand, Fehler und Abbrechen der Läufe, Zuordnungen zur Art */
-function laeufeRouten(app: App, umgebung: AppUmgebung) {
+function laeufeRouten(app: App, umgebung: AppEnvironment) {
   const { db } = umgebung;
   app.get("/api/paperless/importe", async (c) => nurInhaber(c) ?? c.json(await laeufeListen(db)));
 
@@ -134,7 +134,7 @@ function laeufeRouten(app: App, umgebung: AppUmgebung) {
     const verboten = nurInhaber(c);
     if (verboten) return verboten;
     const id = Id.safeParse(c.req.param("id"));
-    const ok = id.success && (await abbrechen(db, id.data, akteur(c.get("nutzer")), umgebung.importOrdner));
+    const ok = id.success && (await abbrechen(db, id.data, akteur(c.get("nutzer")), umgebung.importDirectory));
     return ok ? c.json({ ok: true }) : c.json({ fehler: "Kein laufender Import mit dieser ID" }, 404);
   });
 

@@ -2,19 +2,19 @@ import { statfs } from "node:fs/promises";
 import type { StartTiles } from "../../shared/api/start.ts";
 import { verarbeitungsstand } from "../inhalt/verarbeitung.ts";
 import { listTiles, setTiles, startCounts, TilesInput } from "../start/start.ts";
-import { type App, type AppUmgebung, akteur, heute } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, heute } from "./common.ts";
 
 /*
  * Startseite (server/start/): Zahlen je Rolle und die Kacheln aus gespeicherten Ansichten, je Zugang. Die Kacheln
  * wählt jede Rolle selbst (Ausnahme in server/http/zugang.ts); Programme mit Token haben keine Startseite.
  */
-export function startRouten(app: App, umgebung: AppUmgebung) {
+export function startRouten(app: App, umgebung: AppEnvironment) {
   app.get("/api/start", async (c) =>
     c.json(
       await startCounts(umgebung.db, c.get("nutzer"), {
         heute: heute(),
-        eingangsordner: umgebung.eingangsordner,
-        datentraeger: await datentraeger(umgebung.speicherOrdner),
+        eingangsordner: umgebung.inboxFolder,
+        datentraeger: await datentraeger(umgebung.storageDirectory),
       }),
     ),
   );

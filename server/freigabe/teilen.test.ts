@@ -192,7 +192,7 @@ describe.skipIf(!testDatenbankUrl)("Teilen per Link gegen Postgres", () => {
   });
 
   it("trennt geteilte Links von „Öffnen mit …“", async () => {
-    const mitApp = await testApp({ oeffnenMit: { name: "Office", url: "https://office.example/?datei={url}" } });
+    const mitApp = await testApp({ openWith: { name: "Office", url: "https://office.example/?datei={url}" } });
     try {
       const cookie = (await mitApp.registrieren("b@example.org")).cookie;
       const f = new FormData();

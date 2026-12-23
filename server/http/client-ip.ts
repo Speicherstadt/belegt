@@ -14,28 +14,28 @@ import { parseNetwork } from "@speicherstadt/auth-security/ip";
 export const CLIENT_IP_HEADER = "x-belegt-client-ip";
 
 /** Liste aus BELEGT_TRUSTED_PROXIES: Adressen oder Netze (CIDR), mit Komma oder Leerzeichen getrennt; wirft bei Fehlern */
-export function proxysLesen(text: string | undefined): string[] {
-  const eintraege = (text ?? "").split(/[\s,]+/).filter(Boolean);
-  for (const eintrag of eintraege) {
+export function parseTrustedProxies(text: string | undefined): string[] {
+  const entries = (text ?? "").split(/[\s,]+/).filter(Boolean);
+  for (const entry of entries) {
     try {
-      parseNetwork(eintrag);
+      parseNetwork(entry);
     } catch {
-      throw new Error(`BELEGT_TRUSTED_PROXIES: „${eintrag}“ ist keine IP-Adresse und kein Netz (CIDR)`);
+      throw new Error(`BELEGT_TRUSTED_PROXIES: „${entry}“ ist keine IP-Adresse und kein Netz (CIDR)`);
     }
   }
-  return eintraege;
+  return entries;
 }
 
 /** Ermittelt die Client-IP aus der Verbindung und, nur hinter vertrauenswürdigen Proxys, aus X-Forwarded-For */
-export function clientIpErmittler(
-  proxys: readonly string[],
+export function createClientIpResolver(
+  proxies: readonly string[],
 ): (headers: Headers, verbindung: string | undefined) => string | undefined {
-  const ermittle = createClientIp({ trustedProxies: proxys });
-  return (headers, verbindung) => ermittle(headers, verbindung) ?? undefined;
+  const resolveIp = createClientIp({ trustedProxies: proxies });
+  return (headers, verbindung) => resolveIp(headers, verbindung) ?? undefined;
 }
 
 /** Die Anfrage für Better Auth: eingehender CLIENT_IP_HEADER entfernt, ermittelte Adresse gesetzt */
-export function mitClientIp(req: Request, ip: string | undefined): Request {
+export function withClientIp(req: Request, ip: string | undefined): Request {
   const headers = new Headers(req.headers);
   headers.delete(CLIENT_IP_HEADER);
   if (ip) headers.set(CLIENT_IP_HEADER, ip);

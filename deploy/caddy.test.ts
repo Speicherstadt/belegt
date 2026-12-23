@@ -55,7 +55,7 @@ describe("Caddy-Block für HTTPS", () => {
     expect(vorlage.filter((z) => z.includes("Strict-Transport-Security"))).toHaveLength(1);
   });
 
-  it("setzt keinen eigenen Schutz gegen Rahmen: den setzt Belegt nach BELEGT_EMBED_ORIGIN (server/http/statisch.ts)", () => {
+  it("setzt keinen eigenen Schutz gegen Rahmen: den setzt Belegt nach BELEGT_EMBED_ORIGIN (server/http/static.ts)", () => {
     expect(vorlage.join("\n")).not.toMatch(/X-Frame-Options|frame-ancestors/);
   });
 

@@ -4,13 +4,13 @@ import { z } from "zod";
 import type { PageCount } from "../../shared/api/documents.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
-import type { Angemeldet } from "../auth.ts";
+import type { AuthenticatedUser } from "../auth.ts";
 import { laden } from "../dokumente/dokumente.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
 import { istPdfFehler, oberflaechenLeser, pdfMeldung } from "../pdf/leser.ts";
 import { type FehlerMerker, fehlerMerker } from "../pdf/merker.ts";
 import { reihenJePerson } from "../pdf/reihe.ts";
-import { type App, type AppUmgebung, Id } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, Id } from "./common.ts";
 
 /*
  * Seiten eines PDFs für die Vorschau (docs/dokument.md#vorschau): Zahl und Größe, jede Seite als Bild und ihr Text mit
@@ -38,7 +38,7 @@ const MAX_JE_PERSON = 60;
  */
 const MAX_GRENZEN_JE_DOKUMENT = 3;
 
-type Anfrage = Context<{ Variables: { nutzer: Angemeldet } }>;
+type Anfrage = Context<{ Variables: { nutzer: AuthenticatedUser } }>;
 type Ablehnung = { status: 400 | 404 | 409 | 410 | 422 | 503; fehler: string; code?: PdfErrorCode };
 const ablehnung = (status: Ablehnung["status"], fehler: string, code?: PdfErrorCode): Ablehnung => ({
   status,
@@ -78,7 +78,7 @@ function grenzfallMerken(merker: FehlerMerker, dokument: string, schluessel: str
 }
 
 /** Das PDF zur Anfrage als Quelle für den Leser; geladen wird es erst, wenn der Arbeitsprozess es nicht mehr hält */
-async function quelleZu(umgebung: AppUmgebung, c: Anfrage): Promise<PdfSource | Ablehnung> {
+async function quelleZu(umgebung: AppEnvironment, c: Anfrage): Promise<PdfSource | Ablehnung> {
   const id = Id.safeParse(c.req.param("id"));
   const fassung = Fassung.safeParse(c.req.query("fassung"));
   if (!fassung.success) return ablehnung(400, "Ungültige Fassung");
@@ -107,8 +107,8 @@ async function quelleZu(umgebung: AppUmgebung, c: Anfrage): Promise<PdfSource | 
   };
 }
 
-export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
-  const leser: PdfReader = umgebung.pdfLeser ?? oberflaechenLeser;
+export function seitenbilderRouten(app: App, umgebung: AppEnvironment) {
+  const leser: PdfReader = umgebung.pdfReader ?? oberflaechenLeser;
   const merker = fehlerMerker();
   const reihen = reihenJePerson(MAX_JE_PERSON);
 

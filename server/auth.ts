@@ -17,7 +17,7 @@ import { anmeldewegAus, nurPasskey } from "./zugang/zwei-faktor.ts";
 
 export { oidcSubject as oidcKennung } from "@speicherstadt/auth-baseline";
 
-const verboten = (message: string) => new APIError("FORBIDDEN", { message });
+const forbidden = (message: string) => new APIError("FORBIDDEN", { message });
 
 /*
  * Anmeldung mit Better Auth, wie in Haben: E-Mail und Passwort. Das erste Konto ist der Inhaber und braucht den
@@ -25,32 +25,32 @@ const verboten = (message: string) => new APIError("FORBIDDEN", { message });
  * Inhaber wird. Jedes weitere Konto entsteht nur mit einer Einladung und bekommt deren Rolle.
  */
 /** Anmeldung über einen OpenID-Connect-Anbieter (Firmenkonto); der Callback ist /api/auth/callback/oidc */
-export interface OidcKonfig {
+export interface OidcConfig {
   issuer: string;
   clientId: string;
   clientSecret: string;
   /** Name auf dem Knopf „Anmelden mit …“ */
   name: string;
 }
-export const OIDC_ANBIETER = "oidc";
+export const OIDC_PROVIDER = "oidc";
 
 export function createAuth({
   db,
   secret,
   baseURL,
-  einrichtungscode,
-  begrenzen = true,
+  setupCode,
+  rateLimit = true,
   oidc,
 }: {
   db: Datenbank;
   secret: string;
   baseURL: string;
-  einrichtungscode: string;
+  setupCode: string;
   /** Anmeldeversuche begrenzen; nur Tests schalten das ab, die viele Konten in kurzer Zeit anlegen */
-  begrenzen?: boolean;
-  oidc?: OidcKonfig;
+  rateLimit?: boolean;
+  oidc?: OidcConfig;
 }) {
-  const herkunft = new URL(baseURL);
+  const origin = new URL(baseURL);
   return betterAuth(
     withBaseline(
       {
@@ -69,7 +69,7 @@ export function createAuth({
           accountLinking: {
             enabled: true,
             allowDifferentEmails: true,
-            trustedProviders: [OIDC_ANBIETER],
+            trustedProviders: [OIDC_PROVIDER],
           },
         },
         plugins: [
@@ -79,13 +79,13 @@ export function createAuth({
           twoFactor({ issuer: "Belegt", backupCodeOptions: { amount: 10, length: 10 } }),
           // Passkeys (node_modules/@better-auth/passkey/dist/index.mjs): Herkunft und Name der Seite fest aus BETTER_AUTH_URL,
           // nicht aus dem Origin-Header der Anfrage
-          passkey({ rpID: herkunft.hostname, rpName: "Belegt", origin: herkunft.origin }),
+          passkey({ rpID: origin.hostname, rpName: "Belegt", origin: origin.origin }),
           ...(oidc
             ? [
                 genericOAuth({
                   config: [
                     {
-                      providerId: OIDC_ANBIETER,
+                      providerId: OIDC_PROVIDER,
                       discoveryUrl: `${oidc.issuer.replace(/\/$/, "")}/.well-known/openid-configuration`,
                       clientId: oidc.clientId,
                       clientSecret: oidc.clientSecret,
@@ -122,24 +122,24 @@ export function createAuth({
             const token = ctx.headers?.get(EINLADUNG_HEADER);
             if (token) {
               if (!(await offen(db, token)))
-                throw verboten("Die Einladung ist ungültig, abgelaufen oder schon eingelöst.");
+                throw forbidden("Die Einladung ist ungültig, abgelaufen oder schon eingelöst.");
             } else if (await eingerichtet(db)) {
-              throw verboten("Belegt ist bereits eingerichtet. Weitere Zugänge gibt es nur per Einladung.");
-            } else if (!checkSetupCode(ctx.headers?.get(EINRICHTUNGSCODE_HEADER), einrichtungscode)) {
-              throw verboten("Der Einrichtungscode stimmt nicht.");
+              throw forbidden("Belegt ist bereits eingerichtet. Weitere Zugänge gibt es nur per Einladung.");
+            } else if (!checkSetupCode(ctx.headers?.get(EINRICHTUNGSCODE_HEADER), setupCode)) {
+              throw forbidden("Der Einrichtungscode stimmt nicht.");
             }
           }),
           // Wer Passkeys, aber kein TOTP hat, meldet sich mit dem Passkey an: das Passwort allein wäre ein Faktor weniger,
           // als der Zugang eingerichtet hat. Erst nach dem richtigen Passwort, sonst verriete die Antwort, wer Passkeys hat
           after: createAuthMiddleware(async (ctx) => {
             if (ctx.path !== "/sign-in/email") return;
-            const neu = ctx.context.newSession;
-            if (!neu || (neu.user as { twoFactorEnabled?: boolean }).twoFactorEnabled) return;
-            if (!(await nurPasskey(db, neu.user.id))) return;
-            await ctx.context.internalAdapter.deleteSession(neu.session.token);
+            const newSession = ctx.context.newSession;
+            if (!newSession || (newSession.user as { twoFactorEnabled?: boolean }).twoFactorEnabled) return;
+            if (!(await nurPasskey(db, newSession.user.id))) return;
+            await ctx.context.internalAdapter.deleteSession(newSession.session.token);
             ctx.context.setNewSession(null);
             deleteSessionCookie(ctx, true);
-            throw verboten("Dieser Zugang meldet sich mit seinem Passkey an.");
+            throw forbidden("Dieser Zugang meldet sich mit seinem Passkey an.");
           }),
         },
         databaseHooks: {
@@ -148,7 +148,7 @@ export function createAuth({
           session: {
             create: {
               before: async (sitzung, ctx) => {
-                if ((await zugangLaden(db, sitzung.userId))?.entzogenAm) throw verboten("Dieser Zugang ist entzogen.");
+                if ((await zugangLaden(db, sitzung.userId))?.entzogenAm) throw forbidden("Dieser Zugang ist entzogen.");
                 return { data: { ...sitzung, anmeldeweg: anmeldewegAus(ctx?.path) } };
               },
             },
@@ -157,36 +157,36 @@ export function createAuth({
             create: {
               before: async (user, ctx) => {
                 if (ctx?.path !== "/sign-up/email")
-                  throw verboten("Konten entstehen nur über Einrichtung oder Einladung.");
+                  throw forbidden("Konten entstehen nur über Einrichtung oder Einladung.");
                 const token = ctx.headers?.get(EINLADUNG_HEADER);
                 if (token) {
-                  const zugang = await einloesen(db, token, user.email);
-                  if (!zugang) throw verboten("Die Einladung ist ungültig, abgelaufen oder schon eingelöst.");
+                  const access = await einloesen(db, token, user.email);
+                  if (!access) throw forbidden("Die Einladung ist ungültig, abgelaufen oder schon eingelöst.");
                   return {
                     data: {
                       ...user,
-                      role: zugang.rolle satisfies Role,
-                      zeitraumVon: zugang.zeitraum?.von ?? null,
-                      zeitraumBis: zugang.zeitraum?.bis ?? null,
-                      recht: zugang.recht ?? null,
-                      sichtbereich: zugang.sichtbereich ?? null,
+                      role: access.rolle satisfies Role,
+                      zeitraumVon: access.zeitraum?.von ?? null,
+                      zeitraumBis: access.zeitraum?.bis ?? null,
+                      recht: access.recht ?? null,
+                      sichtbereich: access.sichtbereich ?? null,
                     },
                   };
                 }
                 // Der eindeutige Index user_inhaber_single verhindert zwei Inhaber auch bei gleichzeitiger Einrichtung
                 if (await eingerichtet(db))
-                  throw verboten("Belegt ist bereits eingerichtet. Weitere Zugänge gibt es nur per Einladung.");
+                  throw forbidden("Belegt ist bereits eingerichtet. Weitere Zugänge gibt es nur per Einladung.");
                 return { data: { ...user, role: "inhaber" satisfies Role } };
               },
             },
           },
         },
       },
-      { clientIpHeader: CLIENT_IP_HEADER, rateLimit: begrenzen },
+      { clientIpHeader: CLIENT_IP_HEADER, rateLimit: rateLimit },
     ),
   );
 }
 
 export type Auth = ReturnType<typeof createAuth>;
 
-export type Angemeldet = Me;
+export type AuthenticatedUser = Me;

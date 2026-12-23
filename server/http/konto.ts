@@ -6,7 +6,7 @@ import { account, passkey } from "../db/schema.ts";
 import { codeSchreiben } from "../trennen/barcode.ts";
 import { linkAusstellen, PASSWORT_MAX, PASSWORT_MIN, passwortSetzen } from "../zugang/passwort.ts";
 import { PflichtEingabe, pflichtLaden, pflichtSetzen, stand, zuruecksetzen } from "../zugang/zwei-faktor.ts";
-import { type App, type AppUmgebung, akteur } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur } from "./common.ts";
 
 /*
  * Konto und zweiter Faktor (docs/zugaenge.md#zwei-faktor). Einrichten, Bestätigen und Entfernen laufen über die
@@ -27,7 +27,7 @@ async function qrPfad(text: string): Promise<QrCode> {
   return { groesse: code.width, pfad };
 }
 
-export function kontoRouten(app: App, umgebung: AppUmgebung) {
+export function kontoRouten(app: App, umgebung: AppEnvironment) {
   const { db } = umgebung;
 
   /** Stand des eigenen zweiten Faktors; ohne TOTP-Geheimnis und Backup-Codes */

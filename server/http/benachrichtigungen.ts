@@ -1,21 +1,21 @@
 import type { NotificationSettings, Notifications, TestMail } from "../../shared/api/notifications.ts";
-import type { Angemeldet } from "../auth.ts";
+import type { AuthenticatedUser } from "../auth.ts";
 import { protokoll, testmail } from "../benachrichtigungen/benachrichtigen.ts";
 import {
   EinstellungenEingabe,
   laden as einstellungenLaden,
   speichern as einstellungenSpeichern,
 } from "../benachrichtigungen/einstellungen.ts";
-import { type App, type AppUmgebung, akteur } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur } from "./common.ts";
 
 /*
  * Benachrichtigungen per Mail (docs/betrieb.md#benachrichtigungen): Einstellungen, letzte gesendete und Testmail, nur
  * für den Inhaber mit Sitzung. Verschickt wird im Worker; die Adresse des SMTP-Servers und das Passwort nennt keine
  * Antwort, nur ob der Versand eingerichtet ist und mit welchem Absender.
  */
-const nurInhaber = (n: Angemeldet) => n.role === "inhaber" && !n.token;
+const nurInhaber = (n: AuthenticatedUser) => n.role === "inhaber" && !n.token;
 
-export function benachrichtigungenRouten(app: App, umgebung: AppUmgebung) {
+export function benachrichtigungenRouten(app: App, umgebung: AppEnvironment) {
   const { db } = umgebung;
   const basisUrl = String(umgebung.auth.options.baseURL);
 

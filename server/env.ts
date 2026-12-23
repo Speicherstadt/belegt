@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { proxysLesen } from "./http/client-ip.ts";
+import { parseTrustedProxies } from "./http/client-ip.ts";
 
 /** Einstellungen aus der Umgebung; fehlt etwas Nötiges, startet der Server nicht. */
 const Schema = z.object({
@@ -104,7 +104,7 @@ const Schema = z.object({
     .optional()
     .superRefine((text, ctx) => {
       try {
-        proxysLesen(text);
+        parseTrustedProxies(text);
       } catch (err) {
         ctx.addIssue({ code: "custom", message: (err as Error).message });
       }

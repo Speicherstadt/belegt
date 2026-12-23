@@ -13,13 +13,13 @@ import {
   workflowsOrdnen,
 } from "../workflows/workflows.ts";
 
-import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, Id } from "./common.ts";
 
 /*
  * Workflows (server/workflows/): lesen Inhaber und Steuerberatung, ändern nur der Inhaber (die Rolle prüft
  * server/http/zugang.ts für alle schreibenden Aufrufe), der Prüfer und Programme mit Token gar nicht.
  */
-export function workflowsRouten(app: App, umgebung: AppUmgebung) {
+export function workflowsRouten(app: App, umgebung: AppEnvironment) {
   app.get("/api/workflows", async (c) => c.json(await workflowsListen(umgebung.db)));
 
   app.get("/api/workflows/laeufe", async (c) =>
@@ -31,7 +31,7 @@ export function workflowsRouten(app: App, umgebung: AppUmgebung) {
     if (!eingabe.success) return c.json({ fehler: "Ungültiger Workflow", details: eingabe.error.issues }, 400);
     try {
       return c.json(
-        await workflowAnlegen(umgebung.db, eingabe.data, akteur(c.get("nutzer")), umgebung.schluessel),
+        await workflowAnlegen(umgebung.db, eingabe.data, akteur(c.get("nutzer")), umgebung.encryptionKey),
         201,
       );
     } catch (err) {

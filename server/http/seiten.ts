@@ -5,7 +5,7 @@ import { ableiten, ableitungenZu, istAbleitungsFehler } from "../seiten/ableiten
 import { SeitenOperation } from "../seiten/seiten.ts";
 import { similarDocuments } from "../similar/similar.ts";
 import { sichtVon } from "../zugang/sicht.ts";
-import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, Id } from "./common.ts";
 
 /*
  * Neue Dokumente aus den Seiten eines PDFs (docs/dokument.md#seiten-bearbeiten), dazu Ableitungen und ähnliche
@@ -15,7 +15,7 @@ import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
 
 const Zusammenfuegen = z.object({ ids: z.array(Id).min(2).max(20) });
 
-export function seitenRouten(app: App, umgebung: AppUmgebung) {
+export function seitenRouten(app: App, umgebung: AppEnvironment) {
   app.post("/api/dokumente/:id/seiten", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);

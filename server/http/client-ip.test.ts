@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { readEnv } from "../env.ts";
-import { CLIENT_IP_HEADER, clientIpErmittler, mitClientIp, proxysLesen } from "./client-ip.ts";
+import { CLIENT_IP_HEADER, createClientIpResolver, parseTrustedProxies, withClientIp } from "./client-ip.ts";
 
 describe("Adresse des Clients", () => {
-  const proxys = proxysLesen("172.31.250.2, 10.0.0.0/8 fd00::/8");
-  const ohneProxys = clientIpErmittler([]);
-  const mitProxys = clientIpErmittler(proxys);
+  const proxys = parseTrustedProxies("172.31.250.2, 10.0.0.0/8 fd00::/8");
+  const ohneProxys = createClientIpResolver([]);
+  const mitProxys = createClientIpResolver(proxys);
   const kopf = (xff: string | null) => new Headers(xff ? { "x-forwarded-for": xff } : {});
 
   it("nimmt ohne vertrauenswürdige Proxys die Verbindung und ignoriert X-Forwarded-For", () => {
@@ -31,12 +31,12 @@ describe("Adresse des Clients", () => {
 
   it("ersetzt einen eingehenden Header für Better Auth", () => {
     const req = new Request("http://x/", { headers: { [CLIENT_IP_HEADER]: "6.6.6.6" } });
-    expect(mitClientIp(req, "192.0.2.9").headers.get(CLIENT_IP_HEADER)).toBe("192.0.2.9");
-    expect(mitClientIp(req, undefined).headers.has(CLIENT_IP_HEADER)).toBe(false);
+    expect(withClientIp(req, "192.0.2.9").headers.get(CLIENT_IP_HEADER)).toBe("192.0.2.9");
+    expect(withClientIp(req, undefined).headers.has(CLIENT_IP_HEADER)).toBe(false);
   });
 
   it("lehnt eine ungültige Liste beim Start ab", () => {
-    expect(proxysLesen(undefined)).toEqual([]);
+    expect(parseTrustedProxies(undefined)).toEqual([]);
     expect(() => readEnv({ BELEGT_TRUSTED_PROXIES: "172.31.250.0/33" })).toThrow(/BELEGT_TRUSTED_PROXIES/);
     expect(() => readEnv({ BELEGT_TRUSTED_PROXIES: "caddy" })).toThrow(/BELEGT_TRUSTED_PROXIES/);
     expect(readEnv({ BELEGT_TRUSTED_PROXIES: "172.31.250.2" }).BELEGT_TRUSTED_PROXIES).toBe("172.31.250.2");

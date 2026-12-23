@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { SavedView } from "../../shared/api/start.ts";
 import { normalizeParams } from "../../shared/archive-view.ts";
-import type { Angemeldet } from "../auth.ts";
+import type { AuthenticatedUser } from "../auth.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { gespeicherteAnsichten } from "../db/schema.ts";
@@ -34,7 +34,7 @@ export const ViewChange = z
 export const ViewOrder = z.object({ ids: z.array(z.uuid()).min(1).max(200) });
 
 type Row = typeof gespeicherteAnsichten.$inferSelect;
-const toSavedView = (z: Row, user: Angemeldet): SavedView => ({
+const toSavedView = (z: Row, user: AuthenticatedUser): SavedView => ({
   id: z.id,
   name: z.name,
   parameter: z.parameter as Record<string, string>,
@@ -50,12 +50,12 @@ export const isNameTaken = (err: unknown) => {
 };
 
 /** Was die Person sieht: ihre eigenen, und außer dem Prüfer die für alle freigegebenen */
-const visibleTo = (user: Angemeldet) =>
+const visibleTo = (user: AuthenticatedUser) =>
   user.role === "pruefer"
     ? eq(gespeicherteAnsichten.besitzer, user.id)
     : or(eq(gespeicherteAnsichten.besitzer, user.id), eq(gespeicherteAnsichten.fuerAlle, true));
 
-export async function listViews(db: Datenbank, user: Angemeldet): Promise<SavedView[]> {
+export async function listViews(db: Datenbank, user: AuthenticatedUser): Promise<SavedView[]> {
   const rows = await db
     .select()
     .from(gespeicherteAnsichten)
@@ -70,7 +70,7 @@ export async function listViews(db: Datenbank, user: Angemeldet): Promise<SavedV
 }
 
 /** Eine Ansicht, die die Person sieht, sonst null */
-export async function loadView(db: Datenbank, user: Angemeldet, id: string): Promise<SavedView | null> {
+export async function loadView(db: Datenbank, user: AuthenticatedUser, id: string): Promise<SavedView | null> {
   const [z] = await db
     .select()
     .from(gespeicherteAnsichten)
@@ -81,7 +81,7 @@ export async function loadView(db: Datenbank, user: Angemeldet, id: string): Pro
 /** Legt eine Ansicht an, am Ende der eigenen Reihenfolge; die Parameter kommen in die feste Form */
 export async function createView(
   db: Datenbank,
-  user: Angemeldet,
+  user: AuthenticatedUser,
   input: z.infer<typeof ViewInput>,
   actor: string,
 ): Promise<SavedView> {
@@ -106,7 +106,7 @@ export async function createView(
 /** Ändert eine eigene Ansicht; null, wenn es sie für die Person nicht als eigene gibt */
 export async function updateView(
   db: Datenbank,
-  user: Angemeldet,
+  user: AuthenticatedUser,
   id: string,
   a: z.infer<typeof ViewChange>,
   actor: string,
@@ -126,7 +126,7 @@ export async function updateView(
   return z ? toSavedView(z, user) : null;
 }
 
-export async function deleteView(db: Datenbank, user: Angemeldet, id: string, actor: string) {
+export async function deleteView(db: Datenbank, user: AuthenticatedUser, id: string, actor: string) {
   const deleted = await mitAkteur(db, actor, (tx) =>
     tx
       .delete(gespeicherteAnsichten)
@@ -140,7 +140,7 @@ export async function deleteView(db: Datenbank, user: Angemeldet, id: string, ac
  * Setzt die Reihenfolge der eigenen Ansichten nach ids; fremde oder unbekannte IDs sind ein Fehler (false), dann
  * ändert sich nichts. Nur Zeilen, deren Platz sich ändert, kommen ins Audit-Log.
  */
-export async function setViewOrder(db: Datenbank, user: Angemeldet, ids: string[], actor: string) {
+export async function setViewOrder(db: Datenbank, user: AuthenticatedUser, ids: string[], actor: string) {
   const unique = [...new Set(ids)];
   return mitAkteur(db, actor, async (tx) => {
     const own = await tx

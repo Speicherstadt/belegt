@@ -55,7 +55,7 @@ describe.skipIf(!testDatenbankUrl)("IMAP-Abruf gegen Postgres", () => {
   const abrufen = async () => (await anfrage(`/api/quellen/${quelle}/abrufen`, { method: "POST" })).json();
 
   beforeAll(async () => {
-    t = await testApp({ oeffnen: p.oeffnen });
+    t = await testApp({ openMailbox: p.oeffnen });
     cookie = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());

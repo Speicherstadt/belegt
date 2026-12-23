@@ -45,7 +45,7 @@ describe.skipIf(!testDatenbankUrl)("Öffnen mit einer anderen App gegen Postgres
   const linkAus = (url: string) => new URL(new URL(url).searchParams.get("datei")!).pathname;
 
   beforeAll(async () => {
-    t = await testApp({ oeffnenMit: OEFFNEN_MIT });
+    t = await testApp({ openWith: OEFFNEN_MIT });
     inhaber = (await t.registrieren("anna@example.org")).cookie;
     kanzlei = await einladen({ rolle: "steuerberatung" }, "kanzlei@example.org");
     pruefer = await einladen({ rolle: "pruefer", zeitraum: { von: "2000-01-01", bis: "2100-12-31" } }, "p@example.org");

@@ -36,7 +36,7 @@ describe.skipIf(!testDatenbankUrl)("Löschen im Postfach über IMAP", () => {
     aktionenAusfuehren({ db: t.db, speicher: t.speicher }, t.schluessel, id, p.oeffnen, { jetzt });
 
   beforeAll(async () => {
-    t = await testApp({ oeffnen: p.oeffnen, objektsperre: true });
+    t = await testApp({ openMailbox: p.oeffnen, objectLock: true });
     cookie = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());

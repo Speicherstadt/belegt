@@ -9,7 +9,7 @@ import { datenbankVorbereiten } from "./db/migrieren.ts";
 import { zugriffWarnung } from "./db/rollen.ts";
 import { eingerichtet } from "./db/status.ts";
 import { readEnv } from "./env.ts";
-import { clientIpErmittler, proxysLesen } from "./http/client-ip.ts";
+import { createClientIpResolver, parseTrustedProxies } from "./http/client-ip.ts";
 import { imapOeffnen } from "./mail/imapflow.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
 import { leserSchliessen } from "./pdf/leser.ts";
@@ -37,37 +37,43 @@ const oidc =
         name: env.OIDC_NAME,
       }
     : undefined;
-const auth = createAuth({ db, secret: env.BETTER_AUTH_SECRET, baseURL: env.BETTER_AUTH_URL, einrichtungscode, oidc });
+const auth = createAuth({
+  db,
+  secret: env.BETTER_AUTH_SECRET,
+  baseURL: env.BETTER_AUTH_URL,
+  setupCode: einrichtungscode,
+  oidc,
+});
 const schluessel = env.BELEGT_SCHLUESSEL ? schluesselAus(env.BELEGT_SCHLUESSEL) : undefined;
 // Die gebaute Oberfläche liefert der Server selbst aus, wenn es sie gibt (bun run build); sonst Vite in der Entwicklung
 const oberflaeche = existsSync("dist/index.html") ? "dist" : undefined;
 // Adresse der Verbindung je Anfrage für Better Auth; X-Forwarded-For nur von BELEGT_TRUSTED_PROXIES
 const verbindungen = new WeakMap<Request, string | undefined>();
-const ermittleClientIp = clientIpErmittler(proxysLesen(env.BELEGT_TRUSTED_PROXIES));
+const ermittleClientIp = createClientIpResolver(parseTrustedProxies(env.BELEGT_TRUSTED_PROXIES));
 const app = createApp({
   clientIp: (req) => ermittleClientIp(req.headers, verbindungen.get(req)),
   db,
   speicher,
   auth,
-  schluessel,
-  oeffnen: imapOeffnen,
-  abrufMinuten: env.ABRUF_MINUTEN,
+  encryptionKey: schluessel,
+  openMailbox: imapOeffnen,
+  pollIntervalMinutes: env.ABRUF_MINUTEN,
   oauth: oauthAusEnv(env),
   oidcName: oidc?.name,
   embedOrigin: env.BELEGT_EMBED_ORIGIN,
-  objektsperre: !!sperrbar,
-  s3Verschluesselt: !!(sperrbar && env.S3_SCHLUESSEL),
-  eingangsordner: !!env.EINGANG_ORDNER,
-  speicherOrdner: env.S3_ENDPUNKT ? undefined : env.DOCUMENTS_DIR,
-  erechnungPruefung: !!env.VALIDATOR_URL,
-  trennblattCode: env.TRENNBLATT_CODE,
-  kiModell: env.KI_URL && env.KI_MODELL ? { modell: env.KI_MODELL, host: new URL(env.KI_URL).host } : undefined,
-  oeffnenMit:
+  objectLock: !!sperrbar,
+  s3Encrypted: !!(sperrbar && env.S3_SCHLUESSEL),
+  inboxFolder: !!env.EINGANG_ORDNER,
+  storageDirectory: env.S3_ENDPUNKT ? undefined : env.DOCUMENTS_DIR,
+  invoiceValidation: !!env.VALIDATOR_URL,
+  separatorSheetCode: env.TRENNBLATT_CODE,
+  aiModel: env.KI_URL && env.KI_MODELL ? { model: env.KI_MODELL, host: new URL(env.KI_URL).host } : undefined,
+  openWith:
     env.OEFFNEN_MIT_NAME && env.OEFFNEN_MIT_URL ? { name: env.OEFFNEN_MIT_NAME, url: env.OEFFNEN_MIT_URL } : undefined,
-  importOrdner: env.IMPORT_ORDNER,
-  importMax: env.IMPORT_MAX_GB * 1024 ** 3,
+  importDirectory: env.IMPORT_ORDNER,
+  importMaxBytes: env.IMPORT_MAX_GB * 1024 ** 3,
   mail: mailAusEnv(env),
-  oberflaeche,
+  frontendDirectory: oberflaeche,
 });
 
 // Große Anfragen nur für den Export aus Paperless-ngx; alle anderen begrenzt die App selbst (server/app.ts)

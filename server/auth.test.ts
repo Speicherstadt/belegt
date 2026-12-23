@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { clientIpErmittler, proxysLesen } from "./http/client-ip.ts";
-import { VERSION } from "./http/gemeinsam.ts";
+import { createClientIpResolver, parseTrustedProxies } from "./http/client-ip.ts";
+import { VERSION } from "./http/common.ts";
 import { testApp } from "./test-app.ts";
 import { testDatenbankUrl } from "./test-db.ts";
 
@@ -219,7 +219,7 @@ describe.skipIf(!testDatenbankUrl)("Begrenzung der Anmeldeversuche", () => {
 
   // Die Verbindung kommt in Tests aus x-test-verbindung, wie sonst aus Bun.serve (server/index.ts)
   it("zählt hinter einem vertrauenswürdigen Proxy je Client aus X-Forwarded-For", async () => {
-    const ermittleIp = clientIpErmittler(proxysLesen("172.31.250.2"));
+    const ermittleIp = createClientIpResolver(parseTrustedProxies("172.31.250.2"));
     const t = await testApp({
       begrenzen: true,
       clientIp: (req) => ermittleIp(req.headers, req.headers.get("x-test-verbindung") ?? undefined),

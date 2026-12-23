@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpEndpoint, runTool } from "@speicherstadt/mcp";
-import type { Angemeldet } from "../auth.ts";
+import type { AuthenticatedUser } from "../auth.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { MAX_UPLOAD, VERSION } from "../grundlagen.ts";
 import { WERKZEUGE } from "./werkzeuge.ts";
@@ -17,7 +17,7 @@ const ANWEISUNGEN =
 const MAX_MCP_BODY = Math.ceil((MAX_UPLOAD * 4) / 3) + 1024 * 1024;
 
 /** Die erlaubten Werkzeuge: ein lesendes Token sieht die schreibenden nicht */
-const erlaubt = (nutzer: Angemeldet) =>
+const erlaubt = (nutzer: AuthenticatedUser) =>
   WERKZEUGE.filter(
     (w) => !w.schreibt || (nutzer.token ? nutzer.token.recht === "schreiben" : nutzer.role === "inhaber"),
   );
@@ -28,7 +28,7 @@ export function mcpEndpunkt(umgebung: Umgebung, erlaubteHerkunft: string) {
     allowedOrigins: [erlaubteHerkunft],
     maxRequestBodySize: MAX_MCP_BODY,
     server: ({ authInfo }) => {
-      const nutzer = authInfo?.extra?.nutzer as Angemeldet | undefined;
+      const nutzer = authInfo?.extra?.nutzer as AuthenticatedUser | undefined;
       if (!nutzer) throw new Error("MCP-Anfrage ohne angemeldeten Nutzer");
       const server = new McpServer(
         { name: "belegt", title: "Belegt", version: VERSION },
@@ -54,7 +54,7 @@ export function mcpEndpunkt(umgebung: Umgebung, erlaubteHerkunft: string) {
     },
   });
 
-  return (request: Request, nutzer: Angemeldet) =>
+  return (request: Request, nutzer: AuthenticatedUser) =>
     endpunkt(request, {
       authInfo: {
         token: "",

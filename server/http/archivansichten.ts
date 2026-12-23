@@ -9,13 +9,13 @@ import {
   ViewInput,
   ViewOrder,
 } from "../archive-views/archive-views.ts";
-import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
+import { type App, type AppEnvironment, akteur, Id } from "./common.ts";
 
 /*
  * Gespeicherte Ansichten des Archivs, je Zugang (server/archive-views/). Anlegen, ändern und löschen dürfen alle
  * Rollen ihre eigenen (Ausnahme in server/http/zugang.ts); „für alle“ nur der Inhaber.
  */
-export function archivansichtenRouten(app: App, umgebung: AppUmgebung) {
+export function archivansichtenRouten(app: App, umgebung: AppEnvironment) {
   const NAME_VERGEBEN = { fehler: "Eine Ansicht mit diesem Namen gibt es schon" };
 
   app.get("/api/ansichten", async (c) => c.json(await listViews(umgebung.db, c.get("nutzer"))));
