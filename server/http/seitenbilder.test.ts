@@ -6,7 +6,7 @@ import { bildMasse } from "../archivfassung/bildmasse.ts";
 import { pdfLeser } from "../pdf/leser.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { bombePdf, passwortPdf, speicherPdf } from "../test-pdf.ts";
+import { bombPdf, memoryPdf, passwordPdf } from "../test-pdf.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
 
 /** Ein PDF mit einer Zeile Text je Seite; der Titel macht jedes zu einer eigenen Datei */
@@ -120,7 +120,7 @@ describe.skipIf(!testDatenbankUrl)("Seiten eines PDFs für die Vorschau, gegen P
   });
 
   it("sagt bei einem PDF mit Passwort und bei einem beschädigten, warum es keine Vorschau gibt", async () => {
-    const gesperrt = await hoch(await passwortPdf(), "gesperrt.pdf");
+    const gesperrt = await hoch(await passwordPdf(), "gesperrt.pdf");
     for (const pfad of ["seiten", "seiten/1", "seiten/1/text", "suche?q=Rechnung"]) {
       const res = await als(`/api/dokumente/${gesperrt.id}/${pfad}`);
       expect(res.status, pfad).toBe(422);
@@ -136,7 +136,7 @@ describe.skipIf(!testDatenbankUrl)("Seiten eines PDFs für die Vorschau, gegen P
   });
 
   it("Angriff: Ein PDF, das ewig rechnet, endet an der Zeitgrenze, ohne Server und andere Dokumente aufzuhalten", async () => {
-    const bombe = await hoch(await bombePdf(), "bombe.pdf");
+    const bombe = await hoch(await bombPdf(), "bombe.pdf");
     const gut = await hoch(await pdf("Unbeteiligt"), "gut.pdf");
     const start = Date.now();
     const haengt = als(`/api/dokumente/${bombe.id}/seiten/1?breite=900`);
@@ -239,7 +239,7 @@ describe.skipIf(!testDatenbankUrl)("Speichergrenze des Lesers, gegen Postgres", 
     try {
       const cookie = (await t.registrieren("anna@example.org")).cookie;
       const f = new FormData();
-      f.append("datei", new File([new Uint8Array(await speicherPdf())], "speicher.pdf"));
+      f.append("datei", new File([new Uint8Array(await memoryPdf())], "speicher.pdf"));
       const d = (await (await t.anfrage("/api/dokumente", { method: "POST", body: f }, cookie)).json()) as {
         id: string;
       };

@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { softwarePasskey } from "../test-passkey.ts";
-import { geheimnisAus, totpCode } from "../test-totp.ts";
+import { secretFrom, totpCode } from "../test-totp.ts";
 import { zugangAnlegen } from "../test-zugaenge.ts";
 import { anmeldewegAus, einrichtungNoetig, mitZweitemFaktor } from "./zwei-faktor.ts";
 
@@ -64,7 +64,7 @@ describe.skipIf(!testDatenbankUrl)("Zwei-Faktor-Anmeldung gegen Postgres", () =>
     const res = await post("/api/auth/two-factor/enable", { password: PASSWORT }, cookie);
     expect(res.status).toBe(200);
     const { totpURI, backupCodes } = (await res.json()) as { totpURI: string; backupCodes: string[] };
-    const geheimnis = geheimnisAus(totpURI);
+    const geheimnis = secretFrom(totpURI);
     const bestaetigt = await post("/api/auth/two-factor/verify-totp", { code: totpCode(geheimnis) }, cookie);
     expect(bestaetigt.status).toBe(200);
     return { geheimnis, backupCodes, totpURI, cookie: cookiesAus(bestaetigt, cookie) };
@@ -87,7 +87,7 @@ describe.skipIf(!testDatenbankUrl)("Zwei-Faktor-Anmeldung gegen Postgres", () =>
     expect(await t.sql`select two_factor_enabled from "user" where email = 'tom@example.org'`).toEqual([
       { two_factor_enabled: false },
     ]);
-    const code = totpCode(geheimnisAus(totpURI));
+    const code = totpCode(secretFrom(totpURI));
     const falsch = String((Number(code) + 1) % 1_000_000).padStart(6, "0");
     expect((await post("/api/auth/two-factor/verify-totp", { code: falsch }, zugang)).status).toBe(401);
     const bestaetigt = await post("/api/auth/two-factor/verify-totp", { code }, zugang);
@@ -147,7 +147,7 @@ describe.skipIf(!testDatenbankUrl)("Zwei-Faktor-Anmeldung gegen Postgres", () =>
     const [zeile] = await t.sql<{ secret: string; backup_codes: string }[]>`
       select f.secret, f.backup_codes from two_factor f join "user" u on u.id = f.user_id
        where u.email = 'geheim@example.org'`;
-    const geheimnis = geheimnisAus(totpURI).toString();
+    const geheimnis = secretFrom(totpURI).toString();
     for (const wert of [zeile!.secret, zeile!.backup_codes]) {
       expect(wert).not.toContain(geheimnis);
       expect(wert).not.toContain(base32);
@@ -171,7 +171,7 @@ describe.skipIf(!testDatenbankUrl)("Zwei-Faktor-Anmeldung gegen Postgres", () =>
     const regCookie = cookiesAus(reg, zugang);
     const registriert = await post(
       "/api/auth/passkey/verify-registration",
-      { response: schluessel.registrieren(regOptionen), name: "Laptop" },
+      { response: schluessel.register(regOptionen), name: "Laptop" },
       regCookie,
     );
     expect(registriert.status).toBe(200);
@@ -185,7 +185,7 @@ describe.skipIf(!testDatenbankUrl)("Zwei-Faktor-Anmeldung gegen Postgres", () =>
     const authOptionen = await auth.json();
     const angemeldet = await post(
       "/api/auth/passkey/verify-authentication",
-      { response: schluessel.anmelden(authOptionen) },
+      { response: schluessel.authenticate(authOptionen) },
       cookiesAus(auth),
     );
     expect(angemeldet.status).toBe(200);
@@ -298,7 +298,7 @@ describe.skipIf(!testDatenbankUrl)("Grenzen für den zweiten Schritt", () => {
     const { totpURI } = (await (
       await post("/api/auth/two-factor/enable", { password: "ein-langes-passwort" }, inhaber)
     ).json()) as { totpURI: string };
-    const geheimnis = geheimnisAus(totpURI);
+    const geheimnis = secretFrom(totpURI);
     expect((await post("/api/auth/two-factor/verify-totp", { code: totpCode(geheimnis) }, inhaber)).status).toBe(200);
     const anmeldung = await post("/api/auth/sign-in/email", {
       email: "anna@example.org",

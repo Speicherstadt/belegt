@@ -10,7 +10,7 @@ import { inhalteErzeugen } from "../inhalt/inhalt.ts";
 import { ocrVerfuegbar } from "../inhalt/ocr.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { fotoPdf } from "../test-pdf.ts";
+import { photoPdf } from "../test-pdf.ts";
 import { seitenbild, seitenPng, textAus } from "../test-seitenbild.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
 import { archivfassungenErzeugen, archivfassungImKind } from "./archivfassung.ts";
@@ -170,7 +170,7 @@ describe.skipIf(!ocrVerfuegbar())("Archivfassung (Tesseract)", { timeout: 120_00
 
   it("bettet ein JPEG ein und macht aus einem gescannten PDF eins mit gleich vielen Seiten", async () => {
     // Text auf leicht verrauschtem Grund, wie gescanntes Papier: Der Leser rastert das als JPEG (ein Bildpunkt je Punkt)
-    const gescannt = await seitenbild(await fotoPdf({ breite: 1200, hoehe: 600, text: TEXT, schrift: 64 }), 1200);
+    const gescannt = await seitenbild(await photoPdf({ width: 1200, height: 600, text: TEXT, fontSize: 64 }), 1200);
     expect(gescannt.type).toBe("image/jpeg");
     const jpeg = await archivPdf(gescannt.bytes, "image/jpeg");
     expect((await seitenTexte(jpeg.pdf))[0]).toContain(TEXT);

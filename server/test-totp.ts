@@ -9,20 +9,21 @@ import { createHmac } from "node:crypto";
 export function base32(text: string): Buffer {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   let bits = "";
-  for (const z of text.replace(/=+$/, "").toUpperCase()) bits += alphabet.indexOf(z).toString(2).padStart(5, "0");
+  for (const character of text.replace(/=+$/, "").toUpperCase())
+    bits += alphabet.indexOf(character).toString(2).padStart(5, "0");
   const bytes = bits.match(/.{8}/g) ?? [];
   return Buffer.from(bytes.map((b) => Number.parseInt(b, 2)));
 }
 
 /** Das Geheimnis aus otpauth://totp/…?secret=… */
-export const geheimnisAus = (uri: string) => base32(new URL(uri).searchParams.get("secret") ?? "");
+export const secretFrom = (uri: string) => base32(new URL(uri).searchParams.get("secret") ?? "");
 
 /** Der Code zum Zeitpunkt (Millisekunden) */
-export function totpCode(geheimnis: Buffer, zeit = Date.now()): string {
-  const zaehler = Buffer.alloc(8);
-  zaehler.writeBigUInt64BE(BigInt(Math.floor(zeit / 30_000)));
-  const hmac = createHmac("sha1", geheimnis).update(zaehler).digest();
-  const versatz = hmac[hmac.length - 1]! & 0x0f;
-  const zahl = (hmac.readUInt32BE(versatz) & 0x7fffffff) % 1_000_000;
-  return String(zahl).padStart(6, "0");
+export function totpCode(secret: Buffer, time = Date.now()): string {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(time / 30_000)));
+  const hmac = createHmac("sha1", secret).update(counter).digest();
+  const offset = hmac[hmac.length - 1]! & 0x0f;
+  const code = (hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
+  return String(code).padStart(6, "0");
 }

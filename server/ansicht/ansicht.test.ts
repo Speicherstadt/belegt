@@ -4,14 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ALTE_OFFICE_TYPEN, dateityp } from "../dokumente/dateityp.ts";
 import { OFFICE_TYPEN } from "../dokumente/office.ts";
 import { testApp } from "../test-app.ts";
-import { cfbDatei } from "../test-cfb.ts";
+import { cfbFile } from "../test-cfb.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { type Abfragen, ansichtenErzeugen, MAX_ANSICHT, zuPdf } from "./ansicht.ts";
 
 /** Eine alte Office-Datei mit ihrem Hauptstream unter der Wurzel */
 // Mit inhalt eine eigene Datei: Dieselbe nimmt Belegt nur einmal auf (server/dokumente/doppelt.ts)
 const cfb = (strom: string, inhalt?: string) =>
-  cfbDatei([{ name: strom, typ: 2, ...(inhalt ? { daten: strToU8(inhalt) } : {}) }]);
+  cfbFile([{ name: strom, type: 2, ...(inhalt ? { data: strToU8(inhalt) } : {}) }]);
 
 const docx = (text = "Neu") =>
   zipSync({
@@ -212,7 +212,7 @@ describe.skipIf(!testDatenbankUrl)("Ansichten gegen Postgres", () => {
   });
 
   it("löscht Ansicht und Text auch, wenn der Worker sie gerade schreibt, während die Löschung bestätigt wird", async () => {
-    const d = await hoch(cfbDatei([{ name: "Workbook", typ: 2, daten: strToU8("nebenläufig") }]), "liste2.xls");
+    const d = await hoch(cfbFile([{ name: "Workbook", type: 2, data: strToU8("nebenläufig") }]), "liste2.xls");
     await als(`/api/dokumente/${d.id}/einordnung`, {
       method: "POST",
       headers: { "content-type": "application/json" },

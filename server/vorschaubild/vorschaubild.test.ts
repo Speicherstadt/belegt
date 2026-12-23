@@ -5,7 +5,7 @@ import { ansichtenErzeugen } from "../ansicht/ansicht.ts";
 import { bildMasse } from "../archivfassung/bildmasse.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { fotoPdf } from "../test-pdf.ts";
+import { photoPdf } from "../test-pdf.ts";
 import { seitenbild, seitenPng } from "../test-seitenbild.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
 import { bildAlsPdf, bildTyp, ersteSeiteAlsBild, seitenzahl, vorschaubild } from "./raster.ts";
@@ -56,7 +56,7 @@ describe("Seiten als Bild", { timeout: 30_000 }, () => {
     expect(pdf.getPageCount()).toBe(1);
     expect(masse(await vorschaubild(bild, "image/png")).breite).toBe(300);
     // Ein Foto wird als JPEG gerastert; als hochgeladenes JPEG ergibt es wieder ein Bild mit 300 px
-    const jpeg = (await seitenbild(await fotoPdf(), 400)).bytes;
+    const jpeg = (await seitenbild(await photoPdf(), 400)).bytes;
     expect(bildTyp(jpeg)).toBe("image/jpeg");
     expect(masse(await vorschaubild(jpeg, "image/jpeg")).breite).toBe(300);
     await expect(vorschaubild(strToU8("RIFF....WEBP"), "image/webp")).rejects.toThrow("Kein Vorschaubild");

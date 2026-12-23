@@ -5,30 +5,30 @@ import { RETENTION_KINDS } from "../../shared/retention.ts";
  * mit dem Recht bearbeiten und Tokens mit dem Recht lesen erreichen sie auch.
  */
 
-const datum = { type: "string", format: "date" } as const;
-const art = {
+const date = { type: "string", format: "date" } as const;
+const retentionKind = {
   type: "string",
   enum: RETENTION_KINDS,
 } as const;
 const json = (schema: object) => ({ "application/json": { schema } });
-const fehler = {
+const errorResponse = {
   description: "Fehler",
   content: json({ type: "object", properties: { fehler: { type: "string" } } }),
 };
 
-export const fristenPfade = {
+export const retentionPaths = {
   "/api/fristen/vorschau": {
     get: {
       summary: "Frist vor dem Einordnen",
       description:
         "Rechnet wie das Einordnen, ohne etwas zu speichern; ob das Institut unter Aufsicht steht, liest der Server aus den Einstellungen. Mitarbeiter mit dem Recht bearbeiten und API-Tokens erreichen sie auch, ohne gesperrt.",
       parameters: [
-        { name: "art", in: "query", required: true, schema: art },
-        { name: "entstanden", in: "query", required: true, schema: datum },
+        { name: "art", in: "query", required: true, schema: retentionKind },
+        { name: "entstanden", in: "query", required: true, schema: date },
         {
           name: "freiwilligBis",
           in: "query",
-          schema: datum,
+          schema: date,
           description: "Nur bei freiwillig nötig; ein leerer Wert zählt als fehlend",
         },
       ],
@@ -50,8 +50,8 @@ export const fristenPfade = {
             },
           }),
         },
-        "400": fehler,
-        "401": fehler,
+        "400": errorResponse,
+        "401": errorResponse,
       },
     },
   },

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pdfLeser } from "../pdf/leser.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { bombePdf, passwortPdf } from "../test-pdf.ts";
+import { bombPdf, passwordPdf } from "../test-pdf.ts";
 import { inhalteErzeugen, lesen, lesenImKind } from "./inhalt.ts";
 
 const beispiel = (name: string) => readFileSync(new URL(`./beispiele/${name}`, import.meta.url));
@@ -114,8 +114,8 @@ describe.skipIf(!testDatenbankUrl)("Inhalte gegen Postgres", { timeout: 30_000 }
     // Enge Grenze, damit der Test Sekunden dauert; der Worker gibt jedem Auftrag zwei Minuten
     const leser = pdfLeser({ timeoutMs: 1500 });
     try {
-      const bombe = await hochladen(await bombePdf(), "bombe.pdf");
-      const gesperrt = await hochladen(await passwortPdf(), "gesperrt.pdf");
+      const bombe = await hochladen(await bombPdf(), "bombe.pdf");
+      const gesperrt = await hochladen(await passwordPdf(), "gesperrt.pdf");
       const gut = await hochladen(await pdf("Unbeteiligte Quittung"), "gut.pdf");
       const start = Date.now();
       expect(await inhalteErzeugen(t, { leser })).toEqual({ gelesen: 1, fehler: 2 });

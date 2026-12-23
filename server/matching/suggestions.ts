@@ -59,12 +59,12 @@ async function matches(o: MatchTarget, text: string, skipped: string[]): Promise
   const immediate = matchesText(o, text);
   if (immediate !== null) return immediate;
   if (o.abgleich !== "regex" || !o.abgleichText.trim()) return false;
-  const r = await regexSearch(o.abgleichText.trim(), text, { grossKleinEgal: o.grossKleinEgal });
-  if ("fehler" in r) {
+  const r = await regexSearch(o.abgleichText.trim(), text, { ignoreCase: o.grossKleinEgal });
+  if ("error" in r) {
     skipped.push(o.name);
     return false;
   }
-  return r.treffer;
+  return r.matched;
 }
 
 /**

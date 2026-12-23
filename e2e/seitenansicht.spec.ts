@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { passwortPdf } from "../server/test-pdf.ts";
+import { passwordPdf } from "../server/test-pdf.ts";
 
 /*
  * Die Vorschau eines PDFs: Seitenbilder mit markierbarem Text statt der PDF-Anzeige des Browsers
@@ -173,7 +173,7 @@ test("ein PDF mit Passwort zeigt statt der Seiten eine Meldung mit dem Grund und
   page,
 }, info) => {
   const name = `gesperrt-${info.project.name}.pdf`;
-  const link = await hochladen(page, name, Buffer.from(await passwortPdf(`${info.project.name}-${randomUUID()}`)));
+  const link = await hochladen(page, name, Buffer.from(await passwordPdf(`${info.project.name}-${randomUUID()}`)));
   const id = (await link.getAttribute("href"))!.split("/").pop()!;
   await link.click();
   const meldung = page.getByRole("region", { name: "Vorschau" }).getByRole("alert");

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ansichtenErzeugen } from "../ansicht/ansicht.ts";
 import { inhalteErzeugen } from "../inhalt/inhalt.ts";
 import { testApp } from "../test-app.ts";
-import { cfbDatei } from "../test-cfb.ts";
+import { cfbFile } from "../test-cfb.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { type AiContext, askAi } from "./ai.ts";
 import { createAiSuggestions } from "./suggestions.ts";
@@ -159,7 +159,7 @@ describe.skipIf(!testDatenbankUrl)("Vorschläge im Eingang gegen Postgres", () =
     const upload = async (name: string) => {
       const f = new FormData();
       // Je Name eine eigene Datei: Dieselbe nimmt Belegt nur einmal auf
-      const bytes = cfbDatei([{ name: "WordDocument", typ: 2, daten: new TextEncoder().encode(name) }]);
+      const bytes = cfbFile([{ name: "WordDocument", type: 2, data: new TextEncoder().encode(name) }]);
       f.append("datei", new File([new Uint8Array(bytes)], name));
       return (await (await request("/api/dokumente", { method: "POST", body: f })).json()).id as string;
     };

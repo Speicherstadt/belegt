@@ -17,15 +17,15 @@ export const REGEX_MAX_TEXT = 200_000;
 
 const CODE = `
 const { parentPort } = require("node:worker_threads");
-parentPort.on("message", ({ muster, flags, text }) => {
+parentPort.on("message", ({ pattern, flags, text }) => {
   try {
-    parentPort.postMessage({ treffer: new RegExp(muster, flags).test(text) });
+    parentPort.postMessage({ matched: new RegExp(pattern, flags).test(text) });
   } catch (err) {
-    parentPort.postMessage({ fehler: String(err && err.message || err) });
+    parentPort.postMessage({ error: String(err && err.message || err) });
   }
 });`;
 
-export type RegexResult = { treffer: boolean } | { fehler: "zeitlimit" | "ungueltig" };
+export type RegexResult = { matched: boolean } | { error: "zeitlimit" | "ungueltig" };
 
 let thread: Worker | null = null;
 let queue: Promise<unknown> = Promise.resolve();
@@ -56,21 +56,21 @@ async function runOnce(pattern: string, flags: string, text: string, timeout: nu
       t.off("message", onMessage);
       t.off("error", onCrash);
     };
-    const onMessage = (m: { treffer?: boolean; fehler?: string }) => {
+    const onMessage = (m: { matched?: boolean; error?: string }) => {
       cleanup();
-      done(m.fehler === undefined ? { treffer: Boolean(m.treffer) } : { fehler: "ungueltig" });
+      done(m.error === undefined ? { matched: Boolean(m.matched) } : { error: "ungueltig" });
     };
     const onCrash = () => {
       cleanup();
-      void terminate().then(() => done({ fehler: "ungueltig" }));
+      void terminate().then(() => done({ error: "ungueltig" }));
     };
     const timer = setTimeout(() => {
       cleanup();
-      void terminate().then(() => done({ fehler: "zeitlimit" }));
+      void terminate().then(() => done({ error: "zeitlimit" }));
     }, timeout);
     t.on("message", onMessage);
     t.on("error", onCrash);
-    t.postMessage({ muster: pattern, flags, text: text.slice(0, REGEX_MAX_TEXT) });
+    t.postMessage({ pattern, flags, text: text.slice(0, REGEX_MAX_TEXT) });
   });
 }
 
@@ -81,10 +81,7 @@ async function runOnce(pattern: string, flags: string, text: string, timeout: nu
 export function regexSearch(
   pattern: string,
   text: string,
-  {
-    grossKleinEgal: ignoreCase = true,
-    zeitlimit: timeout = REGEX_TIMEOUT,
-  }: { grossKleinEgal?: boolean; zeitlimit?: number } = {},
+  { ignoreCase = true, timeout = REGEX_TIMEOUT }: { ignoreCase?: boolean; timeout?: number } = {},
 ): Promise<RegexResult> {
   const flags = ignoreCase ? "iu" : "u";
   const run = queue.then(() => runOnce(pattern, flags, text, timeout));

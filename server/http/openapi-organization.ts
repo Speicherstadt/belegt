@@ -6,19 +6,19 @@ import { RETENTION_KINDS } from "../../shared/retention.ts";
  */
 
 const uuid = { type: "string", format: "uuid" } as const;
-const datum = { type: "string", format: "date" } as const;
+const date = { type: "string", format: "date" } as const;
 const json = (schema: object) => ({ "application/json": { schema } });
-const fehler = {
+const errorResponse = {
   description: "Fehler",
   content: json({ type: "object", properties: { fehler: { type: "string" } } }),
 };
 const idParam = { name: "id", in: "path", required: true, schema: uuid } as const;
-const art = {
+const retentionKind = {
   type: "string",
   enum: RETENTION_KINDS,
 } as const;
 
-export const tagKurz = {
+export const tagSummary = {
   type: "object",
   required: ["id", "name", "farbe"],
   properties: {
@@ -28,19 +28,19 @@ export const tagKurz = {
   },
 } as const;
 
-export const feldwert = {
+export const fieldValue = {
   description: "text, auswahl, link: Text; zahl: ganze Zahl; betrag: ganze Cent; datum: JJJJ-MM-TT; ja_nein: boolean",
   oneOf: [{ type: "string" }, { type: "integer" }, { type: "boolean" }],
 } as const;
 
-export const ordnungsFelder = {
-  tags: { type: "array", items: tagKurz },
+export const organizationProperties = {
+  tags: { type: "array", items: tagSummary },
   dokumenttyp: {
     oneOf: [
       { type: "null" },
       {
         type: "object",
-        properties: { id: uuid, name: { type: "string" }, vorgabeArt: { oneOf: [art, { type: "null" }] } },
+        properties: { id: uuid, name: { type: "string" }, vorgabeArt: { oneOf: [retentionKind, { type: "null" }] } },
       },
     ],
   },
@@ -50,10 +50,10 @@ export const ordnungsFelder = {
   },
 } as const;
 
-const ordnung = {
+const organization = {
   type: "object",
   properties: {
-    ...ordnungsFelder,
+    ...organizationProperties,
     felder: {
       type: "array",
       items: {
@@ -62,14 +62,14 @@ const ordnung = {
           feldId: uuid,
           name: { type: "string" },
           typ: { type: "string", enum: ["text", "zahl", "betrag", "datum", "ja_nein", "auswahl", "link"] },
-          wert: feldwert,
+          wert: fieldValue,
         },
       },
     },
   },
 } as const;
 
-const aenderung = {
+const change = {
   tagsHinzu: { type: "array", items: uuid, maxItems: 50 },
   tagsWeg: { type: "array", items: uuid, maxItems: 50 },
   dokumenttyp: { oneOf: [uuid, { type: "null" }], description: "null entfernt den Dokumenttyp" },
@@ -94,7 +94,7 @@ const aenderung = {
   },
 } as const;
 
-export const listenParameter = [
+export const listParameters = [
   {
     name: "tag",
     in: "query",
@@ -143,14 +143,14 @@ export const listenParameter = [
   })),
 ] as const;
 
-const liste = (summary: string) => ({
+const listOperation = (summary: string) => ({
   get: { summary, responses: { "200": { description: "Liste" } } },
 });
 
-export const ordnungPfade = {
-  "/api/verarbeitung": liste("Wie viele Dokumente noch auf ihren Text warten (textOffen)"),
+export const organizationPaths = {
+  "/api/verarbeitung": listOperation("Wie viele Dokumente noch auf ihren Text warten (textOffen)"),
   "/api/fristvorlagen": {
-    ...liste("Eigene Fristvorlagen: Name und Dauer in Monaten"),
+    ...listOperation("Eigene Fristvorlagen: Name und Dauer in Monaten"),
     post: {
       summary: "Fristvorlage anlegen (name, monate 1–1200); nur der Inhaber",
       responses: { "201": { description: "Angelegt" } },
@@ -159,20 +159,20 @@ export const ordnungPfade = {
   "/api/fristvorlagen/{id}": {
     delete: { summary: "Fristvorlage löschen; nur der Inhaber", responses: { "200": { description: "Gelöscht" } } },
   },
-  "/api/tags": liste("Tags mit Name, Farbe und Anzahl der Dokumente"),
-  "/api/dokumenttypen": liste("Dokumenttypen mit Vorgabe-Art"),
-  "/api/korrespondenten": liste("Korrespondenten mit Zuordnungsregel und Anzahl der Dokumente"),
-  "/api/felder": liste("Eigene Felder mit Typ und Optionen"),
+  "/api/tags": listOperation("Tags mit Name, Farbe und Anzahl der Dokumente"),
+  "/api/dokumenttypen": listOperation("Dokumenttypen mit Vorgabe-Art"),
+  "/api/korrespondenten": listOperation("Korrespondenten mit Zuordnungsregel und Anzahl der Dokumente"),
+  "/api/felder": listOperation("Eigene Felder mit Typ und Optionen"),
   "/api/dokumente/{id}/ordnung": {
     post: {
       summary: "Tags, Dokumenttyp, Korrespondent und Feldwerte eines Dokuments setzen (Recht schreiben)",
       parameters: [idParam],
-      requestBody: { required: true, content: json({ type: "object", properties: aenderung }) },
+      requestBody: { required: true, content: json({ type: "object", properties: change }) },
       responses: {
-        "200": { description: "Der neue Stand", content: json(ordnung) },
-        "400": fehler,
-        "404": fehler,
-        "409": fehler,
+        "200": { description: "Der neue Stand", content: json(organization) },
+        "400": errorResponse,
+        "404": errorResponse,
+        "409": errorResponse,
       },
     },
   },
@@ -190,9 +190,9 @@ export const ordnungPfade = {
       ],
       responses: {
         "200": { description: "ZIP", content: { "application/zip": {} } },
-        "400": fehler,
-        "404": fehler,
-        "413": fehler,
+        "400": errorResponse,
+        "404": errorResponse,
+        "413": errorResponse,
       },
     },
   },
@@ -206,14 +206,14 @@ export const ordnungPfade = {
           required: ["ids"],
           properties: {
             ids: { type: "array", items: uuid, minItems: 1, maxItems: 500 },
-            ...aenderung,
+            ...change,
             einordnung: {
               type: "object",
               required: ["art", "entstanden"],
               properties: {
-                art,
-                entstanden: { oneOf: [datum, { type: "string", enum: ["eingang"] }] },
-                freiwilligBis: datum,
+                art: retentionKind,
+                entstanden: { oneOf: [date, { type: "string", enum: ["eingang"] }] },
+                freiwilligBis: date,
                 titel: { type: "string", maxLength: 300 },
                 korrespondent: { type: "string", maxLength: 300 },
                 nurOffene: { type: "boolean", default: true, description: "schon eingeordnete überspringen" },
@@ -244,7 +244,7 @@ export const ordnungPfade = {
             },
           }),
         },
-        "400": fehler,
+        "400": errorResponse,
         "409": {
           description: "Nichts geändert; ergebnisse nennt den Grund je Dokument (oder fehler bei unbekanntem Tag)",
         },
