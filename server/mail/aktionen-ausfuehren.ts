@@ -1,7 +1,7 @@
 import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { mitAkteur } from "../db/akteur.ts";
-import { dokumente, mails, postfachAktionen, postfachMails, quellen } from "../db/schema.ts";
+import { dokumente, mailboxActionsTable, mailboxMessagesTable, mails, quellen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { type AbrufOptionen, type Oeffnen, type Ordner, quellenAkteur, type Zugang, zugangZu } from "./abruf.ts";
 import { jmapBearbeiten } from "./jmap.ts";
@@ -16,7 +16,7 @@ import { jmapBearbeiten } from "./jmap.ts";
  */
 
 type QuelleZeile = typeof quellen.$inferSelect;
-type Eintrag = typeof postfachMails.$inferSelect;
+type Eintrag = typeof mailboxMessagesTable.$inferSelect;
 type Ergebnis = "ausgefuehrt" | "entfallen" | "fehler";
 
 export const VERSUCHE = 5;
@@ -56,22 +56,22 @@ async function faellige({ db }: Umgebung, q: QuelleZeile, jetzt: Date) {
   const loeschen = wieLoeschen(q);
   return db
     .select()
-    .from(postfachMails)
+    .from(mailboxMessagesTable)
     .where(
       and(
-        eq(postfachMails.quelleId, q.id),
-        eq(postfachMails.status, "offen"),
-        lte(postfachMails.naechsterVersuch, jetzt),
+        eq(mailboxMessagesTable.quelleId, q.id),
+        eq(mailboxMessagesTable.status, "offen"),
+        lte(mailboxMessagesTable.naechsterVersuch, jetzt),
         loeschen
-          ? lte(postfachMails.archiviertAm, new Date(jetzt.getTime() - q.loeschenWarteStunden * 3_600_000))
+          ? lte(mailboxMessagesTable.archiviertAm, new Date(jetzt.getTime() - q.loeschenWarteStunden * 3_600_000))
           : undefined,
         loeschen && q.loeschenNachSperre
-          ? sql`exists (select 1 from objektsperren o where o.sha256 = ${postfachMails.sha256}
+          ? sql`exists (select 1 from objektsperren o where o.sha256 = ${mailboxMessagesTable.sha256}
                          and o.bis >= (${jetzt.toISOString()}::timestamptz at time zone 'Europe/Berlin')::date)`
           : undefined,
       ),
     )
-    .orderBy(asc(postfachMails.erstelltAm), asc(postfachMails.id))
+    .orderBy(asc(mailboxMessagesTable.erstelltAm), asc(mailboxMessagesTable.id))
     .limit(STAPEL);
 }
 
@@ -117,7 +117,7 @@ async function festhalten(
           ? "fehlgeschlagen"
           : "offen";
   await mitAkteur(db, akteur, async (tx) => {
-    await tx.insert(postfachAktionen).values({
+    await tx.insert(mailboxActionsTable).values({
       postfachMailId: e.id,
       quelleId: q.id,
       dokumentId: e.dokumentId,
@@ -131,14 +131,14 @@ async function festhalten(
       meldung,
     });
     await tx
-      .update(postfachMails)
+      .update(mailboxMessagesTable)
       .set({
         status,
         versuche,
         letzterFehler: ergebnis === "fehler" ? meldung : e.letzterFehler,
         naechsterVersuch: status === "offen" ? new Date(jetzt.getTime() + abstand(versuche)) : e.naechsterVersuch,
       })
-      .where(and(eq(postfachMails.id, e.id), eq(postfachMails.status, "offen")));
+      .where(and(eq(mailboxMessagesTable.id, e.id), eq(mailboxMessagesTable.status, "offen")));
   });
 }
 
@@ -265,8 +265,8 @@ export async function aktionenAusfuehren(
   if (q.aktion === "keine") {
     const offen = await umgebung.db
       .select()
-      .from(postfachMails)
-      .where(and(eq(postfachMails.quelleId, q.id), eq(postfachMails.status, "offen")))
+      .from(mailboxMessagesTable)
+      .where(and(eq(mailboxMessagesTable.quelleId, q.id), eq(mailboxMessagesTable.status, "offen")))
       .limit(STAPEL);
     for (const e of offen) await melden(e, "entfallen", "Keine Aktion mehr eingestellt");
     return ergebnis;

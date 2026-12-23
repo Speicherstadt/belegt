@@ -5,7 +5,7 @@ import { normalizeParams } from "../../shared/archive-view.ts";
 import type { Angemeldet } from "../auth.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { gespeicherteAnsichten } from "../db/schema.ts";
+import { savedViewsTable } from "../db/schema.ts";
 
 /*
  * Gespeicherte Ansichten des Archivs (docs/ordnung.md#gespeicherte-ansichten): Suche und Filter unter einem Namen, je
@@ -33,7 +33,7 @@ export const ViewChange = z
 
 export const ViewOrder = z.object({ ids: z.array(z.uuid()).min(1).max(200) });
 
-type Row = typeof gespeicherteAnsichten.$inferSelect;
+type Row = typeof savedViewsTable.$inferSelect;
 const toSavedView = (z: Row, user: Angemeldet): SavedView => ({
   id: z.id,
   name: z.name,
@@ -52,19 +52,19 @@ export const isNameTaken = (err: unknown) => {
 /** Was die Person sieht: ihre eigenen, und außer dem Prüfer die für alle freigegebenen */
 const visibleTo = (user: Angemeldet) =>
   user.role === "pruefer"
-    ? eq(gespeicherteAnsichten.besitzer, user.id)
-    : or(eq(gespeicherteAnsichten.besitzer, user.id), eq(gespeicherteAnsichten.fuerAlle, true));
+    ? eq(savedViewsTable.besitzer, user.id)
+    : or(eq(savedViewsTable.besitzer, user.id), eq(savedViewsTable.fuerAlle, true));
 
 export async function listViews(db: Datenbank, user: Angemeldet): Promise<SavedView[]> {
   const rows = await db
     .select()
-    .from(gespeicherteAnsichten)
+    .from(savedViewsTable)
     .where(visibleTo(user))
     // Zuerst die für alle freigegebenen anderer, dann die eigenen, je in ihrer Reihenfolge
     .orderBy(
-      sql`${gespeicherteAnsichten.besitzer} = ${user.id}`,
-      asc(gespeicherteAnsichten.reihenfolge),
-      sql`lower(${gespeicherteAnsichten.name})`,
+      sql`${savedViewsTable.besitzer} = ${user.id}`,
+      asc(savedViewsTable.reihenfolge),
+      sql`lower(${savedViewsTable.name})`,
     );
   return rows.map((z) => toSavedView(z, user));
 }
@@ -73,8 +73,8 @@ export async function listViews(db: Datenbank, user: Angemeldet): Promise<SavedV
 export async function loadView(db: Datenbank, user: Angemeldet, id: string): Promise<SavedView | null> {
   const [z] = await db
     .select()
-    .from(gespeicherteAnsichten)
-    .where(and(eq(gespeicherteAnsichten.id, id), visibleTo(user)));
+    .from(savedViewsTable)
+    .where(and(eq(savedViewsTable.id, id), visibleTo(user)));
   return z ? toSavedView(z, user) : null;
 }
 
@@ -90,7 +90,7 @@ export async function createView(
       sql`select max(reihenfolge) as n from gespeicherte_ansichten where besitzer = ${user.id}`,
     );
     return tx
-      .insert(gespeicherteAnsichten)
+      .insert(savedViewsTable)
       .values({
         besitzer: user.id,
         name: input.name,
@@ -113,14 +113,14 @@ export async function updateView(
 ): Promise<SavedView | null> {
   const [z] = await mitAkteur(db, actor, (tx) =>
     tx
-      .update(gespeicherteAnsichten)
+      .update(savedViewsTable)
       .set({
         ...(a.name !== undefined ? { name: a.name } : {}),
         ...(a.parameter !== undefined ? { parameter: normalizeParams(a.parameter) } : {}),
         ...(a.fuerAlle !== undefined ? { fuerAlle: a.fuerAlle } : {}),
         geaendertAm: new Date(),
       })
-      .where(and(eq(gespeicherteAnsichten.id, id), eq(gespeicherteAnsichten.besitzer, user.id)))
+      .where(and(eq(savedViewsTable.id, id), eq(savedViewsTable.besitzer, user.id)))
       .returning(),
   );
   return z ? toSavedView(z, user) : null;
@@ -129,9 +129,9 @@ export async function updateView(
 export async function deleteView(db: Datenbank, user: Angemeldet, id: string, actor: string) {
   const deleted = await mitAkteur(db, actor, (tx) =>
     tx
-      .delete(gespeicherteAnsichten)
-      .where(and(eq(gespeicherteAnsichten.id, id), eq(gespeicherteAnsichten.besitzer, user.id)))
-      .returning({ id: gespeicherteAnsichten.id }),
+      .delete(savedViewsTable)
+      .where(and(eq(savedViewsTable.id, id), eq(savedViewsTable.besitzer, user.id)))
+      .returning({ id: savedViewsTable.id }),
   );
   return deleted.length > 0;
 }
@@ -144,17 +144,17 @@ export async function setViewOrder(db: Datenbank, user: Angemeldet, ids: string[
   const unique = [...new Set(ids)];
   return mitAkteur(db, actor, async (tx) => {
     const own = await tx
-      .select({ id: gespeicherteAnsichten.id, reihenfolge: gespeicherteAnsichten.reihenfolge })
-      .from(gespeicherteAnsichten)
-      .where(and(eq(gespeicherteAnsichten.besitzer, user.id), inArray(gespeicherteAnsichten.id, unique)));
+      .select({ id: savedViewsTable.id, reihenfolge: savedViewsTable.reihenfolge })
+      .from(savedViewsTable)
+      .where(and(eq(savedViewsTable.besitzer, user.id), inArray(savedViewsTable.id, unique)));
     if (own.length !== unique.length) return false;
     const previous = new Map(own.map((e) => [e.id, e.reihenfolge]));
     for (const [position, id] of unique.entries()) {
       if (previous.get(id) === position) continue;
       await tx
-        .update(gespeicherteAnsichten)
+        .update(savedViewsTable)
         .set({ reihenfolge: position, geaendertAm: new Date() })
-        .where(eq(gespeicherteAnsichten.id, id));
+        .where(eq(savedViewsTable.id, id));
     }
     return true;
   });

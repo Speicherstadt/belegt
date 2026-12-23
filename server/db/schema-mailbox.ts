@@ -12,7 +12,7 @@ import { dokumente, quellen } from "./schema.ts";
  * Eine abgeholte Mail, an der noch eine Aktion aussteht oder ausstand. Eingetragen erst, nachdem die Mail im Archiv liegt
  * (Transaktion festgeschrieben); IMAP über Ordner, UIDVALIDITY und UID, JMAP über die Email-ID. Im Audit-Log.
  */
-export const postfachMails = pgTable(
+export const mailboxMessagesTable = pgTable(
   "postfach_mails",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -55,13 +55,13 @@ export const postfachMails = pgTable(
  * Protokoll jeder Aktion im Postfach: was mit welcher Mail geschah, wann und mit welchem Ergebnis. Wächst nur an
  * (Trigger belegt_append_only) und steht im Audit-Log.
  */
-export const postfachAktionen = pgTable(
+export const mailboxActionsTable = pgTable(
   "postfach_aktionen",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     postfachMailId: uuid("postfach_mail_id")
       .notNull()
-      .references(() => postfachMails.id),
+      .references(() => mailboxMessagesTable.id),
     quelleId: uuid("quelle_id")
       .notNull()
       .references(() => quellen.id),

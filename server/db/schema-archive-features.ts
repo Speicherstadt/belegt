@@ -27,7 +27,7 @@ import { dokumente } from "./schema.ts";
  * Person, die sie anlegt (besitzer ist die ID des Zugangs); fuer_alle zeigt sie auch den anderen Zugängen außer dem
  * Prüfer, das darf nur der Inhaber.
  */
-export const gespeicherteAnsichten = pgTable(
+export const savedViewsTable = pgTable(
   "gespeicherte_ansichten",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -51,13 +51,13 @@ export const gespeicherteAnsichten = pgTable(
  * Kacheln der Startseite aus gespeicherten Ansichten, je Zugang in Reihenfolge. Wird eine Ansicht gelöscht, gehen ihre
  * Kacheln mit (bei allen Zugängen, auch im Audit-Log).
  */
-export const startKacheln = pgTable(
+export const startTilesTable = pgTable(
   "start_kacheln",
   {
     besitzer: text("besitzer").notNull(),
     ansichtId: uuid("ansicht_id")
       .notNull()
-      .references(() => gespeicherteAnsichten.id, { onDelete: "cascade" }),
+      .references(() => savedViewsTable.id, { onDelete: "cascade" }),
     reihenfolge: integer("reihenfolge").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.besitzer, t.ansichtId] }), index("start_kacheln_ansicht").on(t.ansichtId)],
@@ -105,7 +105,7 @@ export const workflows = pgTable(
  * den Aktionen), trifft nicht, angehalten (ein früherer Workflow hielt an) oder fehler (mit Meldung; die Aktionen sind
  * dann zurückgerollt). workflow_id ohne Fremdschlüssel, damit ein gelöschter Workflow seine Läufe behält.
  */
-export const workflowLaeufe = pgTable(
+export const workflowRunsTable = pgTable(
   "workflow_laeufe",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -135,7 +135,7 @@ export const workflowLaeufe = pgTable(
  * Wer ein Dokument als Mitarbeiter hochgeladen hat: Solange es keine Ordnung hat, sieht er es, auch außerhalb seines
  * Sichtbereichs (server/zugang/sicht.ts). Im Audit-Log.
  */
-export const einlieferungen = pgTable("einlieferungen", {
+export const documentUploadsTable = pgTable("einlieferungen", {
   dokumentId: uuid("dokument_id")
     .primaryKey()
     .references(() => dokumente.id),
@@ -149,7 +149,7 @@ export const einlieferungen = pgTable("einlieferungen", {
  * Eigene Fristvorlage (docs/fristen.md#eigene-vorlagen): ein Name und eine Dauer in Monaten. Beim Einordnen als
  * „freiwillig mit Frist“ rechnet die Oberfläche daraus das Fristende; gesetzliche Fristen bleiben davon unberührt.
  */
-export const fristvorlagen = pgTable(
+export const retentionTemplatesTable = pgTable(
   "fristvorlagen",
   {
     id: uuid("id").primaryKey().defaultRandom(),

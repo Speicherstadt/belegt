@@ -4,7 +4,7 @@ import type { TwoFactorState } from "../../shared/api/access.ts";
 import { ROLES, type Role } from "../../shared/roles.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { anmeldungEinstellungen, passkey, session, twoFactor, user } from "../db/schema.ts";
+import { passkey, session, signInSettingsTable, twoFactor, user } from "../db/schema.ts";
 
 /*
  * Zweiter Faktor (docs/zugaenge.md#zwei-faktor): TOTP mit Backup-Codes und Passkeys kommen aus den Plugins twoFactor und
@@ -36,9 +36,9 @@ export const PflichtEingabe = z.object({ rollen: z.array(z.enum(ROLES)).max(ROLE
 /** Rollen, für die ein zweiter Faktor Pflicht ist */
 export async function pflichtLaden(db: Datenbank): Promise<Role[]> {
   const [e] = await db
-    .select({ rollen: anmeldungEinstellungen.zweiFaktorPflicht })
-    .from(anmeldungEinstellungen)
-    .where(eq(anmeldungEinstellungen.id, 1));
+    .select({ rollen: signInSettingsTable.zweiFaktorPflicht })
+    .from(signInSettingsTable)
+    .where(eq(signInSettingsTable.id, 1));
   return (e?.rollen ?? []).filter((r): r is Role => (ROLES as readonly string[]).includes(r));
 }
 
@@ -46,10 +46,10 @@ export async function pflichtSetzen(db: Datenbank, rollen: Role[], akteur: strin
   const sortiert = ROLES.filter((r) => rollen.includes(r));
   await mitAkteur(db, akteur, (tx) =>
     tx
-      .insert(anmeldungEinstellungen)
+      .insert(signInSettingsTable)
       .values({ id: 1, zweiFaktorPflicht: [...sortiert] })
       .onConflictDoUpdate({
-        target: anmeldungEinstellungen.id,
+        target: signInSettingsTable.id,
         set: { zweiFaktorPflicht: [...sortiert], geaendertAm: sql`now()` },
       }),
   );

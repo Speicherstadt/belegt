@@ -6,7 +6,7 @@ import { dokumente } from "./schema.ts";
  * Ergebnis der Prüfung einer E-Rechnung mit dem KoSIT-Validator (server/erechnung/pruefung.ts). Abgeleitet wie inhalte
  * und ansichten: Mit der bestätigten Löschung geht es mit, danach kommt keins mehr hinein.
  */
-export const erechnungPruefungen = pgTable(
+export const eInvoiceValidationsTable = pgTable(
   "erechnung_pruefungen",
   {
     dokumentId: uuid("dokument_id")

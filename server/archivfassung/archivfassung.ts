@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { eq, sql } from "drizzle-orm";
-import { archivfassungen } from "../db/schema.ts";
+import { archiveCopiesTable } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { speicherbar } from "../inhalt/erechnung.ts";
 import { ausfuehren, ocrVerfuegbar } from "../inhalt/ocr.ts";
@@ -89,12 +89,12 @@ export async function archivfassungenErzeugen(
       const meldung = speicherbar(
         (err instanceof Error ? err.message : "Keine Archivfassung").split("\n")[0]!.slice(0, 300),
       );
-      await db.insert(archivfassungen).values({ dokumentId: d.id, fehler: meldung }).onConflictDoNothing();
+      await db.insert(archiveCopiesTable).values({ dokumentId: d.id, fehler: meldung }).onConflictDoNothing();
       fehler++;
       continue;
     }
     await db
-      .insert(archivfassungen)
+      .insert(archiveCopiesTable)
       .values({ dokumentId: d.id, pdf: Buffer.from(fassung.pdf), seiten: fassung.seiten })
       .onConflictDoNothing();
     erzeugt++;
@@ -105,16 +105,16 @@ export async function archivfassungenErzeugen(
 /** Die Archivfassung eines Dokuments als PDF, null ohne (kein Scan, noch nicht erzeugt, nicht möglich) */
 export async function archivfassungZu(db: Umgebung["db"], dokumentId: string): Promise<Uint8Array | null> {
   const [a] = await db
-    .select({ pdf: archivfassungen.pdf })
-    .from(archivfassungen)
-    .where(eq(archivfassungen.dokumentId, dokumentId));
+    .select({ pdf: archiveCopiesTable.pdf })
+    .from(archiveCopiesTable)
+    .where(eq(archiveCopiesTable.dokumentId, dokumentId));
   return a?.pdf ? new Uint8Array(a.pdf) : null;
 }
 
 export async function hatArchivfassung(db: Umgebung["db"], dokumentId: string): Promise<boolean> {
   const [a] = await db
-    .select({ da: sql<boolean>`${archivfassungen.pdf} is not null` })
-    .from(archivfassungen)
-    .where(eq(archivfassungen.dokumentId, dokumentId));
+    .select({ da: sql<boolean>`${archiveCopiesTable.pdf} is not null` })
+    .from(archiveCopiesTable)
+    .where(eq(archiveCopiesTable.dokumentId, dokumentId));
   return a?.da ?? false;
 }

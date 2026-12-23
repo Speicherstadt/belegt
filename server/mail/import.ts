@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { MailImport, MailView } from "../../shared/api/documents.ts";
 import { mitAkteur } from "../db/akteur.ts";
-import { dokumente, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
+import { dokumente, mailAnhaenge, mailAttachmentLinksTable, mails } from "../db/schema.ts";
 import { dateityp } from "../dokumente/dateityp.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.ts";
@@ -78,7 +78,7 @@ export async function mailAufnehmen(
       await hashSperren(tx, a.sha256);
       const vorhanden = await vorhandenes(tx, a.sha256);
       if (vorhanden?.id) {
-        await tx.insert(mailVerweise).values({
+        await tx.insert(mailAttachmentLinksTable).values({
           mailDokumentId: original!.id,
           dokumentId: vorhanden.id,
           dateiname: a.dateiname,
@@ -151,13 +151,13 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
   const verwiesen = await db
     .select({
       dokumentId: dokumente.id,
-      dateiname: mailVerweise.dateiname,
+      dateiname: mailAttachmentLinksTable.dateiname,
       mimeType: dokumente.mimeType,
-      eingebettet: mailVerweise.eingebettet,
+      eingebettet: mailAttachmentLinksTable.eingebettet,
     })
-    .from(mailVerweise)
-    .innerJoin(dokumente, eq(dokumente.id, mailVerweise.dokumentId))
-    .where(eq(mailVerweise.mailDokumentId, mailId));
+    .from(mailAttachmentLinksTable)
+    .innerJoin(dokumente, eq(dokumente.id, mailAttachmentLinksTable.dokumentId))
+    .where(eq(mailAttachmentLinksTable.mailDokumentId, mailId));
   const anhaenge = [
     ...eigene.map((a) => ({ ...a, vorhanden: false })),
     ...verwiesen.map((a) => ({ ...a, vorhanden: true })),

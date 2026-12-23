@@ -5,7 +5,7 @@ import { WORKFLOW_SOURCES, WORKFLOW_TRIGGERS, type WorkflowConditions } from "..
 import { verschluesseln } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { workflowGeheimnisse, workflows } from "../db/schema.ts";
+import { workflowSecretsTable, workflows } from "../db/schema.ts";
 import { ARTEN } from "../einordnung/einordnung.ts";
 import { konflikt } from "../ordnung/ordnung.ts";
 import { aenderungPruefen } from "../ordnung/zuordnung.ts";
@@ -205,7 +205,7 @@ export async function workflowAnlegen(
       .values({ ...eingabe, aktionen, reihenfolge: (letzte?.n ?? -1) + 1 })
       .returning();
     for (const g of geheim)
-      await tx.insert(workflowGeheimnisse).values({
+      await tx.insert(workflowSecretsTable).values({
         workflowId: zeilen[0]!.id,
         position: g.position,
         ciphertext: verschluesseln(schluessel!, Buffer.from(g.wert)),

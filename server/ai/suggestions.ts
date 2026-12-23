@@ -1,6 +1,6 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import type { Datenbank } from "../db/client.ts";
-import { dokumenttypen, kiVorschlaege, korrespondenten, tags } from "../db/schema.ts";
+import { correspondentsTable, documentTypesTable, kiVorschlaege, tags } from "../db/schema.ts";
 import { ALTE_OFFICE_TYPEN } from "../dokumente/dateityp.ts";
 import { inhaltZu, LESBAR, textZu } from "../inhalt/inhalt.ts";
 import { mailZuDokument } from "../mail/import.ts";
@@ -53,13 +53,17 @@ export async function createAiSuggestions(
     ? {
         tags: (await db.select({ name: tags.name }).from(tags).orderBy(asc(tags.name)).limit(200)).map((t) => t.name),
         dokumenttypen: (
-          await db.select({ name: dokumenttypen.name }).from(dokumenttypen).orderBy(asc(dokumenttypen.name)).limit(200)
+          await db
+            .select({ name: documentTypesTable.name })
+            .from(documentTypesTable)
+            .orderBy(asc(documentTypesTable.name))
+            .limit(200)
         ).map((t) => t.name),
         korrespondenten: (
           await db
-            .select({ name: korrespondenten.name })
-            .from(korrespondenten)
-            .orderBy(asc(korrespondenten.name))
+            .select({ name: correspondentsTable.name })
+            .from(correspondentsTable)
+            .orderBy(asc(correspondentsTable.name))
             .limit(200)
         ).map((k) => k.name),
       }
@@ -123,15 +127,15 @@ export async function aiSuggestionFor(db: Datenbank, documentId: string) {
       : [],
     v.data.dokumenttyp
       ? db
-          .select({ id: dokumenttypen.id, name: dokumenttypen.name })
-          .from(dokumenttypen)
-          .where(sql`lower(${dokumenttypen.name}) = lower(${v.data.dokumenttyp})`)
+          .select({ id: documentTypesTable.id, name: documentTypesTable.name })
+          .from(documentTypesTable)
+          .where(sql`lower(${documentTypesTable.name}) = lower(${v.data.dokumenttyp})`)
       : [],
     v.data.korrespondent
       ? db
-          .select({ id: korrespondenten.id, name: korrespondenten.name })
-          .from(korrespondenten)
-          .where(sql`lower(${korrespondenten.name}) = lower(${v.data.korrespondent})`)
+          .select({ id: correspondentsTable.id, name: correspondentsTable.name })
+          .from(correspondentsTable)
+          .where(sql`lower(${correspondentsTable.name}) = lower(${v.data.korrespondent})`)
       : [],
   ]);
   const { tags: _t, dokumenttyp: _d, ...rest } = v.data;

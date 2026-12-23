@@ -7,7 +7,7 @@ import { dokumente } from "./schema.ts";
  */
 
 /** Anhang einer Mail, der auf ein schon vorhandenes Dokument verweist; versiegelt wie mail_anhaenge */
-export const mailVerweise = pgTable(
+export const mailAttachmentLinksTable = pgTable(
   "mail_verweise",
   {
     id: uuid("id").primaryKey().defaultRandom(),

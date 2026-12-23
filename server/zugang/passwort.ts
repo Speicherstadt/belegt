@@ -3,7 +3,7 @@ import { hashPassword } from "better-auth/crypto";
 import { and, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { account, passwortLinks, session, user } from "../db/schema.ts";
+import { account, passwordLinksTable, session, user } from "../db/schema.ts";
 
 /*
  * Passwort vergessen (docs/zugaenge.md#passwort-vergessen): Der Inhaber (oder im Notfall notfall-passwort.ts) stellt
@@ -32,8 +32,10 @@ export async function linkAusstellen(db: Datenbank, id: string, akteur: string):
       .innerJoin(account, and(eq(account.userId, user.id), eq(account.providerId, "credential")))
       .where(and(eq(user.id, id), isNull(user.entzogenAm), isNotNull(account.password)));
     if (!z) return false;
-    await tx.delete(passwortLinks).where(and(eq(passwortLinks.userId, id), isNull(passwortLinks.eingeloestAm)));
-    await tx.insert(passwortLinks).values({
+    await tx
+      .delete(passwordLinksTable)
+      .where(and(eq(passwordLinksTable.userId, id), isNull(passwordLinksTable.eingeloestAm)));
+    await tx.insert(passwordLinksTable).values({
       tokenHash: hash(token),
       userId: id,
       gueltigBis: new Date(Date.now() + GUELTIG_STUNDEN * 3600_000),
@@ -50,18 +52,18 @@ export async function linkAusstellen(db: Datenbank, id: string, akteur: string):
 export async function passwortSetzen(db: Datenbank, token: string, passwort: string): Promise<boolean> {
   return mitAkteur(db, "system:passwort-link", async (tx) => {
     const [l] = await tx
-      .update(passwortLinks)
+      .update(passwordLinksTable)
       .set({ eingeloestAm: sql`now()` })
       .where(
         and(
-          eq(passwortLinks.tokenHash, hash(token)),
-          isNull(passwortLinks.eingeloestAm),
-          gt(passwortLinks.gueltigBis, sql`now()`),
+          eq(passwordLinksTable.tokenHash, hash(token)),
+          isNull(passwordLinksTable.eingeloestAm),
+          gt(passwordLinksTable.gueltigBis, sql`now()`),
           // Ein entzogener Zugang setzt kein Passwort mehr
-          sql`not exists (select 1 from "user" u where u.id = ${passwortLinks.userId} and u.entzogen_am is not null)`,
+          sql`not exists (select 1 from "user" u where u.id = ${passwordLinksTable.userId} and u.entzogen_am is not null)`,
         ),
       )
-      .returning({ userId: passwortLinks.userId });
+      .returning({ userId: passwordLinksTable.userId });
     if (!l) return false;
     const [z] = await tx
       .update(account)

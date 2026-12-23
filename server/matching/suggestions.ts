@@ -2,7 +2,7 @@ import { asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type MatchAlgorithm, type MatchingRule, matchesText } from "../../shared/matching.ts";
 import type { Datenbank } from "../db/client.ts";
-import { dokumenttypen, korrespondenten, tags, zuordnungVorschlaege } from "../db/schema.ts";
+import { correspondentsTable, documentTypesTable, organizationSuggestionsTable, tags } from "../db/schema.ts";
 import { ocrVerfuegbar } from "../inhalt/ocr.ts";
 import type { AufgeloesterVorschlag } from "../ordnung/vorschlag.ts";
 import { attributeJoins, attributeText, textReady } from "./attributes.ts";
@@ -38,7 +38,7 @@ const WITH_RULE: MatchAlgorithm[] = ["irgendein_wort", "alle_woerter", "exakt", 
 
 /** Korrespondenten, Dokumenttypen und Tags mit einer Regel (ohne „keiner“ und „automatisch“), nach Namen */
 export async function loadRuleSet(db: Datenbank): Promise<RuleSet> {
-  const columns = <T extends typeof korrespondenten | typeof dokumenttypen | typeof tags>(t: T) =>
+  const columns = <T extends typeof correspondentsTable | typeof documentTypesTable | typeof tags>(t: T) =>
     db
       .select({
         id: t.id,
@@ -50,7 +50,7 @@ export async function loadRuleSet(db: Datenbank): Promise<RuleSet> {
       .from(t as typeof tags)
       .where(inArray(t.abgleich, WITH_RULE))
       .orderBy(asc(sql`lower(${t.name})`)) as Promise<MatchTarget[]>;
-  const [k, d, t] = await Promise.all([columns(korrespondenten), columns(dokumenttypen), columns(tags)]);
+  const [k, d, t] = await Promise.all([columns(correspondentsTable), columns(documentTypesTable), columns(tags)]);
   return { korrespondenten: k, dokumenttypen: d, tags: t };
 }
 
@@ -106,7 +106,7 @@ export async function createMatchingSuggestions(
     const v = await evaluate(r, d.text);
     if (v.korrespondent || v.dokumenttyp || v.tags.length) hits++;
     // Ein Trigger verwirft den Vorschlag, wenn die Löschung inzwischen bestätigt ist
-    await db.insert(zuordnungVorschlaege).values({ dokumentId: d.id, vorschlag: v }).onConflictDoNothing();
+    await db.insert(organizationSuggestionsTable).values({ dokumentId: d.id, vorschlag: v }).onConflictDoNothing();
   }
   return { ausgewertet: pending.length, treffer: hits };
 }
@@ -116,7 +116,10 @@ export async function matchingSuggestionFor(
   db: Datenbank,
   documentId: string,
 ): Promise<(AufgeloesterVorschlag & { uebersprungen: string[] }) | null> {
-  const [z] = await db.select().from(zuordnungVorschlaege).where(eq(zuordnungVorschlaege.dokumentId, documentId));
+  const [z] = await db
+    .select()
+    .from(organizationSuggestionsTable)
+    .where(eq(organizationSuggestionsTable.dokumentId, documentId));
   const v = MatchingSuggestion.safeParse(z?.vorschlag);
   if (!v.success) return null;
   const [t, documentType, correspondent] = await Promise.all([
@@ -129,15 +132,15 @@ export async function matchingSuggestionFor(
       : [],
     v.data.dokumenttyp
       ? db
-          .select({ id: dokumenttypen.id, name: dokumenttypen.name })
-          .from(dokumenttypen)
-          .where(eq(dokumenttypen.id, v.data.dokumenttyp))
+          .select({ id: documentTypesTable.id, name: documentTypesTable.name })
+          .from(documentTypesTable)
+          .where(eq(documentTypesTable.id, v.data.dokumenttyp))
       : [],
     v.data.korrespondent
       ? db
-          .select({ id: korrespondenten.id, name: korrespondenten.name })
-          .from(korrespondenten)
-          .where(eq(korrespondenten.id, v.data.korrespondent))
+          .select({ id: correspondentsTable.id, name: correspondentsTable.name })
+          .from(correspondentsTable)
+          .where(eq(correspondentsTable.id, v.data.korrespondent))
       : [],
   ]);
   if (!t.length && !documentType[0] && !correspondent[0]) return null;

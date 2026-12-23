@@ -1,6 +1,6 @@
 import { asc } from "drizzle-orm";
 import type { Datenbank } from "../db/client.ts";
-import { dokumenttypen, felder, korrespondenten, tags } from "../db/schema.ts";
+import { correspondentsTable, documentTypesTable, fieldsTable, tags } from "../db/schema.ts";
 import { type Aktion, type Bedingungen, type Workflow, workflowsListen } from "./workflows.ts";
 
 /*
@@ -83,9 +83,9 @@ export async function workflowsBeschreiben(db: Datenbank): Promise<{ texte: stri
   if (!aktive.length) return { texte: [], ordnenEin: false };
   const [t, ty, k, f] = await Promise.all([
     db.select({ id: tags.id, name: tags.name }).from(tags).orderBy(asc(tags.name)),
-    db.select({ id: dokumenttypen.id, name: dokumenttypen.name }).from(dokumenttypen),
-    db.select({ id: korrespondenten.id, name: korrespondenten.name }).from(korrespondenten),
-    db.select({ id: felder.id, name: felder.name }).from(felder),
+    db.select({ id: documentTypesTable.id, name: documentTypesTable.name }).from(documentTypesTable),
+    db.select({ id: correspondentsTable.id, name: correspondentsTable.name }).from(correspondentsTable),
+    db.select({ id: fieldsTable.id, name: fieldsTable.name }).from(fieldsTable),
   ]);
   const name = (liste: { id: string; name: string }[]) => (id: string) =>
     liste.find((x) => x.id === id)?.name ?? "(gelöscht)";

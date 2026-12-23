@@ -1,4 +1,4 @@
-import type { dokumenttypen, felder, korrespondenten, tags } from "../../server/db/schema.ts";
+import type { correspondentsTable, documentTypesTable, fieldsTable, tags } from "../../server/db/schema.ts";
 import type { FieldType, FieldValue } from "../organization.ts";
 import type { RetentionKind } from "../retention.ts";
 
@@ -14,9 +14,9 @@ export type Matching = Pick<TagRow, "abgleich" | "abgleichText" | "grossKleinEga
 
 export type Tag = TagRow;
 export type TagShort = Pick<TagRow, "id" | "name" | "farbe">;
-export type DocumentType = typeof dokumenttypen.$inferSelect;
-export type Correspondent = typeof korrespondenten.$inferSelect;
-export type Field = Omit<typeof felder.$inferSelect, "typ"> & { typ: FieldType };
+export type DocumentType = typeof documentTypesTable.$inferSelect;
+export type Correspondent = typeof correspondentsTable.$inferSelect;
+export type Field = Omit<typeof fieldsTable.$inferSelect, "typ"> & { typ: FieldType };
 
 /** Ein Eintrag der Liste mit der Zahl der Dokumente, die der Zugang sieht */
 export type Counted<T> = T & { anzahl: number };

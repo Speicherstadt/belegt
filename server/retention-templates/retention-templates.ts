@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { RetentionTemplate } from "../../shared/api/operations.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { fristvorlagen } from "../db/schema.ts";
+import { retentionTemplatesTable } from "../db/schema.ts";
 
 /*
  * Eigene Fristvorlagen (docs/fristen.md#eigene-vorlagen): Name und Dauer in Monaten, etwa „Garantie, 24 Monate“. Sie
@@ -16,27 +16,36 @@ export const RetentionTemplateInput = z.object({
   monate: z.number().int().min(1).max(1200),
 });
 
-const columns = { id: fristvorlagen.id, name: fristvorlagen.name, monate: fristvorlagen.monate };
+const columns = {
+  id: retentionTemplatesTable.id,
+  name: retentionTemplatesTable.name,
+  monate: retentionTemplatesTable.monate,
+};
 
 export const listRetentionTemplates = (db: Datenbank): Promise<RetentionTemplate[]> =>
   db
     .select(columns)
-    .from(fristvorlagen)
-    .orderBy(asc(sql`lower(${fristvorlagen.name})`));
+    .from(retentionTemplatesTable)
+    .orderBy(asc(sql`lower(${retentionTemplatesTable.name})`));
 
 export async function createRetentionTemplate(
   db: Datenbank,
   input: z.infer<typeof RetentionTemplateInput>,
   actor: string,
 ): Promise<RetentionTemplate> {
-  const [created] = await mitAkteur(db, actor, (tx) => tx.insert(fristvorlagen).values(input).returning(columns));
+  const [created] = await mitAkteur(db, actor, (tx) =>
+    tx.insert(retentionTemplatesTable).values(input).returning(columns),
+  );
   return created!;
 }
 
 /** Löscht eine Vorlage; false, wenn es sie nicht gibt. Schon eingeordnete Dokumente behalten ihr Fristende */
 export async function deleteRetentionTemplate(db: Datenbank, id: string, actor: string): Promise<boolean> {
   const deleted = await mitAkteur(db, actor, (tx) =>
-    tx.delete(fristvorlagen).where(eq(fristvorlagen.id, id)).returning({ id: fristvorlagen.id }),
+    tx
+      .delete(retentionTemplatesTable)
+      .where(eq(retentionTemplatesTable.id, id))
+      .returning({ id: retentionTemplatesTable.id }),
   );
   return deleted.length > 0;
 }

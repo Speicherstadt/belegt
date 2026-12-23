@@ -5,7 +5,7 @@ import type { Finding } from "../../shared/api/operations.ts";
 import type { SortOrder } from "../../shared/archive-view.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { archivnummern, dokumente, dokumentTags, einlieferungen } from "../db/schema.ts";
+import { archivnummern, documentTagsTable, documentUploadsTable, dokumente } from "../db/schema.ts";
 import { type Gruppe, gruppenBedingung } from "../einordnung/einordnung.ts";
 import { noteMatches } from "../notes/notes.ts";
 import { filterBedingung, type OrdnungFilter } from "../ordnung/filter.ts";
@@ -70,10 +70,10 @@ export async function zeileAnlegen(tx: Tx, sha256: string, eingang: Omit<Eingang
     .from(archivnummern)
     .where(eq(archivnummern.dokumentId, neu!.id));
   if (eingang.einlieferer)
-    await tx.insert(einlieferungen).values({ dokumentId: neu!.id, nutzerId: eingang.einlieferer });
+    await tx.insert(documentUploadsTable).values({ dokumentId: neu!.id, nutzerId: eingang.einlieferer });
   for (const name of eingang.tags ?? []) {
     const tag = await tagMitNamen(tx, name);
-    await tx.insert(dokumentTags).values({ dokumentId: neu!.id, tagId: tag.id }).onConflictDoNothing();
+    await tx.insert(documentTagsTable).values({ dokumentId: neu!.id, tagId: tag.id }).onConflictDoNothing();
   }
   return { ...neu!, asn: a!.nummer };
 }

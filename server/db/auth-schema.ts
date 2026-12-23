@@ -112,7 +112,7 @@ export const verification = pgTable("verification", {
  * Einladung für einen weiteren Zugang (Steuerberatung, Prüfer). Der Link enthält ein zufälliges Token, gespeichert ist
  * nur sein SHA-256; einmal einlösbar, nur bis gueltig_bis, zurückziehbar.
  */
-export const einladungen = pgTable(
+export const invitationsTable = pgTable(
   "einladungen",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -147,7 +147,7 @@ export const einladungen = pgTable(
  * Link, mit dem ein Zugang sein Passwort neu setzt (Inhaber oder Notfall-Skript stellen ihn aus). Gespeichert ist nur
  * der SHA-256 des Tokens; einmal einlösbar, nur bis gueltig_bis, ein neuer Link macht offene andere ungültig.
  */
-export const passwortLinks = pgTable(
+export const passwordLinksTable = pgTable(
   "passwort_links",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -208,7 +208,7 @@ export const passkey = pgTable(
  * Einstellungen der Anmeldung, genau eine Zeile, protokolliert: für welche Rollen ein zweiter Faktor Pflicht ist
  * (docs/zugaenge.md#zwei-faktor)
  */
-export const anmeldungEinstellungen = pgTable(
+export const signInSettingsTable = pgTable(
   "anmeldung_einstellungen",
   {
     id: smallint("id").primaryKey().default(1),

@@ -1,4 +1,4 @@
-import type { apiTokens, einladungen, user } from "../../server/db/schema.ts";
+import type { apiTokens, invitationsTable, user } from "../../server/db/schema.ts";
 import type { Permission, Role, Scope } from "../roles.ts";
 
 /* Antworten zu Anmeldung, Einladungen, Zugängen und API-Tokens (docs/api.md) */
@@ -30,7 +30,7 @@ export interface Status {
   erechnungPruefung: boolean;
 }
 
-type InvitationRow = typeof einladungen.$inferSelect;
+type InvitationRow = typeof invitationsTable.$inferSelect;
 
 export type Invitation = Omit<InvitationRow, "tokenHash">;
 

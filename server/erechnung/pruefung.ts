@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { XMLParser } from "fast-xml-parser";
 import type { EInvoiceCheck, EInvoiceMessage } from "../../shared/api/documents.ts";
-import { erechnungPruefungen } from "../db/schema.ts";
+import { eInvoiceValidationsTable } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { speicherbar } from "../inhalt/erechnung.ts";
 import { eRechnungXmlImKind } from "../inhalt/inhalt.ts";
@@ -221,7 +221,7 @@ export async function erechnungenPruefen(
       };
     }
     await db
-      .insert(erechnungPruefungen)
+      .insert(eInvoiceValidationsTable)
       .values({ dokumentId: d.id, ...pruefung })
       .onConflictDoNothing();
     geprueft++;
@@ -234,14 +234,14 @@ export async function erechnungenPruefen(
 export async function pruefungZu(db: Umgebung["db"], dokumentId: string) {
   const [p] = await db
     .select({
-      gueltig: erechnungPruefungen.gueltig,
-      szenario: erechnungPruefungen.szenario,
-      fehler: erechnungPruefungen.fehler,
-      warnungen: erechnungPruefungen.warnungen,
-      meldungen: erechnungPruefungen.meldungen,
-      geprueftAm: erechnungPruefungen.geprueftAm,
+      gueltig: eInvoiceValidationsTable.gueltig,
+      szenario: eInvoiceValidationsTable.szenario,
+      fehler: eInvoiceValidationsTable.fehler,
+      warnungen: eInvoiceValidationsTable.warnungen,
+      meldungen: eInvoiceValidationsTable.meldungen,
+      geprueftAm: eInvoiceValidationsTable.geprueftAm,
     })
-    .from(erechnungPruefungen)
-    .where(eq(erechnungPruefungen.dokumentId, dokumentId));
+    .from(eInvoiceValidationsTable)
+    .where(eq(eInvoiceValidationsTable.dokumentId, dokumentId));
   return p ? { ...p, meldungen: p.meldungen as Meldung[], geprueftAm: p.geprueftAm.toISOString() } : null;
 }

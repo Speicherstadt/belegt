@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { countLabel } from "../../shared/count.ts";
 import { entschluesseln } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
-import { importe, paperlessQuellen } from "../db/schema.ts";
+import { importRunsTable, paperlessSourcesTable } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { MAX_UPLOAD } from "../grundlagen.ts";
 import { type Abfragen, paperlessApi } from "./api.ts";
@@ -41,15 +41,25 @@ type Ende = "fertig" | "abgebrochen";
 const meldung = (err: unknown) => (err instanceof Error ? fehlerMeldung(err) : String(err)).slice(0, 1000);
 
 async function abbruchGewuenscht(umgebung: Umgebung, id: string): Promise<boolean> {
-  const [z] = await umgebung.db.select({ von: importe.abbrechenVon }).from(importe).where(eq(importe.id, id));
+  const [z] = await umgebung.db
+    .select({ von: importRunsTable.abbrechenVon })
+    .from(importRunsTable)
+    .where(eq(importRunsTable.id, id));
   return !!z?.von;
 }
 
-const setzen = (umgebung: Umgebung, id: string, werte: Partial<typeof importe.$inferInsert>) =>
-  mitAkteur(umgebung.db, AKTEUR, (tx) => tx.update(importe).set(werte).where(eq(importe.id, id)));
+const setzen = (umgebung: Umgebung, id: string, werte: Partial<typeof importRunsTable.$inferInsert>) =>
+  mitAkteur(umgebung.db, AKTEUR, (tx) => tx.update(importRunsTable).set(werte).where(eq(importRunsTable.id, id)));
 
-async function apiLauf(umgebung: Umgebung, lauf: typeof importe.$inferSelect, o: ImportOptionen): Promise<Ende> {
-  const [q] = await umgebung.db.select().from(paperlessQuellen).where(eq(paperlessQuellen.id, lauf.quelleId!));
+async function apiLauf(
+  umgebung: Umgebung,
+  lauf: typeof importRunsTable.$inferSelect,
+  o: ImportOptionen,
+): Promise<Ende> {
+  const [q] = await umgebung.db
+    .select()
+    .from(paperlessSourcesTable)
+    .where(eq(paperlessSourcesTable.id, lauf.quelleId!));
   if (!q) throw new Error("Quelle fehlt");
   const api = paperlessApi({
     url: q.url,
@@ -77,7 +87,11 @@ async function apiLauf(umgebung: Umgebung, lauf: typeof importe.$inferSelect, o:
   }
 }
 
-async function exportLauf(umgebung: Umgebung, lauf: typeof importe.$inferSelect, o: ImportOptionen): Promise<Ende> {
+async function exportLauf(
+  umgebung: Umgebung,
+  lauf: typeof importRunsTable.$inferSelect,
+  o: ImportOptionen,
+): Promise<Ende> {
   if (!o.importOrdner) throw new Error("Kein Importordner eingerichtet (IMPORT_ORDNER)");
   const zip = await zipOeffnen(exportPfad(o.importOrdner, lauf.id));
   try {
@@ -128,17 +142,17 @@ export async function naechsterImport(
 ): Promise<{ id: string; status: "fertig" | "abgebrochen" | "fehler"; meldung?: string } | null> {
   const [offen] = await umgebung.db
     .select()
-    .from(importe)
-    .where(inArray(importe.status, ["wartet", "laeuft"]))
-    .orderBy(asc(importe.erstelltAm), asc(importe.id))
+    .from(importRunsTable)
+    .where(inArray(importRunsTable.status, ["wartet", "laeuft"]))
+    .orderBy(asc(importRunsTable.erstelltAm), asc(importRunsTable.id))
     .limit(1);
   if (!offen) return null;
   if (offen.status === "wartet") {
     const [begonnen] = await mitAkteur(umgebung.db, AKTEUR, (tx) =>
       tx
-        .update(importe)
+        .update(importRunsTable)
         .set({ status: "laeuft", begonnenAm: sql`now()` })
-        .where(and(eq(importe.id, offen.id), eq(importe.status, "wartet")))
+        .where(and(eq(importRunsTable.id, offen.id), eq(importRunsTable.status, "wartet")))
         .returning(),
     );
     if (!begonnen) return null;

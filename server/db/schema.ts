@@ -23,16 +23,16 @@ import type { WebhookEvent } from "../../shared/webhook-events.ts";
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 export * from "./auth-schema.ts";
-export * from "./schema-alltag.ts";
-export * from "./schema-archivfassung.ts";
-export * from "./schema-betrieb.ts";
-export * from "./schema-doppelt.ts";
-export * from "./schema-erechnung.ts";
+export * from "./schema-archive-copies.ts";
+export * from "./schema-archive-features.ts";
+export * from "./schema-forwarding.ts";
 export * from "./schema-import.ts";
-export * from "./schema-ordnung.ts";
-export * from "./schema-postfach.ts";
+export * from "./schema-invoice-validation.ts";
+export * from "./schema-mail-attachments.ts";
+export * from "./schema-mailbox.ts";
+export * from "./schema-operations.ts";
+export * from "./schema-organization.ts";
 export * from "./schema-retention-extension.ts";
-export * from "./schema-weitergabe.ts";
 
 /*
  * Tabellen von Belegt. Audit-Log, Kopf der Kette und Siegel legt die erste Migration aus der Vorlage von

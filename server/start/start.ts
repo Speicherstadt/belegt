@@ -4,7 +4,7 @@ import type { DeadlineEntry, Start } from "../../shared/api/start.ts";
 import type { Angemeldet } from "../auth.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { quellen, startKacheln } from "../db/schema.ts";
+import { quellen, startTilesTable } from "../db/schema.ts";
 import { keptUntil } from "../einordnung/retention-extension.ts";
 import { laeufeListen } from "../paperless/laeufe.ts";
 import { sichtBedingung, sichtVon } from "../zugang/sicht.ts";
@@ -203,21 +203,21 @@ export async function setTiles(db: Datenbank, user: Angemeldet, ids: string[], a
            and (a.besitzer = ${user.id} or (a.fuer_alle and ${user.role !== "pruefer"}))`);
       if (Number(r?.n) !== unique.length) return false;
     }
-    const previous = await tx.select().from(startKacheln).where(eq(startKacheln.besitzer, user.id));
+    const previous = await tx.select().from(startTilesTable).where(eq(startTilesTable.besitzer, user.id));
     for (const k of previous)
       if (!unique.includes(k.ansichtId))
         await tx
-          .delete(startKacheln)
-          .where(and(eq(startKacheln.besitzer, user.id), eq(startKacheln.ansichtId, k.ansichtId)));
+          .delete(startTilesTable)
+          .where(and(eq(startTilesTable.besitzer, user.id), eq(startTilesTable.ansichtId, k.ansichtId)));
     for (const [position, viewId] of unique.entries()) {
       const existing = previous.find((k) => k.ansichtId === viewId);
       if (!existing)
-        await tx.insert(startKacheln).values({ besitzer: user.id, ansichtId: viewId, reihenfolge: position });
+        await tx.insert(startTilesTable).values({ besitzer: user.id, ansichtId: viewId, reihenfolge: position });
       else if (existing.reihenfolge !== position)
         await tx
-          .update(startKacheln)
+          .update(startTilesTable)
           .set({ reihenfolge: position })
-          .where(and(eq(startKacheln.besitzer, user.id), eq(startKacheln.ansichtId, viewId)));
+          .where(and(eq(startTilesTable.besitzer, user.id), eq(startTilesTable.ansichtId, viewId)));
     }
     return true;
   });

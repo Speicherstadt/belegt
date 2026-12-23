@@ -8,7 +8,7 @@ import { dokumente } from "./schema.ts";
  * Einfügen; es gilt die neueste, und eine Zeile ohne beides hebt die Verlängerung auf. Sie verlängert nur: Die Frist
  * der Einordnung prüft der Trigger auf loeschungen unabhängig davon (drizzle/0061_verlaengerungen.sql).
  */
-export const verlaengerungen = pgTable(
+export const retentionExtensionsTable = pgTable(
   "verlaengerungen",
   {
     id: uuid("id").primaryKey().defaultRandom(),

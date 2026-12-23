@@ -2,7 +2,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { verlaengerungen } from "../db/schema.ts";
+import { retentionExtensionsTable } from "../db/schema.ts";
 import { aktuelle } from "./einordnung.ts";
 
 /*
@@ -25,7 +25,7 @@ export const ExtensionInput = z.discriminatedUnion("art", [
 ]);
 export type ExtensionInput = z.infer<typeof ExtensionInput>;
 
-export type Extension = typeof verlaengerungen.$inferSelect;
+export type Extension = typeof retentionExtensionsTable.$inferSelect;
 
 /** Neue Zeile; die Regeln (nur verlängern, nicht nach der Löschung) prüft der Trigger und meldet check_violation */
 export async function extendRetention(
@@ -36,7 +36,7 @@ export async function extendRetention(
 ): Promise<Extension> {
   const [neu] = await mitAkteur(db, akteur, (tx) =>
     tx
-      .insert(verlaengerungen)
+      .insert(retentionExtensionsTable)
       .values({
         dokumentId,
         bis: eingabe.art === "bis" ? eingabe.bis : null,
@@ -51,9 +51,9 @@ export async function extendRetention(
 export async function currentExtension(db: Datenbank, dokumentId: string): Promise<Extension | null> {
   const [v] = await db
     .select()
-    .from(verlaengerungen)
-    .where(eq(verlaengerungen.dokumentId, dokumentId))
-    .orderBy(desc(verlaengerungen.erstelltAm), desc(verlaengerungen.id))
+    .from(retentionExtensionsTable)
+    .where(eq(retentionExtensionsTable.dokumentId, dokumentId))
+    .orderBy(desc(retentionExtensionsTable.erstelltAm), desc(retentionExtensionsTable.id))
     .limit(1);
   return v && (v.unbefristet || v.bis) ? v : null;
 }

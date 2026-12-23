@@ -1,4 +1,4 @@
-import type { benachrichtigungen } from "../../server/db/schema.ts";
+import type { notificationsTable } from "../../server/db/schema.ts";
 
 /* Antworten zu den Benachrichtigungen per Mail (docs/betrieb.md#benachrichtigungen), nur für den Inhaber */
 
@@ -19,7 +19,7 @@ export interface NotificationSettings {
   weitereEmpfaenger: string[];
 }
 
-export type SentNotification = typeof benachrichtigungen.$inferSelect;
+export type SentNotification = typeof notificationsTable.$inferSelect;
 
 /** GET /api/benachrichtigungen */
 export interface Notifications {

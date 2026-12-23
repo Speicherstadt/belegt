@@ -24,7 +24,7 @@ const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
  * workflows.aktionen, damit er nie in der Antwort der Schnittstelle oder im Audit-Log steht (ciphertext ist dort
  * ausgenommen); geht mit dem Workflow.
  */
-export const workflowGeheimnisse = pgTable(
+export const workflowSecretsTable = pgTable(
   "workflow_geheimnisse",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -42,7 +42,7 @@ export const workflowGeheimnisse = pgTable(
  * Eine ausstehende oder erledigte Weitergabe: je Dokument, Workflow und Aktion eine Zeile, also höchstens ein
  * erfolgreicher Versand. Der Worker sendet und schreibt das Ergebnis fort; im Audit-Log.
  */
-export const weitergaben = pgTable(
+export const forwardingsTable = pgTable(
   "weitergaben",
   {
     id: uuid("id").primaryKey().defaultRandom(),

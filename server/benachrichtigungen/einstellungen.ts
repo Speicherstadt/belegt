@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { benachrichtigungEinstellungen } from "../db/schema.ts";
+import { notificationSettingsTable } from "../db/schema.ts";
 
 /*
  * Einstellungen der Benachrichtigungen (docs/betrieb.md#benachrichtigungen): je Anlass an oder aus, dazu die Schwelle.
@@ -42,7 +42,7 @@ export const EinstellungenEingabe = z.object({
 export type Einstellungen = z.infer<typeof EinstellungenEingabe>;
 
 export async function laden(db: Datenbank): Promise<Einstellungen> {
-  const [e] = await db.select().from(benachrichtigungEinstellungen).where(eq(benachrichtigungEinstellungen.id, 1));
+  const [e] = await db.select().from(notificationSettingsTable).where(eq(notificationSettingsTable.id, 1));
   const anlaesse = Anlaesse.safeParse(e?.anlaesse ?? {});
   return {
     anlaesse: anlaesse.success ? anlaesse.data : Anlaesse.parse({}),
@@ -55,9 +55,9 @@ export async function speichern(db: Datenbank, eingabe: Einstellungen, akteur: s
   const werte = { ...eingabe, weitereEmpfaenger: [...new Set(eingabe.weitereEmpfaenger.map((a) => a.toLowerCase()))] };
   await mitAkteur(db, akteur, (tx) =>
     tx
-      .insert(benachrichtigungEinstellungen)
+      .insert(notificationSettingsTable)
       .values({ id: 1, ...werte })
-      .onConflictDoUpdate({ target: benachrichtigungEinstellungen.id, set: { ...werte, geaendertAm: sql`now()` } }),
+      .onConflictDoUpdate({ target: notificationSettingsTable.id, set: { ...werte, geaendertAm: sql`now()` } }),
   );
   return laden(db);
 }

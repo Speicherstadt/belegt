@@ -4,13 +4,13 @@ import type { BulkResult, Organization } from "../../shared/api/organization.ts"
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import {
-  dokumentDokumenttypen,
+  correspondentsTable,
+  documentCorrespondentsTable,
+  documentDocumentTypesTable,
+  documentTagsTable,
+  documentTypesTable,
   dokumente,
-  dokumentKorrespondenten,
-  dokumentTags,
-  dokumenttypen,
-  feldwerte,
-  korrespondenten,
+  fieldValuesTable,
   tags,
 } from "../db/schema.ts";
 import { aktuelle, EinordnungEingabe, einordnenIn } from "../einordnung/einordnung.ts";
@@ -67,21 +67,21 @@ export async function ordnungZu(db: Datenbank, dokumentId: string): Promise<Ordn
   const [t, typ, korr, werte, alleFelder] = await Promise.all([
     db
       .select({ id: tags.id, name: tags.name, farbe: tags.farbe })
-      .from(dokumentTags)
-      .innerJoin(tags, eq(tags.id, dokumentTags.tagId))
-      .where(eq(dokumentTags.dokumentId, dokumentId))
+      .from(documentTagsTable)
+      .innerJoin(tags, eq(tags.id, documentTagsTable.tagId))
+      .where(eq(documentTagsTable.dokumentId, dokumentId))
       .orderBy(sql`lower(${tags.name})`),
     db
-      .select({ id: dokumenttypen.id, name: dokumenttypen.name, vorgabeArt: dokumenttypen.vorgabeArt })
-      .from(dokumentDokumenttypen)
-      .innerJoin(dokumenttypen, eq(dokumenttypen.id, dokumentDokumenttypen.dokumenttypId))
-      .where(eq(dokumentDokumenttypen.dokumentId, dokumentId)),
+      .select({ id: documentTypesTable.id, name: documentTypesTable.name, vorgabeArt: documentTypesTable.vorgabeArt })
+      .from(documentDocumentTypesTable)
+      .innerJoin(documentTypesTable, eq(documentTypesTable.id, documentDocumentTypesTable.dokumenttypId))
+      .where(eq(documentDocumentTypesTable.dokumentId, dokumentId)),
     db
-      .select({ id: korrespondenten.id, name: korrespondenten.name })
-      .from(dokumentKorrespondenten)
-      .innerJoin(korrespondenten, eq(korrespondenten.id, dokumentKorrespondenten.korrespondentId))
-      .where(eq(dokumentKorrespondenten.dokumentId, dokumentId)),
-    db.select().from(feldwerte).where(eq(feldwerte.dokumentId, dokumentId)),
+      .select({ id: correspondentsTable.id, name: correspondentsTable.name })
+      .from(documentCorrespondentsTable)
+      .innerJoin(correspondentsTable, eq(correspondentsTable.id, documentCorrespondentsTable.korrespondentId))
+      .where(eq(documentCorrespondentsTable.dokumentId, dokumentId)),
+    db.select().from(fieldValuesTable).where(eq(fieldValuesTable.dokumentId, dokumentId)),
     felderListen(db),
   ]);
   const wertJeFeld = new Map(werte.map((w) => [w.feldId, w]));
@@ -106,16 +106,16 @@ async function vorbereiten(tx: Tx, a: Aenderung) {
   }
   if (a.dokumenttyp) {
     const [typ] = await tx
-      .select({ id: dokumenttypen.id })
-      .from(dokumenttypen)
-      .where(eq(dokumenttypen.id, a.dokumenttyp));
+      .select({ id: documentTypesTable.id })
+      .from(documentTypesTable)
+      .where(eq(documentTypesTable.id, a.dokumenttyp));
     if (!typ) throw konflikt("Unbekannter Dokumenttyp");
   }
   if (a.korrespondent) {
     const [k] = await tx
-      .select({ id: korrespondenten.id })
-      .from(korrespondenten)
-      .where(eq(korrespondenten.id, a.korrespondent));
+      .select({ id: correspondentsTable.id })
+      .from(correspondentsTable)
+      .where(eq(correspondentsTable.id, a.korrespondent));
     if (!k) throw konflikt("Unbekannter Korrespondent");
   }
   const jeId = new Map<string, Feld>((await felderListen(tx)).map((f) => [f.id, f]));
@@ -163,32 +163,35 @@ async function anwenden(
   const tag = await eingangstag(tx, id);
   if (!tag) throw new Error("Nicht gefunden");
   if (a.tagsWeg.length)
-    await tx.delete(dokumentTags).where(and(eq(dokumentTags.dokumentId, id), inArray(dokumentTags.tagId, a.tagsWeg)));
+    await tx
+      .delete(documentTagsTable)
+      .where(and(eq(documentTagsTable.dokumentId, id), inArray(documentTagsTable.tagId, a.tagsWeg)));
   for (const tagId of a.tagsHinzu)
-    await tx.insert(dokumentTags).values({ dokumentId: id, tagId }).onConflictDoNothing();
-  if (a.dokumenttyp === null) await tx.delete(dokumentDokumenttypen).where(eq(dokumentDokumenttypen.dokumentId, id));
+    await tx.insert(documentTagsTable).values({ dokumentId: id, tagId }).onConflictDoNothing();
+  if (a.dokumenttyp === null)
+    await tx.delete(documentDocumentTypesTable).where(eq(documentDocumentTypesTable.dokumentId, id));
   else if (a.dokumenttyp)
     await tx
-      .insert(dokumentDokumenttypen)
+      .insert(documentDocumentTypesTable)
       .values({ dokumentId: id, dokumenttypId: a.dokumenttyp })
       .onConflictDoUpdate({
-        target: dokumentDokumenttypen.dokumentId,
+        target: documentDocumentTypesTable.dokumentId,
         set: { dokumenttypId: a.dokumenttyp, geaendertAm: sql`now()` },
         // Gleicher Typ: keine Änderung, kein Eintrag im Audit-Log
-        setWhere: sql`${dokumentDokumenttypen.dokumenttypId} is distinct from excluded.dokumenttyp_id`,
+        setWhere: sql`${documentDocumentTypesTable.dokumenttypId} is distinct from excluded.dokumenttyp_id`,
       });
   if (a.korrespondent !== undefined) await korrespondentSetzen(tx, id, a.korrespondent);
   for (const { feldId, spalten } of werte) {
-    const wo = and(eq(feldwerte.dokumentId, id), eq(feldwerte.feldId, feldId));
-    if (!spalten) await tx.delete(feldwerte).where(wo);
+    const wo = and(eq(fieldValuesTable.dokumentId, id), eq(fieldValuesTable.feldId, feldId));
+    if (!spalten) await tx.delete(fieldValuesTable).where(wo);
     else
       await tx
-        .insert(feldwerte)
+        .insert(fieldValuesTable)
         .values({ dokumentId: id, feldId, ...spalten })
         .onConflictDoUpdate({
-          target: [feldwerte.dokumentId, feldwerte.feldId],
+          target: [fieldValuesTable.dokumentId, fieldValuesTable.feldId],
           set: { ...spalten, geaendertAm: sql`now()` },
-          setWhere: sql`(${feldwerte.wertText}, ${feldwerte.wertZahl}, ${feldwerte.wertDatum}, ${feldwerte.wertBool})
+          setWhere: sql`(${fieldValuesTable.wertText}, ${fieldValuesTable.wertZahl}, ${fieldValuesTable.wertDatum}, ${fieldValuesTable.wertBool})
             is distinct from (excluded.wert_text, excluded.wert_zahl, excluded.wert_datum, excluded.wert_bool)`,
         });
   }

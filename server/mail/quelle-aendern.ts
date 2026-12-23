@@ -3,7 +3,7 @@ import { z } from "zod";
 import { verschluesseln } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { postfachAktionen, postfachMails, quellen } from "../db/schema.ts";
+import { mailboxActionsTable, mailboxMessagesTable, quellen } from "../db/schema.ts";
 import { ohneGeheimnis, QuelleEingabe, type QuelleOhneGeheimnis } from "./abruf.ts";
 
 /** Ändern: alles optional, art und Zustand nicht; das Passwort nur, wenn es neu gesetzt wird */
@@ -67,10 +67,10 @@ export async function aendern(
     if (andererServer) {
       const offen = await tx
         .select()
-        .from(postfachMails)
-        .where(and(eq(postfachMails.quelleId, id), eq(postfachMails.status, "offen")));
+        .from(mailboxMessagesTable)
+        .where(and(eq(mailboxMessagesTable.quelleId, id), eq(mailboxMessagesTable.status, "offen")));
       if (offen.length) {
-        await tx.insert(postfachAktionen).values(
+        await tx.insert(mailboxActionsTable).values(
           offen.map((e) => ({
             postfachMailId: e.id,
             quelleId: id,
@@ -86,9 +86,9 @@ export async function aendern(
           })),
         );
         await tx
-          .update(postfachMails)
+          .update(mailboxMessagesTable)
           .set({ status: "entfallen" })
-          .where(and(eq(postfachMails.quelleId, id), eq(postfachMails.status, "offen")));
+          .where(and(eq(mailboxMessagesTable.quelleId, id), eq(mailboxMessagesTable.status, "offen")));
       }
     }
     return ohneGeheimnis(neu!);

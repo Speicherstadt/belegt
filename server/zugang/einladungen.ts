@@ -4,7 +4,7 @@ import type { Accesses, Invitation, OpenInvitation } from "../../shared/api/acce
 import type { Permission, Scope } from "../../shared/roles.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { einladungen, passwortLinks, session, user } from "../db/schema.ts";
+import { invitationsTable, passwordLinksTable, session, user } from "../db/schema.ts";
 
 /** Kopfzeile, mit der die Registrierung das Token einer Einladung mitschickt */
 export const EINLADUNG_HEADER = "x-belegt-einladung";
@@ -19,10 +19,10 @@ const hash = (token: string) => createHash("sha256").update(token).digest("hex")
 
 const einloesbar = (token: string) =>
   and(
-    eq(einladungen.tokenHash, hash(token)),
-    isNull(einladungen.eingeloestAm),
-    isNull(einladungen.zurueckgezogenAm),
-    gt(einladungen.gueltigBis, sql`now()`),
+    eq(invitationsTable.tokenHash, hash(token)),
+    isNull(invitationsTable.eingeloestAm),
+    isNull(invitationsTable.zurueckgezogenAm),
+    gt(invitationsTable.gueltigBis, sql`now()`),
   );
 
 export type Einladung = Invitation;
@@ -46,7 +46,7 @@ export async function einladen(
   const token = randomBytes(32).toString("base64url");
   const [neu] = await mitAkteur(db, akteur, (tx) =>
     tx
-      .insert(einladungen)
+      .insert(invitationsTable)
       .values({
         tokenHash: hash(token),
         rolle,
@@ -65,12 +65,12 @@ export async function einladen(
 export async function offen(db: Datenbank, token: string): Promise<OpenInvitation | null> {
   const [e] = await db
     .select({
-      rolle: einladungen.rolle,
-      zeitraumVon: einladungen.zeitraumVon,
-      zeitraumBis: einladungen.zeitraumBis,
-      recht: einladungen.recht,
+      rolle: invitationsTable.rolle,
+      zeitraumVon: invitationsTable.zeitraumVon,
+      zeitraumBis: invitationsTable.zeitraumBis,
+      recht: invitationsTable.recht,
     })
-    .from(einladungen)
+    .from(invitationsTable)
     .where(einloesbar(token));
   if (!e) return null;
   const { recht, ...rest } = e;
@@ -81,13 +81,17 @@ export async function offen(db: Datenbank, token: string): Promise<OpenInvitatio
 /** Löst die Einladung in derselben Anweisung ein, die sie prüft: zwei gleichzeitige Registrierungen bekommen sie nicht beide */
 export async function einloesen(db: Datenbank, token: string, email: string): Promise<Zugang | null> {
   const [e] = await mitAkteur(db, "system:einladung", (tx) =>
-    tx.update(einladungen).set({ eingeloestAm: sql`now()`, eingeloestVon: email }).where(einloesbar(token)).returning({
-      rolle: einladungen.rolle,
-      von: einladungen.zeitraumVon,
-      bis: einladungen.zeitraumBis,
-      recht: einladungen.recht,
-      sichtbereich: einladungen.sichtbereich,
-    }),
+    tx
+      .update(invitationsTable)
+      .set({ eingeloestAm: sql`now()`, eingeloestVon: email })
+      .where(einloesbar(token))
+      .returning({
+        rolle: invitationsTable.rolle,
+        von: invitationsTable.zeitraumVon,
+        bis: invitationsTable.zeitraumBis,
+        recht: invitationsTable.recht,
+        sichtbereich: invitationsTable.sichtbereich,
+      }),
   );
   if (!e) return null;
   if (e.rolle === "mitarbeiter" && e.recht && e.sichtbereich)
@@ -99,10 +103,16 @@ export async function einloesen(db: Datenbank, token: string, email: string): Pr
 export async function zurueckziehen(db: Datenbank, id: string, akteur: string): Promise<boolean> {
   const zeilen = await mitAkteur(db, akteur, (tx) =>
     tx
-      .update(einladungen)
+      .update(invitationsTable)
       .set({ zurueckgezogenAm: sql`now()` })
-      .where(and(eq(einladungen.id, id), isNull(einladungen.eingeloestAm), isNull(einladungen.zurueckgezogenAm)))
-      .returning({ id: einladungen.id }),
+      .where(
+        and(
+          eq(invitationsTable.id, id),
+          isNull(invitationsTable.eingeloestAm),
+          isNull(invitationsTable.zurueckgezogenAm),
+        ),
+      )
+      .returning({ id: invitationsTable.id }),
   );
   return zeilen.length > 0;
 }
@@ -110,20 +120,20 @@ export async function zurueckziehen(db: Datenbank, id: string, akteur: string): 
 export async function listen(db: Datenbank): Promise<Accesses> {
   const liste = await db
     .select({
-      id: einladungen.id,
-      rolle: einladungen.rolle,
-      zeitraumVon: einladungen.zeitraumVon,
-      zeitraumBis: einladungen.zeitraumBis,
-      recht: einladungen.recht,
-      sichtbereich: einladungen.sichtbereich,
-      erstelltAm: einladungen.erstelltAm,
-      gueltigBis: einladungen.gueltigBis,
-      eingeloestAm: einladungen.eingeloestAm,
-      eingeloestVon: einladungen.eingeloestVon,
-      zurueckgezogenAm: einladungen.zurueckgezogenAm,
+      id: invitationsTable.id,
+      rolle: invitationsTable.rolle,
+      zeitraumVon: invitationsTable.zeitraumVon,
+      zeitraumBis: invitationsTable.zeitraumBis,
+      recht: invitationsTable.recht,
+      sichtbereich: invitationsTable.sichtbereich,
+      erstelltAm: invitationsTable.erstelltAm,
+      gueltigBis: invitationsTable.gueltigBis,
+      eingeloestAm: invitationsTable.eingeloestAm,
+      eingeloestVon: invitationsTable.eingeloestVon,
+      zurueckgezogenAm: invitationsTable.zurueckgezogenAm,
     })
-    .from(einladungen)
-    .orderBy(desc(einladungen.erstelltAm));
+    .from(invitationsTable)
+    .orderBy(desc(invitationsTable.erstelltAm));
   const zugaenge = await db
     .select({
       id: user.id,
@@ -173,7 +183,7 @@ export async function entziehen(db: Datenbank, id: string, akteur: string): Prom
       .returning({ id: user.id });
     if (!zeilen.length) return false;
     await tx.delete(session).where(eq(session.userId, id));
-    await tx.delete(passwortLinks).where(eq(passwortLinks.userId, id));
+    await tx.delete(passwordLinksTable).where(eq(passwordLinksTable.userId, id));
     return true;
   });
 }

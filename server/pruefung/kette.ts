@@ -2,7 +2,7 @@ import { desc, sql } from "drizzle-orm";
 import type { ChainCheck } from "../../shared/api/operations.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { kettenpruefungen } from "../db/schema.ts";
+import { chainChecksTable } from "../db/schema.ts";
 import { type Befund, pruefen } from "../dokumente/dokumente.ts";
 
 /*
@@ -19,7 +19,7 @@ export const KETTE_SPERRE = "belegt_kettenpruefung";
 /** Abstand der Läufe im Worker */
 export const PRUEF_ABSTAND_STUNDEN = 24;
 
-const ausZeile = (z: typeof kettenpruefungen.$inferSelect): Kettenpruefung => ({
+const ausZeile = (z: typeof chainChecksTable.$inferSelect): Kettenpruefung => ({
   geprueftAm: z.geprueftAm.toISOString(),
   ok: z.ok,
   befunde: z.befunde,
@@ -50,7 +50,7 @@ export async function kettePruefen(
     const befundListe = await pruefen(tx);
     const [zahl] = await tx.execute<{ eintraege: string }>(sql`select count(*) as eintraege from audit_log`);
     const [zeile] = await tx
-      .insert(kettenpruefungen)
+      .insert(chainChecksTable)
       .values({
         ok: befundListe.length === 0,
         befunde: befundListe.length,
@@ -66,7 +66,7 @@ export async function kettePruefen(
 
 /** Der neueste Lauf, null vor dem ersten */
 export async function letztePruefung(db: Datenbank | Tx): Promise<Kettenpruefung | null> {
-  const [zeile] = await db.select().from(kettenpruefungen).orderBy(desc(kettenpruefungen.id)).limit(1);
+  const [zeile] = await db.select().from(chainChecksTable).orderBy(desc(chainChecksTable.id)).limit(1);
   return zeile ? ausZeile(zeile) : null;
 }
 

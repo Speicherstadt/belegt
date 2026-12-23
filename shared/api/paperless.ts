@@ -1,11 +1,11 @@
-import type { importe, importZuordnungen, paperlessQuellen } from "../../server/db/schema.ts";
+import type { importMappingsTable, importRunsTable, paperlessSourcesTable } from "../../server/db/schema.ts";
 
 /* Antworten zum Umzug aus Paperless-ngx: Quellen, Läufe, Fehler und Zuordnungen (docs/umzug.md) */
 
 /** Eine Instanz von Paperless-ngx; das Token steht nur verschlüsselt in der Datenbank und nie in einer Antwort */
-export type PaperlessSource = Omit<typeof paperlessQuellen.$inferSelect, "ciphertext">;
+export type PaperlessSource = Omit<typeof paperlessSourcesTable.$inferSelect, "ciphertext">;
 
-type ImportRow = typeof importe.$inferSelect;
+type ImportRow = typeof importRunsTable.$inferSelect;
 
 /** Ein Lauf, wie Starten und Hochladen ihn anlegen */
 export type NewImportRun = ImportRow;
@@ -41,6 +41,6 @@ export interface ImportError {
 }
 
 /** Dokumenttyp oder Tag aus Paperless-ngx, der beim Import eine Art bestimmt */
-export type ImportMapping = typeof importZuordnungen.$inferSelect;
+export type ImportMapping = typeof importMappingsTable.$inferSelect;
 /** Die Arten, die eine Zuordnung setzen kann: alle außer „freiwillig“, das ein eigenes Datum braucht */
 export type ImportTargetKind = ImportMapping["zielArt"];

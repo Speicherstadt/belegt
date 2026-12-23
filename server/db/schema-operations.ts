@@ -43,7 +43,7 @@ export const backupStatus = pgTable(
  * Benachrichtigungen per Mail (docs/betrieb.md#benachrichtigungen): je Anlass an oder aus mit Schwellen, Empfänger.
  * Genau eine Zeile, protokolliert; die App ändert sie, löscht sie aber nie (server/db/rollen.ts).
  */
-export const benachrichtigungEinstellungen = pgTable(
+export const notificationSettingsTable = pgTable(
   "benachrichtigung_einstellungen",
   {
     id: smallint("id").primaryKey().default(1),
@@ -62,7 +62,7 @@ export const benachrichtigungEinstellungen = pgTable(
  * Jede gesendete (oder gescheiterte) Benachrichtigung: Anlass, Zustand (zum Entprellen), Empfänger und Betreff, nie der
  * Text. Nur ergänzen, mit Audit-Log.
  */
-export const benachrichtigungen = pgTable(
+export const notificationsTable = pgTable(
   "benachrichtigungen",
   {
     id: bigserial("id", { mode: "number" }).primaryKey(),
@@ -85,7 +85,7 @@ export const benachrichtigungen = pgTable(
  * der Inhaber auf Wunsch. Die Startseite zeigt den letzten Lauf, statt bei jedem Aufruf zu prüfen. Nur ergänzen, mit
  * Audit-Log.
  */
-export const kettenpruefungen = pgTable(
+export const chainChecksTable = pgTable(
   "kettenpruefungen",
   {
     id: bigserial("id", { mode: "number" }).primaryKey(),

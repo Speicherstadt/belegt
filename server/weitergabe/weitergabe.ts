@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { Forwarding } from "../../shared/api/workflows.ts";
 import { entschluesseln } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
-import { weitergaben, workflowGeheimnisse, workflows } from "../db/schema.ts";
+import { forwardingsTable, workflowSecretsTable, workflows } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import type { Aktion } from "../workflows/workflows.ts";
 
@@ -147,23 +147,23 @@ async function naechste(db: Umgebung["db"], zeitlimit: number) {
     if (!z) return null;
     const sekunden = Math.ceil(zeitlimit / 1000) + 300;
     await tx
-      .update(weitergaben)
+      .update(forwardingsTable)
       .set({ naechsterVersuch: sql`now() + make_interval(secs => ${sekunden})` })
-      .where(eq(weitergaben.id, z.id));
+      .where(eq(forwardingsTable.id, z.id));
     return z;
   });
 }
 
-async function festhalten(db: Umgebung["db"], id: string, werte: Partial<typeof weitergaben.$inferInsert>) {
-  await mitAkteur(db, AKTEUR, (tx) => tx.update(weitergaben).set(werte).where(eq(weitergaben.id, id)));
+async function festhalten(db: Umgebung["db"], id: string, werte: Partial<typeof forwardingsTable.$inferInsert>) {
+  await mitAkteur(db, AKTEUR, (tx) => tx.update(forwardingsTable).set(werte).where(eq(forwardingsTable.id, id)));
 }
 
 /** Der Wert der Kopfzeile einer Aktion, entschlüsselt; null ohne */
 async function kopfwertZu(db: Umgebung["db"], schluessel: Buffer, workflowId: string, position: number) {
   const [g] = await db
-    .select({ ciphertext: workflowGeheimnisse.ciphertext })
-    .from(workflowGeheimnisse)
-    .where(and(eq(workflowGeheimnisse.workflowId, workflowId), eq(workflowGeheimnisse.position, position)));
+    .select({ ciphertext: workflowSecretsTable.ciphertext })
+    .from(workflowSecretsTable)
+    .where(and(eq(workflowSecretsTable.workflowId, workflowId), eq(workflowSecretsTable.position, position)));
   return g ? entschluesseln(schluessel, g.ciphertext).toString() : null;
 }
 
@@ -241,11 +241,11 @@ export type Weitergabe = Forwarding;
 /** Die Weitergaben eines Dokuments, älteste zuerst */
 export async function weitergabenZu(db: Umgebung["db"], dokumentId: string): Promise<Weitergabe[]> {
   const zeilen = await db
-    .select({ w: weitergaben, aktionen: workflows.aktionen })
-    .from(weitergaben)
-    .leftJoin(workflows, eq(workflows.id, weitergaben.workflowId))
-    .where(eq(weitergaben.dokumentId, dokumentId))
-    .orderBy(weitergaben.erstelltAm, weitergaben.id);
+    .select({ w: forwardingsTable, aktionen: workflows.aktionen })
+    .from(forwardingsTable)
+    .leftJoin(workflows, eq(workflows.id, forwardingsTable.workflowId))
+    .where(eq(forwardingsTable.dokumentId, dokumentId))
+    .orderBy(forwardingsTable.erstelltAm, forwardingsTable.id);
   return zeilen.map(({ w, aktionen }) => {
     const a = (aktionen as Aktion[] | null)?.[w.position];
     return {

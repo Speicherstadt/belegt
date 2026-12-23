@@ -65,7 +65,7 @@ export const tags = pgTable(
   ],
 );
 
-export const dokumentTags = pgTable(
+export const documentTagsTable = pgTable(
   "dokument_tags",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -81,7 +81,7 @@ export const dokumentTags = pgTable(
 );
 
 /** Frei definierbarer Dokumenttyp („Vertrag“); die Vorgabe-Art ist nur ein Vorschlag beim Einordnen */
-export const dokumenttypen = pgTable(
+export const documentTypesTable = pgTable(
   "dokumenttypen",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -102,7 +102,7 @@ export const dokumenttypen = pgTable(
 );
 
 /** Höchstens ein Dokumenttyp je Dokument */
-export const dokumentDokumenttypen = pgTable(
+export const documentDocumentTypesTable = pgTable(
   "dokument_dokumenttypen",
   {
     dokumentId: uuid("dokument_id")
@@ -111,14 +111,14 @@ export const dokumentDokumenttypen = pgTable(
     id: uuid("id").notNull().unique().defaultRandom(),
     dokumenttypId: uuid("dokumenttyp_id")
       .notNull()
-      .references(() => dokumenttypen.id),
+      .references(() => documentTypesTable.id),
     geaendertAm: timestamp("geaendert_am", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("dokument_dokumenttypen_typ").on(t.dokumenttypId)],
 );
 
 /** Eigenes Feld; der Typ ist fest, sobald das Feld angelegt ist. optionen nur bei auswahl */
-export const felder = pgTable(
+export const fieldsTable = pgTable(
   "felder",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -139,7 +139,7 @@ export const felder = pgTable(
  * Wert eines eigenen Feldes an einem Dokument, genau eine Spalte gesetzt: text, auswahl und link in wert_text, zahl und
  * betrag (ganze Cent) in wert_zahl, datum in wert_datum, ja_nein in wert_bool.
  */
-export const feldwerte = pgTable(
+export const fieldValuesTable = pgTable(
   "feldwerte",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -148,7 +148,7 @@ export const feldwerte = pgTable(
       .references(() => dokumente.id),
     feldId: uuid("feld_id")
       .notNull()
-      .references(() => felder.id),
+      .references(() => fieldsTable.id),
     wertText: text("wert_text"),
     wertZahl: bigint("wert_zahl", { mode: "number" }),
     wertDatum: date("wert_datum"),
@@ -166,7 +166,7 @@ export const feldwerte = pgTable(
  * Korrespondent als Eintrag einer Liste; Name ohne Groß- und Kleinschreibung eindeutig. Die Einordnung behält den Text,
  * der beim Einordnen galt (versiegelt); die Zuordnung zum Listeneintrag steht in dokument_korrespondenten.
  */
-export const korrespondenten = pgTable(
+export const correspondentsTable = pgTable(
   "korrespondenten",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -182,7 +182,7 @@ export const korrespondenten = pgTable(
 );
 
 /** Höchstens ein Korrespondent je Dokument; Metadaten wie der Dokumenttyp, jede Änderung im Audit-Log */
-export const dokumentKorrespondenten = pgTable(
+export const documentCorrespondentsTable = pgTable(
   "dokument_korrespondenten",
   {
     dokumentId: uuid("dokument_id")
@@ -191,7 +191,7 @@ export const dokumentKorrespondenten = pgTable(
     id: uuid("id").notNull().unique().defaultRandom(),
     korrespondentId: uuid("korrespondent_id")
       .notNull()
-      .references(() => korrespondenten.id),
+      .references(() => correspondentsTable.id),
     geaendertAm: timestamp("geaendert_am", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("dokument_korrespondenten_korrespondent").on(t.korrespondentId)],
@@ -201,7 +201,7 @@ export const dokumentKorrespondenten = pgTable(
  * Was die Zuordnungsregeln für ein Dokument im Eingang vorschlagen, einmal nach dem Lesen des Inhalts ausgewertet
  * (server/matching/suggestions.ts). Aus dem Inhalt abgeleitet: geht mit der Löschung mit, nicht im Audit-Log.
  */
-export const zuordnungVorschlaege = pgTable("zuordnung_vorschlaege", {
+export const organizationSuggestionsTable = pgTable("zuordnung_vorschlaege", {
   dokumentId: uuid("dokument_id")
     .primaryKey()
     .references(() => dokumente.id),
@@ -215,7 +215,7 @@ export const zuordnungVorschlaege = pgTable("zuordnung_vorschlaege", {
  * loeschungen: Zahl der bestätigten Löschungen beim Lesen der Beispiele; passt sie beim Schreiben nicht mehr, lehnt
  * Postgres das Modell ab.
  */
-export const klassifikator = pgTable(
+export const classifierTable = pgTable(
   "klassifikator",
   {
     id: integer("id").primaryKey().default(1),
