@@ -46,6 +46,7 @@ noch nicht hat, gelten für diese.
 | Kachel (Startseite) | `tile` | `listTiles`, `setTiles`; Oberfläche: „tile“. |
 | KI, Sprachmodell | `ai` | `askAi`, `AiConfig`. Die Oberfläche sagt „language model“; der Code sagt kurz `ai`, wie schon `AiSuggestion` in `shared/api`. |
 | Korrespondent | `correspondent` | Oberfläche: „Correspondent“. |
+| Maschinelles Lernen | `learning` | Aus eingeordneten Dokumenten lernt der `classifier`; das Ergebnis heißt `LearnedSuggestion`. |
 | Merkmale | `attributes` | `MailAttributes`, `DocumentAttributes`: was eine Bedingung prüft. |
 | Notiz | `note` | `createNote`, `withdrawNote` (zurückziehen); Oberfläche: „Note“. |
 | Ordnung | `organization` | Tags, Dokumenttypen, Korrespondenten und Felder; Oberfläche: „Organization“. |
@@ -68,10 +69,11 @@ noch nicht hat, gelten für diese.
 
 ## Ausnahmen
 
-Diese Namen bleiben, wie sie sind, weil sie Eigennamen sind und kein gutes englisches Gegenstück haben:
+Eigennamen und Schreibweisen aus bestehenden Verträgen bleiben erhalten.
 
 - **GoBD**, **Z1** und **Z3**: die Grundsätze des Bundesfinanzministeriums und ihre Zugriffsarten. Die Oberfläche übersetzt
   sie auch nicht.
 - **§ 147 AO**, **Art. 97 § 19a EGAO**: die Vorschriften, die Fristen und Übergang festlegen. Sie stehen in
   Kommentaren und Fehlertexten.
+- **Gelernter Klassifikator**: Die JSON-Schlüssel des gespeicherten Modells bleiben erhalten, damit bestehende Modelle geladen werden können. Auch die Antwortfelder für gelernte Vorschläge bleiben Teil des API-Vertrags.
 - **ASN**: die Abkürzung ist schon englisch (Archive Serial Number).

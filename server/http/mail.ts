@@ -2,8 +2,8 @@ import { bodyLimit } from "hono/body-limit";
 import type { MailView, Suggestions } from "../../shared/api/documents.ts";
 import { aiSuggestionFor } from "../ai/suggestions.ts";
 import { inhaltZu } from "../inhalt/inhalt.ts";
-import { gelerntInSicht, gelerntVorschlagZu } from "../lernen/lernen.ts";
-import { gelerntOhneDoppelte } from "../lernen/reihenfolge.ts";
+import { learnedSuggestionFor, restrictLearnedSuggestionToScope } from "../learning/learning.ts";
+import { excludePreviouslySuggested } from "../learning/suggestion-order.ts";
 import { importieren, mailZuDokument } from "../mail/import.ts";
 import {
   aktivSetzen,
@@ -73,7 +73,7 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
     const [regelRoh, zuordnungRoh, gelerntRoh, inhalt, kiRoh, aus] = await Promise.all([
       vorschlag(umgebung.db, id.data),
       matchingSuggestionFor(umgebung.db, id.data),
-      gelerntVorschlagZu(umgebung.db, id.data),
+      learnedSuggestionFor(umgebung.db, id.data),
       inhaltZu(umgebung.db, id.data),
       aiSuggestionFor(umgebung.db, id.data),
       importVorschlagZu(umgebung.db, id.data),
@@ -91,15 +91,15 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
           ? { ...gefiltert, uebersprungen: [] }
           : null
         : gefiltert;
-    const gelernt = await gelerntInSicht(umgebung.db, id.data, imBereich(gelerntRoh), sicht);
+    const gelernt = await restrictLearnedSuggestionToScope(umgebung.db, id.data, imBereich(gelerntRoh), sicht);
     const ki = kiRoh && { ...kiRoh, ordnung: imBereich(kiRoh.ordnung) };
-    // Reihenfolge: Regel, Zuordnungsregel, gelernt, Sprachmodell (server/lernen/reihenfolge.ts). zuordnung: aus den
+    // Reihenfolge: Regel, Zuordnungsregel, gelernt, Sprachmodell (server/learning/suggestion-order.ts). zuordnung: aus den
     // Zuordnungsregeln; gelernt: aus den eigenen Einordnungen; ki: Sprachmodell (nur mit KI_URL); import: Titel,
     // Korrespondent und Entstehung aus Paperless-ngx. Übernommen wird nur, was ein Mensch bestätigt
     return c.json({
       vorschlag: regel,
       zuordnung,
-      gelernt: gelerntOhneDoppelte(gelernt, [regel ?? {}, { ordnung: zuordnung }]),
+      gelernt: excludePreviouslySuggested(gelernt, [regel ?? {}, { ordnung: zuordnung }]),
       erechnung: inhalt?.erechnung ?? null,
       ki,
       import: aus,

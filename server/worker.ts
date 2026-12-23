@@ -10,7 +10,7 @@ import { readEnv } from "./env.ts";
 import { erechnungenPruefen } from "./erechnung/pruefung.ts";
 import { inhalteErzeugen } from "./inhalt/inhalt.ts";
 import { ocrVerfuegbar } from "./inhalt/ocr.ts";
-import { klassifikatorLernen } from "./lernen/lernen.ts";
+import { trainClassifier } from "./learning/learning.ts";
 import { entfernenNachholen } from "./loeschung/loeschung.ts";
 import { alleAbrufen } from "./mail/abruf.ts";
 import { imapOeffnen } from "./mail/imapflow.ts";
@@ -127,10 +127,10 @@ async function zuordnungen() {
 }
 
 /** Lernt aus den Einordnungen neu, wenn sich etwas getan hat (oder eine Löschung das Modell entfernt hat), alle 10 Minuten */
-async function lernen() {
+async function runClassifierTraining() {
   for (;;) {
-    await klassifikatorLernen(db).then(
-      (r) => r.gelernt && console.log(`Gelernte Vorschläge: aus ${r.beispiele} Dokumenten gelernt`),
+    await trainClassifier(db).then(
+      (r) => r.trained && console.log(`Gelernte Vorschläge: aus ${r.examples} Dokumenten gelernt`),
       (err) => console.error(`Lernen fehlgeschlagen: ${meldung(err)}`),
     );
     await Bun.sleep(600_000);
@@ -356,7 +356,7 @@ await Promise.all([
   inhalte(),
   workflows(),
   zuordnungen(),
-  lernen(),
+  runClassifierTraining(),
   entfernungen(),
   kettenpruefung(),
   vorschaubilder(),

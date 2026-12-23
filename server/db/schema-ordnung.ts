@@ -210,7 +210,7 @@ export const zuordnungVorschlaege = pgTable("zuordnung_vorschlaege", {
 });
 
 /**
- * Das gelernte Modell (server/lernen/), eine Zeile. Abgeleitet und jederzeit neu erzeugbar: Wörter aus Inhalten,
+ * Das gelernte Modell (server/learning/), eine Zeile. Abgeleitet und jederzeit neu erzeugbar: Wörter aus Inhalten,
  * deshalb nicht im Audit-Log, und mit jeder bestätigten Löschung weg, bis der Worker ohne das Dokument neu lernt.
  * loeschungen: Zahl der bestätigten Löschungen beim Lesen der Beispiele; passt sie beim Schreiben nicht mehr, lehnt
  * Postgres das Modell ab.

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { inhalteErzeugen } from "../inhalt/inhalt.ts";
-import { klassifikatorLernen } from "../lernen/lernen.ts";
+import { trainClassifier } from "../learning/learning.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { createMatchingSuggestions } from "./suggestions.ts";
@@ -145,9 +145,9 @@ describe.skipIf(!testDatenbankUrl)("Zuordnungsregeln und gelernte Vorschläge ge
     await worker();
     expect((await suggestion(newDoc.id)).gelernt).toBeNull();
 
-    expect(await klassifikatorLernen(t.db)).toEqual({ gelernt: true, beispiele: 12 });
+    expect(await trainClassifier(t.db)).toEqual({ trained: true, examples: 12 });
     // Ohne Änderung lernt er nicht noch einmal
-    expect((await klassifikatorLernen(t.db)).gelernt).toBe(false);
+    expect((await trainClassifier(t.db)).trained).toBe(false);
     const v = await suggestion(newDoc.id);
     expect(v.gelernt?.korrespondent).toMatchObject({ id: utility.id, name: "Stadtwerke", anzahl: 6 });
     expect(v.gelernt?.korrespondent?.woerter).toEqual(expect.arrayContaining(["stadtwerke"]));
@@ -172,7 +172,7 @@ describe.skipIf(!testDatenbankUrl)("Zuordnungsregeln und gelernte Vorschläge ge
   });
 
   it("gelöschte Dokumente fließen nicht ins Modell, und ihre Vorschläge gehen mit der Löschung", async () => {
-    await klassifikatorLernen(t.db, { immer: true });
+    await trainClassifier(t.db, { force: true });
     const two = [];
     for (const n of [1, 2]) {
       const d = await upload(`Zebrastreifen Werbung Prospekt ${n}`, `werbung-${n}.txt`);
@@ -180,7 +180,7 @@ describe.skipIf(!testDatenbankUrl)("Zuordnungsregeln und gelernte Vorschläge ge
       two.push(d.id);
     }
     await inhalteErzeugen(t, { ocr: false });
-    await klassifikatorLernen(t.db);
+    await trainClassifier(t.db);
     const model = async () => (await t.sql`select modell, beispiele from klassifikator`)[0];
     expect((await model())!.modell.wortschatz).toContain("zebrastreifen");
 
@@ -194,9 +194,9 @@ describe.skipIf(!testDatenbankUrl)("Zuordnungsregeln und gelernte Vorschläge ge
     // Mit der bestätigten Löschung ist das Modell weg, ebenso der Vorschlag der Regeln
     expect(await model()).toBeUndefined();
     expect(await t.sql`select 1 from zuordnung_vorschlaege where dokument_id = ${pending.id}`).toHaveLength(0);
-    const r = await klassifikatorLernen(t.db);
+    const r = await trainClassifier(t.db);
     // 12 aus dem Training davor; die drei gelöschten zählen nicht
-    expect(r).toEqual({ gelernt: true, beispiele: 12 });
+    expect(r).toEqual({ trained: true, examples: 12 });
     expect((await model())!.modell.wortschatz).not.toContain("zebrastreifen");
   });
 
