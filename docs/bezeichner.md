@@ -54,6 +54,9 @@ noch nicht hat, gelten für diese.
 | Regel (Vorschlag beim Einordnen) | `rule` | `Rule`; der Vorschlag heißt `Suggestion`, vorschlagen `suggest`. |
 | Rolle | `role` | `owner` (Inhaber), `taxAdvisor` (Steuerberatung), `auditor` (Prüfer), `employee` (Mitarbeiter) für Variablen und Funktionen; die Werte (`"inhaber"`, `"pruefer"` …) bleiben. |
 | Seitengröße (je Seite) | `pageSize` | `DEFAULT_PAGE_SIZE`, `PAGE_SIZE_OPTIONS`. |
+| Scanstapel teilen | `splitStack` | `splitStackInWorker`, `splitScanFile` für den Eingang; Ordner `scan-splitting/`. |
+| Scanstapel, Trennblatt | `separatorSheet` | `separatorSheetPdf`, `DEFAULT_SEPARATOR_CODE`; Oberfläche: „Separator sheet“. |
+| Scantrennung (Schnittstelle) | `trennen`, `TRENNBLATT_CODE`, `teile` | URL-Parameter, Umgebungsvariable und JSON-Feld der Arbeitsprozesse. Der Standardwert `"BELEGT-TRENNER"` steht auf gedruckten Trennblättern. |
 | Sichtbereich | `scope` | Was ein Mitarbeiter sieht; die Oberfläche sagt im Text „scope“. |
 | Siegel | `seal` | Oberfläche: „Seal“. |
 | Sortierung | `SortOrder` | `SORT_ORDERS`. |

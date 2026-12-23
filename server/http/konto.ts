@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { PasswordResetLink } from "../../shared/api/access.ts";
 import type { Account, QrCode, TwoFactorRequirement } from "../../shared/api/account.ts";
 import { account, passkey } from "../db/schema.ts";
-import { codeSchreiben } from "../trennen/barcode.ts";
+import { encodeBarcode } from "../scan-splitting/barcode.ts";
 import { linkAusstellen, PASSWORT_MAX, PASSWORT_MIN, passwortSetzen } from "../zugang/passwort.ts";
 import { PflichtEingabe, pflichtLaden, pflichtSetzen, stand, zuruecksetzen } from "../zugang/zwei-faktor.ts";
 import { type App, type AppUmgebung, akteur } from "./gemeinsam.ts";
@@ -20,7 +20,7 @@ const QrEingabe = z.object({ text: z.string().startsWith("otpauth://totp/").max(
 
 /** Ein QR-Code als SVG-Pfad (ein Quadrat je dunklem Modul), ohne Ruhezone; die Oberfläche zeichnet ihn */
 async function qrPfad(text: string): Promise<QrCode> {
-  const code = await codeSchreiben(text, "QRCode");
+  const code = await encodeBarcode(text, "QRCode");
   let pfad = "";
   for (let y = 0; y < code.height; y++)
     for (let x = 0; x < code.width; x++) if (code.data[y * code.width + x] === 0) pfad += `M${x} ${y}h1v1h-1z`;

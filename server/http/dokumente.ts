@@ -33,8 +33,8 @@ import { nachweisPdf } from "../nachweis/nachweis-pdf.ts";
 import { filterAus } from "../ordnung/filter.ts";
 import { felderListen } from "../ordnung/ordnung.ts";
 import { ordnungZu } from "../ordnung/zuordnung.ts";
-import { TRENNBLATT_CODE, trennblattPdf } from "../trennen/trennblatt.ts";
-import { begrenzt, dateiTeilen } from "../trennen/trennen.ts";
+import { DEFAULT_SEPARATOR_CODE, separatorSheetPdf } from "../scan-splitting/separator-sheet.ts";
+import { createConcurrencyLimiter, splitScanFile } from "../scan-splitting/split.ts";
 import { bildTyp } from "../vorschaubild/raster.ts";
 import { vorschaubildZu } from "../vorschaubild/vorschaubild.ts";
 import { istSichtbereichsFehler, sichtVon } from "../zugang/sicht.ts";
@@ -57,7 +57,7 @@ const Seite = z
 export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
   // Teilen kostet CPU: höchstens zwei Stapel zugleich, vier warten. Ungeteilt aufnehmen wäre keine Ausweichlösung,
   // denn ein aufgenommener Stapel bleibt als Original; darüber hinaus antwortet der Upload mit 503
-  const teilenTor = begrenzt(2, 4);
+  const teilenTor = createConcurrencyLimiter(2, 4);
   app.post(
     "/api/dokumente",
     bodyLimit({ maxSize: MAX_UPLOAD, onError: (c) => c.json({ fehler: "Datei zu groß" }, 413) }),
@@ -88,9 +88,9 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       // es (kaputtes PDF, Zeitlimit), kommt die Datei unverändert ins Archiv, wie ohne Trennblatt
       const name = datei.name || "scan.pdf";
       const geteilt = await teilenTor(async () => ({
-        teile: await dateiTeilen(bytes, name, {
-          code: umgebung.trennblattCode ?? TRENNBLATT_CODE,
-          zeitlimit: 2 * 60_000,
+        teile: await splitScanFile(bytes, name, {
+          code: umgebung.trennblattCode ?? DEFAULT_SEPARATOR_CODE,
+          timeoutMs: 2 * 60_000,
         }).catch(() => null),
       }));
       if (!geteilt)
@@ -112,7 +112,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
 
   /** Ein Trennblatt zum Ausdrucken: Belegt teilt gescannte Stapel an dieser Seite */
   app.get("/api/trennblatt.pdf", async (c) =>
-    c.body(new Uint8Array(await trennblattPdf(umgebung.trennblattCode ?? TRENNBLATT_CODE)), 200, {
+    c.body(new Uint8Array(await separatorSheetPdf(umgebung.trennblattCode ?? DEFAULT_SEPARATOR_CODE)), 200, {
       "Content-Type": "application/pdf",
       "Content-Disposition": "attachment; filename=trennblatt.pdf",
     }),

@@ -20,10 +20,10 @@ import { ordnerEinlesen, type Zustand } from "./ordner/ordner.ts";
 import { naechsterImport } from "./paperless/ausfuehren.ts";
 import { leserSchliessen } from "./pdf/leser.ts";
 import { kettePruefen } from "./pruefung/kette.ts";
+import { splitScanFile } from "./scan-splitting/split.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
 import { sperrenAbgleichen } from "./speicher/objektsperren.ts";
 import type { SperrbarerSpeicher } from "./speicher/s3.ts";
-import { dateiTeilen } from "./trennen/trennen.ts";
 import { vorschaubilderErzeugen } from "./vorschaubild/vorschaubild.ts";
 import { zustellen } from "./webhooks/webhooks.ts";
 import { weitergeben } from "./weitergabe/weitergabe.ts";
@@ -250,7 +250,7 @@ async function eingangsordner(ordner: string) {
   // Ein unlesbarer Unterordner steht einmal im Log, nicht alle 5 Sekunden
   let letzteUebersprungen = "";
   const teilen = (bytes: Uint8Array, name: string) =>
-    dateiTeilen(bytes, name, { code: env.TRENNBLATT_CODE }).catch((err) => {
+    splitScanFile(bytes, name, { code: env.TRENNBLATT_CODE }).catch((err) => {
       console.error(`Eingangsordner: ${name} nicht geteilt, unverändert aufgenommen: ${meldung(err)}`);
       return null;
     });
