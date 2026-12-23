@@ -1,7 +1,7 @@
 import { MAX_UPLOAD } from "../grundlagen.ts";
 import type { PaperlessFeld } from "./abbildung.ts";
 import type { PaperlessDokument } from "./kern.ts";
-import { jsonLesen, optionenAus, waehrungAus } from "./manifest.ts";
+import { parseManifestJson, readDefaultCurrency, readSelectOptions } from "./manifest.ts";
 
 /*
  * REST-API von Paperless-ngx, nur lesend (src/paperless/urls.py, src/documents/views.py, serialisers.py). Anmeldung mit
@@ -12,14 +12,14 @@ import { jsonLesen, optionenAus, waehrungAus } from "./manifest.ts";
  * denselben Origin.
  */
 
-export type Abfragen = (url: string, init: RequestInit) => Promise<Response>;
+export type PaperlessFetch = (url: string, init: RequestInit) => Promise<Response>;
 
-const SEITE = 100;
-const MAX_WEITERLEITUNGEN = 5;
+const PAGE_SIZE = 100;
+const MAX_REDIRECTS = 5;
 const MAX_JSON = 50 * 1024 * 1024;
 
 /** Felder eines Dokuments, die Belegt braucht; ohne content, der groß sein kann (fields, DocumentViewSet) */
-const DOKUMENTFELDER = [
+const DOCUMENT_FIELDS = [
   "id",
   "title",
   "correspondent",
@@ -33,29 +33,29 @@ const DOKUMENTFELDER = [
 ].join(",");
 
 /** Fehler mit einer Meldung für die Oberfläche; nie mit Token oder Antwort des Servers */
-const fehler = (meldung: string) => new Error(meldung);
+const requestError = (message: string) => new Error(message);
 
 /** Liest höchstens max Bytes aus einer Antwort, ohne mehr in den Speicher zu holen */
-async function bytesBis(res: Response, max: number): Promise<Uint8Array> {
-  const laenge = Number(res.headers.get("content-length") ?? 0);
-  if (laenge > max) throw fehler(`Datei größer als ${Math.round(max / 1024 / 1024)} MB`);
-  const leser = res.body?.getReader();
-  if (!leser) return new Uint8Array();
-  const teile: Uint8Array[] = [];
-  let summe = 0;
+async function readBodyUpTo(res: Response, max: number): Promise<Uint8Array> {
+  const length = Number(res.headers.get("content-length") ?? 0);
+  if (length > max) throw requestError(`Datei größer als ${Math.round(max / 1024 / 1024)} MB`);
+  const reader = res.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
   for (;;) {
-    const { done, value } = await leser.read();
+    const { done, value } = await reader.read();
     if (done) break;
-    summe += value.byteLength;
-    if (summe > max) {
-      await leser.cancel();
-      throw fehler(`Datei größer als ${Math.round(max / 1024 / 1024)} MB`);
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      throw requestError(`Datei größer als ${Math.round(max / 1024 / 1024)} MB`);
     }
-    teile.push(value);
+    chunks.push(value);
   }
-  const b = new Uint8Array(summe);
+  const b = new Uint8Array(total);
   let pos = 0;
-  for (const t of teile) {
+  for (const t of chunks) {
     b.set(t, pos);
     pos += t.byteLength;
   }
@@ -64,23 +64,23 @@ async function bytesBis(res: Response, max: number): Promise<Uint8Array> {
 
 export interface PaperlessApi {
   /** Alle Felder, Namen von Tags, Korrespondenten und Dokumenttypen und die Zahl der Dokumente */
-  bestand(): Promise<{ felder: PaperlessFeld[]; namen: Namen; anzahl: number }>;
+  catalog(): Promise<{ fields: PaperlessFeld[]; names: LookupNames; totalCount: number }>;
   /** Eine Seite Dokumente (ab 1), aufsteigend nach ID */
-  seite(nummer: number, namen: Namen): Promise<{ dokumente: PaperlessDokument[]; weiter: boolean }>;
+  page(pageNumber: number, names: LookupNames): Promise<{ documents: PaperlessDokument[]; hasNextPage: boolean }>;
   /** Prüfsumme und Original eines Dokuments, nie die Archivversion */
-  original(d: PaperlessDokument): Promise<{ pruefsumme: string | null; bytes: Uint8Array }>;
+  original(d: PaperlessDokument): Promise<{ checksum: string | null; bytes: Uint8Array }>;
 }
 
-export interface Namen {
+export interface LookupNames {
   tags: Map<number, string>;
-  korrespondenten: Map<number, string>;
-  typen: Map<number, string>;
+  correspondents: Map<number, string>;
+  documentTypes: Map<number, string>;
 }
 
 /** Normalisiert die eingegebene Adresse: http(s), ohne Abfrage und ohne „/“ am Ende; sonst null */
-export function adresseAus(eingabe: string): string | null {
+export function normalizePaperlessUrl(input: string): string | null {
   try {
-    const u = new URL(eingabe.trim());
+    const u = new URL(input.trim());
     if ((u.protocol !== "http:" && u.protocol !== "https:") || u.username || u.password) return null;
     return `${u.origin}${u.pathname.replace(/\/+$/, "").replace(/\/api$/, "")}`;
   } catch {
@@ -88,10 +88,10 @@ export function adresseAus(eingabe: string): string | null {
   }
 }
 
-type Seite<T> = { count?: number; results?: T[]; next?: string | null };
+type Page<T> = { count?: number; results?: T[]; next?: string | null };
 
 /** Ein Dokument, wie es die Liste liefert (DocumentSerializer mit fields) */
-type Roh = {
+type RawDocument = {
   id: number;
   title?: string | null;
   correspondent?: number | null;
@@ -100,26 +100,26 @@ type Roh = {
   created?: string | null;
   archive_serial_number?: number | null;
   original_file_name?: string | null;
-  notes?: RohNotiz[];
+  notes?: RawNote[];
   custom_fields?: { field: number; value: unknown }[];
 };
 
 /** Eine Notiz (NotesSerializer): der Benutzer verschachtelt, bei älteren Versionen nur seine ID */
-type RohNotiz = { note: string; created?: string; user?: { username?: string } | number | null };
+type RawNote = { note: string; created?: string; user?: { username?: string } | number | null };
 
 /** Ein Dokument aus der Liste mit Namen statt IDs */
-function dokumentAus(r: Roh, notizen: RohNotiz[], n: Namen): PaperlessDokument {
+function toImportDocument(r: RawDocument, notes: RawNote[], n: LookupNames): PaperlessDokument {
   return {
     id: r.id,
     titel: r.title ?? null,
-    korrespondent: r.correspondent ? (n.korrespondenten.get(r.correspondent) ?? null) : null,
-    dokumenttyp: r.document_type ? (n.typen.get(r.document_type) ?? null) : null,
+    korrespondent: r.correspondent ? (n.correspondents.get(r.correspondent) ?? null) : null,
+    dokumenttyp: r.document_type ? (n.documentTypes.get(r.document_type) ?? null) : null,
     tags: (r.tags ?? []).flatMap((t) => (n.tags.has(t) ? [n.tags.get(t)!] : [])),
     created: r.created ?? null,
     asn: typeof r.archive_serial_number === "number" ? r.archive_serial_number : null,
     dateiname: r.original_file_name ?? null,
     pruefsumme: null,
-    notizen: notizen.map((x) => ({
+    notizen: notes.map((x) => ({
       text: String(x.note ?? ""),
       autor: typeof x.user === "object" && x.user ? (x.user.username ?? null) : null,
       erstellt: x.created ?? null,
@@ -129,113 +129,114 @@ function dokumentAus(r: Roh, notizen: RohNotiz[], n: Namen): PaperlessDokument {
 }
 
 /** HTTP zur eingetragenen Adresse: mit Token und Version, Weiterleitungen nur auf denselben Origin */
-function abfrager({ url, token, abfragen }: { url: string; token: string; abfragen: Abfragen }) {
-  const herkunft = new URL(url).origin;
+function createRequester({ url, token, fetchRequest }: { url: string; token: string; fetchRequest: PaperlessFetch }) {
+  const origin = new URL(url).origin;
 
-  async function holen(pfad: string, zeit = 30_000): Promise<Response> {
-    let ziel = `${url}${pfad}`;
-    for (let i = 0; i <= MAX_WEITERLEITUNGEN; i++) {
-      const res = await abfragen(ziel, {
+  async function request(path: string, timeoutMs = 30_000): Promise<Response> {
+    let target = `${url}${path}`;
+    for (let i = 0; i <= MAX_REDIRECTS; i++) {
+      const res = await fetchRequest(target, {
         headers: { authorization: `Token ${token}`, accept: "application/json; version=9" },
         redirect: "manual",
-        signal: AbortSignal.timeout(zeit),
+        signal: AbortSignal.timeout(timeoutMs),
       }).catch((err: Error) => {
-        throw fehler(
+        throw requestError(
           `Paperless-ngx nicht erreichbar (${err.name === "TimeoutError" ? "Zeitüberschreitung" : err.message})`,
         );
       });
       if (res.status >= 300 && res.status < 400) {
         await res.body?.cancel();
-        const ort = res.headers.get("location");
-        const naechstes = ort ? new URL(ort, ziel) : null;
+        const location = res.headers.get("location");
+        const next = location ? new URL(location, target) : null;
         // Das Token darf nur an die eingetragene Adresse gehen, nie an einen anderen Host
-        if (!naechstes || naechstes.origin !== herkunft)
-          throw fehler(`Weiterleitung auf einen anderen Host abgelehnt (${naechstes?.host ?? "ohne Ziel"})`);
-        ziel = naechstes.toString();
+        if (!next || next.origin !== origin)
+          throw requestError(`Weiterleitung auf einen anderen Host abgelehnt (${next?.host ?? "ohne Ziel"})`);
+        target = next.toString();
         continue;
       }
       if (!res.ok) await res.body?.cancel();
-      if (res.status === 401 || res.status === 403) throw fehler(`Paperless-ngx lehnt das Token ab (${res.status})`);
-      if (!res.ok) throw fehler(`Paperless-ngx antwortet ${res.status} auf ${pfad.split("?")[0]}`);
+      if (res.status === 401 || res.status === 403)
+        throw requestError(`Paperless-ngx lehnt das Token ab (${res.status})`);
+      if (!res.ok) throw requestError(`Paperless-ngx antwortet ${res.status} auf ${path.split("?")[0]}`);
       return res;
     }
-    throw fehler("Zu viele Weiterleitungen");
+    throw requestError("Zu viele Weiterleitungen");
   }
 
-  async function json<T>(pfad: string): Promise<T> {
-    const res = await holen(pfad);
+  async function json<T>(path: string): Promise<T> {
+    const res = await request(path);
     try {
-      return jsonLesen(new TextDecoder().decode(await bytesBis(res, MAX_JSON))) as T;
+      return parseManifestJson(new TextDecoder().decode(await readBodyUpTo(res, MAX_JSON))) as T;
     } catch {
-      throw fehler(`Paperless-ngx: keine gültige Antwort auf ${pfad.split("?")[0]}`);
+      throw requestError(`Paperless-ngx: keine gültige Antwort auf ${path.split("?")[0]}`);
     }
   }
 
   /** Alle Seiten einer Liste; „next“ sagt nur, ob es weitergeht, die Adresse baut Belegt selbst */
-  async function alle<T>(pfad: string): Promise<T[]> {
-    const liste: T[] = [];
+  async function requestAllPages<T>(path: string): Promise<T[]> {
+    const items: T[] = [];
     for (let n = 1; ; n++) {
-      const s = await json<Seite<T>>(`${pfad}?page=${n}&page_size=${SEITE}`);
-      liste.push(...(s.results ?? []));
-      if (!s.next || !s.results?.length || n > 10_000) return liste;
+      const s = await json<Page<T>>(`${path}?page=${n}&page_size=${PAGE_SIZE}`);
+      items.push(...(s.results ?? []));
+      if (!s.next || !s.results?.length || n > 10_000) return items;
     }
   }
 
-  return { holen, json, alle };
+  return { request, json, requestAllPages };
 }
 
 export function paperlessApi({
   url,
   token,
-  abfragen = (u, init) => fetch(u, init),
+  fetchRequest = (u, init) => fetch(u, init),
 }: {
   url: string;
   token: string;
-  abfragen?: Abfragen;
+  fetchRequest?: PaperlessFetch;
 }): PaperlessApi {
-  const { holen, json, alle } = abfrager({ url, token, abfragen });
-  const namen = async (pfad: string) =>
-    new Map((await alle<{ id: number; name: string }>(pfad)).map((x) => [x.id, String(x.name)]));
+  const { request, json, requestAllPages } = createRequester({ url, token, fetchRequest });
+  const loadNames = async (path: string) =>
+    new Map((await requestAllPages<{ id: number; name: string }>(path)).map((x) => [x.id, String(x.name)]));
 
   return {
-    async bestand() {
-      const [tags, korrespondenten, typen, rohFelder, erste] = await Promise.all([
-        namen("/api/tags/"),
-        namen("/api/correspondents/"),
-        namen("/api/document_types/"),
-        alle<{ id: number; name: string; data_type: string; extra_data: unknown }>("/api/custom_fields/"),
-        json<Seite<unknown>>("/api/documents/?page=1&page_size=1&fields=id"),
+    async catalog() {
+      const [tags, correspondents, documentTypes, rawFields, firstPage] = await Promise.all([
+        loadNames("/api/tags/"),
+        loadNames("/api/correspondents/"),
+        loadNames("/api/document_types/"),
+        requestAllPages<{ id: number; name: string; data_type: string; extra_data: unknown }>("/api/custom_fields/"),
+        json<Page<unknown>>("/api/documents/?page=1&page_size=1&fields=id"),
       ]);
-      const felder = rohFelder.map((f) => ({
+      const fields = rawFields.map((f) => ({
         id: f.id,
         name: String(f.name),
         typ: String(f.data_type),
-        optionen: optionenAus(f.extra_data),
-        waehrung: waehrungAus(f.extra_data),
+        optionen: readSelectOptions(f.extra_data),
+        waehrung: readDefaultCurrency(f.extra_data),
       }));
-      return { felder, namen: { tags, korrespondenten, typen }, anzahl: Number(erste.count ?? 0) };
+      return { fields, names: { tags, correspondents, documentTypes }, totalCount: Number(firstPage.count ?? 0) };
     },
 
-    async seite(nummer, n) {
-      const s = await json<Seite<Roh>>(
-        `/api/documents/?page=${nummer}&page_size=${SEITE}&ordering=id&fields=${DOKUMENTFELDER}`,
+    async page(pageNumber, n) {
+      const s = await json<Page<RawDocument>>(
+        `/api/documents/?page=${pageNumber}&page_size=${PAGE_SIZE}&ordering=id&fields=${DOCUMENT_FIELDS}`,
       );
-      const dokumente = await Promise.all(
+      const documents = await Promise.all(
         (s.results ?? []).map(async (r) => {
           // Ohne notes in der Liste (ältere Versionen) die eigene Route der Notizen
-          const notizen = Array.isArray(r.notes) ? r.notes : await json<unknown>(`/api/documents/${r.id}/notes/`);
-          return dokumentAus(r, Array.isArray(notizen) ? notizen : [], n);
+          const notes = Array.isArray(r.notes) ? r.notes : await json<unknown>(`/api/documents/${r.id}/notes/`);
+          return toImportDocument(r, Array.isArray(notes) ? notes : [], n);
         }),
       );
-      return { dokumente, weiter: Boolean(s.next) && dokumente.length > 0 };
+      return { documents, hasNextPage: Boolean(s.next) && documents.length > 0 };
     },
 
     async original(d) {
       // original_checksum aus metadata und die Datei mit original=true beziehen sich auf dieselbe (neueste) Version
       // (DocumentViewSet.metadata, file_response mit original_requested)
       const meta = await json<{ original_checksum?: string | null }>(`/api/documents/${d.id}/metadata/`);
-      const res = await holen(`/api/documents/${d.id}/download/?original=true`, 120_000);
-      return { pruefsumme: meta.original_checksum ?? null, bytes: await bytesBis(res, MAX_UPLOAD) };
+      const res = await request(`/api/documents/${d.id}/download/?original=true`, 120_000);
+      return { checksum: meta.original_checksum ?? null, bytes: await readBodyUpTo(res, MAX_UPLOAD) };
     },
   };
 }

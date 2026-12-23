@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { istManifest, manifestLesen } from "./manifest.ts";
+import { isManifestName, parseManifest } from "./manifest.ts";
 
 /* Selbst geschriebene Manifeste im Format des document_exporter, keine echten Daten */
 
@@ -50,7 +50,7 @@ const dokument = (pk: number, fields: Record<string, unknown>, datei: string | n
 
 describe("manifest.json", () => {
   it("liest Dokumente mit Namen statt IDs, Feldwerten und Notizen", () => {
-    const exp = manifestLesen([
+    const exp = parseManifest([
       [
         ...basis,
         dokument(1, {
@@ -78,17 +78,17 @@ describe("manifest.json", () => {
         { model: "documents.customfieldinstance", pk: 2, fields: { document: 1, field: 11, value_select: "o1" } },
       ],
     ]);
-    expect(exp.felder.map((f) => [f.name, f.typ])).toEqual([
+    expect(exp.fields.map((f) => [f.name, f.typ])).toEqual([
       ["Betrag", "monetary"],
       ["Status", "select"],
       ["Alt", "select"],
     ]);
-    expect(exp.felder[0]!.waehrung).toBe("EUR");
-    expect(exp.felder[2]!.optionen).toEqual([
+    expect(exp.fields[0]!.waehrung).toBe("EUR");
+    expect(exp.fields[2]!.optionen).toEqual([
       { id: "0", label: "Ja" },
       { id: "1", label: "Nein" },
     ]);
-    expect(exp.dokumente).toEqual([
+    expect(exp.documents).toEqual([
       {
         id: 1,
         titel: "Dokument 1",
@@ -104,7 +104,7 @@ describe("manifest.json", () => {
           { feldId: 10, wert: "EUR89.90" },
           { feldId: 11, wert: "o1" },
         ],
-        datei: "originals/1.pdf",
+        archivePath: "originals/1.pdf",
       },
     ]);
     // Passwörter und Postfächer liest Belegt nicht
@@ -112,7 +112,7 @@ describe("manifest.json", () => {
   });
 
   it("lässt den Papierkorb aus und nimmt von Versionen die neueste", () => {
-    const exp = manifestLesen([
+    const exp = parseManifest([
       [
         dokument(1, {}),
         dokument(2, { deleted_at: "2026-03-01T00:00:00Z" }),
@@ -130,39 +130,39 @@ describe("manifest.json", () => {
         }),
       ],
     ]);
-    expect(exp.papierkorb).toBe(1);
-    expect(exp.dokumente).toHaveLength(1);
-    expect(exp.dokumente[0]).toMatchObject({
+    expect(exp.trashCount).toBe(1);
+    expect(exp.documents).toHaveLength(1);
+    expect(exp.documents[0]).toMatchObject({
       id: 1,
       titel: "Dokument 1",
       pruefsumme: "b".repeat(64),
-      datei: "originals/v2.pdf",
+      archivePath: "originals/v2.pdf",
       dateiname: "v2.pdf",
     });
   });
 
   it("führt mit --split-manifest die Dateien je Dokument zusammen", () => {
-    const exp = manifestLesen([
+    const exp = parseManifest([
       basis,
       [
         dokument(7, { tags: [5] }, "7.pdf"),
         { model: "documents.note", pk: 9, fields: { document: 7, note: "Aus der eigenen Datei", user: null } },
       ],
     ]);
-    expect(exp.dokumente[0]).toMatchObject({
+    expect(exp.documents[0]).toMatchObject({
       id: 7,
       tags: ["Strom"],
       notizen: [{ text: "Aus der eigenen Datei", autor: null }],
     });
-    expect(istManifest("manifest.json")).toBe(true);
-    expect(istManifest("json/7-manifest.json")).toBe(true);
-    expect(istManifest("originals/manifest.json.pdf")).toBe(false);
+    expect(isManifestName("manifest.json")).toBe(true);
+    expect(isManifestName("json/7-manifest.json")).toBe(true);
+    expect(isManifestName("originals/manifest.json.pdf")).toBe(false);
   });
 
   it("kennt ein Dokument ohne Datei (Export mit --data-only) und lehnt anderes als eine Liste ab", () => {
-    expect(manifestLesen([[dokument(1, {}, null)]]).dokumente[0]!.datei).toBeNull();
-    expect(() => manifestLesen([{ model: "documents.document" }])).toThrow("keine Liste");
+    expect(parseManifest([[dokument(1, {}, null)]]).documents[0]!.archivePath).toBeNull();
+    expect(() => parseManifest([{ model: "documents.document" }])).toThrow("keine Liste");
     // Kaputte Einträge überspringt es
-    expect(manifestLesen([[null, 5, { model: "documents.document", pk: "x", fields: {} }]]).dokumente).toEqual([]);
+    expect(parseManifest([[null, 5, { model: "documents.document", pk: "x", fields: {} }]]).documents).toEqual([]);
   });
 });

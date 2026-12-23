@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { crc32 } from "node:zlib";
 import { zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { zipOeffnen } from "./zip.ts";
+import { openZip } from "./zip.ts";
 
 let ordner: string;
 beforeAll(async () => {
@@ -83,14 +83,14 @@ describe("ZIP", () => {
       "originals/a.pdf": [new TextEncoder().encode("%PDF-1.7 a".repeat(100)), { level: 9 }],
       "originals/b.txt": [new TextEncoder().encode("b"), { level: 0 }],
     });
-    const z = await zipOeffnen(await ablegen("ok.zip", zip));
+    const z = await openZip(await ablegen("ok.zip", zip));
     try {
-      expect([...z.eintraege.keys()].sort()).toEqual(["manifest.json", "originals/a.pdf", "originals/b.txt"]);
-      expect(new TextDecoder().decode(await z.lesen("originals/a.pdf", 10_000))).toBe("%PDF-1.7 a".repeat(100));
-      expect(new TextDecoder().decode(await z.lesen("originals/b.txt", 10))).toBe("b");
-      await expect(z.lesen("fehlt.pdf", 10)).rejects.toThrow("fehlt im Export");
+      expect([...z.entries.keys()].sort()).toEqual(["manifest.json", "originals/a.pdf", "originals/b.txt"]);
+      expect(new TextDecoder().decode(await z.read("originals/a.pdf", 10_000))).toBe("%PDF-1.7 a".repeat(100));
+      expect(new TextDecoder().decode(await z.read("originals/b.txt", 10))).toBe("b");
+      await expect(z.read("fehlt.pdf", 10)).rejects.toThrow("fehlt im Export");
     } finally {
-      await z.schliessen();
+      await z.close();
     }
   });
 
@@ -99,21 +99,21 @@ describe("ZIP", () => {
     const zip = zipSync({ "originals/bombe.pdf": [new Uint8Array(50 * 1024 * 1024), { level: 9 }] });
     expect(zip.length).toBeLessThan(200 * 1024);
     Buffer.from(zip.buffer).writeUInt32LE(1024, verzeichnisEintrag(zip, "originals/bombe.pdf") + 24);
-    const z = await zipOeffnen(await ablegen("bombe.zip", zip));
+    const z = await openZip(await ablegen("bombe.zip", zip));
     try {
-      await expect(z.lesen("originals/bombe.pdf", 100 * 1024 * 1024)).rejects.toThrow("größer als angegeben");
+      await expect(z.read("originals/bombe.pdf", 100 * 1024 * 1024)).rejects.toThrow("größer als angegeben");
     } finally {
-      await z.schliessen();
+      await z.close();
     }
   });
 
   it("lehnt Einträge über der Grenze ab, ohne sie zu entpacken", async () => {
     const zip = zipSync({ "gross.pdf": [new Uint8Array(2 * 1024 * 1024), { level: 9 }] });
-    const z = await zipOeffnen(await ablegen("gross.zip", zip));
+    const z = await openZip(await ablegen("gross.zip", zip));
     try {
-      await expect(z.lesen("gross.pdf", 1024 * 1024)).rejects.toThrow("Zu groß");
+      await expect(z.read("gross.pdf", 1024 * 1024)).rejects.toThrow("Zu groß");
     } finally {
-      await z.schliessen();
+      await z.close();
     }
   });
 
@@ -125,14 +125,14 @@ describe("ZIP", () => {
     const b = Buffer.from(zip.buffer);
     b.writeUInt16LE(12, verzeichnisEintrag(zip, "a.pdf") + 10); // bzip2
     b.writeUInt16LE(1, verzeichnisEintrag(zip, "b.pdf") + 8); // verschlüsselt
-    const z = await zipOeffnen(await ablegen("anders.zip", zip));
+    const z = await openZip(await ablegen("anders.zip", zip));
     try {
-      await expect(z.lesen("a.pdf", 10)).rejects.toThrow("Kompression 12 nicht unterstützt");
-      await expect(z.lesen("b.pdf", 10)).rejects.toThrow("Verschlüsselt");
+      await expect(z.read("a.pdf", 10)).rejects.toThrow("Kompression 12 nicht unterstützt");
+      await expect(z.read("b.pdf", 10)).rejects.toThrow("Verschlüsselt");
     } finally {
-      await z.schliessen();
+      await z.close();
     }
-    await expect(zipOeffnen(await ablegen("kein.zip", new TextEncoder().encode("kein zip")))).rejects.toThrow(
+    await expect(openZip(await ablegen("kein.zip", new TextEncoder().encode("kein zip")))).rejects.toThrow(
       "Kein ZIP-Archiv",
     );
   });
@@ -141,16 +141,16 @@ describe("ZIP", () => {
     const zip = zipSync({ "a.pdf": new TextEncoder().encode("a") });
     const b = Buffer.from(zip.buffer);
     b.writeUInt16LE(60_000, b.length - 22 + 10);
-    await expect(zipOeffnen(await ablegen("viele.zip", zip))).rejects.toThrow("zu viele Einträge");
+    await expect(openZip(await ablegen("viele.zip", zip))).rejects.toThrow("zu viele Einträge");
   });
 
   it("liest ZIP64", async () => {
-    const z = await zipOeffnen(await ablegen("z64.zip", zip64("originals/x.pdf", Buffer.from("%PDF ZIP64"))));
+    const z = await openZip(await ablegen("z64.zip", zip64("originals/x.pdf", Buffer.from("%PDF ZIP64"))));
     try {
-      expect(z.eintraege.get("originals/x.pdf")).toMatchObject({ groesse: 10, komprimiert: 10, versatz: 0 });
-      expect(new TextDecoder().decode(await z.lesen("originals/x.pdf", 100))).toBe("%PDF ZIP64");
+      expect(z.entries.get("originals/x.pdf")).toMatchObject({ size: 10, compressedSize: 10, offset: 0 });
+      expect(new TextDecoder().decode(await z.read("originals/x.pdf", 100))).toBe("%PDF ZIP64");
     } finally {
-      await z.schliessen();
+      await z.close();
     }
   });
 });

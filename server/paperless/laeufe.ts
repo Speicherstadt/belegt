@@ -8,7 +8,7 @@ import { verschluesseln } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { importe, importZuordnungen, paperlessQuellen } from "../db/schema.ts";
-import { adresseAus } from "./api.ts";
+import { normalizePaperlessUrl } from "./api.ts";
 
 /*
  * Quellen, Läufe und Zuordnungen des Imports aus Paperless-ngx. Das API-Token geht nur hinein und liegt verschlüsselt
@@ -23,7 +23,7 @@ export const QuelleEingabe = z.object({
     .trim()
     .max(2000)
     .transform((u, ctx) => {
-      const a = adresseAus(u);
+      const a = normalizePaperlessUrl(u);
       if (!a) {
         ctx.addIssue({ code: "custom", message: "Adresse mit http:// oder https://" });
         return z.NEVER;

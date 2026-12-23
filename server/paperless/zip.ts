@@ -9,25 +9,25 @@ import { Inflate } from "fflate";
  * Eintrag hat eine Obergrenze, entpackt wird höchstens so viel, wie das Verzeichnis angibt, und mehr bricht ab.
  */
 
-export interface ZipEintrag {
+export interface ZipEntry {
   name: string;
-  methode: number;
-  komprimiert: number;
-  groesse: number;
+  method: number;
+  compressedSize: number;
+  size: number;
   /** Lage des lokalen Kopfs */
-  versatz: number;
-  verschluesselt: boolean;
+  offset: number;
+  encrypted: boolean;
 }
 
-export interface Zip {
-  eintraege: Map<string, ZipEintrag>;
-  /** Die entpackten Bytes eines Eintrags; wirft bei mehr als hoechstens Bytes oder mehr als angegeben */
-  lesen(name: string, hoechstens: number): Promise<Uint8Array>;
-  schliessen(): Promise<void>;
+export interface ZipArchive {
+  entries: Map<string, ZipEntry>;
+  /** Die entpackten Bytes eines Eintrags; wirft bei mehr als limit Bytes oder mehr als angegeben */
+  read(name: string, limit: number): Promise<Uint8Array>;
+  close(): Promise<void>;
 }
 
 /** Mehr Einträge hat kein Export, den Belegt annimmt (Original, Vorschaubild, Archivversion und Manifest je Dokument) */
-const MAX_EINTRAEGE = 4_000_000;
+const MAX_ENTRIES = 4_000_000;
 
 const u16 = (b: Buffer, i: number) => b.readUInt16LE(i);
 const u32 = (b: Buffer, i: number) => b.readUInt32LE(i);
@@ -37,146 +37,144 @@ const u64 = (b: Buffer, i: number) => {
   return Number(n);
 };
 
-async function lesenAb(h: FileHandle, versatz: number, laenge: number): Promise<Buffer> {
-  const b = Buffer.alloc(laenge);
-  const { bytesRead } = await h.read(b, 0, laenge, versatz);
-  if (bytesRead !== laenge) throw new Error("ZIP: Datei endet vorzeitig");
+async function readAt(h: FileHandle, offset: number, length: number): Promise<Buffer> {
+  const b = Buffer.alloc(length);
+  const { bytesRead } = await h.read(b, 0, length, offset);
+  if (bytesRead !== length) throw new Error("ZIP: Datei endet vorzeitig");
   return b;
 }
 
 /** Ende des zentralen Verzeichnisses: Lage, Größe und Zahl der Einträge, mit ZIP64 */
-async function verzeichnisEnde(h: FileHandle, dateigroesse: number) {
+async function readDirectoryEnd(h: FileHandle, fileSize: number) {
   // Das Ende ist 22 Bytes lang, dazu ein Kommentar bis 65535 Bytes
-  const laenge = Math.min(dateigroesse, 22 + 65535);
-  const ende = await lesenAb(h, dateigroesse - laenge, laenge);
-  let i = ende.length - 22;
-  while (i >= 0 && u32(ende, i) !== 0x06054b50) i--;
+  const length = Math.min(fileSize, 22 + 65535);
+  const directoryEnd = await readAt(h, fileSize - length, length);
+  let i = directoryEnd.length - 22;
+  while (i >= 0 && u32(directoryEnd, i) !== 0x06054b50) i--;
   if (i < 0) throw new Error("Kein ZIP-Archiv");
-  let anzahl = u16(ende, i + 10);
-  let groesse = u32(ende, i + 12);
-  let versatz = u32(ende, i + 16);
-  const lage = dateigroesse - laenge + i;
+  let entryCount = u16(directoryEnd, i + 10);
+  let size = u32(directoryEnd, i + 12);
+  let offset = u32(directoryEnd, i + 16);
+  const position = fileSize - length + i;
   // ZIP64: Locator 20 Bytes vor dem Ende, er zeigt auf das ZIP64-Ende
-  if (lage >= 20) {
-    const locator = await lesenAb(h, lage - 20, 20);
+  if (position >= 20) {
+    const locator = await readAt(h, position - 20, 20);
     if (u32(locator, 0) === 0x07064b50) {
-      const z64 = await lesenAb(h, u64(locator, 8), 56);
+      const z64 = await readAt(h, u64(locator, 8), 56);
       if (u32(z64, 0) !== 0x06064b50) throw new Error("ZIP: ZIP64-Ende fehlt");
-      anzahl = u64(z64, 32);
-      groesse = u64(z64, 40);
-      versatz = u64(z64, 48);
+      entryCount = u64(z64, 32);
+      size = u64(z64, 40);
+      offset = u64(z64, 48);
     }
   }
-  if (versatz + groesse > dateigroesse) throw new Error("ZIP: Verzeichnis liegt außerhalb der Datei");
+  if (offset + size > fileSize) throw new Error("ZIP: Verzeichnis liegt außerhalb der Datei");
   // Jeder Eintrag im Verzeichnis braucht mindestens 46 Bytes: mehr kann die Datei nicht enthalten
-  if (anzahl > MAX_EINTRAEGE || anzahl * 46 > groesse) throw new Error("ZIP: zu viele Einträge");
-  return { anzahl, groesse, versatz };
+  if (entryCount > MAX_ENTRIES || entryCount * 46 > size) throw new Error("ZIP: zu viele Einträge");
+  return { entryCount, size, offset };
 }
 
 /** ZIP64-Zusatzfeld (ID 1): ersetzt die Angaben, die im Verzeichnis 0xFFFFFFFF sind, in dieser Reihenfolge */
-function zip64(extra: Buffer, e: { groesse: number; komprimiert: number; versatz: number }) {
+function zip64(extra: Buffer, e: { size: number; compressedSize: number; offset: number }) {
   let i = 0;
   while (i + 4 <= extra.length) {
     const id = u16(extra, i);
-    const laenge = u16(extra, i + 2);
+    const length = u16(extra, i + 2);
     if (id === 1) {
       let j = i + 4;
-      if (e.groesse === 0xffffffff) {
-        e.groesse = u64(extra, j);
+      if (e.size === 0xffffffff) {
+        e.size = u64(extra, j);
         j += 8;
       }
-      if (e.komprimiert === 0xffffffff) {
-        e.komprimiert = u64(extra, j);
+      if (e.compressedSize === 0xffffffff) {
+        e.compressedSize = u64(extra, j);
         j += 8;
       }
-      if (e.versatz === 0xffffffff) e.versatz = u64(extra, j);
+      if (e.offset === 0xffffffff) e.offset = u64(extra, j);
       return;
     }
-    i += 4 + laenge;
+    i += 4 + length;
   }
 }
 
-function verzeichnisLesen(b: Buffer, anzahl: number): Map<string, ZipEintrag> {
-  const eintraege = new Map<string, ZipEintrag>();
+function parseDirectory(b: Buffer, entryCount: number): Map<string, ZipEntry> {
+  const entries = new Map<string, ZipEntry>();
   let i = 0;
-  for (let n = 0; n < anzahl; n++) {
+  for (let n = 0; n < entryCount; n++) {
     if (i + 46 > b.length || u32(b, i) !== 0x02014b50) throw new Error("ZIP: Verzeichnis beschädigt");
     const flags = u16(b, i + 8);
-    const namenslaenge = u16(b, i + 28);
-    const extralaenge = u16(b, i + 30);
-    const kommentarlaenge = u16(b, i + 32);
+    const nameLength = u16(b, i + 28);
+    const extraLength = u16(b, i + 30);
+    const commentLength = u16(b, i + 32);
     // Bit 11: Name in UTF-8; sonst CP437, für die Namen eines Exports (ASCII und UTF-8) genügt latin1 als Rückfall
-    const name = b.toString(flags & 0x800 ? "utf8" : "latin1", i + 46, i + 46 + namenslaenge);
-    const e: ZipEintrag = {
+    const name = b.toString(flags & 0x800 ? "utf8" : "latin1", i + 46, i + 46 + nameLength);
+    const e: ZipEntry = {
       name,
-      methode: u16(b, i + 10),
-      komprimiert: u32(b, i + 20),
-      groesse: u32(b, i + 24),
-      versatz: u32(b, i + 42),
-      verschluesselt: (flags & 1) === 1,
+      method: u16(b, i + 10),
+      compressedSize: u32(b, i + 20),
+      size: u32(b, i + 24),
+      offset: u32(b, i + 42),
+      encrypted: (flags & 1) === 1,
     };
-    zip64(b.subarray(i + 46 + namenslaenge, i + 46 + namenslaenge + extralaenge), e);
-    if (!name.endsWith("/")) eintraege.set(name, e);
-    i += 46 + namenslaenge + extralaenge + kommentarlaenge;
+    zip64(b.subarray(i + 46 + nameLength, i + 46 + nameLength + extraLength), e);
+    if (!name.endsWith("/")) entries.set(name, e);
+    i += 46 + nameLength + extraLength + commentLength;
   }
-  return eintraege;
+  return entries;
 }
 
 /** Entpackt DEFLATE in Stücken und bricht ab, sobald mehr herauskommt als erlaubt */
-function entpacken(daten: Uint8Array, erwartet: number): Uint8Array {
-  const teile: Uint8Array[] = [];
-  let laenge = 0;
-  const inflate = new Inflate((teil) => {
-    laenge += teil.length;
-    if (laenge > erwartet) throw new Error("ZIP-Eintrag größer als angegeben (ZIP-Bombe?)");
-    teile.push(teil);
+function inflateEntry(data: Uint8Array, expected: number): Uint8Array {
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  const inflate = new Inflate((chunk) => {
+    length += chunk.length;
+    if (length > expected) throw new Error("ZIP-Eintrag größer als angegeben (ZIP-Bombe?)");
+    chunks.push(chunk);
   });
-  const STUECK = 64 * 1024;
-  for (let i = 0; i < daten.length; i += STUECK) {
-    inflate.push(daten.subarray(i, i + STUECK), i + STUECK >= daten.length);
+  const CHUNK_SIZE = 64 * 1024;
+  for (let i = 0; i < data.length; i += CHUNK_SIZE) {
+    inflate.push(data.subarray(i, i + CHUNK_SIZE), i + CHUNK_SIZE >= data.length);
   }
-  if (laenge !== erwartet) throw new Error("ZIP-Eintrag unvollständig");
-  const ergebnis = new Uint8Array(laenge);
+  if (length !== expected) throw new Error("ZIP-Eintrag unvollständig");
+  const result = new Uint8Array(length);
   let pos = 0;
-  for (const t of teile) {
-    ergebnis.set(t, pos);
+  for (const t of chunks) {
+    result.set(t, pos);
     pos += t.length;
   }
-  return ergebnis;
+  return result;
 }
 
 /** Öffnet ein ZIP auf der Platte und liest sein Verzeichnis */
-export async function zipOeffnen(pfad: string): Promise<Zip> {
-  const h = await open(pfad, "r");
+export async function openZip(path: string): Promise<ZipArchive> {
+  const h = await open(path, "r");
   try {
     const { size } = await h.stat();
-    const ende = await verzeichnisEnde(h, size);
-    const eintraege = verzeichnisLesen(await lesenAb(h, ende.versatz, ende.groesse), ende.anzahl);
+    const directoryEnd = await readDirectoryEnd(h, size);
+    const entries = parseDirectory(await readAt(h, directoryEnd.offset, directoryEnd.size), directoryEnd.entryCount);
     return {
-      eintraege,
-      async lesen(name, hoechstens) {
-        const e = eintraege.get(name);
+      entries,
+      async read(name, limit) {
+        const e = entries.get(name);
         if (!e) throw new Error(`Datei fehlt im Export: ${name}`);
-        if (e.verschluesselt) throw new Error(`Verschlüsselt: ${name}`);
+        if (e.encrypted) throw new Error(`Verschlüsselt: ${name}`);
         // DEFLATE wird nie viel größer als sein Inhalt; ein größerer Eintrag ist kaputt oder präpariert
-        if (e.groesse > hoechstens || e.komprimiert > hoechstens + 1024 * 1024)
-          throw new Error(`Zu groß (${e.groesse} Bytes): ${name}`);
-        if (e.methode !== 0 && e.methode !== 8)
-          throw new Error(
-            `Kompression ${e.methode} nicht unterstützt (Export mit --zip-compression deflated): ${name}`,
-          );
-        const kopf = await lesenAb(h, e.versatz, 30);
-        if (u32(kopf, 0) !== 0x04034b50) throw new Error(`ZIP: lokaler Kopf fehlt: ${name}`);
-        const start = e.versatz + 30 + u16(kopf, 26) + u16(kopf, 28);
-        if (start + e.komprimiert > size) throw new Error(`ZIP: Eintrag liegt außerhalb der Datei: ${name}`);
-        const daten = await lesenAb(h, start, e.komprimiert);
-        if (e.methode === 0) {
-          if (e.komprimiert !== e.groesse) throw new Error(`ZIP: Größen passen nicht: ${name}`);
-          return new Uint8Array(daten);
+        if (e.size > limit || e.compressedSize > limit + 1024 * 1024)
+          throw new Error(`Zu groß (${e.size} Bytes): ${name}`);
+        if (e.method !== 0 && e.method !== 8)
+          throw new Error(`Kompression ${e.method} nicht unterstützt (Export mit --zip-compression deflated): ${name}`);
+        const header = await readAt(h, e.offset, 30);
+        if (u32(header, 0) !== 0x04034b50) throw new Error(`ZIP: lokaler Kopf fehlt: ${name}`);
+        const start = e.offset + 30 + u16(header, 26) + u16(header, 28);
+        if (start + e.compressedSize > size) throw new Error(`ZIP: Eintrag liegt außerhalb der Datei: ${name}`);
+        const data = await readAt(h, start, e.compressedSize);
+        if (e.method === 0) {
+          if (e.compressedSize !== e.size) throw new Error(`ZIP: Größen passen nicht: ${name}`);
+          return new Uint8Array(data);
         }
-        return entpacken(daten, e.groesse);
+        return inflateEntry(data, e.size);
       },
-      schliessen: () => h.close(),
+      close: () => h.close(),
     };
   } catch (err) {
     await h.close();

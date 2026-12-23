@@ -86,7 +86,7 @@ describe.skipIf(!testDatenbankUrl)("Import aus Paperless-ngx über die API", { t
         { id: 8, name: "Portal", data_type: "url", extra_data: {} },
         { id: 9, name: "Zukunft", data_type: "hologramm", extra_data: {} },
       ],
-      dokumente: [
+      documents: [
         {
           id: 1,
           title: "Strom Januar",
@@ -134,7 +134,7 @@ describe.skipIf(!testDatenbankUrl)("Import aus Paperless-ngx über die API", { t
     });
   });
   afterAll(async () => {
-    await p?.beenden();
+    await p?.stop();
     await t?.aufraeumen();
     await rm(ordner, { recursive: true, force: true });
   });
@@ -191,14 +191,14 @@ describe.skipIf(!testDatenbankUrl)("Import aus Paperless-ngx über die API", { t
     ]);
 
     // Nur die eingetragene Adresse, immer mit Token und Version, Originale immer mit original=true
-    expect(p.anfragen.every((a) => a.authorization === `Token ${p.token}`)).toBe(true);
-    expect(p.anfragen.every((a) => a.accept === "application/json; version=9")).toBe(true);
-    const downloads = p.anfragen.filter((a) => a.pfad.includes("/download/"));
+    expect(p.requests.every((a) => a.authorization === `Token ${p.token}`)).toBe(true);
+    expect(p.requests.every((a) => a.accept === "application/json; version=9")).toBe(true);
+    const downloads = p.requests.filter((a) => a.pfad.includes("/download/"));
     expect(downloads.length).toBe(3);
     expect(downloads.every((a) => a.pfad.endsWith("?original=true"))).toBe(true);
     // Geblättert: zwei Seiten zu je zwei Dokumenten (der Server kürzt page_size)
     expect(
-      p.anfragen.filter((a) => a.pfad.startsWith("/api/documents/?page=") && a.pfad.includes("ordering=id")).length,
+      p.requests.filter((a) => a.pfad.startsWith("/api/documents/?page=") && a.pfad.includes("ordering=id")).length,
     ).toBe(2);
 
     const docs = await t.sql<{ id: string; dateiname: string; quelle: string; sha256: string }[]>`
@@ -290,7 +290,7 @@ describe.skipIf(!testDatenbankUrl)("Import aus Paperless-ngx über die API", { t
     };
     const p2 = await testPaperless({
       notizenEinzeln: true,
-      dokumente: [1, 2, 3, 4].map((id) => ({
+      documents: [1, 2, 3, 4].map((id) => ({
         id,
         title: `Brief ${id}`,
         original_file_name: `brief-${id}.pdf`,
@@ -315,7 +315,7 @@ describe.skipIf(!testDatenbankUrl)("Import aus Paperless-ngx über die API", { t
       [l] = await get<Lauf[]>("/api/paperless/importe");
       // 2 aus dem ersten Lauf, 2 aus diesem, davon eines schon im Archiv
       expect(l).toMatchObject({ id: zweiter.id, status: "fertig", uebernommen: 4, doppelt: 1, fehler: 0, gesamt: 4 });
-      const downloads = p2.anfragen.filter((a) => a.pfad.includes("/download/")).map((a) => a.pfad.split("/")[3]);
+      const downloads = p2.requests.filter((a) => a.pfad.includes("/download/")).map((a) => a.pfad.split("/")[3]);
       expect(downloads).toEqual(["1", "2", "3", "4"]);
       const eintrag = await t.sql<{ ergebnis: string; dokument_id: string }[]>`
         select ergebnis, dokument_id from import_eintraege where import_id = ${zweiter.id} and paperless_id = 3`;
@@ -327,26 +327,26 @@ describe.skipIf(!testDatenbankUrl)("Import aus Paperless-ngx über die API", { t
         "Notiz über die eigene Route",
       );
     } finally {
-      await p2.beenden();
+      await p2.stop();
     }
   });
 
   it("setzt einen Lauf fort, der nach einem Neustart des Workers noch läuft", async () => {
-    const p3 = await testPaperless({ dokumente: [{ id: 1, title: "Neustart", original: pdf("Neustart") }] });
+    const p3 = await testPaperless({ documents: [{ id: 1, title: "Neustart", original: pdf("Neustart") }] });
     try {
       const q = await quelleAnlegen(p3);
       const l = (await (await post(`/api/paperless/quellen/${q.id}/starten`)).json()) as { id: string };
       await t.sql`update importe set status = 'laeuft', begonnen_am = now() where id = ${l.id}`;
       expect(await lauf()).toMatchObject({ id: l.id, status: "fertig" });
     } finally {
-      await p3.beenden();
+      await p3.stop();
     }
   });
 
   it("hält fest, wenn Postgres ein Dokument ablehnt, und macht mit dem nächsten weiter", async () => {
     const p5 = await testPaperless({
       tags: [{ id: 1, name: "   " }],
-      dokumente: [
+      documents: [
         { id: 1, title: "Leerer Tag", tags: [1], original: pdf("Leerer Tag") },
         { id: 2, title: "Danach", original: pdf("Danach") },
       ],
@@ -364,24 +364,24 @@ describe.skipIf(!testDatenbankUrl)("Import aus Paperless-ngx über die API", { t
         await t.sql`select id from dokumente where dateiname is null and sha256 = ${createHash("sha256").update(pdf("Danach")).digest("hex")}`,
       ).toHaveLength(1);
     } finally {
-      await p5.beenden();
+      await p5.stop();
     }
   });
 
   it("lehnt eine Weiterleitung auf einen anderen Host und ein falsches Token ab", async () => {
     const fremd = await testPaperless({ token: "egal" });
-    const p4 = await testPaperless({ dokumente: [{ id: 1, title: "x", original: pdf("x") }] });
+    const p4 = await testPaperless({ documents: [{ id: 1, title: "x", original: pdf("x") }] });
     try {
-      p4.umleiten.set("/api/tags/", `${fremd.url}/api/tags/`);
+      p4.redirects.set("/api/tags/", `${fremd.url}/api/tags/`);
       const q = await quelleAnlegen(p4);
       await post(`/api/paperless/quellen/${q.id}/starten`);
       const r = await lauf();
       expect(r).toMatchObject({ status: "fehler" });
       expect(r!.meldung).toContain("Weiterleitung auf einen anderen Host abgelehnt");
       // Das Token ging nicht an den anderen Host
-      expect(fremd.anfragen).toEqual([]);
+      expect(fremd.requests).toEqual([]);
 
-      p4.umleiten.clear();
+      p4.redirects.clear();
       const falsch = await quelleAnlegen(p4, "falsches-token");
       await post(`/api/paperless/quellen/${falsch.id}/starten`);
       const r2 = await lauf();
@@ -389,8 +389,8 @@ describe.skipIf(!testDatenbankUrl)("Import aus Paperless-ngx über die API", { t
       expect(r2!.meldung).toContain("lehnt das Token ab (401)");
       expect(r2!.meldung).not.toContain("falsches-token");
     } finally {
-      await fremd.beenden();
-      await p4.beenden();
+      await fremd.stop();
+      await p4.stop();
     }
     expect(await readdir(ordner)).toEqual([]);
   });

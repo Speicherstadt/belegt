@@ -11,39 +11,39 @@ import type { PaperlessDokument } from "./kern.ts";
  * unter __exported_file_name__ (documents/settings.py, EXPORTER_FILE_NAME), seine Prüfsumme in fields.checksum.
  */
 
-export const DATEINAME = "__exported_file_name__";
+export const EXPORTED_FILE_NAME = "__exported_file_name__";
 
-export type ExportDokument = PaperlessDokument & { datei: string | null };
+export type ExportedDocument = PaperlessDokument & { archivePath: string | null };
 
-export interface Export {
-  felder: PaperlessFeld[];
-  dokumente: ExportDokument[];
+export interface ParsedExport {
+  fields: PaperlessFeld[];
+  documents: ExportedDocument[];
   /** Dokumente im Papierkorb von Paperless-ngx, nicht übernommen */
-  papierkorb: number;
+  trashCount: number;
 }
 
-type Satz = { model: string; pk: number; fields: Record<string, unknown>; [DATEINAME]?: unknown };
+type ManifestRecord = { model: string; pk: number; fields: Record<string, unknown>; [EXPORTED_FILE_NAME]?: unknown };
 
 const text = (x: unknown): string | null => (typeof x === "string" ? x : null);
-const zahl = (x: unknown): number | null => (typeof x === "number" && Number.isInteger(x) ? x : null);
+const integer = (x: unknown): number | null => (typeof x === "number" && Number.isInteger(x) ? x : null);
 
-function istSatz(x: unknown): x is Satz {
-  const s = x as Satz;
+function isRecord(x: unknown): x is ManifestRecord {
+  const s = x as ManifestRecord;
   return (
     typeof s === "object" &&
     s !== null &&
     typeof s.model === "string" &&
-    zahl(s.pk) !== null &&
+    integer(s.pk) !== null &&
     typeof s.fields === "object" &&
     s.fields !== null
   );
 }
 
 /** Optionen einer Auswahl: neu [{id, label}], älter eine Liste von Texten, deren Index der Wert ist */
-export function optionenAus(extra: unknown): { id: string; label: string }[] {
-  const liste = (extra as { select_options?: unknown } | null)?.select_options;
-  if (!Array.isArray(liste)) return [];
-  return liste.flatMap((o, i) => {
+export function readSelectOptions(extra: unknown): { id: string; label: string }[] {
+  const options = (extra as { select_options?: unknown } | null)?.select_options;
+  if (!Array.isArray(options)) return [];
+  return options.flatMap((o, i) => {
     if (typeof o === "string") return [{ id: String(i), label: o }];
     const id = (o as { id?: unknown })?.id;
     const label = text((o as { label?: unknown })?.label);
@@ -51,10 +51,11 @@ export function optionenAus(extra: unknown): { id: string; label: string }[] {
   });
 }
 
-export const waehrungAus = (extra: unknown) => text((extra as { default_currency?: unknown } | null)?.default_currency);
+export const readDefaultCurrency = (extra: unknown) =>
+  text((extra as { default_currency?: unknown } | null)?.default_currency);
 
 /** Spalte des Wertes je Typ, wie CustomFieldInstance.TYPE_TO_DATA_STORE_NAME_MAP (src/documents/models.py) */
-const WERTSPALTE: Record<string, string> = {
+const VALUE_FIELD: Record<string, string> = {
   string: "value_text",
   url: "value_url",
   date: "value_date",
@@ -68,92 +69,96 @@ const WERTSPALTE: Record<string, string> = {
 };
 
 /** Die Datensätze aus einer oder mehreren Manifest-Dateien als Dokumente mit Namen statt IDs */
-export function manifestLesen(teile: unknown[]): Export {
-  const saetze = teile.flatMap((t) => {
+export function parseManifest(parts: unknown[]): ParsedExport {
+  const records = parts.flatMap((t) => {
     if (!Array.isArray(t)) throw new Error("manifest.json ist keine Liste");
-    return t.filter(istSatz);
+    return t.filter(isRecord);
   });
-  const namen = (model: string, feld: string) =>
-    new Map(saetze.filter((s) => s.model === model).map((s) => [s.pk, text(s.fields[feld]) ?? ""]));
-  const korrespondenten = namen("documents.correspondent", "name");
-  const typen = namen("documents.documenttype", "name");
-  const tags = namen("documents.tag", "name");
-  const nutzer = namen("auth.user", "username");
-  const felder: PaperlessFeld[] = saetze
+  const lookupNames = (model: string, field: string) =>
+    new Map(records.filter((s) => s.model === model).map((s) => [s.pk, text(s.fields[field]) ?? ""]));
+  const correspondents = lookupNames("documents.correspondent", "name");
+  const documentTypes = lookupNames("documents.documenttype", "name");
+  const tags = lookupNames("documents.tag", "name");
+  const users = lookupNames("auth.user", "username");
+  const fields: PaperlessFeld[] = records
     .filter((s) => s.model === "documents.customfield")
     .map((s) => ({
       id: s.pk,
       name: text(s.fields.name) ?? `Feld ${s.pk}`,
       typ: text(s.fields.data_type) ?? "string",
-      optionen: optionenAus(s.fields.extra_data),
-      waehrung: waehrungAus(s.fields.extra_data),
+      optionen: readSelectOptions(s.fields.extra_data),
+      waehrung: readDefaultCurrency(s.fields.extra_data),
     }));
-  const typJeFeld = new Map(felder.map((f) => [f.id, f.typ]));
+  const fieldTypeById = new Map(fields.map((f) => [f.id, f.typ]));
 
-  const jeDokument = <T>(model: string, abbilden: (s: Satz) => T | null) => {
+  const groupByDocument = <T>(model: string, convert: (s: ManifestRecord) => T | null) => {
     const m = new Map<number, T[]>();
-    for (const s of saetze) {
-      const d = zahl(s.fields.document);
+    for (const s of records) {
+      const d = integer(s.fields.document);
       if (s.model !== model || d === null || s.fields.deleted_at) continue;
-      const wert = abbilden(s);
-      if (wert !== null) m.set(d, [...(m.get(d) ?? []), wert]);
+      const value = convert(s);
+      if (value !== null) m.set(d, [...(m.get(d) ?? []), value]);
     }
     return m;
   };
-  const notizen = jeDokument("documents.note", (s) => {
+  const notes = groupByDocument("documents.note", (s) => {
     const t = text(s.fields.note);
-    const u = zahl(s.fields.user);
-    return t ? { text: t, autor: u === null ? null : (nutzer.get(u) ?? null), erstellt: text(s.fields.created) } : null;
+    const u = integer(s.fields.user);
+    return t ? { text: t, autor: u === null ? null : (users.get(u) ?? null), erstellt: text(s.fields.created) } : null;
   });
-  const werte = jeDokument("documents.customfieldinstance", (s) => {
-    const feldId = zahl(s.fields.field);
-    if (feldId === null) return null;
-    const spalte = WERTSPALTE[typJeFeld.get(feldId) ?? ""];
-    return { feldId, wert: spalte ? s.fields[spalte] : null };
+  const values = groupByDocument("documents.customfieldinstance", (s) => {
+    const fieldId = integer(s.fields.field);
+    if (fieldId === null) return null;
+    const column = VALUE_FIELD[fieldTypeById.get(fieldId) ?? ""];
+    return { feldId: fieldId, wert: column ? s.fields[column] : null };
   });
 
-  const alle = saetze.filter((s) => s.model === "documents.document");
-  const lebend = alle.filter((s) => !s.fields.deleted_at);
+  const allDocuments = records.filter((s) => s.model === "documents.document");
+  const activeDocuments = allDocuments.filter((s) => !s.fields.deleted_at);
   // Versionen (root_document) gehören zu ihrem Stamm; übernommen wird die neueste, wie Paperless-ngx sie zeigt
   // (src/documents/versioning.py, sort_versions_newest_first)
-  const versionen = new Map<number, Satz[]>();
-  for (const s of lebend) {
-    const stamm = zahl(s.fields.root_document);
-    if (stamm !== null) versionen.set(stamm, [...(versionen.get(stamm) ?? []), s]);
+  const versions = new Map<number, ManifestRecord[]>();
+  for (const s of activeDocuments) {
+    const rootId = integer(s.fields.root_document);
+    if (rootId !== null) versions.set(rootId, [...(versions.get(rootId) ?? []), s]);
   }
-  const staemme = lebend.filter((s) => zahl(s.fields.root_document) === null);
-  const dokumente = staemme.map((s): ExportDokument => {
-    const neueste = [s, ...(versionen.get(s.pk) ?? [])].sort(
-      (a, b) => (zahl(b.fields.version_index) ?? 0) - (zahl(a.fields.version_index) ?? 0) || b.pk - a.pk,
+  const roots = activeDocuments.filter((s) => integer(s.fields.root_document) === null);
+  const documents = roots.map((s): ExportedDocument => {
+    const latest = [s, ...(versions.get(s.pk) ?? [])].sort(
+      (a, b) => (integer(b.fields.version_index) ?? 0) - (integer(a.fields.version_index) ?? 0) || b.pk - a.pk,
     )[0]!;
     const f = s.fields;
-    const datei = text(neueste[DATEINAME]);
-    const ids = (x: unknown) => (Array.isArray(x) ? x.filter((i): i is number => zahl(i) !== null) : []);
-    const name = (m: Map<number, string>, id: unknown) => (zahl(id) === null ? null : (m.get(id as number) ?? null));
+    const archivePath = text(latest[EXPORTED_FILE_NAME]);
+    const ids = (x: unknown) => (Array.isArray(x) ? x.filter((i): i is number => integer(i) !== null) : []);
+    const name = (m: Map<number, string>, id: unknown) => (integer(id) === null ? null : (m.get(id as number) ?? null));
     return {
       id: s.pk,
       titel: text(f.title),
-      korrespondent: name(korrespondenten, f.correspondent),
-      dokumenttyp: name(typen, f.document_type),
+      korrespondent: name(correspondents, f.correspondent),
+      dokumenttyp: name(documentTypes, f.document_type),
       tags: ids(f.tags).flatMap((t) => (tags.get(t) ? [tags.get(t)!] : [])),
       created: text(f.created),
-      asn: zahl(f.archive_serial_number),
-      dateiname: text(neueste.fields.original_filename) ?? (datei ? (datei.split("/").pop() ?? null) : null),
-      pruefsumme: text(neueste.fields.checksum),
-      notizen: notizen.get(s.pk) ?? [],
-      felder: werte.get(s.pk) ?? [],
-      datei,
+      asn: integer(f.archive_serial_number),
+      dateiname: text(latest.fields.original_filename) ?? (archivePath ? (archivePath.split("/").pop() ?? null) : null),
+      pruefsumme: text(latest.fields.checksum),
+      notizen: notes.get(s.pk) ?? [],
+      felder: values.get(s.pk) ?? [],
+      archivePath,
     };
   });
-  return { felder, dokumente, papierkorb: alle.filter((s) => s.fields.deleted_at && !s.fields.root_document).length };
+  return {
+    fields,
+    documents,
+    trashCount: allDocuments.filter((s) => s.fields.deleted_at && !s.fields.root_document).length,
+  };
 }
 
 /**
  * JSON von Paperless-ngx (Manifest und API) ohne Zeichen, die Postgres nicht speichert (U+0000, einzelne Surrogate):
  * Paperless-ngx mit SQLite oder MariaDB hat sie in Titeln, Namen und Notizen; sonst scheiterte jedes Speichern daran
  */
-export const jsonLesen = (text: string): unknown =>
-  JSON.parse(text, (_schluessel, wert) => (typeof wert === "string" ? speicherbar(wert) : wert));
+export const parseManifestJson = (text: string): unknown =>
+  JSON.parse(text, (_key, value) => (typeof value === "string" ? speicherbar(value) : value));
 
 /** Namen der Manifest-Dateien in einem Export: manifest.json und mit --split-manifest die „…-manifest.json“ */
-export const istManifest = (name: string) => name === "manifest.json" || name.endsWith("-manifest.json");
+export const isManifestName = (name: string) => name === "manifest.json" || name.endsWith("-manifest.json");

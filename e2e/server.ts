@@ -224,7 +224,7 @@ await testPaperless({
   ],
   correspondents: [{ id: 1, name: "Stadtwerke Beispiel" }],
   document_types: [{ id: 1, name: "Rechnung" }],
-  dokumente: [
+  documents: [
     {
       id: 1,
       title: "Strom März",
