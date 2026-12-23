@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { MailboxCheckReason } from "../../shared/api/operations.ts";
-import type { Oeffnen, QuelleEingabe, Zugang } from "./abruf.ts";
-import { type Abfragen, jmapPruefen } from "./jmap.ts";
+import { checkJmapMailbox, type JmapFetch } from "./jmap.ts";
+import type { MailboxConnection, MailboxSourceInput, OpenImapMailbox } from "./polling.ts";
 
 /** Wie lange die Prüfung einer neuen Verbindung höchstens dauert, bevor sie mit „zeit“ abbricht */
 export const PRUEF_ZEIT_MS = 15_000;
@@ -126,17 +126,17 @@ export function abrufFehler(err: unknown, geheimnisse: string[]): string {
  * aufgehende Verbindung wird geschlossen.
  */
 export async function verbindungPruefen(
-  eingabe: z.infer<typeof QuelleEingabe>,
-  oeffnen: Oeffnen,
-  { abfragen, zeitMs = PRUEF_ZEIT_MS }: { abfragen?: Abfragen; zeitMs?: number } = {},
+  eingabe: z.infer<typeof MailboxSourceInput>,
+  oeffnen: OpenImapMailbox,
+  { abfragen, zeitMs = PRUEF_ZEIT_MS }: { abfragen?: JmapFetch; zeitMs?: number } = {},
 ): Promise<Pruefung> {
-  const zugang: Zugang = {
+  const zugang: MailboxConnection = {
     host: eingabe.host,
     port: eingabe.port,
     tls: eingabe.tls,
-    benutzer: eingabe.benutzer,
-    passwort: eingabe.passwort,
-    ordner: eingabe.ordner,
+    username: eingabe.benutzer,
+    password: eingabe.passwort,
+    folder: eingabe.ordner,
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const frist = new Promise<never>((_, nein) => {
@@ -146,15 +146,15 @@ export async function verbindungPruefen(
     if (eingabe.art === "jmap") {
       // Nach der Frist bricht der Abruf selbst ab. shortcut: IMAP hat kein Signal, imapflow läuft bis zu seinem socketTimeout weiter
       const signal = AbortSignal.timeout(zeitMs);
-      const mitFrist: Abfragen = (url, init) => (abfragen ?? fetch)(url, { ...init, signal });
-      if (!(await jmapPruefen(zugang, mitFrist))) throw new Error(`JMAP: Ordner ${zugang.ordner} nicht gefunden`);
+      const mitFrist: JmapFetch = (url, init) => (abfragen ?? fetch)(url, { ...init, signal });
+      if (!(await checkJmapMailbox(zugang, mitFrist))) throw new Error(`JMAP: Ordner ${zugang.folder} nicht gefunden`);
       return;
     }
     const postfach = await oeffnen(zugang);
     try {
-      await postfach.ordner?.();
+      await postfach.folder?.();
     } finally {
-      await postfach.schliessen().catch(() => {});
+      await postfach.close().catch(() => {});
     }
   };
   const l = lauf();

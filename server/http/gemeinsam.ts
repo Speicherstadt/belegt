@@ -9,14 +9,14 @@ import type { Angemeldet, Auth } from "../auth.ts";
 import type { Versender } from "../benachrichtigungen/versand.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import type { OeffnenMit } from "../freigabe/freigabe.ts";
-import type { Oeffnen } from "../mail/abruf.ts";
 import type { OAuthKonfig } from "../mail/oauth.ts";
+import type { OpenImapMailbox } from "../mail/polling.ts";
 
 /** Was die HTTP-Schnittstelle von außen bekommt */
 export type AppUmgebung = Umgebung & {
   auth: Auth;
   schluessel?: Buffer;
-  oeffnen?: Oeffnen;
+  oeffnen?: OpenImapMailbox;
   abrufMinuten?: number;
   /** Wie lange die Prüfung beim Anlegen eines Postfachs höchstens dauert (ms); Tests setzen es kurz */
   pruefZeitMs?: number;

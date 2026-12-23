@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import type { Oeffnen, Postfach } from "./abruf.ts";
+import type { OpenImapMailbox, OpenMailbox } from "./polling.ts";
 import {
   abrufFehler,
   bereinigen,
@@ -159,7 +159,7 @@ describe("JMAP-Prüfung mit Frist", () => {
 /* POST /api/quellen prüft die Verbindung vor dem Speichern, gegen Postgres */
 describe.skipIf(!testDatenbankUrl)("Postfach anlegen mit Prüfung", () => {
   const p = testPostfaecher();
-  let oeffnen: Oeffnen = p.oeffnen;
+  let oeffnen: OpenImapMailbox = p.oeffnen;
   let t: Awaited<ReturnType<typeof testApp>>;
   let cookie: string;
   let jmapAntwort: (url: string, init: RequestInit) => Promise<Response> = async () =>
@@ -232,7 +232,7 @@ describe.skipIf(!testDatenbankUrl)("Postfach anlegen mit Prüfung", () => {
 
     // Der Server antwortet nie; die Verbindung, die doch noch aufgeht, wird geschlossen
     const schliessen = vi.fn(async () => {});
-    const spaet: Postfach = { uidValidity: 1, async *neue() {}, schliessen };
+    const spaet: OpenMailbox = { uidValidity: 1, async *messagesAfter() {}, close: schliessen };
     oeffnen = () => new Promise((ok) => setTimeout(() => ok(spaet), 600));
     expect((await abgelehnt(eingabe())).antwort.grund).toBe("zeit");
     await vi.waitFor(() => expect(schliessen).toHaveBeenCalled());

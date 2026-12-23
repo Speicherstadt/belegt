@@ -48,16 +48,16 @@ vi.mock("imapflow", () => ({
   }),
 }));
 
-const { imapOeffnen } = await import("./imapflow.ts");
+const { openImapMailbox } = await import("./imapflow.ts");
 
-const zugang = {
+const connection = {
   host: "imap.example.org",
   port: 993,
   tls: true,
-  benutzer: "anna@example.org",
-  passwort: "geheim",
-  ordner: "INBOX",
-  schreiben: true,
+  username: "anna@example.org",
+  password: "geheim",
+  folder: "INBOX",
+  writable: true,
 };
 
 describe("imapflow: Löschen und Verschieben nur über die UID", () => {
@@ -67,21 +67,21 @@ describe("imapflow: Löschen und Verschieben nur über die UID", () => {
   });
 
   it("gibt TLS, STARTTLS-Pflicht und OAuth-Token korrekt an ImapFlow weiter", async () => {
-    await imapOeffnen(zugang);
+    await openImapMailbox(connection);
     expect(client.optionen.at(-1)).toMatchObject({
       secure: true,
       auth: { user: "anna@example.org", pass: "geheim" },
     });
     expect(client.optionen.at(-1)).not.toHaveProperty("doSTARTTLS");
 
-    await imapOeffnen({ ...zugang, port: 143, tls: false });
+    await openImapMailbox({ ...connection, port: 143, tls: false });
     expect(client.optionen.at(-1)).toMatchObject({
       secure: false,
       doSTARTTLS: true,
       auth: { user: "anna@example.org", pass: "geheim" },
     });
 
-    await imapOeffnen({ ...zugang, passwort: "", accessToken: "tok-123" });
+    await openImapMailbox({ ...connection, password: "", accessToken: "tok-123" });
     expect(client.optionen.at(-1)).toMatchObject({
       secure: true,
       auth: { user: "anna@example.org", accessToken: "tok-123" },
@@ -90,38 +90,38 @@ describe("imapflow: Löschen und Verschieben nur über die UID", () => {
 
   it("löscht ohne UIDPLUS nicht, weil EXPUNGE auch andere als gelöscht markierte Mails entfernen würde", async () => {
     client.capabilities = new Map([["IMAP4rev1", true]]);
-    const postfach = await imapOeffnen(zugang);
-    await expect(postfach.bearbeiten!.loeschen(5)).rejects.toThrow(/UIDPLUS/);
+    const mailbox = await openImapMailbox(connection);
+    await expect(mailbox.editor!.delete(5)).rejects.toThrow(/UIDPLUS/);
     expect(client.aufrufe).toEqual([]);
   });
 
   it("verschiebt ohne MOVE und ohne UIDPLUS nicht (COPY und EXPUNGE)", async () => {
     client.capabilities = new Map([["IMAP4rev1", true]]);
-    const postfach = await imapOeffnen(zugang);
-    await expect(postfach.bearbeiten!.verschieben(5, "Archiv")).rejects.toThrow(/UIDPLUS/);
+    const mailbox = await openImapMailbox(connection);
+    await expect(mailbox.editor!.move(5, "Archiv")).rejects.toThrow(/UIDPLUS/);
     expect(client.aufrufe).toEqual([]);
   });
 
   it("löscht und verschiebt mit UIDPLUS über die UID; mit MOVE auch ohne UIDPLUS", async () => {
     client.capabilities = new Map([["UIDPLUS", true]]);
-    const postfach = await imapOeffnen(zugang);
-    await postfach.bearbeiten!.loeschen(5);
-    await postfach.bearbeiten!.verschieben(6, "Archiv");
+    const mailbox = await openImapMailbox(connection);
+    await mailbox.editor!.delete(5);
+    await mailbox.editor!.move(6, "Archiv");
     client.capabilities = new Map([["MOVE", true]]);
-    await postfach.bearbeiten!.verschieben(7, "Archiv");
+    await mailbox.editor!.move(7, "Archiv");
     expect(client.aufrufe).toEqual(["delete 5", "move 6 Archiv", "move 7 Archiv"]);
   });
 
   it("schließt die Verbindung, wenn sich der Ordner nicht öffnen lässt", async () => {
     client.oeffnenFehler = true;
-    await expect(imapOeffnen(zugang)).rejects.toThrow("Command failed");
+    await expect(openImapMailbox(connection)).rejects.toThrow("Command failed");
     client.oeffnenFehler = false;
     expect(client.aufrufe).toEqual(["close"]);
   });
 
   it("erkennt den Papierkorb an SPECIAL-USE \\Trash (RFC 6154) und an gängigen Namen", async () => {
-    const postfach = await imapOeffnen(zugang);
-    expect(await postfach.ordner!()).toEqual([
+    const mailbox = await openImapMailbox(connection);
+    expect(await mailbox.folder!()).toEqual([
       { id: "INBOX", pfad: "INBOX", papierkorb: false },
       { id: "Ablage", pfad: "Ablage", papierkorb: true },
       { id: "[Gmail]/Papierkorb", pfad: "[Gmail]/Papierkorb", papierkorb: true },

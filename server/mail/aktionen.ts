@@ -6,8 +6,14 @@ import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumente, postfachAktionen, postfachMails, quellen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
-import { type AbrufOptionen, type Oeffnen, type Ordner, quellenAkteur, zugangZu } from "./abruf.ts";
-import { jmapOrdner } from "./jmap.ts";
+import { listJmapFolders } from "./jmap.ts";
+import {
+  type Folder,
+  loadMailboxConnection,
+  type MailboxPollingOptions,
+  mailboxSourceActor,
+  type OpenImapMailbox,
+} from "./polling.ts";
 
 /*
  * Aktionen im Postfach nach dem Abholen, je Quelle eine: keine (Vorgabe), als gelesen markieren, markieren
@@ -44,7 +50,7 @@ export async function aktionEinstellen(
   e: z.infer<typeof AktionEingabe>,
   akteur: string,
   /** Der Zielordner aus ordnerListen, beim Verschieben */
-  ziel: Ordner | null = null,
+  ziel: Folder | null = null,
 ) {
   // Verschieben in einen Papierkorb gilt wie Löschen (papierkorb.ts)
   const papierkorb = e.aktion === "verschieben" && Boolean(ziel?.papierkorb);
@@ -102,19 +108,19 @@ export async function ordnerListen(
   { db }: Umgebung,
   schluessel: Buffer,
   quelleId: string,
-  oeffnen: Oeffnen,
-  optionen: AbrufOptionen = {},
-): Promise<Ordner[] | null> {
+  oeffnen: OpenImapMailbox,
+  optionen: MailboxPollingOptions = {},
+): Promise<Folder[] | null> {
   const [q] = await db.select().from(quellen).where(eq(quellen.id, quelleId));
   if (!q) return null;
-  const zugang = await zugangZu(db, schluessel, q, quellenAkteur(q), optionen);
-  if (q.art === "jmap") return jmapOrdner(zugang, optionen.abfragen);
+  const zugang = await loadMailboxConnection(db, schluessel, q, mailboxSourceActor(q), optionen);
+  if (q.art === "jmap") return listJmapFolders(zugang, optionen.fetchRequest);
   const postfach = await oeffnen(zugang);
   try {
-    if (!postfach.ordner) throw new Error("Das Postfach nennt keine Ordner");
-    return await postfach.ordner();
+    if (!postfach.folder) throw new Error("Das Postfach nennt keine Ordner");
+    return await postfach.folder();
   } finally {
-    await postfach.schliessen().catch(() => {});
+    await postfach.close().catch(() => {});
   }
 }
 

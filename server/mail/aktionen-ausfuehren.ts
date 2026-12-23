@@ -3,8 +3,15 @@ import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { mitAkteur } from "../db/akteur.ts";
 import { dokumente, mails, postfachAktionen, postfachMails, quellen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
-import { type AbrufOptionen, type Oeffnen, type Ordner, quellenAkteur, type Zugang, zugangZu } from "./abruf.ts";
-import { jmapBearbeiten } from "./jmap.ts";
+import { createJmapEditor } from "./jmap.ts";
+import {
+  type Folder,
+  loadMailboxConnection,
+  type MailboxConnection,
+  type MailboxPollingOptions,
+  mailboxSourceActor,
+  type OpenImapMailbox,
+} from "./polling.ts";
 
 /*
  * Führt die Aktionen nach dem Abholen aus (Einstellung in aktionen.ts). Wie bei Paperless-ngx (src/paperless_mail/
@@ -35,7 +42,7 @@ interface Adapter {
   /** Grund, aus dem der Eintrag in diesem Postfach nicht mehr adressierbar ist (UIDVALIDITY) */
   unpassend(e: Eintrag): string | null;
   /** Der Zielordner, IMAP über den Pfad, JMAP über die Mailbox-ID; null, wenn es ihn nicht gibt */
-  zielordner(id: string): Promise<Ordner | null>;
+  zielordner(id: string): Promise<Folder | null>;
   gibtEs(e: Eintrag): Promise<boolean>;
   roh(e: Eintrag): Promise<Uint8Array | null>;
   gelesen(e: Eintrag): Promise<void>;
@@ -199,11 +206,11 @@ async function anwenden(
   }
 }
 
-async function imapAdapter(oeffnen: Oeffnen, zugang: Zugang): Promise<Adapter> {
-  const postfach = await oeffnen({ ...zugang, schreiben: true });
-  const b = postfach.bearbeiten;
+async function imapAdapter(oeffnen: OpenImapMailbox, zugang: MailboxConnection): Promise<Adapter> {
+  const postfach = await oeffnen({ ...zugang, writable: true });
+  const b = postfach.editor;
   if (!b) {
-    await postfach.schliessen().catch(() => {});
+    await postfach.close().catch(() => {});
     throw new Error("Das Postfach lässt sich nicht zum Schreiben öffnen");
   }
   return {
@@ -213,19 +220,22 @@ async function imapAdapter(oeffnen: Oeffnen, zugang: Zugang): Promise<Adapter> {
       e.uidValidity === postfach.uidValidity
         ? null
         : "UIDVALIDITY des Ordners hat sich geändert; der nächste Abruf ordnet die Mail neu zu",
-    zielordner: async (id) => (await postfach.ordner?.())?.find((o) => o.id === id) ?? null,
-    gibtEs: (e) => b.gibtEs(e.uid!),
-    roh: (e) => b.roh(e.uid!),
-    gelesen: (e) => b.flagge(e.uid!, "\\Seen"),
-    markieren: (e) => b.flagge(e.uid!, "\\Flagged"),
-    verschieben: (e, ziel) => b.verschieben(e.uid!, ziel),
-    loeschen: (e) => b.loeschen(e.uid!),
-    schliessen: () => postfach.schliessen(),
+    zielordner: async (id) => (await postfach.folder?.())?.find((o) => o.id === id) ?? null,
+    gibtEs: (e) => b.exists(e.uid!),
+    roh: (e) => b.raw(e.uid!),
+    gelesen: (e) => b.flag(e.uid!, "\\Seen"),
+    markieren: (e) => b.flag(e.uid!, "\\Flagged"),
+    verschieben: (e, ziel) => b.move(e.uid!, ziel),
+    loeschen: (e) => b.delete(e.uid!),
+    schliessen: () => postfach.close(),
   };
 }
 
-async function jmapAdapter(zugang: Zugang, abfragen: AbrufOptionen["abfragen"]): Promise<Adapter> {
-  const j = await jmapBearbeiten(zugang, abfragen);
+async function jmapAdapter(
+  zugang: MailboxConnection,
+  abfragen: MailboxPollingOptions["fetchRequest"],
+): Promise<Adapter> {
+  const j = await createJmapEditor(zugang, abfragen);
   return {
     unpassend: (e) => (e.jmapId ? null : "Keine Email-ID"),
     zielordner: async (id) => j.ziel(id),
@@ -248,13 +258,13 @@ export async function aktionenAusfuehren(
   umgebung: Umgebung,
   schluessel: Buffer,
   quelleId: string,
-  oeffnen: Oeffnen,
-  { jetzt = new Date(), ...optionen }: AbrufOptionen & { jetzt?: Date } = {},
+  oeffnen: OpenImapMailbox,
+  { jetzt = new Date(), ...optionen }: MailboxPollingOptions & { jetzt?: Date } = {},
 ): Promise<AktionenErgebnis> {
   const ergebnis: AktionenErgebnis = { ausgefuehrt: 0, entfallen: 0, fehler: 0 };
   const [q] = await umgebung.db.select().from(quellen).where(eq(quellen.id, quelleId));
   if (!q?.aktiv) return ergebnis;
-  const akteur = quellenAkteur(q);
+  const akteur = mailboxSourceActor(q);
   const erledigt = new Set<string>();
   const melden = async (e: Eintrag, art: Ergebnis, meldung: string | null = null, endgueltig = false) => {
     await festhalten(umgebung, akteur, q, e, art, { meldung, endgueltig, jetzt });
@@ -289,8 +299,9 @@ export async function aktionenAusfuehren(
   for (const [ordner, eintraege] of nachOrdner) {
     let adapter: Adapter | null = null;
     try {
-      const zugang = { ...(await zugangZu(umgebung.db, schluessel, q, akteur, optionen)), ordner };
-      adapter = q.art === "jmap" ? await jmapAdapter(zugang, optionen.abfragen) : await imapAdapter(oeffnen, zugang);
+      const zugang = { ...(await loadMailboxConnection(umgebung.db, schluessel, q, akteur, optionen)), folder: ordner };
+      adapter =
+        q.art === "jmap" ? await jmapAdapter(zugang, optionen.fetchRequest) : await imapAdapter(oeffnen, zugang);
       await anwenden(adapter, q, eintraege, melden);
     } catch (err) {
       for (const e of eintraege) if (!erledigt.has(e.id)) await melden(e, "fehler", meldungVon(err));

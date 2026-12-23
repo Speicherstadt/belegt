@@ -1,5 +1,5 @@
-import type { Oeffnen } from "./abruf.ts";
 import { papierkorbName } from "./papierkorb.ts";
+import type { OpenImapMailbox } from "./polling.ts";
 
 /*
  * Nachgebauter IMAP-Server für Tests der Aktionen nach dem Abholen: je Benutzer ein Konto mit Ordnern, je Ordner
@@ -69,14 +69,14 @@ export function testPostfaecher() {
     konto(benutzer).ordner.set(ordner, neu);
   };
 
-  const oeffnen: Oeffnen = async (zugang) => {
-    const k = konto(zugang.benutzer);
-    if (zugang.schreiben && k.schreibenFehler > 0) {
+  const oeffnen: OpenImapMailbox = async (zugang) => {
+    const k = konto(zugang.username);
+    if (zugang.writable && k.schreibenFehler > 0) {
       k.schreibenFehler--;
       throw new Error("Verbindung abgebrochen");
     }
-    const o = k.ordner.get(zugang.ordner);
-    if (!o) throw new Error(`Ordner ${zugang.ordner} gibt es nicht`);
+    const o = k.ordner.get(zugang.folder);
+    if (!o) throw new Error(`Ordner ${zugang.folder} gibt es nicht`);
     const mail = (uid: number) => {
       const m = o.mails.get(uid);
       if (!m) throw new Error(`UID ${uid} gibt es nicht`);
@@ -92,27 +92,27 @@ export function testPostfaecher() {
     };
     return {
       uidValidity: o.uidValidity,
-      async *neue(seit) {
-        for (const [uid, m] of [...o.mails].sort(([a], [b]) => a - b)) if (uid > seit) yield { uid, roh: m.roh };
+      async *messagesAfter(seit) {
+        for (const [uid, m] of [...o.mails].sort(([a], [b]) => a - b)) if (uid > seit) yield { uid, raw: m.roh };
       },
-      async ordner() {
+      async folder() {
         return [...k.ordner.keys()].map((name) => ({ id: name, pfad: name, papierkorb: papierkorbName(name) }));
       },
-      async schliessen() {},
-      ...(zugang.schreiben
+      async close() {},
+      ...(zugang.writable
         ? {
-            bearbeiten: {
-              gibtEs: async (uid) => o.mails.has(uid),
-              roh: async (uid) => o.mails.get(uid)?.roh ?? null,
-              flagge: (uid, flagge) => schreiben(`flagge ${uid} ${flagge}`, () => mail(uid).flaggen.add(flagge)),
-              verschieben: (uid, ziel) =>
+            editor: {
+              exists: async (uid) => o.mails.has(uid),
+              raw: async (uid) => o.mails.get(uid)?.roh ?? null,
+              flag: (uid, flagge) => schreiben(`flagge ${uid} ${flagge}`, () => mail(uid).flaggen.add(flagge)),
+              move: (uid, ziel) =>
                 schreiben(`verschieben ${uid} ${ziel}`, () => {
                   const z = k.ordner.get(ziel);
                   if (!z) throw new Error(`Ordner ${ziel} gibt es nicht`);
                   z.mails.set(z.naechste++, mail(uid));
                   o.mails.delete(uid);
                 }),
-              loeschen: (uid) =>
+              delete: (uid) =>
                 schreiben(`loeschen ${uid}`, () => {
                   mail(uid);
                   o.mails.delete(uid);

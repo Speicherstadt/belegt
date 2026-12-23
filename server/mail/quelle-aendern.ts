@@ -4,18 +4,18 @@ import { verschluesseln } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { postfachAktionen, postfachMails, quellen } from "../db/schema.ts";
-import { ohneGeheimnis, QuelleEingabe, type QuelleOhneGeheimnis } from "./abruf.ts";
+import { MailboxSourceInput, type PublicMailboxSource, withoutCredentials } from "./polling.ts";
 
 /** Ändern: alles optional, art und Zustand nicht; das Passwort nur, wenn es neu gesetzt wird */
 export const QuelleAenderung = z
   .object({
-    name: QuelleEingabe.shape.name,
-    host: QuelleEingabe.shape.host,
-    port: QuelleEingabe.shape.port.removeDefault(),
-    tls: QuelleEingabe.shape.tls.removeDefault(),
-    benutzer: QuelleEingabe.shape.benutzer,
-    passwort: QuelleEingabe.shape.passwort,
-    ordner: QuelleEingabe.shape.ordner.removeDefault(),
+    name: MailboxSourceInput.shape.name,
+    host: MailboxSourceInput.shape.host,
+    port: MailboxSourceInput.shape.port.removeDefault(),
+    tls: MailboxSourceInput.shape.tls.removeDefault(),
+    benutzer: MailboxSourceInput.shape.benutzer,
+    passwort: MailboxSourceInput.shape.passwort,
+    ordner: MailboxSourceInput.shape.ordner.removeDefault(),
   })
   .partial()
   .strict()
@@ -31,7 +31,7 @@ export async function aendern(
   id: string,
   eingabe: z.infer<typeof QuelleAenderung>,
   akteur: string,
-): Promise<QuelleOhneGeheimnis | { fehler: string } | null> {
+): Promise<PublicMailboxSource | { fehler: string } | null> {
   const { passwort, ...felder } = eingabe;
   return mitAkteur(db, akteur, async (tx) => {
     const [alt] = await tx.select().from(quellen).where(eq(quellen.id, id)).for("update");
@@ -91,6 +91,6 @@ export async function aendern(
           .where(and(eq(postfachMails.quelleId, id), eq(postfachMails.status, "offen")));
       }
     }
-    return ohneGeheimnis(neu!);
+    return withoutCredentials(neu!);
   });
 }

@@ -1,5 +1,5 @@
-import type { Ordner, Zugang } from "./abruf.ts";
 import { papierkorbName } from "./papierkorb.ts";
+import type { Folder, MailboxConnection } from "./polling.ts";
 
 /**
  * Abruf über JMAP (RFC 8620, RFC 8621), etwa von Stalwart. Beim ersten Abruf alle Mails des Ordners, danach nur, was
@@ -9,18 +9,18 @@ import { papierkorbName } from "./papierkorb.ts";
  */
 
 const MAIL = "urn:ietf:params:jmap:mail";
-const KERN = "urn:ietf:params:jmap:core";
-const SEITE = 100;
+const CORE = "urn:ietf:params:jmap:core";
+const PAGE_SIZE = 100;
 
-export type Abfragen = (url: string, init: RequestInit) => Promise<Response>;
+export type JmapFetch = (url: string, init: RequestInit) => Promise<Response>;
 
-interface Sitzung {
+interface Session {
   apiUrl: string;
   downloadUrl: string;
   primaryAccounts: Record<string, string>;
 }
 
-type Aufruf = [string, Record<string, unknown>, string];
+type MethodCall = [string, Record<string, unknown>, string];
 interface Mailbox {
   id: string;
   name: string;
@@ -29,164 +29,174 @@ interface Mailbox {
 }
 
 /** Sitzung, Konto und Aufrufe an den eingetragenen Server; Zugangsdaten gehen an keinen anderen Host */
-async function verbinden(zugang: Zugang, abfragen: Abfragen) {
-  const basis = `${zugang.tls ? "https" : "http"}://${zugang.host}:${zugang.port}`;
-  const kopf = {
-    authorization: `Basic ${Buffer.from(`${zugang.benutzer}:${zugang.passwort}`).toString("base64")}`,
+async function connect(connection: MailboxConnection, fetchRequest: JmapFetch) {
+  const baseUrl = `${connection.tls ? "https" : "http"}://${connection.host}:${connection.port}`;
+  const headers = {
+    authorization: `Basic ${Buffer.from(`${connection.username}:${connection.password}`).toString("base64")}`,
   };
-  const herkunft = new URL(basis).origin;
+  const origin = new URL(baseUrl).origin;
   // Zugangsdaten gehen nur an den eingetragenen Server: Eine Sitzung, die auf einen anderen Host zeigt, wird abgelehnt
-  const holen = async (adresse: string, init: RequestInit = {}) => {
-    const url = new URL(adresse, basis);
-    if (url.origin !== herkunft) throw new Error(`JMAP: Adresse auf fremdem Host ${url.host} abgelehnt`);
-    const res = await abfragen(url.toString(), {
+  const request = async (address: string, init: RequestInit = {}) => {
+    const url = new URL(address, baseUrl);
+    if (url.origin !== origin) throw new Error(`JMAP: Adresse auf fremdem Host ${url.host} abgelehnt`);
+    const res = await fetchRequest(url.toString(), {
       ...init,
-      headers: { ...kopf, ...(init.headers ?? {}) },
+      headers: { ...headers, ...(init.headers ?? {}) },
       redirect: "error",
     });
     if (!res.ok) throw new Error(`JMAP: Antwort ${res.status}`);
     return res;
   };
-  const sitzung = (await (await holen(`${basis}/.well-known/jmap`)).json()) as Sitzung;
-  const konto = sitzung.primaryAccounts?.[MAIL];
-  if (!konto) throw new Error("JMAP: kein Konto für Mail");
+  const session = (await (await request(`${baseUrl}/.well-known/jmap`)).json()) as Session;
+  const accountId = session.primaryAccounts?.[MAIL];
+  if (!accountId) throw new Error("JMAP: kein Konto für Mail");
 
-  async function aufrufen(aufrufe: Aufruf[]): Promise<Record<string, Record<string, unknown>>> {
-    const res = await holen(sitzung.apiUrl, {
+  async function callMethods(calls: MethodCall[]): Promise<Record<string, Record<string, unknown>>> {
+    const res = await request(session.apiUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ using: [KERN, MAIL], methodCalls: aufrufe }),
+      body: JSON.stringify({ using: [CORE, MAIL], methodCalls: calls }),
     });
     const { methodResponses } = (await res.json()) as { methodResponses: [string, Record<string, unknown>, string][] };
-    const antworten: Record<string, Record<string, unknown>> = {};
-    for (const [name, inhalt, id] of methodResponses) {
+    const responses: Record<string, Record<string, unknown>> = {};
+    for (const [name, payload, id] of methodResponses) {
       // Ein Methodenfehler bricht ab, damit der Stand nicht über Mails hinweg vorrückt, die nie geholt wurden
       if (name === "error")
-        throw Object.assign(new Error(`JMAP: ${String(inhalt.type ?? "Fehler")}`), { typ: inhalt.type });
-      antworten[id] = inhalt;
+        throw Object.assign(new Error(`JMAP: ${String(payload.type ?? "Fehler")}`), { typ: payload.type });
+      responses[id] = payload;
     }
-    return antworten;
+    return responses;
   }
 
-  async function mailboxen(): Promise<Mailbox[]> {
-    const { a } = await aufrufen([
-      ["Mailbox/get", { accountId: konto, properties: ["name", "role", "parentId"] }, "a"],
-    ]);
+  async function listMailboxes(): Promise<Mailbox[]> {
+    const { a } = await callMethods([["Mailbox/get", { accountId, properties: ["name", "role", "parentId"] }, "a"]]);
     return (a?.list as Mailbox[] | undefined) ?? [];
   }
 
   /** Ordner nach Name oder Rolle (INBOX ist die Rolle inbox) */
-  const finden = (liste: Mailbox[], name: string) =>
-    liste.find((m) => m.name === name || m.role === name.toLowerCase());
+  const findMailbox = (mailboxes: Mailbox[], name: string) =>
+    mailboxes.find((m) => m.name === name || m.role === name.toLowerCase());
 
-  async function laden(blobId: string) {
-    const url = sitzung.downloadUrl
-      .replace("{accountId}", encodeURIComponent(konto!))
+  async function download(blobId: string) {
+    const url = session.downloadUrl
+      .replace("{accountId}", encodeURIComponent(accountId!))
       .replace("{blobId}", encodeURIComponent(blobId))
       .replace("{type}", encodeURIComponent("message/rfc822"))
       .replace("{name}", "mail.eml");
-    return new Uint8Array(await (await holen(url)).arrayBuffer());
+    return new Uint8Array(await (await request(url)).arrayBuffer());
   }
 
-  return { konto, aufrufen, mailboxen, finden, laden };
+  return { accountId, callMethods, listMailboxes, findMailbox, download };
 }
 
-/** Holt neue Mails; aufnehmen bekommt Rohdaten und Email-ID. Gibt den neuen Stand zurück */
-export async function jmapHolen(
-  zugang: Zugang,
-  stand: string | null,
-  aufnehmen: (roh: Uint8Array, id: string) => Promise<void>,
-  abfragen: Abfragen = fetch,
+/** Holt neue Mails; ingest bekommt Rohdaten und Email-ID. Gibt den neuen Stand zurück */
+export async function pollJmap(
+  connection: MailboxConnection,
+  state: string | null,
+  ingest: (raw: Uint8Array, id: string) => Promise<void>,
+  fetchRequest: JmapFetch = fetch,
 ): Promise<string> {
-  const { konto, aufrufen, mailboxen, finden, laden: blobLaden } = await verbinden(zugang, abfragen);
-  const ordner = finden(await mailboxen(), zugang.ordner);
-  if (!ordner) throw new Error(`JMAP: Ordner ${zugang.ordner} nicht gefunden`);
+  const {
+    accountId,
+    callMethods,
+    listMailboxes,
+    findMailbox,
+    download: downloadBlob,
+  } = await connect(connection, fetchRequest);
+  const mailbox = findMailbox(await listMailboxes(), connection.folder);
+  if (!mailbox) throw new Error(`JMAP: Ordner ${connection.folder} nicht gefunden`);
 
-  async function laden(ids: string[]) {
+  async function download(ids: string[]) {
     if (!ids.length) return;
-    const { g } = await aufrufen([["Email/get", { accountId: konto, ids, properties: ["blobId", "mailboxIds"] }, "g"]]);
+    const { g } = await callMethods([["Email/get", { accountId, ids, properties: ["blobId", "mailboxIds"] }, "g"]]);
     for (const e of (g?.list as { id: string; blobId: string; mailboxIds: Record<string, boolean> }[] | undefined) ??
       []) {
-      if (!e.mailboxIds?.[ordner!.id]) continue;
-      await aufnehmen(await blobLaden(e.blobId), e.id);
+      if (!e.mailboxIds?.[mailbox!.id]) continue;
+      await ingest(await downloadBlob(e.blobId), e.id);
     }
   }
 
   async function alles(): Promise<string> {
     // Den Stand zuerst: Was während des Abrufs dazukommt, liefert der nächste Abruf über Email/changes
-    const { s } = await aufrufen([["Email/get", { accountId: konto, ids: [] }, "s"]]);
-    const neuerStand = String(s?.state ?? "");
+    const { s } = await callMethods([["Email/get", { accountId, ids: [] }, "s"]]);
+    const newState = String(s?.state ?? "");
     for (let position = 0; ; ) {
-      const { q } = await aufrufen([
+      const { q } = await callMethods([
         [
           "Email/query",
           {
-            accountId: konto,
-            filter: { inMailbox: ordner!.id },
+            accountId,
+            filter: { inMailbox: mailbox!.id },
             sort: [{ property: "receivedAt", isAscending: true }],
             position,
-            limit: SEITE,
+            limit: PAGE_SIZE,
           },
           "q",
         ],
       ]);
       const ids = (q?.ids as string[] | undefined) ?? [];
-      await laden(ids);
+      await download(ids);
       // Der Server darf kürzere Seiten liefern als erbeten (RFC 8620, 5.5); fertig erst ohne weitere Ids
       position += ids.length;
-      if (!ids.length || (typeof q?.total === "number" && position >= q.total)) return neuerStand;
+      if (!ids.length || (typeof q?.total === "number" && position >= q.total)) return newState;
     }
   }
 
-  if (!stand) return alles();
-  let jetzt = stand;
+  if (!state) return alles();
+  let currentState = state;
   for (;;) {
     // Höchstens eine Seite Änderungen, damit das folgende Email/get unter maxObjectsInGet des Servers bleibt
-    const { c } = await aufrufen([
-      ["Email/changes", { accountId: konto, sinceState: jetzt, maxChanges: SEITE }, "c"],
+    const { c } = await callMethods([
+      ["Email/changes", { accountId, sinceState: currentState, maxChanges: PAGE_SIZE }, "c"],
     ]).catch((err: Error & { typ?: string }) => {
       if (err.typ === "cannotCalculateChanges") return { c: null };
       throw err;
     });
     if (!c) return alles();
     // Neu angelegt oder in den Ordner verschoben
-    await laden([...((c?.created as string[]) ?? []), ...((c?.updated as string[]) ?? [])]);
-    jetzt = String(c?.newState ?? jetzt);
-    if (!c?.hasMoreChanges) return jetzt;
+    await download([...((c?.created as string[]) ?? []), ...((c?.updated as string[]) ?? [])]);
+    currentState = String(c?.newState ?? currentState);
+    if (!c?.hasMoreChanges) return currentState;
   }
 }
 
 /** Pfad einer Mailbox aus den Namen ihrer Eltern; Namen sind nur unter Geschwistern eindeutig (RFC 8621, 2) */
-function pfadVon(liste: Mailbox[], m: Mailbox): string {
-  const teile = [m.name];
-  const gesehen = new Set([m.id]);
-  for (let p = liste.find((x) => x.id === m.parentId); p && !gesehen.has(p.id); ) {
-    gesehen.add(p.id);
-    teile.unshift(p.name);
-    const eltern = p.parentId;
-    p = liste.find((x) => x.id === eltern);
+function mailboxPath(mailboxes: Mailbox[], m: Mailbox): string {
+  const parts = [m.name];
+  const visited = new Set([m.id]);
+  for (let p = mailboxes.find((x) => x.id === m.parentId); p && !visited.has(p.id); ) {
+    visited.add(p.id);
+    parts.unshift(p.name);
+    const parentId = p.parentId;
+    p = mailboxes.find((x) => x.id === parentId);
   }
-  return teile.join("/");
+  return parts.join("/");
 }
 
-const ordnerVon =
-  (liste: Mailbox[]) =>
-  (m: Mailbox): Ordner => ({
+const toFolder =
+  (mailboxes: Mailbox[]) =>
+  (m: Mailbox): Folder => ({
     id: m.id,
-    pfad: pfadVon(liste, m),
+    pfad: mailboxPath(mailboxes, m),
     papierkorb: m.role === "trash" || papierkorbName(m.name),
   });
 
 /** Alle Ordner des Kontos mit Mailbox-ID und Pfad */
-export async function jmapOrdner(zugang: Zugang, abfragen: Abfragen = fetch): Promise<Ordner[]> {
-  const liste = await (await verbinden(zugang, abfragen)).mailboxen();
-  return liste.map(ordnerVon(liste));
+export async function listJmapFolders(
+  connection: MailboxConnection,
+  fetchRequest: JmapFetch = fetch,
+): Promise<Folder[]> {
+  const mailboxes = await (await connect(connection, fetchRequest)).listMailboxes();
+  return mailboxes.map(toFolder(mailboxes));
 }
 
-/** Prüft vor dem Speichern: Sitzung und Ordnerliste, und ob es den Ordner gibt (wie jmapHolen ihn findet) */
-export async function jmapPruefen(zugang: Zugang, abfragen: Abfragen = fetch): Promise<boolean> {
-  const { mailboxen, finden } = await verbinden(zugang, abfragen);
-  return Boolean(finden(await mailboxen(), zugang.ordner));
+/** Prüft vor dem Speichern: Sitzung und Ordnerliste, und ob es den Ordner gibt (wie pollJmap ihn findet) */
+export async function checkJmapMailbox(
+  connection: MailboxConnection,
+  fetchRequest: JmapFetch = fetch,
+): Promise<boolean> {
+  const { listMailboxes, findMailbox } = await connect(connection, fetchRequest);
+  return Boolean(findMailbox(await listMailboxes(), connection.folder));
 }
 
 /**
@@ -195,54 +205,55 @@ export async function jmapPruefen(zugang: Zugang, abfragen: Abfragen = fetch): P
  * wenn sie in keinem anderen liegt, destroy. Jede Aktion wirft, wenn der Server sie ablehnt (notUpdated,
  * notDestroyed); mit dem Typ notFound, wenn es die Mail nicht mehr gibt.
  */
-export async function jmapBearbeiten(zugang: Zugang, abfragen: Abfragen = fetch) {
-  const { konto, aufrufen, mailboxen, finden, laden } = await verbinden(zugang, abfragen);
-  const liste = await mailboxen();
-  const quelle = finden(liste, zugang.ordner);
-  if (!quelle) throw new Error(`JMAP: Ordner ${zugang.ordner} nicht gefunden`);
+export async function createJmapEditor(connection: MailboxConnection, fetchRequest: JmapFetch = fetch) {
+  const { accountId, callMethods, listMailboxes, findMailbox, download } = await connect(connection, fetchRequest);
+  const mailboxes = await listMailboxes();
+  const sourceMailbox = findMailbox(mailboxes, connection.folder);
+  if (!sourceMailbox) throw new Error(`JMAP: Ordner ${connection.folder} nicht gefunden`);
 
   /** Die Mail, wenn es sie gibt und sie noch im Ordner liegt */
-  async function imOrdner(id: string) {
-    const { g } = await aufrufen([
-      ["Email/get", { accountId: konto, ids: [id], properties: ["blobId", "mailboxIds"] }, "g"],
+  async function messageInMailbox(id: string) {
+    const { g } = await callMethods([
+      ["Email/get", { accountId, ids: [id], properties: ["blobId", "mailboxIds"] }, "g"],
     ]);
     const e = (g?.list as { id: string; blobId: string; mailboxIds: Record<string, boolean> }[] | undefined)?.find(
       (x) => x.id === id,
     );
-    return e?.mailboxIds?.[quelle!.id] ? e : null;
+    return e?.mailboxIds?.[sourceMailbox!.id] ? e : null;
   }
 
-  async function setzen(antrag: Record<string, unknown>, id: string, feld: "notUpdated" | "notDestroyed") {
-    const { s } = await aufrufen([["Email/set", { accountId: konto, ...antrag }, "s"]]);
-    const abgelehnt = (s?.[feld] as Record<string, { type?: string; description?: string }> | undefined)?.[id];
-    if (abgelehnt)
-      throw Object.assign(new Error(`JMAP: ${abgelehnt.type ?? "abgelehnt"}`), { typ: abgelehnt.type ?? null });
+  async function applyChange(requestBody: Record<string, unknown>, id: string, field: "notUpdated" | "notDestroyed") {
+    const { s } = await callMethods([["Email/set", { accountId, ...requestBody }, "s"]]);
+    const rejection = (s?.[field] as Record<string, { type?: string; description?: string }> | undefined)?.[id];
+    if (rejection)
+      throw Object.assign(new Error(`JMAP: ${rejection.type ?? "abgelehnt"}`), { typ: rejection.type ?? null });
   }
-  const aendern = (id: string, patch: Record<string, unknown>) => setzen({ update: { [id]: patch } }, id, "notUpdated");
+  const updateMessage = (id: string, patch: Record<string, unknown>) =>
+    applyChange({ update: { [id]: patch } }, id, "notUpdated");
 
   return {
     /** Der Zielordner über die Mailbox-ID, null, wenn es ihn nicht gibt */
     ziel: (id: string) => {
-      const m = liste.find((x) => x.id === id);
-      return m ? ordnerVon(liste)(m) : null;
+      const m = mailboxes.find((x) => x.id === id);
+      return m ? toFolder(mailboxes)(m) : null;
     },
-    gibtEs: async (id: string) => Boolean(await imOrdner(id)),
+    gibtEs: async (id: string) => Boolean(await messageInMailbox(id)),
     roh: async (id: string) => {
-      const e = await imOrdner(id);
-      return e ? laden(e.blobId) : null;
+      const e = await messageInMailbox(id);
+      return e ? download(e.blobId) : null;
     },
-    schluesselwort: (id: string, wort: "$seen" | "$flagged") => aendern(id, { [`keywords/${wort}`]: true }),
+    schluesselwort: (id: string, wort: "$seen" | "$flagged") => updateMessage(id, { [`keywords/${wort}`]: true }),
     verschieben: (id: string, zielId: string) =>
-      aendern(id, { [`mailboxIds/${quelle.id}`]: null, [`mailboxIds/${zielId}`]: true }),
+      updateMessage(id, { [`mailboxIds/${sourceMailbox.id}`]: null, [`mailboxIds/${zielId}`]: true }),
     // Liegt die Mail auch in anderen Ordnern (Labels), nimmt Belegt sie nur aus dem abgeholten; destroy träfe sie
     // überall. Liegt sie nur hier, geht das nicht (eine Email gehört zu mindestens einer Mailbox, RFC 8621, 4.1.1):
     // dann destroy
     loeschen: async (id: string) => {
-      const e = await imOrdner(id);
+      const e = await messageInMailbox(id);
       if (!e) throw Object.assign(new Error("JMAP: notFound"), { typ: "notFound" });
-      const andere = Object.keys(e.mailboxIds).filter((m) => m !== quelle.id && e.mailboxIds[m]);
-      if (andere.length) await aendern(id, { [`mailboxIds/${quelle.id}`]: null });
-      else await setzen({ destroy: [id] }, id, "notDestroyed");
+      const otherMailboxes = Object.keys(e.mailboxIds).filter((m) => m !== sourceMailbox.id && e.mailboxIds[m]);
+      if (otherMailboxes.length) await updateMessage(id, { [`mailboxIds/${sourceMailbox.id}`]: null });
+      else await applyChange({ destroy: [id] }, id, "notDestroyed");
     },
   };
 }

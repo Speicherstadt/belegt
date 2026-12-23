@@ -2,8 +2,8 @@ import { writeFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { abrufen } from "./abruf.ts";
 import { aktionenAusfuehren, VERSUCHE } from "./aktionen-ausfuehren.ts";
+import { pollMailbox } from "./polling.ts";
 import { mailRoh, testPostfaecher } from "./test-postfach.ts";
 
 /*
@@ -189,7 +189,7 @@ describe.skipIf(!testDatenbankUrl)("Aktionen im Postfach über IMAP", () => {
         throw new Error("Platte voll");
       },
     };
-    const r = await abrufen({ db: t.db, speicher: kaputt }, t.schluessel, id, p.oeffnen);
+    const r = await pollMailbox({ db: t.db, speicher: kaputt }, t.schluessel, id, p.oeffnen);
     expect(r).toEqual({ neu: 0, doppelt: 0, anhaengeVorhanden: 0, fehler: "Platte voll" });
     expect(await eintraege(id)).toEqual([]);
     expect(await ausfuehren(id)).toEqual({ ausgefuehrt: 0, entfallen: 0, fehler: 0 });

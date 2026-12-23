@@ -1,14 +1,14 @@
 import type { MailboxActionLog, MailboxFolders } from "../../shared/api/operations.ts";
-import {
-  abrufen,
-  type Ordner,
-  QuelleEingabe,
-  anlegen as quelleAnlegen,
-  entfernen as quelleEntfernen,
-  listen as quellenListen,
-  aktivSetzen as quelleSchalten,
-} from "../mail/abruf.ts";
 import { AktionEingabe, aktionEinstellen, ordnerListen, protokoll } from "../mail/aktionen.ts";
+import {
+  type Folder,
+  MailboxSourceInput,
+  pollMailbox,
+  createMailboxSource as quelleAnlegen,
+  removeMailboxSource as quelleEntfernen,
+  listMailboxSources as quellenListen,
+  setMailboxSourceActive as quelleSchalten,
+} from "../mail/polling.ts";
 import { fehlerGrund, GRUND_MELDUNG, verbindungPruefen } from "../mail/pruefen.ts";
 import { QuelleAenderung, aendern as quelleAendern } from "../mail/quelle-aendern.ts";
 import { type App, type AppUmgebung, akteur, Id, nurInhaber } from "./gemeinsam.ts";
@@ -16,9 +16,9 @@ import { type App, type AppUmgebung, akteur, Id, nurInhaber } from "./gemeinsam.
 /** Startet den ersten Abruf einer neuen Quelle, ohne auf ihn zu warten; ein Fehler steht danach in letzter_fehler */
 export function ersterAbruf(umgebung: AppUmgebung, quelleId: string) {
   if (!umgebung.schluessel || !umgebung.oeffnen) return;
-  abrufen(umgebung, umgebung.schluessel, quelleId, umgebung.oeffnen, {
+  pollMailbox(umgebung, umgebung.schluessel, quelleId, umgebung.oeffnen, {
     oauth: umgebung.oauth,
-    abfragen: umgebung.abfragen,
+    fetchRequest: umgebung.abfragen,
   }).catch(() => console.error(`Erster Abruf der Quelle ${quelleId}: ${GRUND_MELDUNG.unbekannt}`));
 }
 
@@ -36,7 +36,7 @@ function verwaltungRouten(app: App, umgebung: AppUmgebung) {
   app.post("/api/quellen", async (c) => {
     if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
     if (!umgebung.schluessel) return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
-    const eingabe = QuelleEingabe.safeParse(await c.req.json().catch(() => null));
+    const eingabe = MailboxSourceInput.safeParse(await c.req.json().catch(() => null));
     if (!eingabe.success)
       return c.json(
         {
@@ -109,9 +109,9 @@ function abrufRouten(app: App, umgebung: AppUmgebung) {
     if (!umgebung.schluessel || !umgebung.oeffnen)
       return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
     return c.json(
-      await abrufen(umgebung, umgebung.schluessel, id.data, umgebung.oeffnen, {
+      await pollMailbox(umgebung, umgebung.schluessel, id.data, umgebung.oeffnen, {
         oauth: umgebung.oauth,
-        abfragen: umgebung.abfragen,
+        fetchRequest: umgebung.abfragen,
       }),
     );
   });
@@ -126,7 +126,7 @@ function abrufRouten(app: App, umgebung: AppUmgebung) {
     try {
       const ordner = await ordnerListen(umgebung, umgebung.schluessel, id.data, umgebung.oeffnen, {
         oauth: umgebung.oauth,
-        abfragen: umgebung.abfragen,
+        fetchRequest: umgebung.abfragen,
       });
       return ordner ? c.json({ ordner } satisfies MailboxFolders) : c.json({ fehler: "Nicht gefunden" }, 404);
     } catch (err) {
@@ -150,15 +150,15 @@ function aktionRouten(app: App, umgebung: AppUmgebung) {
         },
         400,
       );
-    let ziel: Ordner | null = null;
+    let ziel: Folder | null = null;
     if (eingabe.data.aktion === "verschieben") {
       if (!umgebung.schluessel || !umgebung.oeffnen)
         return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
-      let ordner: Ordner[] | null;
+      let ordner: Folder[] | null;
       try {
         ordner = await ordnerListen(umgebung, umgebung.schluessel, id.data, umgebung.oeffnen, {
           oauth: umgebung.oauth,
-          abfragen: umgebung.abfragen,
+          fetchRequest: umgebung.abfragen,
         });
       } catch (err) {
         return c.json({ fehler: GRUND_MELDUNG[fehlerGrund(err)] }, 502);

@@ -1,4 +1,4 @@
-import type { QuelleOhneGeheimnis } from "../mail/abruf.ts";
+import type { PublicMailboxSource } from "../mail/polling.ts";
 
 /* Aktionen im Postfach nach dem Abholen für die Verfahrensdokumentation (server/mail/aktionen.ts) */
 
@@ -6,11 +6,11 @@ const tagUndZeit = (d: Date) =>
   new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(d);
 
 /** Wartezeit, Sperre und Bestätigung beim Löschen oder Verschieben in einen Papierkorb */
-const wieLoeschen = (q: QuelleOhneGeheimnis) =>
+const wieLoeschen = (q: PublicMailboxSource) =>
   `frühestens ${q.loeschenWarteStunden === 1 ? "1 Stunde" : `${q.loeschenWarteStunden} Stunden`} nach der Archivierung${q.loeschenNachSperre ? " und erst mit Sperre im Bucket" : ""}; ausdrücklich bestätigt von ${q.loeschenBestaetigtVon ?? "?"} am ${q.loeschenBestaetigtAm ? tagUndZeit(q.loeschenBestaetigtAm) : "?"}`;
 
 /** Die Aktion eines Postfachs in Worten; bei Löschen mit Wartezeit, Sperre und Bestätigung */
-export function postfachAktion(q: QuelleOhneGeheimnis): string {
+export function postfachAktion(q: PublicMailboxSource): string {
   if (q.aktion === "gelesen") return "als gelesen markieren";
   if (q.aktion === "markieren") return "markieren (Flagge)";
   if (q.aktion === "verschieben" && q.aktionZielPapierkorb)
@@ -21,7 +21,7 @@ export function postfachAktion(q: QuelleOhneGeheimnis): string {
 }
 
 /** Absatz zur Erfassung: wie Aktionen im Postfach abgesichert sind, nur wenn eine eingestellt ist */
-export function postfachAktionenAbsatz(quellen: QuelleOhneGeheimnis[]): string {
+export function postfachAktionenAbsatz(quellen: PublicMailboxSource[]): string {
   if (quellen.every((q) => q.aktion === "keine"))
     return "Belegt ruft die Postfächer nur lesend ab; es markiert, verschiebt und löscht dort nichts.";
   return [

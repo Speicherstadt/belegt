@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { entschluesseln } from "../crypto.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import type { Oeffnen, Zugang } from "./abruf.ts";
+import type { MailboxConnection, OpenImapMailbox } from "./polling.ts";
 import { GRUND_MELDUNG } from "./pruefen.ts";
 
 const roh = (n: number) =>
@@ -25,9 +25,9 @@ function postfach() {
     fehler: null as string | null,
     fehlerAntwort: null as string | null,
     fehlerMerkmale: {} as Record<string, unknown>,
-    zuletzt: null as Zugang | null,
+    zuletzt: null as MailboxConnection | null,
   };
-  const oeffnen: Oeffnen = async (zugang) => {
+  const oeffnen: OpenImapMailbox = async (zugang) => {
     zustand.zuletzt = zugang;
     if (zustand.fehler)
       throw Object.assign(new Error(zustand.fehler), {
@@ -36,11 +36,11 @@ function postfach() {
       });
     return {
       uidValidity: zustand.uidValidity,
-      async *neue(seit) {
+      async *messagesAfter(seit) {
         for (const [uid, r] of [...zustand.nachrichten].sort(([a], [b]) => a - b))
-          if (uid > seit) yield { uid, roh: r };
+          if (uid > seit) yield { uid, raw: r };
       },
-      async schliessen() {},
+      async close() {},
     };
   };
   return { zustand, oeffnen };
@@ -52,7 +52,7 @@ describe.skipIf(!testDatenbankUrl)("IMAP-Abruf gegen Postgres", () => {
   let cookie: string;
   let quelle: string;
   const anfrage = (pfad: string, init: RequestInit = {}) => t.anfrage(pfad, init, cookie);
-  const abrufen = async () => (await anfrage(`/api/quellen/${quelle}/abrufen`, { method: "POST" })).json();
+  const poll = async () => (await anfrage(`/api/quellen/${quelle}/abrufen`, { method: "POST" })).json();
 
   beforeAll(async () => {
     t = await testApp({ oeffnen: p.oeffnen });
@@ -88,15 +88,15 @@ describe.skipIf(!testDatenbankUrl)("IMAP-Abruf gegen Postgres", () => {
   it("holt neue Mails, merkt sich die letzte UID und holt beim nächsten Mal nur Neueres", async () => {
     p.zustand.nachrichten.set(1, roh(1));
     p.zustand.nachrichten.set(2, roh(2));
-    expect(await abrufen()).toEqual({ neu: 2, doppelt: 0, anhaengeVorhanden: 0, fehler: null });
+    expect(await poll()).toEqual({ neu: 2, doppelt: 0, anhaengeVorhanden: 0, fehler: null });
     expect(p.zustand.zuletzt).toMatchObject({
       host: "imap.example.org",
-      benutzer: "rechnung@example.org",
-      passwort: "geheim-123",
-      ordner: "INBOX",
+      username: "rechnung@example.org",
+      password: "geheim-123",
+      folder: "INBOX",
     });
     p.zustand.nachrichten.set(5, roh(5));
-    expect(await abrufen()).toEqual({ neu: 1, doppelt: 0, anhaengeVorhanden: 0, fehler: null });
+    expect(await poll()).toEqual({ neu: 1, doppelt: 0, anhaengeVorhanden: 0, fehler: null });
     const [q] = await t.sql`select letzte_uid, letzter_fehler from quellen where id = ${quelle}`;
     expect(q).toEqual({ letzte_uid: "5", letzter_fehler: null });
     const [eintrag] = await t.sql`select actor from audit_log where table_name = 'dokumente' order by seq desc limit 1`;
@@ -111,12 +111,12 @@ describe.skipIf(!testDatenbankUrl)("IMAP-Abruf gegen Postgres", () => {
       [3, roh(5)],
       [4, roh(6)],
     ]);
-    expect(await abrufen()).toEqual({ neu: 1, doppelt: 3, anhaengeVorhanden: 0, fehler: null });
+    expect(await poll()).toEqual({ neu: 1, doppelt: 3, anhaengeVorhanden: 0, fehler: null });
   });
 
   it("notiert einen Fehler, ohne Zugangsdaten preiszugeben", async () => {
     p.zustand.fehler = "Anmeldung abgelehnt";
-    expect(await abrufen()).toEqual({ neu: 0, doppelt: 0, anhaengeVorhanden: 0, fehler: "Anmeldung abgelehnt" });
+    expect(await poll()).toEqual({ neu: 0, doppelt: 0, anhaengeVorhanden: 0, fehler: "Anmeldung abgelehnt" });
     const [q] = await t.sql`select letzter_fehler from quellen where id = ${quelle}`;
     expect(q!.letzter_fehler).toBe("Anmeldung abgelehnt");
     p.zustand.fehler = null;
@@ -138,7 +138,7 @@ describe.skipIf(!testDatenbankUrl)("IMAP-Abruf gegen Postgres", () => {
         p.zustand.fehler = "Command failed";
         p.zustand.fehlerAntwort = antwort;
         p.zustand.fehlerMerkmale = merkmale;
-        const { fehler } = await abrufen();
+        const { fehler } = await poll();
         // Erkannter Grund: fester Satz; sonst nur message, nie responseText
         const erwartet = "authenticationFailed" in merkmale ? GRUND_MELDUNG.anmeldung : "Command failed";
         expect(fehler).toBe(erwartet);

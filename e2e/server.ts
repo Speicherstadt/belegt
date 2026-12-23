@@ -16,8 +16,8 @@ import { verbinden } from "../server/db/client.ts";
 import { migrierenMitRechten } from "../server/db/migrieren.ts";
 import { erechnungenPruefen } from "../server/erechnung/pruefung.ts";
 import { inhalteErzeugen } from "../server/inhalt/inhalt.ts";
-import type { Oeffnen } from "../server/mail/abruf.ts";
-import { imapOeffnen } from "../server/mail/imapflow.ts";
+import { openImapMailbox } from "../server/mail/imapflow.ts";
+import type { OpenImapMailbox } from "../server/mail/polling.ts";
 import { testPostfaecher } from "../server/mail/test-postfach.ts";
 import { createMatchingSuggestions } from "../server/matching/suggestions.ts";
 import { naechsterImport } from "../server/paperless/ausfuehren.ts";
@@ -80,23 +80,23 @@ const mail = { absender, versender: smtpVersender({ url: `smtp://127.0.0.1:${SMT
  */
 const attrappe = testPostfaecher();
 const schonGeoeffnet = new Set<string>();
-const oeffnen: Oeffnen = async (zugang) => {
-  if (!zugang.host.endsWith(".test")) return imapOeffnen(zugang);
-  if (zugang.passwort !== POSTFACH_PASSWORT)
+const oeffnen: OpenImapMailbox = async (zugang) => {
+  if (!zugang.host.endsWith(".test")) return openImapMailbox(zugang);
+  if (zugang.password !== POSTFACH_PASSWORT)
     throw Object.assign(new Error("Command failed"), {
       authenticationFailed: true,
       serverResponseCode: "AUTHENTICATIONFAILED",
       responseText: "Invalid credentials",
     });
-  if (!attrappe.konto(zugang.benutzer).ordner.has(zugang.ordner))
+  if (!attrappe.konto(zugang.username).ordner.has(zugang.folder))
     throw Object.assign(new Error("Command failed"), {
       serverResponseCode: "NONEXISTENT",
-      responseText: `Mailbox doesn't exist: ${zugang.ordner}`,
+      responseText: `Mailbox doesn't exist: ${zugang.folder}`,
     });
-  if (zugang.benutzer.startsWith(POSTFACH_UNTERBROCHEN)) {
-    if (schonGeoeffnet.has(zugang.benutzer))
+  if (zugang.username.startsWith(POSTFACH_UNTERBROCHEN)) {
+    if (schonGeoeffnet.has(zugang.username))
       throw Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
-    schonGeoeffnet.add(zugang.benutzer);
+    schonGeoeffnet.add(zugang.username);
   }
   return attrappe.oeffnen(zugang);
 };

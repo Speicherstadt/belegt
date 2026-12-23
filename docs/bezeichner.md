@@ -50,6 +50,7 @@ noch nicht hat, gelten für diese.
 | Notiz | `note` | `createNote`, `withdrawNote` (zurückziehen); Oberfläche: „Note“. |
 | Ordnung | `organization` | Tags, Dokumenttypen, Korrespondenten und Felder; Oberfläche: „Organization“. |
 | Postfach | `mailbox` | Oberfläche: „Mailbox“. |
+| Postfachabruf | `mailboxPolling` | `pollMailbox`, `pollAllMailboxes`; die Abrufsperre heißt `pollLease`. Benutzernamen und Ordner im HTTP-Vertrag bleiben unter den bisherigen Schlüsseln. |
 | Recht | `permission` | Oberfläche: „Permission“. |
 | Regel (Vorschlag beim Einordnen) | `rule` | `Rule`; der Vorschlag heißt `Suggestion`, vorschlagen `suggest`. |
 | Rolle | `role` | `owner` (Inhaber), `taxAdvisor` (Steuerberatung), `auditor` (Prüfer), `employee` (Mitarbeiter) für Variablen und Funktionen; die Werte (`"inhaber"`, `"pruefer"` …) bleiben. |

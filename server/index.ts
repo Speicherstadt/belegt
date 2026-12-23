@@ -10,7 +10,7 @@ import { zugriffWarnung } from "./db/rollen.ts";
 import { eingerichtet } from "./db/status.ts";
 import { readEnv } from "./env.ts";
 import { clientIpErmittler, proxysLesen } from "./http/client-ip.ts";
-import { imapOeffnen } from "./mail/imapflow.ts";
+import { openImapMailbox } from "./mail/imapflow.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
 import { leserSchliessen } from "./pdf/leser.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
@@ -50,7 +50,7 @@ const app = createApp({
   speicher,
   auth,
   schluessel,
-  oeffnen: imapOeffnen,
+  oeffnen: openImapMailbox,
   abrufMinuten: env.ABRUF_MINUTEN,
   oauth: oauthAusEnv(env),
   oidcName: oidc?.name,

@@ -1,21 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { abrufen, anlegen, type Oeffnen } from "./abruf.ts";
-import * as sperre from "./abruf-sperre.ts";
+import * as sperre from "./poll-lease.ts";
+import { createMailboxSource, type OpenImapMailbox, pollMailbox } from "./polling.ts";
 import { DATENBANK_MELDUNG } from "./pruefen.ts";
 
-const { TAKT_MS } = sperre;
+const { LEASE_HEARTBEAT_MS } = sperre;
 // Lässt den Herzschlag mit dem Fehler scheitern, den Drizzle bei einem Datenbankfehler wirft (Anweisung samt Parametern)
 const kaputt = vi.hoisted(() => ({ an: false }));
-vi.mock("./abruf-sperre.ts", async (original) => {
-  const echt = await original<typeof import("./abruf-sperre.ts")>();
+vi.mock("./poll-lease.ts", async (original) => {
+  const echt = await original<typeof import("./poll-lease.ts")>();
   return {
     ...echt,
-    herzschlag: (...a: Parameters<typeof echt.herzschlag>) =>
+    renewPollLease: (...a: Parameters<typeof echt.renewPollLease>) =>
       kaputt.an
         ? Promise.reject(new Error(`Failed query: update "abruf_sperren" set "seit" = now() params: ${a[1]},${a[2]}`))
-        : echt.herzschlag(...a),
+        : echt.renewPollLease(...a),
   };
 });
 
@@ -34,7 +34,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf: höchstens einer je Postfach", () => 
   const tore: Promise<void>[] = [];
   let gleichzeitig = 0;
   let hoechstens = 0;
-  const oeffnen: Oeffnen = async (zugang) => {
+  const oeffnen: OpenImapMailbox = async (zugang) => {
     if (oeffnenFehler) throw new Error("kaputt");
     if (dbFehler)
       throw new Error(
@@ -48,10 +48,10 @@ describe.skipIf(!testDatenbankUrl)("Abruf: höchstens einer je Postfach", () => 
     }
     return {
       uidValidity: 1,
-      async *neue(seit) {
-        for (let uid = 1; uid <= 5; uid++) if (uid > seit) yield { uid, roh: roh(uid, zugang.benutzer) };
+      async *messagesAfter(seit) {
+        for (let uid = 1; uid <= 5; uid++) if (uid > seit) yield { uid, raw: roh(uid, zugang.username) };
       },
-      async schliessen() {},
+      async close() {},
     };
   };
   beforeAll(async () => {
@@ -89,7 +89,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf: höchstens einer je Postfach", () => 
   // Ohne ersten Abruf: das Postfach hat 5 ungeholte Mails
   const frischeQuelle = async () => {
     const n = ++nummer;
-    const q = await anlegen(
+    const q = await createMailboxSource(
       t.db,
       t.schluessel,
       {
@@ -107,7 +107,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf: höchstens einer je Postfach", () => 
     return q.id;
   };
   const umgebung = () => ({ db: t.db, speicher: t.speicher });
-  const abruf = (id: string) => abrufen(umgebung(), t.schluessel, id, oeffnen);
+  const abruf = (id: string) => pollMailbox(umgebung(), t.schluessel, id, oeffnen);
   const dokumente = async () =>
     (await t.sql`select count(*)::int as n from dokumente where mime_type = 'message/rfc822'`)[0]!.n as number;
   const tor = () => {
@@ -184,13 +184,13 @@ describe.skipIf(!testDatenbankUrl)("Abruf: höchstens einer je Postfach", () => 
     expect((await t.sql`select 1 from abruf_sperren where quelle_id = ${id}`).length).toBe(0);
   });
 
-  it("setzt den Herzschlag alle TAKT_MS, auch solange der Server nicht antwortet", async () => {
+  it("setzt den Herzschlag alle LEASE_HEARTBEAT_MS, auch solange der Server nicht antwortet", async () => {
     const id = await frischeQuelle();
     const takte: (() => void)[] = [];
     const echt = globalThis.setInterval;
     const spion = vi.spyOn(globalThis, "setInterval").mockImplementation(((fn: () => void, ms?: number) => {
-      if (ms === TAKT_MS) takte.push(fn);
-      return ms === TAKT_MS ? echt(() => {}, 1_000_000) : echt(fn, ms);
+      if (ms === LEASE_HEARTBEAT_MS) takte.push(fn);
+      return ms === LEASE_HEARTBEAT_MS ? echt(() => {}, 1_000_000) : echt(fn, ms);
     }) as typeof setInterval);
     const auf = tor();
     const lauf = abruf(id);
@@ -211,10 +211,10 @@ describe.skipIf(!testDatenbankUrl)("Abruf: höchstens einer je Postfach", () => 
   it("schreibt bei einem Datenbankfehler im Herzschlag nur einen festen Satz ins Ergebnis und ins Audit-Log", async () => {
     const id = await frischeQuelle();
     kaputt.an = true;
-    const ergebnis = await abruf(id).finally(() => (kaputt.an = false));
-    expect(ergebnis.fehler).toBe("Die Sperre des Abrufs ließ sich nicht prüfen");
+    const result = await abruf(id).finally(() => (kaputt.an = false));
+    expect(result.fehler).toBe("Die Sperre des Abrufs ließ sich nicht prüfen");
     const [q] = await t.sql`select letzter_fehler from quellen where id = ${id}`;
-    expect(q!.letzter_fehler).toBe(ergebnis.fehler);
+    expect(q!.letzter_fehler).toBe(result.fehler);
     const audit =
       await t.sql`select count(*)::int as n from audit_log where position('Failed query' in row_to_json(audit_log)::text) > 0`;
     expect(audit[0]!.n).toBe(0);
@@ -223,10 +223,10 @@ describe.skipIf(!testDatenbankUrl)("Abruf: höchstens einer je Postfach", () => 
   it("meldet einen Datenbankfehler im Abruf nur als festen Satz, ohne Anweisung und Parameter", async () => {
     const id = await frischeQuelle();
     dbFehler = true;
-    const ergebnis = await abruf(id).finally(() => (dbFehler = false));
-    expect(ergebnis.fehler).toBe(DATENBANK_MELDUNG);
+    const result = await abruf(id).finally(() => (dbFehler = false));
+    expect(result.fehler).toBe(DATENBANK_MELDUNG);
     const [q] = await t.sql`select letzter_fehler from quellen where id = ${id}`;
-    expect(q!.letzter_fehler).toBe(ergebnis.fehler);
+    expect(q!.letzter_fehler).toBe(result.fehler);
     const audit =
       await t.sql`select count(*)::int as n from audit_log where position('Failed query' in row_to_json(audit_log)::text) > 0 or position('geheimes-token' in row_to_json(audit_log)::text) > 0`;
     expect(audit[0]!.n).toBe(0);

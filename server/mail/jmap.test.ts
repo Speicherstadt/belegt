@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { abrufen } from "./abruf.ts";
-import { jmapHolen } from "./jmap.ts";
+import { pollJmap } from "./jmap.ts";
+import { pollMailbox } from "./polling.ts";
 import { GRUND_MELDUNG } from "./pruefen.ts";
 
-const roh = (n: number) =>
+const raw = (n: number) =>
   new TextEncoder().encode(
     [
       `From: kunde@kunde.de`,
@@ -40,17 +40,17 @@ function jmapServer({
     aufrufe: [] as string[],
     auth: "" as string,
   };
-  const anlegen = (id: string, n: number, ordner = "posteingang") => {
-    zustand.mails.set(id, { blob: roh(n), ordner });
+  const anlegen = (id: string, n: number, folders = "posteingang") => {
+    zustand.mails.set(id, { blob: raw(n), ordner: folders });
     zustand.log.push({ stand: ++zustand.stand, id, art: "created" });
   };
-  const verschieben = (id: string, ordner: string) => {
-    zustand.mails.get(id)!.ordner = ordner;
+  const verschieben = (id: string, folders: string) => {
+    zustand.mails.get(id)!.ordner = folders;
     zustand.log.push({ stand: ++zustand.stand, id, art: "updated" });
   };
   const json = (daten: unknown) =>
     new Response(JSON.stringify(daten), { headers: { "content-type": "application/json" } });
-  const abfragen = async (url: string, init: RequestInit) => {
+  const fetchRequest = async (url: string, init: RequestInit) => {
     zustand.auth = (init.headers as Record<string, string>).authorization ?? "";
     if (zustand.auth) zustand.mitZugang.push(url);
     if (zustand.auth !== `Basic ${Buffer.from("anna:geheim").toString("base64")}`)
@@ -128,7 +128,7 @@ function jmapServer({
       }),
     });
   };
-  return { zustand, anlegen, verschieben, abfragen };
+  return { zustand, anlegen, verschieben, abfragen: fetchRequest };
 }
 
 describe.skipIf(!testDatenbankUrl)("JMAP-Abruf gegen Postgres", () => {
@@ -139,7 +139,7 @@ describe.skipIf(!testDatenbankUrl)("JMAP-Abruf gegen Postgres", () => {
   const keinImap = async () => {
     throw new Error("kein IMAP");
   };
-  const holen = () => abrufen(t, t.schluessel, quelle, keinImap, { abfragen: s.abfragen });
+  const holen = () => pollMailbox(t, t.schluessel, quelle, keinImap, { fetchRequest: s.abfragen });
 
   beforeAll(async () => {
     t = await testApp({ oeffnen: keinImap, abfragen: s.abfragen });
@@ -211,19 +211,19 @@ describe("JMAP-Abruf ohne Datenbank", () => {
     host: "mail.example",
     port: 443,
     tls: true,
-    benutzer: "anna",
-    passwort: "geheim",
-    ordner: "INBOX",
+    username: "anna",
+    password: "geheim",
+    folder: "INBOX",
   };
   const sammeln = () => {
     const mails: string[] = [];
-    return { mails, aufnehmen: async (roh: Uint8Array) => void mails.push(new TextDecoder().decode(roh)) };
+    return { mails, aufnehmen: async (raw: Uint8Array) => void mails.push(new TextDecoder().decode(raw)) };
   };
 
   it("schickt die Zugangsdaten nicht an einen fremden Host aus der Sitzung (apiUrl)", async () => {
     const s = jmapServer({ sitzung: { apiUrl: "https://fremd.example/jmap/api" } });
     s.anlegen("m1", 1);
-    await expect(jmapHolen(zugang, null, sammeln().aufnehmen, s.abfragen)).rejects.toThrow(/fremd/);
+    await expect(pollJmap(zugang, null, sammeln().aufnehmen, s.abfragen)).rejects.toThrow(/fremd/);
     expect(s.zustand.mitZugang.filter((u) => new URL(u).host !== "mail.example")).toEqual([]);
   });
 
@@ -232,7 +232,7 @@ describe("JMAP-Abruf ohne Datenbank", () => {
       sitzung: { downloadUrl: "https://fremd.example/jmap/download/{accountId}/{blobId}/{name}?type={type}" },
     });
     s.anlegen("m1", 1);
-    await expect(jmapHolen(zugang, null, sammeln().aufnehmen, s.abfragen)).rejects.toThrow(/fremd/);
+    await expect(pollJmap(zugang, null, sammeln().aufnehmen, s.abfragen)).rejects.toThrow(/fremd/);
     expect(s.zustand.mitZugang.filter((u) => new URL(u).host !== "mail.example")).toEqual([]);
   });
 
@@ -240,19 +240,19 @@ describe("JMAP-Abruf ohne Datenbank", () => {
     const s = jmapServer({ hoechstens: 30 });
     for (let n = 1; n <= 70; n++) s.anlegen(`m${n}`, n);
     const { mails, aufnehmen } = sammeln();
-    await jmapHolen(zugang, null, aufnehmen, s.abfragen);
+    await pollJmap(zugang, null, aufnehmen, s.abfragen);
     expect(mails).toHaveLength(70);
   });
 
   it("rückt den Stand nicht vor, wenn Email/get einen Fehler meldet, und holt die Mail beim nächsten Mal", async () => {
     const s = jmapServer();
     s.anlegen("m1", 1);
-    const stand = await jmapHolen(zugang, null, sammeln().aufnehmen, s.abfragen);
+    const stand = await pollJmap(zugang, null, sammeln().aufnehmen, s.abfragen);
     s.anlegen("m2", 2);
     s.zustand.getFehler = true;
-    await expect(jmapHolen(zugang, stand, sammeln().aufnehmen, s.abfragen)).rejects.toThrow(/requestTooLarge/);
+    await expect(pollJmap(zugang, stand, sammeln().aufnehmen, s.abfragen)).rejects.toThrow(/requestTooLarge/);
     const { mails, aufnehmen } = sammeln();
-    await jmapHolen(zugang, stand, aufnehmen, s.abfragen);
+    await pollJmap(zugang, stand, aufnehmen, s.abfragen);
     expect(mails).toHaveLength(1);
     expect(mails[0]).toContain("JMAP 2");
   });

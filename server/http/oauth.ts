@@ -1,8 +1,8 @@
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import type { OAuthProviders } from "../../shared/api/operations.ts";
-import { oauthAnlegen } from "../mail/abruf.ts";
 import { ANBIETER, codeTauschen, endpunkte, starten, vorgangLesen } from "../mail/oauth.ts";
+import { createOAuthMailboxSource } from "../mail/polling.ts";
 import { type App, type AppUmgebung, akteur } from "./gemeinsam.ts";
 import { ersterAbruf } from "./quellen.ts";
 
@@ -62,14 +62,14 @@ export function oauthRouten(app: App, umgebung: AppUmgebung) {
     if (fehler || !code || !konfig) return zurueck("abgelehnt");
     try {
       const { adresse, refreshToken } = await codeTauschen(v, konfig, code, rueckkehr, umgebung.abfragen);
-      const q = await oauthAnlegen(
+      const q = await createOAuthMailboxSource(
         umgebung.db,
         umgebung.schluessel,
         {
           name: `${v.name} (${adresse})`,
-          ordner: v.ordner,
+          folder: v.ordner,
           host: endpunkte(v.anbieter, konfig).host,
-          benutzer: adresse,
+          username: adresse,
           refreshToken,
           oauth: v.anbieter,
         },
