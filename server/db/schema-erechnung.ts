@@ -3,7 +3,7 @@ import { boolean, check, integer, jsonb, pgTable, text, timestamp, uuid } from "
 import { dokumente } from "./schema.ts";
 
 /**
- * Ergebnis der Prüfung einer E-Rechnung mit dem KoSIT-Validator (server/erechnung/pruefung.ts). Abgeleitet wie inhalte
+ * Ergebnis der Prüfung einer E-Rechnung mit dem KoSIT-Validator (server/e-invoice/validation.ts). Abgeleitet wie inhalte
  * und ansichten: Mit der bestätigten Löschung geht es mit, danach kommt keins mehr hinein.
  */
 export const erechnungPruefungen = pgTable(

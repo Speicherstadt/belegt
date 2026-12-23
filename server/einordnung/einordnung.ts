@@ -166,7 +166,7 @@ function gruppenOhneGeloescht(gruppe: Exclude<Gruppe, "geloescht">, heute: strin
       return sql`e.art = 'freiwillig'`;
     case "frei":
       return sql`e.art = 'frei'`;
-    // Vom KoSIT-Validator abgelehnt (server/erechnung/pruefung.ts)
+    // Vom KoSIT-Validator abgelehnt (server/e-invoice/validation.ts)
     case "erechnung_ungueltig":
       return sql`exists (select 1 from erechnung_pruefungen p where p.dokument_id = d.id and not p.gueltig)`;
   }

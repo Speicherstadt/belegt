@@ -31,6 +31,7 @@ noch nicht hat, gelten für diese.
 | Betrag | `amount` | Immer ganze Cent: `parseAmount`, `formatAmount`. |
 | Betrieb | `operations`, `company` | `operations` für die Sicherung (`server/operations/backup.ts`), `company` für die Angaben zum Betrieb (`CompanySettings`). |
 | Dokumenttyp | `documentType` | Oberfläche: „Document type“. |
+| E-Rechnung | `eInvoice` | `EInvoiceCheck`, `EInvoiceMessage`; Ordner `e-invoice/`. XRechnung, ZUGFeRD und Factur-X sind Namen von Formaten. |
 | Eigenes Feld | `field` | `FieldType`, `FieldValue`; Oberfläche: „Custom fields“. |
 | Eingabe (einer Anfrage) | `Input` | Als Endung des Schemas: `NoteInput`, `SettingsInput`. |
 | Eingang | `inbox` | |
@@ -74,4 +75,7 @@ Diese Namen bleiben, wie sie sind, weil sie Eigennamen sind und kein gutes engli
   sie auch nicht.
 - **§ 147 AO**, **Art. 97 § 19a EGAO**: die Vorschriften, die Fristen und Übergang festlegen. Sie stehen in
   Kommentaren und Fehlertexten.
+- **Ergebnis der E-Rechnungsprüfung**: Die JSON-Felder wie `gueltig` und `meldungen` sind Teil der API und der
+  gespeicherten Prüfergebnisse. Die Statusfelder `geprueft`, `ungueltig` und `meldung` bleiben im Ergebnis für
+  den Worker erhalten.
 - **ASN**: die Abkürzung ist schon englisch (Archive Serial Number).

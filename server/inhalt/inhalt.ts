@@ -83,7 +83,7 @@ export async function lesen(bytes: Uint8Array, gespeichert: string, { ocr = fals
 
 /**
  * Das XML einer E-Rechnung: die Datei selbst (XRechnung) oder das in ein PDF eingebettete (ZUGFeRD, Factur-X); null,
- * wenn es keine E-Rechnung ist. Für die Prüfung mit dem KoSIT-Validator (server/erechnung/)
+ * wenn es keine E-Rechnung ist. Für die Prüfung mit dem KoSIT-Validator (server/e-invoice/)
  */
 export async function eRechnungXml(bytes: Uint8Array, gespeichert: string): Promise<string | null> {
   const mimeType = typVon(bytes, gespeichert);

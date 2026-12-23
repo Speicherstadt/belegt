@@ -6,8 +6,8 @@ import { mailAusEnv, type Versender } from "./benachrichtigungen/versand.ts";
 import { schluesselAus } from "./crypto.ts";
 import { verbinden } from "./db/client.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
+import { validateInvoices } from "./e-invoice/validation.ts";
 import { readEnv } from "./env.ts";
-import { erechnungenPruefen } from "./erechnung/pruefung.ts";
 import { inhalteErzeugen } from "./inhalt/inhalt.ts";
 import { ocrVerfuegbar } from "./inhalt/ocr.ts";
 import { klassifikatorLernen } from "./lernen/lernen.ts";
@@ -201,7 +201,7 @@ async function ansichten(url: string) {
 /** Mit VALIDATOR_URL: E-Rechnungen mit dem Validator der KoSIT prüfen, alle 30 Sekunden; bei vollem Stapel gleich weiter */
 async function erechnungen(url: string) {
   for (;;) {
-    const r = await erechnungenPruefen({ db, speicher }, url).catch((err) => ({
+    const r = await validateInvoices({ db, speicher }, url).catch((err) => ({
       geprueft: 0,
       ungueltig: 0,
       meldung: meldung(err),
