@@ -1,10 +1,10 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import type { ResolvedSuggestion } from "../../shared/api/organization.ts";
 import { type MatchAlgorithm, type MatchingRule, matchesText } from "../../shared/matching.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumenttypen, korrespondenten, tags, zuordnungVorschlaege } from "../db/schema.ts";
 import { ocrVerfuegbar } from "../inhalt/ocr.ts";
-import type { AufgeloesterVorschlag } from "../ordnung/vorschlag.ts";
 import { attributeJoins, attributeText, textReady } from "./attributes.ts";
 import { regexSearch } from "./regex.ts";
 
@@ -115,7 +115,7 @@ export async function createMatchingSuggestions(
 export async function matchingSuggestionFor(
   db: Datenbank,
   documentId: string,
-): Promise<(AufgeloesterVorschlag & { uebersprungen: string[] }) | null> {
+): Promise<(ResolvedSuggestion & { uebersprungen: string[] }) | null> {
   const [z] = await db.select().from(zuordnungVorschlaege).where(eq(zuordnungVorschlaege.dokumentId, documentId));
   const v = MatchingSuggestion.safeParse(z?.vorschlag);
   if (!v.success) return null;

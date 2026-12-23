@@ -198,7 +198,7 @@ export const regeln = pgTable(
     art: text("art").$type<RetentionKind>(),
     aktiv: boolean("aktiv").notNull().default(true),
     erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
-    /** Zusätzlich vorgeschlagen: Tags, Dokumenttyp und Feldwerte (server/ordnung/vorschlag.ts) */
+    /** Zusätzlich vorgeschlagen: Tags, Dokumenttyp und Feldwerte (server/organization/suggestions.ts) */
     ordnung: jsonb("ordnung"),
   },
   (t) => [

@@ -8,8 +8,8 @@ import type { Datenbank } from "../db/client.ts";
 import { archivnummern, dokumente, dokumentTags, einlieferungen } from "../db/schema.ts";
 import { type Gruppe, gruppenBedingung } from "../einordnung/einordnung.ts";
 import { noteMatches } from "../notes/notes.ts";
-import { filterBedingung, type OrdnungFilter } from "../ordnung/filter.ts";
 import { tagMitNamen } from "../ordnung/ordnung.ts";
+import { type OrganizationFilter, organizationFilterCondition } from "../organization/filters.ts";
 import { fremdeMail, type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { ausschnittAus } from "./ausschnitt.ts";
 import { dateityp } from "./dateityp.ts";
@@ -93,8 +93,8 @@ export interface ListenAbfrage {
   heute: string;
   /** Was der Zugang sieht (server/zugang/sicht.ts) */
   sicht?: Sicht;
-  /** Tags, Dokumenttyp und eigene Felder (server/ordnung/filter.ts) */
-  ordnung?: OrdnungFilter;
+  /** Tags, Dokumenttyp und eigene Felder (server/organization/filters.ts) */
+  ordnung?: OrganizationFilter;
   /** Auch in Notizen suchen; nicht für Prüfer, die Notizen nicht sehen */
   notizen?: boolean;
 }
@@ -134,7 +134,7 @@ function listenQuelle({ suche, gruppe = "alle", heute, sicht, ordnung, notizen =
       left join lateral (select * from einordnungen x where x.dokument_id = d.id order by x.erstellt_am desc, x.id desc limit 1) e on true
       left join suchtexte st on st.dokument_id = d.id
      where ${gruppenBedingung(gruppe, heute)}
-       and ${filterBedingung(ordnung)}
+       and ${organizationFilterCondition(ordnung)}
        and ${sichtBedingung("d.id", sicht)}
        and (${muster}::text is null or d.dateiname ilike ${muster} or e.titel ilike ${muster}
             or ${volltext(suche?.trim() ?? "", sicht)}

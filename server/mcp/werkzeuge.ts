@@ -11,7 +11,7 @@ import { mailZuDokument } from "../mail/import.ts";
 import { createNote, NoteInput, notesFor } from "../notes/notes.ts";
 import { korrespondentenListen } from "../ordnung/korrespondenten.ts";
 import { dokumenttypenListen, felderListen, istKonflikt, tagsListen } from "../ordnung/ordnung.ts";
-import { ordnungZu, sammeln } from "../ordnung/zuordnung.ts";
+import { applyBulkOrganizationChange, organizationForDocument } from "../organization/assignments.ts";
 
 /**
  * Werkzeuge für KI-Assistenten (MCP). Sie rufen dieselben Module wie die HTTP-Schnittstelle und haben dieselben
@@ -100,7 +100,7 @@ export const WERKZEUGE: Werkzeug[] = [
         fuerDokument(umgebung.db, d.id),
         mailZuDokument(umgebung.db, d.id),
         inhaltZu(umgebung.db, d.id),
-        ordnungZu(umgebung.db, d.id),
+        organizationForDocument(umgebung.db, d.id),
       ]);
       return {
         ...d,
@@ -270,14 +270,14 @@ export const WERKZEUGE: Werkzeug[] = [
         throw toolError("Keine Änderung: tagsHinzu, tagsWeg, dokumenttyp, korrespondent oder felder angeben");
       const d = await dokumentOderFehler(umgebung, id);
       try {
-        const r = await sammeln(umgebung.db, [d.id], aenderung, akteur(nutzer));
+        const r = await applyBulkOrganizationChange(umgebung.db, [d.id], aenderung, akteur(nutzer));
         const ergebnis = r.ergebnisse[0];
         if (!r.ok) throw toolError(ergebnis?.ok === false ? ergebnis.fehler : "Nicht möglich");
       } catch (err) {
         if (istKonflikt(err)) throw toolError(err.message);
         throw err;
       }
-      return ordnungZu(umgebung.db, d.id);
+      return organizationForDocument(umgebung.db, d.id);
     },
   },
 ];

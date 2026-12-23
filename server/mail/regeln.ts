@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { ListedRule, Rule as RuleRow } from "../../shared/api/operations.ts";
+import type { ResolvedSuggestion } from "../../shared/api/organization.ts";
 import { type Rule, type Suggestion, suggest } from "../../shared/rules.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
@@ -8,11 +9,10 @@ import { regeln } from "../db/schema.ts";
 import { laden } from "../dokumente/dokumente.ts";
 import { ARTEN } from "../einordnung/einordnung.ts";
 import {
-  type AufgeloesterVorschlag,
-  OrdnungsVorschlag,
-  vorschlagAufloesen,
-  vorschlagPruefen,
-} from "../ordnung/vorschlag.ts";
+  OrganizationSuggestionInput,
+  resolveOrganizationSuggestion,
+  validateOrganizationSuggestion,
+} from "../organization/suggestions.ts";
 import { mailZuDokument } from "./import.ts";
 
 const Bedingung = z
@@ -32,14 +32,14 @@ export const RegelEingabe = z
     dann: z.enum(ARTEN).nullable().default(null),
     reihenfolge: z.number().int().min(0).max(10_000).default(0),
     /** Zusätzlich vorgeschlagen: Tags, Dokumenttyp und Feldwerte */
-    ordnung: OrdnungsVorschlag.optional(),
+    ordnung: OrganizationSuggestionInput.optional(),
   })
   .refine((r) => r.dann !== null || !ordnungLeer(r.ordnung), {
     message:
       "Eine Regel ohne Art schlägt mindestens einen Tag, einen Dokumenttyp, einen Korrespondenten oder einen Feldwert vor",
   });
 
-const ordnungLeer = (o: OrdnungsVorschlag | null | undefined) =>
+const ordnungLeer = (o: OrganizationSuggestionInput | null | undefined) =>
   !o || (!o.tags.length && !o.dokumenttyp && !o.korrespondent && !o.felder.length);
 
 export async function listen(db: Datenbank): Promise<RuleRow[]> {
@@ -48,7 +48,7 @@ export async function listen(db: Datenbank): Promise<RuleRow[]> {
 
 /** Legt eine Regel an; Tags, Dokumenttyp und Felder im Vorschlag muss es geben, Werte passen zu ihrem Feld */
 export async function anlegen(db: Datenbank, eingabe: z.infer<typeof RegelEingabe>, akteur: string) {
-  const ordnung = eingabe.ordnung ? await vorschlagPruefen(db, eingabe.ordnung) : null;
+  const ordnung = eingabe.ordnung ? await validateOrganizationSuggestion(db, eingabe.ordnung) : null;
   const leer = ordnungLeer(ordnung);
   const [neu] = await mitAkteur(db, akteur, (tx) =>
     tx
@@ -68,7 +68,7 @@ export async function anlegen(db: Datenbank, eingabe: z.infer<typeof RegelEingab
 /** Regeln mit aufgelöstem Vorschlag für Tags, Dokumenttyp und Felder (Namen statt IDs) */
 export async function listenMitOrdnung(db: Datenbank): Promise<ListedRule[]> {
   const alle = await listen(db);
-  return Promise.all(alle.map(async (r) => ({ ...r, ordnung: await vorschlagAufloesen(db, r.ordnung) })));
+  return Promise.all(alle.map(async (r) => ({ ...r, ordnung: await resolveOrganizationSuggestion(db, r.ordnung) })));
 }
 
 export async function aktivSetzen(db: Datenbank, id: string, aktiv: boolean, akteur: string) {
@@ -85,7 +85,7 @@ export async function aktivSetzen(db: Datenbank, id: string, aktiv: boolean, akt
 export async function vorschlag(
   db: Datenbank,
   dokumentId: string,
-): Promise<(Suggestion & { ordnung: AufgeloesterVorschlag | null }) | null> {
+): Promise<(Suggestion & { ordnung: ResolvedSuggestion | null }) | null> {
   const dokument = await laden(db, dokumentId);
   if (!dokument) return null;
   const mail = await mailZuDokument(db, dokumentId);
@@ -102,7 +102,7 @@ export async function vorschlag(
     anhangTypen: mail ? mail.anhaenge.map((a) => a.mimeType) : [dokument.mimeType],
   });
   if (!v) return null;
-  const ordnung = await vorschlagAufloesen(db, zeilen.find((r) => r.id === v.regel.id)?.ordnung);
+  const ordnung = await resolveOrganizationSuggestion(db, zeilen.find((r) => r.id === v.regel.id)?.ordnung);
   // Eine Regel ohne Art, deren Tags, Typ und Felder inzwischen gelöscht sind, hat nichts mehr vorzuschlagen
   return v.art === null && !ordnung ? null : { ...v, ordnung };
 }

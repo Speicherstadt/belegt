@@ -13,14 +13,14 @@ describe.skipIf(!testDatenbankUrl)("Archiv nach Tags: ohne Tags und ausgeschloss
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  const hoch = async (name: string, tags: string[]) => {
+  const upload = async (name: string, tags: string[]) => {
     const f = new FormData();
     f.append("datei", new File([name], name));
     const { id } = (await (await anfrage("/api/dokumente", { method: "POST", body: f })).json()) as { id: string };
     if (tags.length)
       expect((await anfrage(`/api/dokumente/${id}/ordnung`, json({ tagsHinzu: tags }))).status).toBe(200);
   };
-  const liste = async (abfrage: string) =>
+  const listDocuments = async (abfrage: string) =>
     ((await (await anfrage(`/api/dokumente?${abfrage}`)).json()) as { dateiname: string }[])
       .map((d) => d.dateiname)
       .sort();
@@ -30,19 +30,19 @@ describe.skipIf(!testDatenbankUrl)("Archiv nach Tags: ohne Tags und ausgeschloss
     cookie = (await t.registrieren("anna@example.org")).cookie;
     rot = ((await (await anfrage("/api/tags", json({ name: "Rot" }))).json()) as { id: string }).id;
     blau = ((await (await anfrage("/api/tags", json({ name: "Blau" }))).json()) as { id: string }).id;
-    await hoch("rot.txt", [rot]);
-    await hoch("beide.txt", [rot, blau]);
-    await hoch("ohne.txt", []);
+    await upload("rot.txt", [rot]);
+    await upload("beide.txt", [rot, blau]);
+    await upload("ohne.txt", []);
   });
   afterAll(() => t?.aufraeumen());
 
   it("ohneTags zeigt nur Dokumente ohne jeden Tag", async () => {
-    expect(await liste("ohneTags=1")).toEqual(["ohne.txt"]);
+    expect(await listDocuments("ohneTags=1")).toEqual(["ohne.txt"]);
   });
 
   it("tagNicht schließt Dokumente mit diesem Tag aus, auch zusammen mit einem gewählten Tag", async () => {
-    expect(await liste(`tagNicht=${blau}`)).toEqual(["ohne.txt", "rot.txt"]);
-    expect(await liste(`tag=${rot}&tagNicht=${blau}`)).toEqual(["rot.txt"]);
+    expect(await listDocuments(`tagNicht=${blau}`)).toEqual(["ohne.txt", "rot.txt"]);
+    expect(await listDocuments(`tag=${rot}&tagNicht=${blau}`)).toEqual(["rot.txt"]);
   });
 
   it("lehnt Unsinn ab", async () => {

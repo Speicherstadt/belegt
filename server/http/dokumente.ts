@@ -30,9 +30,9 @@ import {
 } from "../loeschung/loeschung.ts";
 import { nachweisZu } from "../nachweis/nachweis.ts";
 import { nachweisPdf } from "../nachweis/nachweis-pdf.ts";
-import { filterAus } from "../ordnung/filter.ts";
 import { felderListen } from "../ordnung/ordnung.ts";
-import { ordnungZu } from "../ordnung/zuordnung.ts";
+import { organizationForDocument } from "../organization/assignments.ts";
+import { parseOrganizationFilter } from "../organization/filters.ts";
 import { TRENNBLATT_CODE, trennblattPdf } from "../trennen/trennblatt.ts";
 import { begrenzt, dateiTeilen } from "../trennen/trennen.ts";
 import { bildTyp } from "../vorschaubild/raster.ts";
@@ -132,7 +132,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     if (!sortierung.success) return c.json({ fehler: "Ungültige Sortierung" }, 400);
     const parameter = c.req.queries();
     const felder = Object.keys(parameter).some((k) => k.startsWith("feld.")) ? await felderListen(umgebung.db) : [];
-    const ordnung = filterAus(parameter, felder);
+    const ordnung = parseOrganizationFilter(parameter, felder);
     if (!ordnung) return c.json({ fehler: "Ungültiger Filter" }, 400);
     const abfrage = {
       suche: c.req.query("suche"),
@@ -188,7 +188,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       loeschung: await fuerDokument(umgebung.db, dokument.id),
       ansicht: await hatAnsicht(umgebung.db, dokument.id),
       archivfassung: await hatArchivfassung(umgebung.db, dokument.id),
-      ...(await ordnungZu(umgebung.db, dokument.id)),
+      ...(await organizationForDocument(umgebung.db, dokument.id)),
     } satisfies DocumentDetail);
   });
 

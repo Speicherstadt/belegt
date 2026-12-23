@@ -8,7 +8,7 @@ import type { Datenbank } from "../db/client.ts";
 import { workflowGeheimnisse, workflows } from "../db/schema.ts";
 import { ARTEN } from "../einordnung/einordnung.ts";
 import { konflikt } from "../ordnung/ordnung.ts";
-import { aenderungPruefen } from "../ordnung/zuordnung.ts";
+import { validateOrganizationChange } from "../organization/assignments.ts";
 
 /*
  * Workflows anlegen, schalten, ordnen und löschen (docs/workflows.md). Nur der Inhaber; jede Änderung im Audit-Log.
@@ -154,15 +154,24 @@ export type Workflow = SharedWorkflow;
 async function aktionenPruefen(db: Datenbank, aktionen: Aktion[]) {
   await db.transaction(async (tx) => {
     for (const a of aktionen) {
-      if (a.art === "tagsHinzu") await aenderungPruefen(tx, { tagsHinzu: a.tags, tagsWeg: [], felder: [] });
-      if (a.art === "tagsWeg") await aenderungPruefen(tx, { tagsHinzu: [], tagsWeg: a.tags, felder: [] });
+      if (a.art === "tagsHinzu") await validateOrganizationChange(tx, { tagsHinzu: a.tags, tagsWeg: [], felder: [] });
+      if (a.art === "tagsWeg") await validateOrganizationChange(tx, { tagsHinzu: [], tagsWeg: a.tags, felder: [] });
       if (a.art === "dokumenttyp")
-        await aenderungPruefen(tx, { tagsHinzu: [], tagsWeg: [], felder: [], dokumenttyp: a.dokumenttyp });
+        await validateOrganizationChange(tx, { tagsHinzu: [], tagsWeg: [], felder: [], dokumenttyp: a.dokumenttyp });
       if (a.art === "korrespondent")
-        await aenderungPruefen(tx, { tagsHinzu: [], tagsWeg: [], felder: [], korrespondent: a.korrespondent });
+        await validateOrganizationChange(tx, {
+          tagsHinzu: [],
+          tagsWeg: [],
+          felder: [],
+          korrespondent: a.korrespondent,
+        });
       if (a.art === "feld") {
         if (a.wert === null || a.wert === undefined || a.wert === "") throw konflikt("Feldwert fehlt");
-        await aenderungPruefen(tx, { tagsHinzu: [], tagsWeg: [], felder: [{ feldId: a.feldId, wert: a.wert }] });
+        await validateOrganizationChange(tx, {
+          tagsHinzu: [],
+          tagsWeg: [],
+          felder: [{ feldId: a.feldId, wert: a.wert }],
+        });
       }
     }
   });

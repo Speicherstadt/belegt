@@ -55,7 +55,7 @@ export interface SammelEinordnung {
   nurOffene: boolean;
 }
 
-/** Filter der Archivliste nach Tags, Dokumenttyp, einem Feld und einem Zeitraum (server/ordnung/filter.ts) */
+/** Filter der Archivliste nach Tags, Dokumenttyp, einem Feld und einem Zeitraum (server/organization/filters.ts) */
 export interface ListenFilter {
   tags: string[];
   /** „alle“: jedes gewählte Tag; „einer“: mindestens eines */

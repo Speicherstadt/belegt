@@ -1,4 +1,4 @@
-import type { AufgeloesterVorschlag } from "../ordnung/vorschlag.ts";
+import type { ResolvedSuggestion } from "../../shared/api/organization.ts";
 import type { GelernterVorschlag } from "./lernen.ts";
 
 /*
@@ -10,7 +10,7 @@ import type { GelernterVorschlag } from "./lernen.ts";
 
 export function gelerntOhneDoppelte(
   gelernt: GelernterVorschlag | null,
-  vorher: { art?: string | null; ordnung?: AufgeloesterVorschlag | null }[],
+  vorher: { art?: string | null; ordnung?: ResolvedSuggestion | null }[],
 ): GelernterVorschlag | null {
   if (!gelernt) return null;
   const art = vorher.some((v) => v.art);
