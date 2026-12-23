@@ -14,7 +14,7 @@ import {
 import { dokumente, workflows } from "./schema.ts";
 
 /*
- * Workflow-Aktion „Original an Adresse senden“ (server/weitergabe/, docs/workflows.md#original-an-adresse-senden).
+ * Workflow-Aktion „Original an Adresse senden“ (server/forwarding/, docs/workflows.md#original-an-adresse-senden).
  */
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });

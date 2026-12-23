@@ -8,6 +8,7 @@ import { verbinden } from "./db/client.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
 import { readEnv } from "./env.ts";
 import { erechnungenPruefen } from "./erechnung/pruefung.ts";
+import { sendPendingForwardings } from "./forwarding/forwarding.ts";
 import { inhalteErzeugen } from "./inhalt/inhalt.ts";
 import { ocrVerfuegbar } from "./inhalt/ocr.ts";
 import { klassifikatorLernen } from "./lernen/lernen.ts";
@@ -26,7 +27,6 @@ import type { SperrbarerSpeicher } from "./speicher/s3.ts";
 import { dateiTeilen } from "./trennen/trennen.ts";
 import { vorschaubilderErzeugen } from "./vorschaubild/vorschaubild.ts";
 import { zustellen } from "./webhooks/webhooks.ts";
-import { weitergeben } from "./weitergabe/weitergabe.ts";
 import { workflowsAusfuehren } from "./workflows/ausfuehren.ts";
 import { zeitstempelSetzen } from "./zeitstempel/zeitstempel.ts";
 
@@ -80,13 +80,15 @@ async function webhooks() {
 /** Originale an Adressen senden (Workflow-Aktion), alle 15 Sekunden; bei vollem Stapel gleich weiter */
 async function weitergaben() {
   for (;;) {
-    const r = await weitergeben({ db, speicher }, { schluessel, basisUrl: env.BETTER_AUTH_URL }).catch((err) => {
-      console.error(`Weitergaben fehlgeschlagen: ${meldung(err)}`);
-      return { gesendet: 0, fehler: 0 };
-    });
+    const r = await sendPendingForwardings({ db, speicher }, { key: schluessel, baseUrl: env.BETTER_AUTH_URL }).catch(
+      (err) => {
+        console.error(`Weitergaben fehlgeschlagen: ${meldung(err)}`);
+        return { sent: 0, failed: 0 };
+      },
+    );
     // Nur Zahlen: Adressen und Kopfzeilen gehören nicht ins Log
-    if (r.gesendet || r.fehler) console.log(`Weitergaben: ${r.gesendet} gesendet, ${r.fehler} fehlgeschlagen`);
-    if (r.gesendet + r.fehler < 10) await Bun.sleep(15_000);
+    if (r.sent || r.failed) console.log(`Weitergaben: ${r.sent} gesendet, ${r.failed} fehlgeschlagen`);
+    if (r.sent + r.failed < 10) await Bun.sleep(15_000);
   }
 }
 

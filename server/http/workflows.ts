@@ -1,7 +1,7 @@
 import { isNameTaken } from "../archive-views/archive-views.ts";
 import { laden } from "../dokumente/dokumente.ts";
+import { listForwardings } from "../forwarding/forwarding.ts";
 import { istKonflikt } from "../ordnung/ordnung.ts";
-import { weitergabenZu } from "../weitergabe/weitergabe.ts";
 import {
   laeufeListen,
   Reihenfolge,
@@ -43,12 +43,12 @@ export function workflowsRouten(app: App, umgebung: AppUmgebung) {
     }
   });
 
-  /** Was die Aktion „Original an Adresse senden“ mit einem Dokument getan hat (server/weitergabe/) */
+  /** Was die Aktion „Original an Adresse senden“ mit einem Dokument getan hat (server/forwarding/) */
   app.get("/api/dokumente/:id/weitergaben", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    return c.json(await weitergabenZu(umgebung.db, dokument.id));
+    return c.json(await listForwardings(umgebung.db, dokument.id));
   });
 
   app.post("/api/workflows/reihenfolge", async (c) => {

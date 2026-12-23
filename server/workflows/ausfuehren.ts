@@ -155,7 +155,7 @@ async function aktionAusfuehren(
     case "notiz":
       await tx.insert(notizen).values({ dokumentId, text: a.text, erstelltVon: `workflow:${w.name}` });
       return { art: a.art };
-    // Gesendet wird im Hintergrund mit Wiederholung (server/weitergabe/); hier nur vorgemerkt, einmal je Aktion
+    // Gesendet wird im Hintergrund mit Wiederholung (server/forwarding/); hier nur vorgemerkt, einmal je Aktion
     case "senden":
       await tx
         .insert(weitergaben)

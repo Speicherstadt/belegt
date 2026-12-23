@@ -15,6 +15,7 @@ import { smtpVersender } from "../server/benachrichtigungen/versand.ts";
 import { verbinden } from "../server/db/client.ts";
 import { migrierenMitRechten } from "../server/db/migrieren.ts";
 import { erechnungenPruefen } from "../server/erechnung/pruefung.ts";
+import { sendPendingForwardings } from "../server/forwarding/forwarding.ts";
 import { inhalteErzeugen } from "../server/inhalt/inhalt.ts";
 import type { Oeffnen } from "../server/mail/abruf.ts";
 import { imapOeffnen } from "../server/mail/imapflow.ts";
@@ -23,7 +24,6 @@ import { createMatchingSuggestions } from "../server/matching/suggestions.ts";
 import { naechsterImport } from "../server/paperless/ausfuehren.ts";
 import { testPaperless } from "../server/paperless/test-paperless.ts";
 import { vorschaubilderErzeugen } from "../server/vorschaubild/vorschaubild.ts";
-import { weitergeben } from "../server/weitergabe/weitergabe.ts";
 import { workflowsAusfuehren } from "../server/workflows/ausfuehren.ts";
 import { POSTFACH_PASSWORT, POSTFACH_UNTERBROCHEN } from "./postfach-zugang.ts";
 
@@ -154,7 +154,10 @@ immerWieder(() => workflowsAusfuehren(db));
 const empfaengerAbfragen = async (_url: string, init: RequestInit) =>
   new Response(null, { status: new Headers(init.headers).get("authorization") === "Bearer e2e-token" ? 201 : 401 });
 immerWieder(() =>
-  weitergeben({ db, speicher }, { schluessel, basisUrl: "http://localhost:5185", abfragen: empfaengerAbfragen }),
+  sendPendingForwardings(
+    { db, speicher },
+    { key: schluessel, baseUrl: "http://localhost:5185", fetchRequest: empfaengerAbfragen },
+  ),
 );
 // Zuordnungsregeln. Gelernte Vorschläge prüft Vitest gegen Postgres; hier tauchten sie je nach Reihenfolge der Specs
 // bei Dokumenten anderer Tests auf

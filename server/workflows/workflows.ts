@@ -59,7 +59,7 @@ const VERBOTENE_KOPFZEILEN = new Set([
 ]);
 
 /**
- * „Original an Adresse senden“ (server/weitergabe/): multipart/form-data an url, das Original im Feld dateifeld, dazu
+ * „Original an Adresse senden“ (server/forwarding/): multipart/form-data an url, das Original im Feld dateifeld, dazu
  * feste Felder mit Platzhaltern und eine Kopfzeile für die Anmeldung. Der Wert der Kopfzeile kommt nur beim Anlegen
  * herein; gespeichert ist er verschlüsselt in workflow_geheimnisse, in aktionen steht nur gesetzt: true.
  */

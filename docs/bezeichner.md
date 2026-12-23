@@ -61,6 +61,7 @@ noch nicht hat, gelten für diese.
 | Steuerpflichtiger | `taxpayer` | `Taxpayer`. |
 | Verlängerung (der Aufbewahrung) | `extension` | `RetentionExtension`, `extendRetention`; bis wann ein Dokument damit bleibt: `keptUntil`. Oberfläche: „Extended retention“. |
 | Verfahrensdokumentation | `procedureDocumentation` | Oberfläche: „Procedure documentation“. |
+| Weitergabe | `forwarding` | `Forwarding`, `sendPendingForwardings`. Gespeicherte Statuswerte und die in Workflow-Vorlagen eingesetzten Platzhalter wie `{titel}` und `{datum}` behalten ihre Schreibweise. |
 | Workflow | `workflow` | Quellen eines Dokuments: `WORKFLOW_SOURCES`. |
 | Zahl mit Wort („2 Dokumente“) | `countLabel` | |
 | Zeitraum (Datumsfilter) | `dateRange` | `DateRange`. Die Oberfläche sagt „Period“; der Code sagt „range“, damit es nicht mit der Frist (`RetentionPeriod`) verwechselt wird. |
