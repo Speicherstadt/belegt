@@ -52,7 +52,7 @@ export type AppUmgebung = Umgebung & {
   oberflaeche?: string;
   /** Versand von Benachrichtigungen per Mail (MAIL_SMTP_URL), für die Testmail; ohne ihn keine Mails */
   mail?: { versender: Versender; absender: string };
-  /** Leser für die Seiten der Vorschau (server/pdf/leser.ts); Tests geben einen mit engen Grenzen */
+  /** Leser für die Seiten der Vorschau (server/pdf/reader.ts); Tests geben einen mit engen Grenzen */
   pdfLeser?: PdfReader;
   /** Adresse des Clients einer Anfrage (server/http/client-ip.ts); ohne sie, etwa in Tests, keine */
   clientIp?: (req: Request) => string | undefined;

@@ -1,4 +1,4 @@
-import { DPI } from "../pdf/leser.ts";
+import { DPI } from "../pdf/reader.ts";
 import { fassungAusBildern } from "./erzeugen.ts";
 
 /*

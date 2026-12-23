@@ -50,7 +50,7 @@ JSON (`Date` wird zum String). Ändert sich eine Spalte, meldet `bun run typeche
 Vitest für alles ohne Browser, Playwright für das, was jemand klickt. Tests gegen Postgres brauchen
 `TEST_DATABASE_URL` und werden sonst übersprungen; die CI setzt sie immer. Die Tests der Texterkennung brauchen `tesseract` (mit
 Deutsch), etwa `apt install tesseract-ocr-deu`; sonst werden sie übersprungen. PDFs liest in den Tests wie im Betrieb
-`@speicherstadt/pdf` (`server/pdf/leser.ts`), dafür braucht es kein weiteres Programm. Den Test mit dem echten KoSIT-Validator startet
+`@speicherstadt/pdf` (`server/pdf/reader.ts`), dafür braucht es kein weiteres Programm. Den Test mit dem echten KoSIT-Validator startet
 `VALIDATOR_TEST_URL` (etwa `docker build -t belegt-validator -f deploy/validator/Containerfile deploy/validator`,
 `docker run -p 8081:8080 belegt-validator`, dann `http://localhost:8081`), den mit Gotenberg `VORSCHAU_TEST_URL`; die CI setzt beide.
 

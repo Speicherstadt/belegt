@@ -6,7 +6,7 @@ import { inhalte } from "../db/schema.ts";
 import { dateityp } from "../dokumente/dateityp.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { OFFICE_TYPEN, officeText } from "../dokumente/office.ts";
-import { eingedeutscht, pdfText, voruebergehend } from "../pdf/leser.ts";
+import { isTransientPdfError, localizePdfError, pdfText } from "../pdf/reader.ts";
 import { type ERechnung, eRechnungLesen, speicherbar } from "./erechnung.ts";
 import { ausfuehren, bildText, ocrVerfuegbar, pdfScanText } from "./ocr.ts";
 
@@ -42,7 +42,7 @@ export async function eingebettetesXml(bytes: Uint8Array): Promise<string | null
 }
 
 /**
- * Text eines PDFs über den Leser für PDFs (server/pdf/leser.ts), bei einem Scan mit ocr über die Texterkennung. Das
+ * Text eines PDFs über den Leser für PDFs (server/pdf/reader.ts), bei einem Scan mit ocr über die Texterkennung. Das
  * PDF selbst öffnet dieser Prozess dabei nie.
  */
 async function pdfTextLesen(
@@ -50,7 +50,7 @@ async function pdfTextLesen(
   erechnung: ERechnung | null,
   { ocr, frist, leser }: { ocr: boolean; frist?: number; leser?: PdfReader },
 ): Promise<Gelesen> {
-  const text = await pdfText(bytes, { maxZeichen: MAX_TEXT, frist, leser });
+  const text = await pdfText(bytes, { maxCharacters: MAX_TEXT, deadline: frist, reader: leser });
   if (ocr && OHNE_TEXT(text))
     return { text: fuerDatenbank(await pdfScanText(bytes, { frist, leser })), erechnung, ocr: true };
   return { text: fuerDatenbank(text), erechnung };
@@ -118,7 +118,7 @@ export async function lesenImKind(
   const aus = await ausfuehren("bun", [KIND, mimeType, "erechnung"], bytes, zeitlimit);
   const { erechnung } = JSON.parse(aus) as { erechnung: ERechnung | null };
   return pdfTextLesen(bytes, erechnung, { ocr, frist, leser }).catch((err) => {
-    throw eingedeutscht(err);
+    throw localizePdfError(err);
   });
 }
 
@@ -175,7 +175,7 @@ export async function inhalteErzeugen(
       gelesen++;
     } catch (err) {
       // Nicht die Schuld der Datei (Herunterfahren, zu viele Aufträge): beim nächsten Lauf noch einmal
-      if (voruebergehend(err)) continue;
+      if (isTransientPdfError(err)) continue;
       // Die Meldung eines Datenbankfehlers enthält die Parameter, also den Text; sie gehört nicht in die Zeile
       const meldung = speicherbar(
         (err instanceof Error && !(err.cause || "code" in err) ? err.message : "Nicht lesbar")

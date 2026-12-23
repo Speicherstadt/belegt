@@ -1,10 +1,10 @@
 import { spawn, spawnSync } from "node:child_process";
 import type { PdfInfo, PdfReader } from "@speicherstadt/pdf";
-import { arbeitsLeser, DPI, fristPruefen, MAX_BILDPUNKTE, quelleAus, seiteRastern } from "../pdf/leser.ts";
+import { backgroundReader, checkDeadline, DPI, MAX_PIXELS, rasterizePage, sourceFromBytes } from "../pdf/reader.ts";
 
 /**
  * Texterkennung mit Tesseract (Kommandozeile, wie bei vielen Archiven). Die Seiten gescannter PDFs rastert vorher der
- * Leser für PDFs (server/pdf/leser.ts). Tesseract läuft als eigener Prozess mit Zeitlimit, damit eine schwere Datei den
+ * Leser für PDFs (server/pdf/reader.ts). Tesseract läuft als eigener Prozess mit Zeitlimit, damit eine schwere Datei den
  * Worker nicht aufhält. Fehlt es, gibt es keinen Text aus Scans; alles andere läuft weiter.
  */
 
@@ -93,7 +93,7 @@ export function seitenPruefen(info: PdfInfo, { mehrAblehnen = false }: { mehrAbl
   const seiten = Math.min(info.pages, MAX_SEITEN);
   for (const [i, { width, height }] of info.sizes.slice(0, seiten).entries()) {
     const punkte = ((width * DPI) / 72) * ((height * DPI) / 72);
-    if (!(punkte <= MAX_BILDPUNKTE)) throw new Error(`Seite ${i + 1} zu groß (${width} × ${height} pt)`);
+    if (!(punkte <= MAX_PIXELS)) throw new Error(`Seite ${i + 1} zu groß (${width} × ${height} pt)`);
   }
   return seiten;
 }
@@ -101,15 +101,15 @@ export function seitenPruefen(info: PdfInfo, { mehrAblehnen = false }: { mehrAbl
 /** Text aus einem gescannten PDF: jede Seite als Bild mit 300 dpi, dann Tesseract */
 export async function pdfScanText(
   bytes: Uint8Array,
-  { leser = arbeitsLeser, frist }: { leser?: PdfReader; frist?: number } = {},
+  { leser = backgroundReader, frist }: { leser?: PdfReader; frist?: number } = {},
 ): Promise<string> {
-  const quelle = quelleAus(bytes);
+  const quelle = sourceFromBytes(bytes);
   const info = await leser.info(quelle);
   const seiten = seitenPruefen(info);
   const texte: string[] = [];
   for (const [i, groesse] of info.sizes.slice(0, seiten).entries()) {
-    fristPruefen(frist);
-    const bild = await seiteRastern(leser, quelle, i + 1, groesse);
+    checkDeadline(frist);
+    const bild = await rasterizePage(leser, quelle, i + 1, groesse);
     texte.push(await bildText(bild.bytes, { dpi: DPI }));
   }
   return texte.join("\f");

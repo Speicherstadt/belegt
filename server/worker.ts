@@ -1,5 +1,4 @@
 import { createAiSuggestions } from "./ai/suggestions.ts";
-import { ansichtenErzeugen } from "./ansicht/ansicht.ts";
 import { archivfassungenErzeugen } from "./archivfassung/archivfassung.ts";
 import { benachrichtigen } from "./benachrichtigungen/benachrichtigen.ts";
 import { mailAusEnv, type Versender } from "./benachrichtigungen/versand.ts";
@@ -18,13 +17,14 @@ import { oauthAusEnv } from "./mail/oauth.ts";
 import { createMatchingSuggestions } from "./matching/suggestions.ts";
 import { ordnerEinlesen, type Zustand } from "./ordner/ordner.ts";
 import { naechsterImport } from "./paperless/ausfuehren.ts";
-import { leserSchliessen } from "./pdf/leser.ts";
+import { closeReaders } from "./pdf/reader.ts";
+import { generatePreviews } from "./preview/preview.ts";
 import { kettePruefen } from "./pruefung/kette.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
 import { sperrenAbgleichen } from "./speicher/objektsperren.ts";
 import type { SperrbarerSpeicher } from "./speicher/s3.ts";
+import { generateThumbnails } from "./thumbnails/thumbnails.ts";
 import { dateiTeilen } from "./trennen/trennen.ts";
-import { vorschaubilderErzeugen } from "./vorschaubild/vorschaubild.ts";
 import { zustellen } from "./webhooks/webhooks.ts";
 import { weitergeben } from "./weitergabe/weitergabe.ts";
 import { workflowsAusfuehren } from "./workflows/ausfuehren.ts";
@@ -187,7 +187,7 @@ async function kiVorschlaege(konfig: { url: string; modell: string }) {
 /** Mit VORSCHAU_URL: Ansichten als PDF für Office-Dateien, alle 30 Sekunden */
 async function ansichten(url: string) {
   for (;;) {
-    const r = await ansichtenErzeugen({ db, speicher }, url).catch((err) => ({
+    const r = await generatePreviews({ db, speicher }, url).catch((err) => ({
       erzeugt: 0,
       fehler: 0,
       meldung: meldung(err),
@@ -215,7 +215,7 @@ async function erechnungen(url: string) {
 /** Vorschaubilder der ersten Seite, alle 15 Sekunden; bei vollem Stapel gleich weiter */
 async function vorschaubilder() {
   for (;;) {
-    const r = await vorschaubilderErzeugen({ db, speicher }).catch((err) => ({
+    const r = await generateThumbnails({ db, speicher }).catch((err) => ({
       erzeugt: 0,
       fehler: 0,
       meldung: meldung(err),
@@ -334,7 +334,7 @@ async function benachrichtigungen(versender: Versender) {
 // Beim Herunterfahren enden die Arbeitsprozesse der Leser für PDFs gleich mit, nicht erst, wenn sie es selbst merken
 for (const signal of ["SIGINT", "SIGTERM"] as const)
   process.once(signal, () => {
-    leserSchliessen();
+    closeReaders();
     process.exit(0);
   });
 

@@ -8,7 +8,7 @@ import type { PdfErrorCode } from "@speicherstadt/pdf";
  */
 
 /** Liegt am Dokument und kommt wieder; busy und closed sind beim nächsten Versuch vorbei, eine fehlende Seite kostet nichts */
-const BLEIBEND: ReadonlySet<PdfErrorCode> = new Set([
+const PERSISTENT_ERRORS: ReadonlySet<PdfErrorCode> = new Set([
   "unreadable",
   "password",
   "too-large",
@@ -17,41 +17,41 @@ const BLEIBEND: ReadonlySet<PdfErrorCode> = new Set([
   "crashed",
 ]);
 
-export function fehlerMerker({
-  dauerMs = 10 * 60_000,
+export function createErrorCache({
+  ttlMs = 10 * 60_000,
   max = 1000,
-  jetzt = Date.now,
+  now = Date.now,
 }: {
-  dauerMs?: number;
+  ttlMs?: number;
   max?: number;
-  jetzt?: () => number;
+  now?: () => number;
 } = {}) {
-  const gemerkt = new Map<string, { code: PdfErrorCode; bis: number; anzahl: number }>();
+  const entries = new Map<string, { code: PdfErrorCode; expiresAt: number; count: number }>();
   return {
     /** Woran einer dieser Aufträge zuletzt scheiterte; null, wenn nichts gemerkt oder die Dauer um ist */
-    bekannt(schluessel: string[]): PdfErrorCode | null {
-      for (const s of schluessel) {
-        const eintrag = gemerkt.get(s);
-        if (eintrag && eintrag.bis >= jetzt()) return eintrag.code;
-        if (eintrag) gemerkt.delete(s);
+    find(keys: string[]): PdfErrorCode | null {
+      for (const key of keys) {
+        const entry = entries.get(key);
+        if (entry && entry.expiresAt >= now()) return entry.code;
+        if (entry) entries.delete(key);
       }
       return null;
     },
     /** Hält den Fehler fest; das Ergebnis sagt, zum wievielten Mal innerhalb der Dauer (0: nicht gemerkt) */
-    merken(schluessel: string, code: PdfErrorCode): number {
-      if (!BLEIBEND.has(code)) return 0;
-      const bisher = gemerkt.get(schluessel);
-      const anzahl = bisher && bisher.bis >= jetzt() ? bisher.anzahl + 1 : 1;
-      gemerkt.delete(schluessel);
-      gemerkt.set(schluessel, { code, bis: jetzt() + dauerMs, anzahl });
+    record(key: string, code: PdfErrorCode): number {
+      if (!PERSISTENT_ERRORS.has(code)) return 0;
+      const previous = entries.get(key);
+      const count = previous && previous.expiresAt >= now() ? previous.count + 1 : 1;
+      entries.delete(key);
+      entries.set(key, { code, expiresAt: now() + ttlMs, count });
       // Eine Map behält die Reihenfolge des Einfügens: Der erste Schlüssel ist der älteste
-      for (const aeltester of gemerkt.keys()) {
-        if (gemerkt.size <= max) break;
-        gemerkt.delete(aeltester);
+      for (const oldest of entries.keys()) {
+        if (entries.size <= max) break;
+        entries.delete(oldest);
       }
-      return anzahl;
+      return count;
     },
   };
 }
 
-export type FehlerMerker = ReturnType<typeof fehlerMerker>;
+export type ErrorCache = ReturnType<typeof createErrorCache>;

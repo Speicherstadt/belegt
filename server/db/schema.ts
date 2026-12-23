@@ -531,7 +531,7 @@ export const freigabeAbrufe = pgTable(
 
 /**
  * Vorschaubild der ersten Seite (PNG oder JPEG, 300 px breit) für Liste und Kacheln: aus PDFs, JPEG und PNG und aus der Ansicht
- * von Office-Dateien; erzeugt der Worker über den Leser für PDFs (server/pdf/leser.ts). Abgeleitet wie ansichten: weder versiegelt noch im Audit-Log,
+ * von Office-Dateien; erzeugt der Worker über den Leser für PDFs (server/pdf/reader.ts). Abgeleitet wie ansichten: weder versiegelt noch im Audit-Log,
  * jederzeit neu erzeugbar, mit der bestätigten Löschung weg (belegt_inhalt_loeschen).
  */
 export const vorschaubilder = pgTable("vorschaubilder", {

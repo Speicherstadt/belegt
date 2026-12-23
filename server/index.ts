@@ -12,7 +12,7 @@ import { readEnv } from "./env.ts";
 import { clientIpErmittler, proxysLesen } from "./http/client-ip.ts";
 import { imapOeffnen } from "./mail/imapflow.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
-import { leserSchliessen } from "./pdf/leser.ts";
+import { closeReaders } from "./pdf/reader.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
 
 const env = readEnv();
@@ -84,6 +84,6 @@ console.log(`Belegt läuft auf Port ${env.PORT}`);
 // Beim Herunterfahren enden die Arbeitsprozesse der Leser für PDFs gleich mit, nicht erst, wenn sie es selbst merken
 for (const signal of ["SIGINT", "SIGTERM"] as const)
   process.once(signal, () => {
-    leserSchliessen();
+    closeReaders();
     process.exit(0);
   });

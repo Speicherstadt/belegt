@@ -159,7 +159,7 @@ jobs:
           docker compose ps --status running --services | grep -qx worker
           docker compose exec -T server tesseract --list-langs | grep -qx deu
           # Der Leser für PDFs startet im Image seinen Arbeitsprozess und liest ein PDF
-          docker compose exec -T server bun server/pdf/selbsttest.ts
+          docker compose exec -T server bun server/pdf/self-test.ts
       - name: Server und Worker arbeiten als App-Rolle, die keine Trigger abschalten kann
         run: |
           q() { docker compose exec -T postgres psql -U "$1" -d belegt -XAtc "$2"; }

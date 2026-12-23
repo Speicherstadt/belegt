@@ -1,5 +1,5 @@
 import type { PageImage } from "@speicherstadt/pdf";
-import { arbeitsLeser, pdfText, quelleAus } from "./pdf/leser.ts";
+import { backgroundReader, pdfText, sourceFromBytes } from "./pdf/reader.ts";
 
 /*
  * Für Tests: Seiten eines selbst erzeugten PDFs als Bild (wie aus einem Scanner) und der Text eines PDFs, beides über
@@ -8,7 +8,7 @@ import { arbeitsLeser, pdfText, quelleAus } from "./pdf/leser.ts";
 
 /** Seite (ab 1) als Bild, breite Pixel breit; eine Seite mit wenig Text ergibt ein PNG, ein Foto ein JPEG */
 export const seitenbild = (pdf: Uint8Array, breite: number, seite = 1): Promise<PageImage> =>
-  arbeitsLeser.pageImage(quelleAus(pdf), seite, breite);
+  backgroundReader.pageImage(sourceFromBytes(pdf), seite, breite);
 
 /** Wie seitenbild, aber sicher ein PNG (für pdf-lib embedPng und Tests, die ein PNG hochladen) */
 export async function seitenPng(pdf: Uint8Array, breite: number, seite = 1): Promise<Uint8Array> {

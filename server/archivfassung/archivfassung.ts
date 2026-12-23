@@ -7,7 +7,7 @@ import { archivfassungen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { speicherbar } from "../inhalt/erechnung.ts";
 import { ausfuehren, ocrVerfuegbar } from "../inhalt/ocr.ts";
-import { eingedeutscht, voruebergehend } from "../pdf/leser.ts";
+import { isTransientPdfError, localizePdfError } from "../pdf/reader.ts";
 import { bildAblegen, type Fassung, fassungsTyp, MAX_ARCHIVFASSUNG, pdfRastern } from "./erzeugen.ts";
 
 /*
@@ -48,7 +48,7 @@ export async function archivfassungImKind(
     const seiten = mimeType === "application/pdf";
     const bilder = seiten
       ? await pdfRastern(bytes, ordner, { frist }).catch((err) => {
-          throw eingedeutscht(err);
+          throw localizePdfError(err);
         })
       : await bildAblegen(bytes, mimeType, ordner);
     const rest = Math.max(1, frist - Date.now());
@@ -84,7 +84,7 @@ export async function archivfassungenErzeugen(
       });
       fassung = await archivfassungImKind(new Uint8Array(bytes), d.mime_type, zeitlimit);
     } catch (err) {
-      if (err instanceof Error && ("nichtErreichbar" in err || voruebergehend(err)))
+      if (err instanceof Error && ("nichtErreichbar" in err || isTransientPdfError(err)))
         return { erzeugt, fehler, meldung: err.message };
       const meldung = speicherbar(
         (err instanceof Error ? err.message : "Keine Archivfassung").split("\n")[0]!.slice(0, 300),

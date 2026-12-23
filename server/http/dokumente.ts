@@ -2,7 +2,6 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Content, DocumentDetail } from "../../shared/api/documents.ts";
 import { SORT_ORDERS } from "../../shared/archive-view.ts";
-import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, sha256Von, type Vorhanden, vorhandenes } from "../dokumente/doppelt.ts";
@@ -33,10 +32,11 @@ import { nachweisPdf } from "../nachweis/nachweis-pdf.ts";
 import { filterAus } from "../ordnung/filter.ts";
 import { felderListen } from "../ordnung/ordnung.ts";
 import { ordnungZu } from "../ordnung/zuordnung.ts";
+import { getPreview, hasPreview } from "../preview/preview.ts";
+import { thumbnailMimeType } from "../thumbnails/raster.ts";
+import { getThumbnail } from "../thumbnails/thumbnails.ts";
 import { TRENNBLATT_CODE, trennblattPdf } from "../trennen/trennblatt.ts";
 import { begrenzt, dateiTeilen } from "../trennen/trennen.ts";
-import { bildTyp } from "../vorschaubild/raster.ts";
-import { vorschaubildZu } from "../vorschaubild/vorschaubild.ts";
 import { istSichtbereichsFehler, sichtVon } from "../zugang/sicht.ts";
 
 import { ANSICHT, type App, type AppUmgebung, akteur, dateinameKodiert, heute, Id, MAX_UPLOAD } from "./gemeinsam.ts";
@@ -186,7 +186,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       ...(await retentionState(umgebung.db, dokument.id)),
       vormalsAnders: await vormalsAnders(umgebung.db, dokument.id),
       loeschung: await fuerDokument(umgebung.db, dokument.id),
-      ansicht: await hatAnsicht(umgebung.db, dokument.id),
+      ansicht: await hasPreview(umgebung.db, dokument.id),
       archivfassung: await hatArchivfassung(umgebung.db, dokument.id),
       ...(await ordnungZu(umgebung.db, dokument.id)),
     } satisfies DocumentDetail);
@@ -290,7 +290,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
-    const pdf = await ansichtZu(umgebung.db, dokument.id);
+    const pdf = await getPreview(umgebung.db, dokument.id);
     if (!pdf) return c.json({ fehler: "Keine Ansicht" }, 404);
     const name = `${(dokument.dateiname ?? dokument.sha256).replace(/\.[^.]*$/, "")} (Ansicht).pdf`;
     return c.body(new Uint8Array(pdf), 200, {
@@ -324,10 +324,10 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
-    const bild = await vorschaubildZu(umgebung.db, dokument.id);
+    const bild = await getThumbnail(umgebung.db, dokument.id);
     if (!bild) return c.json({ fehler: "Kein Vorschaubild" }, 404);
     return c.body(new Uint8Array(bild), 200, {
-      "Content-Type": bildTyp(bild),
+      "Content-Type": thumbnailMimeType(bild),
       // Nur im Browser der angemeldeten Person, nicht in geteilten Caches; eine Stunde, damit eine Löschung bald greift
       "Cache-Control": "private, max-age=3600",
       "X-Content-Type-Options": "nosniff",

@@ -7,7 +7,6 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import postgres from "postgres";
 import { SMTPServer } from "smtp-server";
 import { createAiSuggestions } from "../server/ai/suggestions.ts";
-import { ansichtenErzeugen } from "../server/ansicht/ansicht.ts";
 import { createApp } from "../server/app.ts";
 import { archivfassungenErzeugen } from "../server/archivfassung/archivfassung.ts";
 import { createAuth } from "../server/auth.ts";
@@ -22,7 +21,8 @@ import { testPostfaecher } from "../server/mail/test-postfach.ts";
 import { createMatchingSuggestions } from "../server/matching/suggestions.ts";
 import { naechsterImport } from "../server/paperless/ausfuehren.ts";
 import { testPaperless } from "../server/paperless/test-paperless.ts";
-import { vorschaubilderErzeugen } from "../server/vorschaubild/vorschaubild.ts";
+import { generatePreviews } from "../server/preview/preview.ts";
+import { generateThumbnails } from "../server/thumbnails/thumbnails.ts";
 import { weitergeben } from "../server/weitergabe/weitergabe.ts";
 import { workflowsAusfuehren } from "../server/workflows/ausfuehren.ts";
 import { POSTFACH_PASSWORT, POSTFACH_UNTERBROCHEN } from "./postfach-zugang.ts";
@@ -160,7 +160,7 @@ immerWieder(() =>
 // bei Dokumenten anderer Tests auf
 immerWieder(() => createMatchingSuggestions(db));
 // Vorschaubilder
-immerWieder(() => vorschaubilderErzeugen({ db, speicher }));
+immerWieder(() => generateThumbnails({ db, speicher }));
 // Durchsuchbare PDFs von Scans (mit Tesseract), einer je Lauf
 immerWieder(() => archivfassungenErzeugen({ db, speicher }, { stapel: 1 }));
 // Ein nachgebauter Vorschau-Dienst: macht aus jeder Office-Datei ein PDF mit ihrem Namen beim Dienst
@@ -190,7 +190,7 @@ const validatorAbfragen = async (_url: string, init: RequestInit) => {
   );
 };
 immerWieder(() => erechnungenPruefen({ db, speicher }, "http://validator.invalid", { abfragen: validatorAbfragen }));
-immerWieder(() => ansichtenErzeugen({ db, speicher }, "http://vorschau.invalid", { abfragen: vorschauAbfragen }));
+immerWieder(() => generatePreviews({ db, speicher }, "http://vorschau.invalid", { fetchRequest: vorschauAbfragen }));
 // Ein nachgebautes Sprachmodell: schlägt für Dateien mit „ki-“ im Namen einen Geschäftsbrief vor, sonst nichts Brauchbares
 const kiAbfragen = async (_url: string, init: RequestInit) => {
   const nachricht = JSON.parse(String(init.body)).messages.at(-1).content as string;

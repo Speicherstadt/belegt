@@ -120,7 +120,7 @@ async function begrenztLesen(res: Response): Promise<string> {
  * Schickt das XML an den Validator. Antwortet er nicht, mit 429 oder 5xx, ist das vorübergehend (nichtErreichbar), außer
  * er ist dabei gesund (GET /server/health): Dann lag es an der Datei (500 bei einer Ausnahme während der Prüfung,
  * CheckHandler.java), und sie stünde sonst in jedem Lauf vorn und hielte alle späteren auf (wie bei Gotenberg,
- * server/ansicht/ansicht.ts). 400 und 422 (das XML lässt sich nicht verarbeiten) sind ein Befund der Datei.
+ * server/preview/preview.ts). 400 und 422 (das XML lässt sich nicht verarbeiten) sind ein Befund der Datei.
  */
 export async function beimDienstPruefen(
   xml: string,

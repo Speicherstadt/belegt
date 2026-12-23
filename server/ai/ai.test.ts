@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ansichtenErzeugen } from "../ansicht/ansicht.ts";
 import { inhalteErzeugen } from "../inhalt/inhalt.ts";
+import { generatePreviews } from "../preview/preview.ts";
 import { testApp } from "../test-app.ts";
 import { cfbDatei } from "../test-cfb.ts";
 import { testDatenbankUrl } from "../test-db.ts";
@@ -176,7 +176,7 @@ describe.skipIf(!testDatenbankUrl)("Vorschläge im Eingang gegen Postgres", () =
       erzeugt: 0,
       fehler: 0,
     });
-    await ansichtenErzeugen(t, "http://vorschau:3000/", { abfragen: preview });
+    await generatePreviews(t, "http://vorschau:3000/", { fetchRequest: preview });
     expect(await createAiSuggestions(t.db, config, { abfragen: o.abfragen, vorschau: true })).toEqual({
       erzeugt: 1,
       fehler: 0,
@@ -186,8 +186,8 @@ describe.skipIf(!testDatenbankUrl)("Vorschläge im Eingang gegen Postgres", () =
 
     // Lässt sich die Datei nicht umwandeln, kommt kein Text mehr: nicht weiter warten
     await upload("kaputt.doc");
-    await ansichtenErzeugen(t, "http://vorschau:3000/", {
-      abfragen: async (_url, init) =>
+    await generatePreviews(t, "http://vorschau:3000/", {
+      fetchRequest: async (_url, init) =>
         init.method === "GET" ? new Response("ok") : new Response(null, { status: 400 }),
     });
     expect(await createAiSuggestions(t.db, config, { abfragen: o.abfragen, vorschau: true })).toEqual({

@@ -1,9 +1,9 @@
 import { type PageImage, PdfError, type PdfReader } from "@speicherstadt/pdf";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ansichtenErzeugen } from "../ansicht/ansicht.ts";
 import { bildMasse } from "../archivfassung/bildmasse.ts";
-import { pdfLeser } from "../pdf/leser.ts";
+import { createReader } from "../pdf/reader.ts";
+import { generatePreviews } from "../preview/preview.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { bombePdf, passwortPdf, speicherPdf } from "../test-pdf.ts";
@@ -26,7 +26,7 @@ describe.skipIf(!testDatenbankUrl)("Seiten eines PDFs für die Vorschau, gegen P
   let t: Awaited<ReturnType<typeof testApp>>;
   let cookie: string;
   // Enge Grenzen, damit ein Test der Zeitgrenze Sekunden dauert, nicht Minuten
-  const leser = pdfLeser({ timeoutMs: 1500 });
+  const leser = createReader({ timeoutMs: 1500 });
   const als = (pfad: string, init: RequestInit = {}, c = cookie) => t.anfrage(pfad, init, c);
   const hoch = async (bytes: Uint8Array, name: string) => {
     const f = new FormData();
@@ -184,7 +184,7 @@ describe.skipIf(!testDatenbankUrl)("Seiten eines PDFs für die Vorschau, gegen P
     );
     expect((await als(`/api/dokumente/${docx.id}/seiten?fassung=ansicht`)).status).toBe(404);
     const ansicht = await pdf("Ansicht des Briefs");
-    await ansichtenErzeugen(t, "http://vorschau", { abfragen: async () => new Response(ansicht) });
+    await generatePreviews(t, "http://vorschau", { fetchRequest: async () => new Response(ansicht) });
     expect(await (await als(`/api/dokumente/${docx.id}/seiten?fassung=ansicht`)).json()).toMatchObject({ anzahl: 1 });
     const text = (await (await als(`/api/dokumente/${docx.id}/seiten/1/text?fassung=ansicht`)).json()) as Zeilen;
     expect(woerter(text)).toContain("Briefs");
@@ -234,7 +234,7 @@ describe.skipIf(!testDatenbankUrl)("Speichergrenze des Lesers, gegen Postgres", 
     // Eine Dekompressionsbombe: 4 MB, deren Seite beim Lesen über 500 MiB braucht. Die Grenze liegt weit über dem, was
     // der Arbeitsprozess für ein gewöhnliches PDF braucht (gut 100 MiB), und der Auftrag dauert länger als die 100 ms
     // zwischen zwei Messungen: Der Test hängt nicht davon ab, wie schnell der Rechner ist
-    const knapp = pdfLeser({ maxMemoryBytes: 256 * 1024 * 1024 });
+    const knapp = createReader({ maxMemoryBytes: 256 * 1024 * 1024 });
     const t = await testApp({ pdfLeser: knapp });
     try {
       const cookie = (await t.registrieren("anna@example.org")).cookie;

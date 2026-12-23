@@ -5,7 +5,15 @@ import type { PdfReader } from "@speicherstadt/pdf";
 import { PDFDocument } from "pdf-lib";
 import { dateityp } from "../dokumente/dateityp.ts";
 import { ausfuehren, ocrSprachen, seitenPruefen } from "../inhalt/ocr.ts";
-import { arbeitsLeser, bildEndung, DPI, fristPruefen, MAX_BILDPUNKTE, quelleAus, seiteRastern } from "../pdf/leser.ts";
+import {
+  backgroundReader,
+  checkDeadline,
+  DPI,
+  imageExtension,
+  MAX_PIXELS,
+  rasterizePage,
+  sourceFromBytes,
+} from "../pdf/reader.ts";
 import { bildMasse } from "./bildmasse.ts";
 import { alsPdfA } from "./pdfa.ts";
 
@@ -29,7 +37,7 @@ export interface Fassung {
 function bildPruefen(bytes: Uint8Array) {
   const masse = bildMasse(bytes);
   if (!masse || masse.breite < 1 || masse.hoehe < 1) throw new Error("Bildgröße nicht lesbar");
-  if (masse.breite * masse.hoehe > MAX_BILDPUNKTE)
+  if (masse.breite * masse.hoehe > MAX_PIXELS)
     throw new Error(`Bild zu groß (${masse.breite} × ${masse.hoehe} Bildpunkte)`);
 }
 
@@ -57,16 +65,16 @@ export const fassungsTyp = (bytes: Uint8Array, gespeichert: string) =>
 export async function pdfRastern(
   bytes: Uint8Array,
   ordner: string,
-  { leser = arbeitsLeser, frist }: { leser?: PdfReader; frist?: number } = {},
+  { leser = backgroundReader, frist }: { leser?: PdfReader; frist?: number } = {},
 ): Promise<string[]> {
-  const quelle = quelleAus(bytes);
+  const quelle = sourceFromBytes(bytes);
   const info = await leser.info(quelle);
   const seiten = seitenPruefen(info, { mehrAblehnen: true });
   const bilder: string[] = [];
   for (const [i, groesse] of info.sizes.slice(0, seiten).entries()) {
-    fristPruefen(frist);
-    const bild = await seiteRastern(leser, quelle, i + 1, groesse);
-    const name = `seite-${String(i + 1).padStart(3, "0")}.${bildEndung(bild)}`;
+    checkDeadline(frist);
+    const bild = await rasterizePage(leser, quelle, i + 1, groesse);
+    const name = `seite-${String(i + 1).padStart(3, "0")}.${imageExtension(bild)}`;
     await writeFile(join(ordner, name), bild.bytes);
     bilder.push(name);
   }

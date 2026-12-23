@@ -6,32 +6,32 @@
  */
 
 /** Reihen je Person mit höchstens max Aufträgen, die zugleich laufen oder warten */
-export function reihenJePerson(max: number) {
-  const offen = new Map<string, number>();
+export function createUserQueues(max: number) {
+  const pending = new Map<string, number>();
   /** Je Person das Ende ihres zuletzt eingereihten Auftrags */
-  const enden = new Map<string, Promise<void>>();
+  const tails = new Map<string, Promise<void>>();
   return {
     /** Führt arbeit aus, sobald die Aufträge der Person davor fertig sind; null, wenn sie schon max offen hat */
-    einreihen<T>(person: string, arbeit: () => Promise<T>): Promise<T> | null {
-      const bisher = offen.get(person) ?? 0;
-      if (bisher >= max) return null;
-      offen.set(person, bisher + 1);
-      const dran = (enden.get(person) ?? Promise.resolve()).then(arbeit);
+    enqueue<T>(user: string, work: () => Promise<T>): Promise<T> | null {
+      const previous = pending.get(user) ?? 0;
+      if (previous >= max) return null;
+      pending.set(user, previous + 1);
+      const job = (tails.get(user) ?? Promise.resolve()).then(work);
       // Ein Fehler dieses Auftrags hält die Reihe nicht an
-      const ende = dran.then(
+      const tail = job.then(
         () => undefined,
         () => undefined,
       );
-      enden.set(person, ende);
-      void ende.then(() => {
-        const rest = (offen.get(person) ?? 1) - 1;
-        if (rest > 0) offen.set(person, rest);
+      tails.set(user, tail);
+      void tail.then(() => {
+        const remaining = (pending.get(user) ?? 1) - 1;
+        if (remaining > 0) pending.set(user, remaining);
         else {
-          offen.delete(person);
-          enden.delete(person);
+          pending.delete(user);
+          tails.delete(user);
         }
       });
-      return dran;
+      return job;
     },
   };
 }

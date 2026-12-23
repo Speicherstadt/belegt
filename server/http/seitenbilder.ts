@@ -2,20 +2,20 @@ import type { PdfErrorCode, PdfReader, PdfSource } from "@speicherstadt/pdf";
 import type { Context } from "hono";
 import { z } from "zod";
 import type { PageCount } from "../../shared/api/documents.ts";
-import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
 import type { Angemeldet } from "../auth.ts";
 import { laden } from "../dokumente/dokumente.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
-import { istPdfFehler, oberflaechenLeser, pdfMeldung } from "../pdf/leser.ts";
-import { type FehlerMerker, fehlerMerker } from "../pdf/merker.ts";
-import { reihenJePerson } from "../pdf/reihe.ts";
+import { createErrorCache, type ErrorCache } from "../pdf/error-cache.ts";
+import { interactiveReader, isPdfError, pdfErrorMessage } from "../pdf/reader.ts";
+import { createUserQueues } from "../pdf/user-queues.ts";
+import { getPreview, hasPreview } from "../preview/preview.ts";
 import { type App, type AppUmgebung, Id } from "./gemeinsam.ts";
 
 /*
  * Seiten eines PDFs für die Vorschau (docs/dokument.md#vorschau): Zahl und Größe, jede Seite als Bild und ihr Text mit
  * der Lage jedes Worts. Der Browser bekommt so nie das PDF selbst, nur Bilder und Text; gelesen wird es im
- * Arbeitsprozess des Lesers (server/pdf/leser.ts). Wer das Dokument sehen darf, entscheidet vorher die Middleware.
+ * Arbeitsprozess des Lesers (server/pdf/reader.ts). Wer das Dokument sehen darf, entscheidet vorher die Middleware.
  */
 
 /** Feste Breiten der Seitenbilder in Pixeln: 200 für die Miniaturen, die anderen für die Vorschau (srcset) */
@@ -61,9 +61,9 @@ const DATEI_FEHLT = Symbol("Datei fehlt");
  * Speicher): 422. Eine Seite, die es nicht gibt: 404.
  */
 function ausPdfFehler(code: PdfErrorCode): Ablehnung {
-  if (code === "page") return ablehnung(404, pdfMeldung(code), code);
-  if (code === "busy" || code === "closed" || code === "crashed") return ablehnung(503, pdfMeldung(code), code);
-  return ablehnung(422, pdfMeldung(code), code);
+  if (code === "page") return ablehnung(404, pdfErrorMessage(code), code);
+  if (code === "busy" || code === "closed" || code === "crashed") return ablehnung(503, pdfErrorMessage(code), code);
+  return ablehnung(422, pdfErrorMessage(code), code);
 }
 
 /**
@@ -71,10 +71,10 @@ function ausPdfFehler(code: PdfErrorCode): Ablehnung {
  * beschädigt, zu groß gelten für das ganze Dokument; Zeit und Speicher für diesen einen Auftrag, vom dritten solchen
  * Auftrag an auch für das Dokument: Jeder kostet den Leser sonst wieder die volle Zeit.
  */
-function grenzfallMerken(merker: FehlerMerker, dokument: string, schluessel: string, code: PdfErrorCode) {
+function grenzfallMerken(merker: ErrorCache, dokument: string, schluessel: string, code: PdfErrorCode) {
   const ganz = code === "unreadable" || code === "password" || code === "too-large";
-  merker.merken(ganz ? dokument : schluessel, code);
-  if (!ganz && merker.merken(`${dokument}:grenzen`, code) >= MAX_GRENZEN_JE_DOKUMENT) merker.merken(dokument, code);
+  merker.record(ganz ? dokument : schluessel, code);
+  if (!ganz && merker.record(`${dokument}:grenzen`, code) >= MAX_GRENZEN_JE_DOKUMENT) merker.record(dokument, code);
 }
 
 /** Das PDF zur Anfrage als Quelle für den Leser; geladen wird es erst, wenn der Arbeitsprozess es nicht mehr hält */
@@ -97,8 +97,8 @@ async function quelleZu(umgebung: AppUmgebung, c: Anfrage): Promise<PdfSource | 
         }
       : ablehnung(404, "Keine Archivfassung");
   if (fassung.data === "ansicht")
-    return (await hatAnsicht(umgebung.db, dokument.id))
-      ? { key: `ansicht:${dokument.id}`, load: async () => oderFehlt(await ansichtZu(umgebung.db, dokument.id)) }
+    return (await hasPreview(umgebung.db, dokument.id))
+      ? { key: `ansicht:${dokument.id}`, load: async () => oderFehlt(await getPreview(umgebung.db, dokument.id)) }
       : ablehnung(404, "Keine Ansicht");
   if (dokument.mimeType !== "application/pdf") return ablehnung(404, "Kein PDF");
   return {
@@ -108,9 +108,9 @@ async function quelleZu(umgebung: AppUmgebung, c: Anfrage): Promise<PdfSource | 
 }
 
 export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
-  const leser: PdfReader = umgebung.pdfLeser ?? oberflaechenLeser;
-  const merker = fehlerMerker();
-  const reihen = reihenJePerson(MAX_JE_PERSON);
+  const leser: PdfReader = umgebung.pdfLeser ?? interactiveReader;
+  const merker = createErrorCache();
+  const reihen = createUserQueues(MAX_JE_PERSON);
 
   const antworten = (c: Anfrage, a: Ablehnung) =>
     c.json({ fehler: a.fehler, ...(a.code ? { code: a.code } : {}) }, a.status, {
@@ -126,13 +126,13 @@ export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
     schluessel: string,
     arbeit: (quelle: PdfSource) => Promise<T>,
   ): Promise<T | Ablehnung> {
-    const bekannt = merker.bekannt([quelle.key, schluessel]);
+    const bekannt = merker.find([quelle.key, schluessel]);
     if (bekannt) return ausPdfFehler(bekannt);
     try {
       return await arbeit(quelle);
     } catch (err) {
       if (err === DATEI_FEHLT) return ablehnung(409, "Die Datei fehlt oder wurde verändert");
-      if (!istPdfFehler(err)) throw err;
+      if (!isPdfError(err)) throw err;
       const antwort = ausPdfFehler(err.code);
       if (antwort.status !== 503) grenzfallMerken(merker, quelle.key, schluessel, err.code);
       return antwort;
@@ -140,7 +140,7 @@ export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
   }
 
   /**
-   * Stellt einen Auftrag in die Reihe der Person (server/pdf/reihe.ts): Vor dem Auftrag einer anderen Person steht beim
+   * Stellt einen Auftrag in die Reihe der Person (server/pdf/user-queues.ts): Vor dem Auftrag einer anderen Person steht beim
    * Leser höchstens einer von ihr. Wer schon MAX_JE_PERSON Aufträge offen hat, bekommt 503.
    */
   async function lesen<T>(
@@ -151,9 +151,9 @@ export function seitenbilderRouten(app: App, umgebung: AppUmgebung) {
     const quelle = await quelleZu(umgebung, c);
     if ("status" in quelle) return quelle;
     const schluessel = `${quelle.key}:${auftrag}`;
-    const bekannt = merker.bekannt([quelle.key, schluessel]);
+    const bekannt = merker.find([quelle.key, schluessel]);
     if (bekannt) return ausPdfFehler(bekannt);
-    return reihen.einreihen(c.get("nutzer").id, () => ausfuehren(quelle, schluessel, arbeit)) ?? ausPdfFehler("busy");
+    return reihen.enqueue(c.get("nutzer").id, () => ausfuehren(quelle, schluessel, arbeit)) ?? ausPdfFehler("busy");
   }
 
   app.get("/api/dokumente/:id/seiten", async (c) => {
