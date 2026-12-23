@@ -1,6 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { BackupKind, BackupRun, BackupState } from "../../shared/api/health.ts";
-import type { Datenbank } from "../db/client.ts";
+import type { Database } from "../db/client.ts";
 import { backupStatus } from "../db/schema.ts";
 
 /*
@@ -13,7 +13,7 @@ export const BACKUP_MAX_AGE_MS = 2 * 24 * 60 * 60 * 1000;
 
 const KINDS: BackupKind[] = ["backup", "restore_check"];
 
-async function latestRun(db: Datenbank, kind: BackupKind, ok?: boolean): Promise<BackupRun | null> {
+async function latestRun(db: Database, kind: BackupKind, ok?: boolean): Promise<BackupRun | null> {
   const t = backupStatus;
   const [z] = await db
     .select({
@@ -32,7 +32,7 @@ async function latestRun(db: Datenbank, kind: BackupKind, ok?: boolean): Promise
   return z ? { ...z, am: z.am.toISOString() } : null;
 }
 
-export async function backupState(db: Datenbank, now = new Date()): Promise<BackupState> {
+export async function backupState(db: Database, now = new Date()): Promise<BackupState> {
   const [lastBackup, lastTest, ...latest] = await Promise.all([
     latestRun(db, "backup", true),
     latestRun(db, "restore_check", true),

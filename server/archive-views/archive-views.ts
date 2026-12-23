@@ -3,8 +3,8 @@ import { z } from "zod";
 import type { SavedView } from "../../shared/api/start.ts";
 import { normalizeParams } from "../../shared/archive-view.ts";
 import type { Angemeldet } from "../auth.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
 import { gespeicherteAnsichten } from "../db/schema.ts";
 
 /*
@@ -55,7 +55,7 @@ const visibleTo = (user: Angemeldet) =>
     ? eq(gespeicherteAnsichten.besitzer, user.id)
     : or(eq(gespeicherteAnsichten.besitzer, user.id), eq(gespeicherteAnsichten.fuerAlle, true));
 
-export async function listViews(db: Datenbank, user: Angemeldet): Promise<SavedView[]> {
+export async function listViews(db: Database, user: Angemeldet): Promise<SavedView[]> {
   const rows = await db
     .select()
     .from(gespeicherteAnsichten)
@@ -70,7 +70,7 @@ export async function listViews(db: Datenbank, user: Angemeldet): Promise<SavedV
 }
 
 /** Eine Ansicht, die die Person sieht, sonst null */
-export async function loadView(db: Datenbank, user: Angemeldet, id: string): Promise<SavedView | null> {
+export async function loadView(db: Database, user: Angemeldet, id: string): Promise<SavedView | null> {
   const [z] = await db
     .select()
     .from(gespeicherteAnsichten)
@@ -80,12 +80,12 @@ export async function loadView(db: Datenbank, user: Angemeldet, id: string): Pro
 
 /** Legt eine Ansicht an, am Ende der eigenen Reihenfolge; die Parameter kommen in die feste Form */
 export async function createView(
-  db: Datenbank,
+  db: Database,
   user: Angemeldet,
   input: z.infer<typeof ViewInput>,
   actor: string,
 ): Promise<SavedView> {
-  const [created] = await mitAkteur(db, actor, async (tx) => {
+  const [created] = await withActor(db, actor, async (tx) => {
     const [last] = await tx.execute<{ n: number | null }>(
       sql`select max(reihenfolge) as n from gespeicherte_ansichten where besitzer = ${user.id}`,
     );
@@ -105,13 +105,13 @@ export async function createView(
 
 /** Ändert eine eigene Ansicht; null, wenn es sie für die Person nicht als eigene gibt */
 export async function updateView(
-  db: Datenbank,
+  db: Database,
   user: Angemeldet,
   id: string,
   a: z.infer<typeof ViewChange>,
   actor: string,
 ): Promise<SavedView | null> {
-  const [z] = await mitAkteur(db, actor, (tx) =>
+  const [z] = await withActor(db, actor, (tx) =>
     tx
       .update(gespeicherteAnsichten)
       .set({
@@ -126,8 +126,8 @@ export async function updateView(
   return z ? toSavedView(z, user) : null;
 }
 
-export async function deleteView(db: Datenbank, user: Angemeldet, id: string, actor: string) {
-  const deleted = await mitAkteur(db, actor, (tx) =>
+export async function deleteView(db: Database, user: Angemeldet, id: string, actor: string) {
+  const deleted = await withActor(db, actor, (tx) =>
     tx
       .delete(gespeicherteAnsichten)
       .where(and(eq(gespeicherteAnsichten.id, id), eq(gespeicherteAnsichten.besitzer, user.id)))
@@ -140,9 +140,9 @@ export async function deleteView(db: Datenbank, user: Angemeldet, id: string, ac
  * Setzt die Reihenfolge der eigenen Ansichten nach ids; fremde oder unbekannte IDs sind ein Fehler (false), dann
  * ändert sich nichts. Nur Zeilen, deren Platz sich ändert, kommen ins Audit-Log.
  */
-export async function setViewOrder(db: Datenbank, user: Angemeldet, ids: string[], actor: string) {
+export async function setViewOrder(db: Database, user: Angemeldet, ids: string[], actor: string) {
   const unique = [...new Set(ids)];
-  return mitAkteur(db, actor, async (tx) => {
+  return withActor(db, actor, async (tx) => {
     const own = await tx
       .select({ id: gespeicherteAnsichten.id, reihenfolge: gespeicherteAnsichten.reihenfolge })
       .from(gespeicherteAnsichten)

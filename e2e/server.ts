@@ -12,7 +12,7 @@ import { createApp } from "../server/app.ts";
 import { archivfassungenErzeugen } from "../server/archivfassung/archivfassung.ts";
 import { createAuth } from "../server/auth.ts";
 import { smtpVersender } from "../server/benachrichtigungen/versand.ts";
-import { verbinden } from "../server/db/client.ts";
+import { connectDatabase } from "../server/db/client.ts";
 import { migrierenMitRechten } from "../server/db/migrieren.ts";
 import { erechnungenPruefen } from "../server/erechnung/pruefung.ts";
 import { inhalteErzeugen } from "../server/inhalt/inhalt.ts";
@@ -56,7 +56,7 @@ appUrl.username = appRolle;
 appUrl.password = "e2e-app";
 
 await migrierenMitRechten(basis, appUrl.toString());
-const { db } = verbinden(appUrl.toString());
+const { db } = connectDatabase(appUrl.toString());
 const verzeichnis = mkdtempSync(join(tmpdir(), "belegt-e2e-"));
 const speicher = dateispeicher({ verzeichnis: () => verzeichnis });
 const schluessel = randomBytes(32);

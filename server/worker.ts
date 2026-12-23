@@ -4,7 +4,7 @@ import { archivfassungenErzeugen } from "./archivfassung/archivfassung.ts";
 import { benachrichtigen } from "./benachrichtigungen/benachrichtigen.ts";
 import { mailAusEnv, type Versender } from "./benachrichtigungen/versand.ts";
 import { schluesselAus } from "./crypto.ts";
-import { verbinden } from "./db/client.ts";
+import { connectDatabase } from "./db/client.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
 import { readEnv } from "./env.ts";
 import { erechnungenPruefen } from "./erechnung/pruefung.ts";
@@ -40,7 +40,7 @@ const env = readEnv();
 if (!env.DATABASE_URL) throw new Error("DATABASE_URL fehlt");
 if (!env.BELEGT_SCHLUESSEL) throw new Error("BELEGT_SCHLUESSEL fehlt");
 const schluessel = schluesselAus(env.BELEGT_SCHLUESSEL);
-const { db, sql } = verbinden(env.DATABASE_URL);
+const { db, sql } = connectDatabase(env.DATABASE_URL);
 // Mehr Rechte als nötig: Warnung im Log, Betrieb wie bisher (docs/betrieb.md, „Getrennte Datenbankrollen“)
 const warnung = zugriffWarnung(await zugriffLesen(sql));
 if (warnung) console.warn(`Worker: ${warnung}`);

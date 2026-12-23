@@ -1,7 +1,7 @@
 import { inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { ResolvedSuggestion } from "../../shared/api/organization.ts";
-import type { Datenbank } from "../db/client.ts";
+import type { Database } from "../db/client.ts";
 import { dokumenttypen, korrespondenten, tags } from "../db/schema.ts";
 import { felderListen, feldwertAus, feldwertSpalten, konflikt } from "./ordnung.ts";
 
@@ -26,7 +26,7 @@ export type OrdnungsVorschlag = z.infer<typeof OrdnungsVorschlag>;
 export type AufgeloesterVorschlag = ResolvedSuggestion;
 
 /** Prüft einen Vorschlag beim Anlegen einer Regel und gibt ihn mit gespeicherten Werten zurück (Betrag in Cent) */
-export async function vorschlagPruefen(db: Datenbank, o: OrdnungsVorschlag): Promise<OrdnungsVorschlag> {
+export async function vorschlagPruefen(db: Database, o: OrdnungsVorschlag): Promise<OrdnungsVorschlag> {
   if (o.tags.length) {
     const da = await db.select({ id: tags.id }).from(tags).where(inArray(tags.id, o.tags));
     if (da.length !== new Set(o.tags).size) throw konflikt("Unbekannter Tag");
@@ -63,7 +63,7 @@ export async function vorschlagPruefen(db: Datenbank, o: OrdnungsVorschlag): Pro
 }
 
 /** Der Vorschlag mit Namen; Gelöschtes und Werte, die nicht mehr passen (etwa eine entfernte Option), fallen weg */
-export async function vorschlagAufloesen(db: Datenbank, roh: unknown): Promise<AufgeloesterVorschlag | null> {
+export async function vorschlagAufloesen(db: Database, roh: unknown): Promise<AufgeloesterVorschlag | null> {
   const o = OrdnungsVorschlag.safeParse(roh ?? {});
   if (!o.success) return null;
   const { tags: tagIds, dokumenttyp, korrespondent, felder } = o.data;

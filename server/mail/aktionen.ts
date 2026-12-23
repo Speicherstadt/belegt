@@ -2,9 +2,9 @@ import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { MailboxActionLog } from "../../shared/api/operations.ts";
-import { mitAkteur, type Tx } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
-import { dokumente, postfachAktionen, postfachMails, quellen } from "../db/schema.ts";
+import { type Transaction, withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
+import { documentsTable, mailboxSourcesTable, postfachAktionen, postfachMails } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { type AbrufOptionen, type Oeffnen, type Ordner, quellenAkteur, zugangZu } from "./abruf.ts";
 import { jmapOrdner } from "./jmap.ts";
@@ -39,7 +39,7 @@ export const AktionEingabe = z
 
 /** Stellt die Aktion einer Quelle ein; die Bestätigung des Löschens hält fest, wer und wann (Audit-Log über quellen) */
 export async function aktionEinstellen(
-  db: Datenbank,
+  db: Database,
   quelleId: string,
   e: z.infer<typeof AktionEingabe>,
   akteur: string,
@@ -49,9 +49,9 @@ export async function aktionEinstellen(
   // Verschieben in einen Papierkorb gilt wie Löschen (papierkorb.ts)
   const papierkorb = e.aktion === "verschieben" && Boolean(ziel?.papierkorb);
   const loeschen = e.aktion === "loeschen" || papierkorb;
-  const [q] = await mitAkteur(db, akteur, (tx) =>
+  const [q] = await withActor(db, akteur, (tx) =>
     tx
-      .update(quellen)
+      .update(mailboxSourcesTable)
       .set({
         aktion: e.aktion,
         aktionZiel: e.aktion === "verschieben" ? e.ziel : null,
@@ -62,8 +62,8 @@ export async function aktionEinstellen(
         loeschenBestaetigtVon: loeschen ? akteur : null,
         loeschenBestaetigtAm: loeschen ? new Date() : null,
       })
-      .where(eq(quellen.id, quelleId))
-      .returning({ id: quellen.id }),
+      .where(eq(mailboxSourcesTable.id, quelleId))
+      .returning({ id: mailboxSourcesTable.id }),
   );
   return q ?? null;
 }
@@ -77,11 +77,14 @@ export type Adresse = { ordner: string } & ({ uidValidity: number; uid: number }
  * zusätzlich, dass das Dokument als Mail mit diesem Hash im Archiv liegt. Eine schon vorgemerkte Mail bleibt, wie sie
  * ist (zweiter Abruf, neuer Abruf nach UIDVALIDITY-Wechsel mit derselben UID).
  */
-export async function vormerken(tx: Tx, m: { quelleId: string; dokumentId: string; roh: Uint8Array } & Adresse) {
+export async function vormerken(
+  tx: Transaction,
+  m: { quelleId: string; dokumentId: string; roh: Uint8Array } & Adresse,
+) {
   const [d] = await tx
-    .select({ eingegangenAm: dokumente.eingegangenAm })
-    .from(dokumente)
-    .where(eq(dokumente.id, m.dokumentId));
+    .select({ eingegangenAm: documentsTable.eingegangenAm })
+    .from(documentsTable)
+    .where(eq(documentsTable.id, m.dokumentId));
   if (!d) throw new Error("Mail nicht im Archiv");
   await tx
     .insert(postfachMails)
@@ -105,7 +108,7 @@ export async function ordnerListen(
   oeffnen: Oeffnen,
   optionen: AbrufOptionen = {},
 ): Promise<Ordner[] | null> {
-  const [q] = await db.select().from(quellen).where(eq(quellen.id, quelleId));
+  const [q] = await db.select().from(mailboxSourcesTable).where(eq(mailboxSourcesTable.id, quelleId));
   if (!q) return null;
   const zugang = await zugangZu(db, schluessel, q, quellenAkteur(q), optionen);
   if (q.art === "jmap") return jmapOrdner(zugang, optionen.abfragen);
@@ -120,7 +123,7 @@ export async function ordnerListen(
 
 /** Stand der Warteschlange und die letzten Einträge im Protokoll einer Quelle */
 export async function protokoll(
-  db: Datenbank,
+  db: Database,
   quelleId: string,
   anzahl = 50,
 ): Promise<Omit<MailboxActionLog, "objektsperre">> {

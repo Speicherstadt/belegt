@@ -1,8 +1,8 @@
 import { type SQL, sql } from "drizzle-orm";
 import type { Scope } from "../../shared/roles.ts";
 import type { Angemeldet } from "../auth.ts";
-import type { Tx } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
+import type { Transaction } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
 import type { Zeitraum } from "./einladungen.ts";
 
 /*
@@ -95,7 +95,7 @@ function basisBedingung(spalte: string, sicht: Sicht): SQL {
 }
 
 /** Welche der Dokumente der Zugang sieht; ohne Sicht alle, die es gibt */
-export async function sichtbareIds(db: Datenbank | Tx, ids: string[], sicht?: Sicht): Promise<Set<string>> {
+export async function sichtbareIds(db: Database | Transaction, ids: string[], sicht?: Sicht): Promise<Set<string>> {
   const gueltig = [...new Set(ids.filter((id) => UUID.test(id)))];
   if (!gueltig.length) return new Set();
   const zeilen = await db.execute<{ id: string }>(sql`
@@ -119,7 +119,7 @@ export const nurFuerInhaber = (meldung: string) => Object.assign(new Error(meldu
  * nacheinander, weil jede vorher ins Audit-Log schreibt und dessen Sperre (belegt.audit_chain) bis zum Ende der
  * Transaktion hält; ohne Änderung gibt es nichts zu prüfen (Test in server/ordnung/sammeln.test.ts).
  */
-export async function imSichtbereichBleiben(tx: Tx, id: string, sicht?: Sicht): Promise<void> {
+export async function imSichtbereichBleiben(tx: Transaction, id: string, sicht?: Sicht): Promise<void> {
   if (!sicht?.bereich) return;
   if (!(await sichtbareIds(tx, [id], sicht)).has(id)) throw nurFuerInhaber(AUS_DEM_SICHTBEREICH);
 }

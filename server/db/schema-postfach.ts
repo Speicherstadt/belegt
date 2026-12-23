@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { bigint, check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { dokumente, quellen } from "./schema.ts";
+import { documentsTable, mailboxSourcesTable } from "./schema.ts";
 
 /*
  * Aktionen im Postfach nach dem Abholen (server/mail/aktionen.ts, docs/eingang.md#nach-dem-abholen). Vorbild ist
@@ -18,10 +18,10 @@ export const postfachMails = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     quelleId: uuid("quelle_id")
       .notNull()
-      .references(() => quellen.id),
+      .references(() => mailboxSourcesTable.id),
     dokumentId: uuid("dokument_id")
       .notNull()
-      .references(() => dokumente.id),
+      .references(() => documentsTable.id),
     sha256: text("sha256").notNull(),
     /** Ordner beim Abholen; ändert sich der Ordner der Quelle, gilt die UID weiter für diesen */
     ordner: text("ordner").notNull(),
@@ -64,10 +64,10 @@ export const postfachAktionen = pgTable(
       .references(() => postfachMails.id),
     quelleId: uuid("quelle_id")
       .notNull()
-      .references(() => quellen.id),
+      .references(() => mailboxSourcesTable.id),
     dokumentId: uuid("dokument_id")
       .notNull()
-      .references(() => dokumente.id),
+      .references(() => documentsTable.id),
     aktion: text("aktion", { enum: ["keine", "gelesen", "markieren", "verschieben", "loeschen"] }).notNull(),
     ziel: text("ziel"),
     ordner: text("ordner").notNull(),

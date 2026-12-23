@@ -1,7 +1,7 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type MatchAlgorithm, type MatchingRule, matchesText } from "../../shared/matching.ts";
-import type { Datenbank } from "../db/client.ts";
+import type { Database } from "../db/client.ts";
 import { dokumenttypen, korrespondenten, tags, zuordnungVorschlaege } from "../db/schema.ts";
 import { ocrVerfuegbar } from "../inhalt/ocr.ts";
 import type { AufgeloesterVorschlag } from "../ordnung/vorschlag.ts";
@@ -37,7 +37,7 @@ export interface RuleSet {
 const WITH_RULE: MatchAlgorithm[] = ["irgendein_wort", "alle_woerter", "exakt", "regex", "unscharf"];
 
 /** Korrespondenten, Dokumenttypen und Tags mit einer Regel (ohne „keiner“ und „automatisch“), nach Namen */
-export async function loadRuleSet(db: Datenbank): Promise<RuleSet> {
+export async function loadRuleSet(db: Database): Promise<RuleSet> {
   const columns = <T extends typeof korrespondenten | typeof dokumenttypen | typeof tags>(t: T) =>
     db
       .select({
@@ -89,7 +89,7 @@ export async function evaluate(r: RuleSet, text: string): Promise<MatchingSugges
  * Vorschlag haben. Auch ein leeres Ergebnis wird festgehalten, damit dasselbe Dokument nicht in jedem Lauf wiederkommt.
  */
 export async function createMatchingSuggestions(
-  db: Datenbank,
+  db: Database,
   { stapel: batchSize = 20, ocr = ocrVerfuegbar() }: { stapel?: number; ocr?: boolean } = {},
 ): Promise<{ ausgewertet: number; treffer: number }> {
   const pending = await db.execute<{ id: string; text: string }>(sql`
@@ -113,7 +113,7 @@ export async function createMatchingSuggestions(
 
 /** Der Vorschlag der Zuordnungsregeln mit heutigen Namen; was seitdem gelöscht wurde, fällt weg */
 export async function matchingSuggestionFor(
-  db: Datenbank,
+  db: Database,
   documentId: string,
 ): Promise<(AufgeloesterVorschlag & { uebersprungen: string[] }) | null> {
   const [z] = await db.select().from(zuordnungVorschlaege).where(eq(zuordnungVorschlaege.dokumentId, documentId));
@@ -161,7 +161,7 @@ const ALGORITHM_TEXT: Record<MatchAlgorithm, string> = {
 };
 
 /** Zuordnungsregeln in Worten für die Verfahrensdokumentation, je Korrespondent, Dokumenttyp und Tag eine Zeile */
-export async function describeMatchingRules(db: Datenbank): Promise<string[]> {
+export async function describeMatchingRules(db: Database): Promise<string[]> {
   const r = await loadRuleSet(db);
   const line = (what: string) => (o: MatchTarget) =>
     `Zuordnungsregel ${what} „${o.name}“: ${ALGORITHM_TEXT[o.abgleich]} „${o.abgleichText}“${o.grossKleinEgal ? "" : " (Groß- und Kleinschreibung beachtet)"}`;

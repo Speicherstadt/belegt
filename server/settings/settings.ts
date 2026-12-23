@@ -2,9 +2,9 @@ import { angabenZumBetrieb, LEERE_ANGABEN } from "@speicherstadt/gobd-kern/verfa
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { CompanySettings } from "../../shared/api/operations.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
-import { einstellungen } from "../db/schema.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
+import { settingsTable } from "../db/schema.ts";
 
 /**
  * Angaben zum Betrieb: alle Felder aus dem Schema des GoBD-Kerns (Beschriftung, Höchstlänge, Lücke je Feld), dazu
@@ -14,18 +14,18 @@ import { einstellungen } from "../db/schema.ts";
 export const SettingsInput = angabenZumBetrieb.extend({ aufsicht: z.boolean() });
 export type SettingsInput = z.infer<typeof SettingsInput>;
 
-export async function loadSettings(db: Datenbank): Promise<CompanySettings> {
-  const [e] = await db.select().from(einstellungen).where(eq(einstellungen.id, 1));
+export async function loadSettings(db: Database): Promise<CompanySettings> {
+  const [e] = await db.select().from(settingsTable).where(eq(settingsTable.id, 1));
   // Die Migration legt die Zeile an; fehlt sie trotzdem, gelten die Vorgaben
   return e ?? { id: 1, ...LEERE_ANGABEN, aufsicht: false, geaendertAm: new Date(0) };
 }
 
-export async function saveSettings(db: Datenbank, input: SettingsInput, actor: string): Promise<CompanySettings> {
-  const [saved] = await mitAkteur(db, actor, (tx) =>
+export async function saveSettings(db: Database, input: SettingsInput, actor: string): Promise<CompanySettings> {
+  const [saved] = await withActor(db, actor, (tx) =>
     tx
-      .insert(einstellungen)
+      .insert(settingsTable)
       .values({ id: 1, ...input })
-      .onConflictDoUpdate({ target: einstellungen.id, set: { ...input, geaendertAm: sql`now()` } })
+      .onConflictDoUpdate({ target: settingsTable.id, set: { ...input, geaendertAm: sql`now()` } })
       .returning(),
   );
   return saved!;

@@ -1,7 +1,7 @@
 import { desc, sql } from "drizzle-orm";
 import type { ChainCheck } from "../../shared/api/operations.ts";
-import { mitAkteur, type Tx } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
+import { type Transaction, withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
 import { kettenpruefungen } from "../db/schema.ts";
 import { type Befund, pruefen } from "../dokumente/dokumente.ts";
 
@@ -36,11 +36,11 @@ const ausZeile = (z: typeof kettenpruefungen.$inferSelect): Kettenpruefung => ({
  * Zeitpunkt fällig ist; so prüfen zwei Worker nicht kurz nacheinander dasselbe.
  */
 export async function kettePruefen(
-  db: Datenbank,
+  db: Database,
   akteur: string,
   { faelligAm }: { faelligAm?: Date } = {},
 ): Promise<Kettenpruefung | null> {
-  return mitAkteur(db, akteur, async (tx) => {
+  return withActor(db, akteur, async (tx) => {
     const [sperre] = await tx.execute<{ frei: boolean }>(
       sql`select pg_try_advisory_xact_lock(hashtextextended(${KETTE_SPERRE}, 0)) as frei`,
     );
@@ -65,7 +65,7 @@ export async function kettePruefen(
 }
 
 /** Der neueste Lauf, null vor dem ersten */
-export async function letztePruefung(db: Datenbank | Tx): Promise<Kettenpruefung | null> {
+export async function letztePruefung(db: Database | Transaction): Promise<Kettenpruefung | null> {
   const [zeile] = await db.select().from(kettenpruefungen).orderBy(desc(kettenpruefungen.id)).limit(1);
   return zeile ? ausZeile(zeile) : null;
 }

@@ -1,8 +1,8 @@
 import { desc, eq, sql } from "drizzle-orm";
 import type { Timestamp } from "../../shared/api/operations.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
-import { zeitstempel } from "../db/schema.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
+import { timestampsTable } from "../db/schema.ts";
 import { type Abfragen, zeitstempelHolen } from "./rfc3161.ts";
 
 /**
@@ -10,14 +10,14 @@ import { type Abfragen, zeitstempelHolen } from "./rfc3161.ts";
  * selbst (und sein Siegel) zählt dabei nicht, sonst holte jeder Lauf einen neuen.
  */
 export async function zeitstempelSetzen(
-  db: Datenbank,
+  db: Database,
   dienst: string,
   { abfragen, abstandStunden = 0 }: { abfragen?: Abfragen; abstandStunden?: number } = {},
 ) {
   const [letzter] = await db
-    .select({ seq: zeitstempel.seq, zeit: zeitstempel.zeit })
-    .from(zeitstempel)
-    .orderBy(desc(zeitstempel.seq))
+    .select({ seq: timestampsTable.seq, zeit: timestampsTable.zeit })
+    .from(timestampsTable)
+    .orderBy(desc(timestampsTable.seq))
     .limit(1);
   // Höchstens einer je Abstand (im Worker einer am Tag)
   if (letzter && Date.now() - letzter.zeit.getTime() < abstandStunden * 3_600_000) return null;
@@ -33,9 +33,9 @@ export async function zeitstempelSetzen(
   );
   if (!kopf) return null;
   const z = await zeitstempelHolen(dienst, Buffer.from(kopf.hash, "hex"), abfragen);
-  const [zeile] = await mitAkteur(db, "system:zeitstempel", (tx) =>
+  const [zeile] = await withActor(db, "system:zeitstempel", (tx) =>
     tx
-      .insert(zeitstempel)
+      .insert(timestampsTable)
       .values({
         seq: Number(kopf.seq),
         hash: kopf.hash,
@@ -44,29 +44,29 @@ export async function zeitstempelSetzen(
         seriennummer: z.seriennummer,
         token: Buffer.from(z.token),
       })
-      .returning({ id: zeitstempel.id, seq: zeitstempel.seq, zeit: zeitstempel.zeit }),
+      .returning({ id: timestampsTable.id, seq: timestampsTable.seq, zeit: timestampsTable.zeit }),
   );
   return zeile!;
 }
 
-export async function listen(db: Datenbank): Promise<Timestamp[]> {
+export async function listen(db: Database): Promise<Timestamp[]> {
   return db
     .select({
-      id: zeitstempel.id,
-      seq: zeitstempel.seq,
-      hash: zeitstempel.hash,
-      dienst: zeitstempel.dienst,
-      zeit: zeitstempel.zeit,
-      seriennummer: zeitstempel.seriennummer,
+      id: timestampsTable.id,
+      seq: timestampsTable.seq,
+      hash: timestampsTable.hash,
+      dienst: timestampsTable.dienst,
+      zeit: timestampsTable.zeit,
+      seriennummer: timestampsTable.seriennummer,
     })
-    .from(zeitstempel)
-    .orderBy(desc(zeitstempel.seq));
+    .from(timestampsTable)
+    .orderBy(desc(timestampsTable.seq));
 }
 
-export async function token(db: Datenbank, id: string) {
+export async function token(db: Database, id: string) {
   const [z] = await db
-    .select({ token: zeitstempel.token, seq: zeitstempel.seq })
-    .from(zeitstempel)
-    .where(eq(zeitstempel.id, id));
+    .select({ token: timestampsTable.token, seq: timestampsTable.seq })
+    .from(timestampsTable)
+    .where(eq(timestampsTable.id, id));
   return z ?? null;
 }

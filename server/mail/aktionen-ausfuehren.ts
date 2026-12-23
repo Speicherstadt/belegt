@@ -1,7 +1,7 @@
 import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { and, asc, eq, lte, sql } from "drizzle-orm";
-import { mitAkteur } from "../db/akteur.ts";
-import { dokumente, mails, postfachAktionen, postfachMails, quellen } from "../db/schema.ts";
+import { withActor } from "../db/actor.ts";
+import { documentsTable, emailsTable, mailboxSourcesTable, postfachAktionen, postfachMails } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { type AbrufOptionen, type Oeffnen, type Ordner, quellenAkteur, type Zugang, zugangZu } from "./abruf.ts";
 import { jmapBearbeiten } from "./jmap.ts";
@@ -15,7 +15,7 @@ import { jmapBearbeiten } from "./jmap.ts";
  * (postfach_aktionen, wächst nur an); ein Fehler wird höchstens VERSUCHE-mal wiederholt.
  */
 
-type QuelleZeile = typeof quellen.$inferSelect;
+type QuelleZeile = typeof mailboxSourcesTable.$inferSelect;
 type Eintrag = typeof postfachMails.$inferSelect;
 type Ergebnis = "ausgefuehrt" | "entfallen" | "fehler";
 
@@ -82,13 +82,13 @@ async function faellige({ db }: Umgebung, q: QuelleZeile, jetzt: Date) {
  */
 async function imArchiv({ db, speicher }: Umgebung, e: Eintrag) {
   const [d] = await db
-    .select({ sha256: dokumente.sha256 })
-    .from(dokumente)
-    .innerJoin(mails, eq(mails.dokumentId, dokumente.id))
+    .select({ sha256: documentsTable.sha256 })
+    .from(documentsTable)
+    .innerJoin(emailsTable, eq(emailsTable.dokumentId, documentsTable.id))
     .where(
       and(
-        eq(dokumente.id, e.dokumentId),
-        sql`not exists (select 1 from loeschungen l where l.dokument_id = ${dokumente.id} and l.bestaetigt_am is not null)`,
+        eq(documentsTable.id, e.dokumentId),
+        sql`not exists (select 1 from loeschungen l where l.dokument_id = ${documentsTable.id} and l.bestaetigt_am is not null)`,
       ),
     );
   if (!d || d.sha256 !== e.sha256) throw new Error("Die Mail liegt nicht im Archiv");
@@ -116,7 +116,7 @@ async function festhalten(
         : endgueltig || versuche >= VERSUCHE
           ? "fehlgeschlagen"
           : "offen";
-  await mitAkteur(db, akteur, async (tx) => {
+  await withActor(db, akteur, async (tx) => {
     await tx.insert(postfachAktionen).values({
       postfachMailId: e.id,
       quelleId: q.id,
@@ -252,7 +252,7 @@ export async function aktionenAusfuehren(
   { jetzt = new Date(), ...optionen }: AbrufOptionen & { jetzt?: Date } = {},
 ): Promise<AktionenErgebnis> {
   const ergebnis: AktionenErgebnis = { ausgefuehrt: 0, entfallen: 0, fehler: 0 };
-  const [q] = await umgebung.db.select().from(quellen).where(eq(quellen.id, quelleId));
+  const [q] = await umgebung.db.select().from(mailboxSourcesTable).where(eq(mailboxSourcesTable.id, quelleId));
   if (!q?.aktiv) return ergebnis;
   const akteur = quellenAkteur(q);
   const erledigt = new Set<string>();

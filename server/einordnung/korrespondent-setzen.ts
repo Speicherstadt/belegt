@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import type { Tx } from "../db/akteur.ts";
+import type { Transaction } from "../db/actor.ts";
 import { dokumentKorrespondenten, korrespondenten } from "../db/schema.ts";
 
 /*
@@ -13,7 +13,7 @@ export type Korrespondent = typeof korrespondenten.$inferSelect;
  * Der Korrespondent mit diesem Namen (ohne Groß- und Kleinschreibung), angelegt, falls es ihn nicht gibt; gekürzt auf
  * 300 Zeichen. Neu angelegte lernt Belegt („automatisch“) wie alle anderen.
  */
-export async function korrespondentMitNamen(tx: Tx, name: string): Promise<Korrespondent> {
+export async function korrespondentMitNamen(tx: Transaction, name: string): Promise<Korrespondent> {
   const n = name.trim().slice(0, 300);
   if (!n) throw new Error("Name fehlt");
   await tx.execute(sql`insert into korrespondenten (name) values (${n}) on conflict ((lower(name))) do nothing`);
@@ -22,7 +22,7 @@ export async function korrespondentMitNamen(tx: Tx, name: string): Promise<Korre
 }
 
 /** Der Korrespondent mit diesem Namen (ohne Groß- und Kleinschreibung), ohne ihn anzulegen; null, wenn es ihn nicht gibt */
-export async function korrespondentVorhanden(tx: Tx, name: string): Promise<Korrespondent | null> {
+export async function korrespondentVorhanden(tx: Transaction, name: string): Promise<Korrespondent | null> {
   const [k] = await tx
     .select()
     .from(korrespondenten)
@@ -31,7 +31,7 @@ export async function korrespondentVorhanden(tx: Tx, name: string): Promise<Korr
 }
 
 /** Setzt den Korrespondenten eines Dokuments (null entfernt ihn); derselbe noch einmal ändert nichts */
-export async function korrespondentSetzen(tx: Tx, dokumentId: string, korrespondentId: string | null) {
+export async function korrespondentSetzen(tx: Transaction, dokumentId: string, korrespondentId: string | null) {
   if (korrespondentId === null) {
     await tx.delete(dokumentKorrespondenten).where(eq(dokumentKorrespondenten.dokumentId, dokumentId));
     return;

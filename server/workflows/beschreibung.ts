@@ -1,5 +1,5 @@
 import { asc } from "drizzle-orm";
-import type { Datenbank } from "../db/client.ts";
+import type { Database } from "../db/client.ts";
 import { dokumenttypen, felder, korrespondenten, tags } from "../db/schema.ts";
 import { type Aktion, type Bedingungen, type Workflow, workflowsListen } from "./workflows.ts";
 
@@ -78,7 +78,7 @@ function aktion(a: Aktion, n: Namen): string {
 }
 
 /** Ein Satz je aktivem Workflow, in der Reihenfolge der Ausführung */
-export async function workflowsBeschreiben(db: Datenbank): Promise<{ texte: string[]; ordnenEin: boolean }> {
+export async function workflowsBeschreiben(db: Database): Promise<{ texte: string[]; ordnenEin: boolean }> {
   const aktive = (await workflowsListen(db)).filter((w: Workflow) => w.aktiv);
   if (!aktive.length) return { texte: [], ordnenEin: false };
   const [t, ty, k, f] = await Promise.all([

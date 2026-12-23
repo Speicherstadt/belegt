@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { ansichten, inhalte } from "../db/schema.ts";
+import { archiveViewsTable, documentContentTable } from "../db/schema.ts";
 import { ALTE_OFFICE_TYPEN } from "../dokumente/dateityp.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { OFFICE_TYPEN } from "../dokumente/office.ts";
@@ -115,7 +115,7 @@ export async function ansichtenErzeugen(
       const meldung = speicherbar(
         (err instanceof Error ? err.message : "Nicht umwandelbar").split("\n")[0]!.slice(0, 300),
       );
-      await db.insert(ansichten).values({ dokumentId: d.id, fehler: meldung }).onConflictDoNothing();
+      await db.insert(archiveViewsTable).values({ dokumentId: d.id, fehler: meldung }).onConflictDoNothing();
       fehler++;
       continue;
     }
@@ -126,10 +126,10 @@ export async function ansichtenErzeugen(
       : null;
     await db.transaction(async (tx) => {
       await tx
-        .insert(ansichten)
+        .insert(archiveViewsTable)
         .values({ dokumentId: d.id, pdf: Buffer.from(pdf) })
         .onConflictDoNothing();
-      if (text !== null) await tx.insert(inhalte).values({ dokumentId: d.id, text }).onConflictDoNothing();
+      if (text !== null) await tx.insert(documentContentTable).values({ dokumentId: d.id, text }).onConflictDoNothing();
     });
     erzeugt++;
   }
@@ -138,14 +138,17 @@ export async function ansichtenErzeugen(
 
 /** Die Ansicht eines Dokuments als PDF, null ohne (noch nicht erzeugt, nicht umwandelbar, kein Office) */
 export async function ansichtZu(db: Umgebung["db"], dokumentId: string): Promise<Uint8Array | null> {
-  const [a] = await db.select({ pdf: ansichten.pdf }).from(ansichten).where(eq(ansichten.dokumentId, dokumentId));
+  const [a] = await db
+    .select({ pdf: archiveViewsTable.pdf })
+    .from(archiveViewsTable)
+    .where(eq(archiveViewsTable.dokumentId, dokumentId));
   return a?.pdf ? new Uint8Array(a.pdf) : null;
 }
 
 export async function hatAnsicht(db: Umgebung["db"], dokumentId: string): Promise<boolean> {
   const [a] = await db
-    .select({ da: sql<boolean>`${ansichten.pdf} is not null` })
-    .from(ansichten)
-    .where(eq(ansichten.dokumentId, dokumentId));
+    .select({ da: sql<boolean>`${archiveViewsTable.pdf} is not null` })
+    .from(archiveViewsTable)
+    .where(eq(archiveViewsTable.dokumentId, dokumentId));
   return a?.da ?? false;
 }

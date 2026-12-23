@@ -1,6 +1,6 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
-import type { Datenbank } from "../db/client.ts";
-import { dokumenttypen, kiVorschlaege, korrespondenten, tags } from "../db/schema.ts";
+import type { Database } from "../db/client.ts";
+import { aiSuggestionsTable, dokumenttypen, korrespondenten, tags } from "../db/schema.ts";
 import { ALTE_OFFICE_TYPEN } from "../dokumente/dateityp.ts";
 import { inhaltZu, LESBAR, textZu } from "../inhalt/inhalt.ts";
 import { mailZuDokument } from "../mail/import.ts";
@@ -18,7 +18,7 @@ const LEGACY_OFFICE_TYPES = sql`array[${sql.join(
  * Vorschlag auf sie, ohne käme er nie.
  */
 export async function createAiSuggestions(
-  db: Datenbank,
+  db: Database,
   config: AiConfig,
   {
     stapel: batchSize = 5,
@@ -90,12 +90,12 @@ export async function createAiSuggestions(
         config,
         fetchFn,
       );
-      await db.insert(kiVorschlaege).values({ dokumentId: d.id, vorschlag: suggestion, modell: config.modell });
+      await db.insert(aiSuggestionsTable).values({ dokumentId: d.id, vorschlag: suggestion, modell: config.modell });
       created++;
     } catch (err) {
       const message = (err instanceof Error ? err.message : "KI nicht erreichbar").split("\n")[0]!.slice(0, 300);
       await db
-        .insert(kiVorschlaege)
+        .insert(aiSuggestionsTable)
         .values({ dokumentId: d.id, modell: config.modell, fehler: message })
         .onConflictDoNothing();
       failed++;
@@ -108,8 +108,8 @@ export async function createAiSuggestions(
  * Der Vorschlag mit Tags, Dokumenttyp und Korrespondent, wie es sie heute gibt (IDs und Farben); was seitdem gelöscht
  * wurde, fällt weg
  */
-export async function aiSuggestionFor(db: Datenbank, documentId: string) {
-  const [k] = await db.select().from(kiVorschlaege).where(eq(kiVorschlaege.dokumentId, documentId));
+export async function aiSuggestionFor(db: Database, documentId: string) {
+  const [k] = await db.select().from(aiSuggestionsTable).where(eq(aiSuggestionsTable.dokumentId, documentId));
   if (!k?.vorschlag) return null;
   const v = ModelSuggestion.safeParse(k.vorschlag);
   if (!v.success) return null;

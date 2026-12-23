@@ -1,7 +1,7 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import type { LearnedSuggestion } from "../../shared/api/documents.ts";
 import type { RetentionKind } from "../../shared/retention.ts";
-import type { Datenbank } from "../db/client.ts";
+import type { Database } from "../db/client.ts";
 import { dokumenttypen, klassifikator, korrespondenten, tags } from "../db/schema.ts";
 import { attributeJoins, attributeText, textFor } from "../matching/attributes.ts";
 import { fremdeMail, type Sicht, sichtBedingung } from "../zugang/sicht.ts";
@@ -18,7 +18,7 @@ import { type Beispiel, lernen, type Modell, type Treffer, vorhersagen, woerterA
 const MAX_BEISPIELE = 5000;
 
 /** Stand, aus dem gelernt wurde: der letzte Eintrag im Audit-Log (Einordnungen, Ordnung, Regeln, Löschungen) */
-async function aktuellerStand(db: Datenbank): Promise<{ stand: string; loeschungen: number }> {
+async function aktuellerStand(db: Database): Promise<{ stand: string; loeschungen: number }> {
   const [z] = await db.execute<{ seq: string | null; loeschungen: string }>(sql`
     select (select max(seq) from audit_log)::text as seq,
            (select count(*) from loeschungen where bestaetigt_am is not null) as loeschungen`);
@@ -26,7 +26,7 @@ async function aktuellerStand(db: Datenbank): Promise<{ stand: string; loeschung
 }
 
 /** Eingeordnete, nicht gelöschte Dokumente mit Art und den Korrespondenten, Typen und Tags, die „automatisch“ lernen */
-async function beispieleLaden(db: Datenbank): Promise<Beispiel[]> {
+async function beispieleLaden(db: Database): Promise<Beispiel[]> {
   const zeilen = await db.execute<{
     text: string;
     art: string;
@@ -65,7 +65,7 @@ async function beispieleLaden(db: Datenbank): Promise<Beispiel[]> {
  * Postgres das Modell (belegt_klassifikator_aktuell); der nächste Lauf lernt ohne das Dokument.
  */
 export async function klassifikatorLernen(
-  db: Datenbank,
+  db: Database,
   { immer = false }: { immer?: boolean } = {},
 ): Promise<{ gelernt: boolean; beispiele: number }> {
   const { stand, loeschungen } = await aktuellerStand(db);
@@ -89,7 +89,7 @@ export async function klassifikatorLernen(
 /** Das Modell, je Prozess einmal je Training geladen */
 let zwischenspeicher: { am: number; modell: Modell } | null = null;
 
-async function modellLaden(db: Datenbank): Promise<Modell | null> {
+async function modellLaden(db: Database): Promise<Modell | null> {
   const [z] = await db.select({ am: klassifikator.trainiertAm }).from(klassifikator);
   if (!z) {
     zwischenspeicher = null;
@@ -113,7 +113,7 @@ const erklaerung = ({ sicherheit, anzahl, woerter }: Treffer): Erklaerung => ({ 
  * Was der Klassifikator für ein Dokument vorschlägt, mit heutigen Namen. Korrespondenten, Typen und Tags, die es nicht
  * mehr gibt oder die nicht mehr „automatisch“ lernen, fallen weg. null ohne Modell oder ohne Vorschlag.
  */
-export async function gelerntVorschlagZu(db: Datenbank, dokumentId: string): Promise<GelernterVorschlag | null> {
+export async function gelerntVorschlagZu(db: Database, dokumentId: string): Promise<GelernterVorschlag | null> {
   const modell = await modellLaden(db);
   if (!modell) return null;
   const text = await textFor(db, dokumentId);
@@ -161,7 +161,7 @@ export async function gelerntVorschlagZu(db: Datenbank, dokumentId: string): Pro
  * Sicht nicht sieht, fallen die Wörter weg, denn sie können aus Absender und Betreff der Mail stammen (attributeText)
  */
 export async function gelerntInSicht(
-  db: Datenbank,
+  db: Database,
   dokumentId: string,
   v: GelernterVorschlag | null,
   sicht: Sicht | undefined,
@@ -210,7 +210,7 @@ export async function gelerntInSicht(
 }
 
 /** Wann und aus wie vielen Dokumenten zuletzt gelernt wurde (Verfahrensdokumentation); null ohne Modell */
-export async function klassifikatorStand(db: Datenbank): Promise<{ am: Date; beispiele: number } | null> {
+export async function klassifikatorStand(db: Database): Promise<{ am: Date; beispiele: number } | null> {
   const [z] = await db
     .select({ am: klassifikator.trainiertAm, beispiele: klassifikator.beispiele })
     .from(klassifikator);

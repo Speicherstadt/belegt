@@ -18,7 +18,7 @@ import {
 import type { MatchAlgorithm } from "../../shared/matching.ts";
 import type { Color, FieldType } from "../../shared/organization.ts";
 import type { RetentionKind } from "../../shared/retention.ts";
-import { dokumente } from "./schema.ts";
+import { documentsTable } from "./schema.ts";
 
 /*
  * Zuordnungsregeln (shared/matching.ts) an Korrespondenten, Tags und Dokumenttypen: Algorithmus, Text und Groß- und
@@ -71,7 +71,7 @@ export const dokumentTags = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     dokumentId: uuid("dokument_id")
       .notNull()
-      .references(() => dokumente.id),
+      .references(() => documentsTable.id),
     tagId: uuid("tag_id")
       .notNull()
       .references(() => tags.id),
@@ -107,7 +107,7 @@ export const dokumentDokumenttypen = pgTable(
   {
     dokumentId: uuid("dokument_id")
       .primaryKey()
-      .references(() => dokumente.id),
+      .references(() => documentsTable.id),
     id: uuid("id").notNull().unique().defaultRandom(),
     dokumenttypId: uuid("dokumenttyp_id")
       .notNull()
@@ -145,7 +145,7 @@ export const feldwerte = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     dokumentId: uuid("dokument_id")
       .notNull()
-      .references(() => dokumente.id),
+      .references(() => documentsTable.id),
     feldId: uuid("feld_id")
       .notNull()
       .references(() => felder.id),
@@ -187,7 +187,7 @@ export const dokumentKorrespondenten = pgTable(
   {
     dokumentId: uuid("dokument_id")
       .primaryKey()
-      .references(() => dokumente.id),
+      .references(() => documentsTable.id),
     id: uuid("id").notNull().unique().defaultRandom(),
     korrespondentId: uuid("korrespondent_id")
       .notNull()
@@ -204,7 +204,7 @@ export const dokumentKorrespondenten = pgTable(
 export const zuordnungVorschlaege = pgTable("zuordnung_vorschlaege", {
   dokumentId: uuid("dokument_id")
     .primaryKey()
-    .references(() => dokumente.id),
+    .references(() => documentsTable.id),
   vorschlag: jsonb("vorschlag").notNull(),
   erzeugtAm: timestamp("erzeugt_am", { withTimezone: true }).notNull().defaultNow(),
 });

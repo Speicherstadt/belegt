@@ -2,9 +2,9 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { DeadlineEntry, Start } from "../../shared/api/start.ts";
 import type { Angemeldet } from "../auth.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
-import { quellen, startKacheln } from "../db/schema.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
+import { mailboxSourcesTable, startKacheln } from "../db/schema.ts";
 import { keptUntil } from "../einordnung/retention-extension.ts";
 import { laeufeListen } from "../paperless/laeufe.ts";
 import { sichtBedingung, sichtVon } from "../zugang/sicht.ts";
@@ -21,7 +21,7 @@ const isDeleted = sql`exists (select 1 from loeschungen l where l.dokument_id = 
 
 /** Die Zahlen der Startseite für einen Zugang; heute ist der Tag in Deutschland (JJJJ-MM-TT) */
 export async function startCounts(
-  db: Datenbank,
+  db: Database,
   user: Pick<Angemeldet, "id" | "role" | "zeitraum" | "sichtbereich">,
   {
     heute: today,
@@ -73,15 +73,15 @@ export async function startCounts(
     operationsCounts(db),
     db
       .select({
-        id: quellen.id,
-        name: quellen.name,
-        art: quellen.art,
-        aktiv: quellen.aktiv,
-        letzterAbruf: quellen.letzterAbruf,
-        letzterFehler: quellen.letzterFehler,
+        id: mailboxSourcesTable.id,
+        name: mailboxSourcesTable.name,
+        art: mailboxSourcesTable.art,
+        aktiv: mailboxSourcesTable.aktiv,
+        letzterAbruf: mailboxSourcesTable.letzterAbruf,
+        letzterFehler: mailboxSourcesTable.letzterFehler,
       })
-      .from(quellen)
-      .orderBy(asc(quellen.erstelltAm)),
+      .from(mailboxSourcesTable)
+      .orderBy(asc(mailboxSourcesTable.erstelltAm)),
     inboxFolder
       ? db.execute<{ zuletzt: Date | null }>(
           sql`select max(eingegangen_am) as zuletzt from dokumente where quelle = 'ordner'`,
@@ -115,7 +115,7 @@ export async function startCounts(
 
 const iso = (d: Date | string | null) => (d ? new Date(d).toISOString() : null);
 
-async function upcomingDeadlines(db: Datenbank, today: string): Promise<DeadlineEntry[]> {
+async function upcomingDeadlines(db: Database, today: string): Promise<DeadlineEntry[]> {
   const rows = await db.execute<{
     id: string;
     asn: string;
@@ -141,7 +141,7 @@ async function upcomingDeadlines(db: Datenbank, today: string): Promise<Deadline
 }
 
 /** Offene Löschanträge, Sperren mit den Dokumenten darin, Größe der Originale */
-async function operationsCounts(db: Datenbank): Promise<{
+async function operationsCounts(db: Database): Promise<{
   loeschantraege: number;
   sperren: { aktiv: number; dokumente: number };
   speicher: { bytes: number; dateien: number };
@@ -176,7 +176,7 @@ async function operationsCounts(db: Datenbank): Promise<{
 export const TilesInput = z.object({ ansichten: z.array(z.uuid()).max(12) });
 
 /** Die Ansichten, die ein Zugang auf seiner Startseite zeigt, in Reihenfolge; nur solche, die er (noch) sieht */
-export async function listTiles(db: Datenbank, user: Angemeldet): Promise<string[]> {
+export async function listTiles(db: Database, user: Angemeldet): Promise<string[]> {
   const rows = await db.execute<{ ansicht_id: string }>(sql`
     select k.ansicht_id from start_kacheln k
       join gespeicherte_ansichten a on a.id = k.ansicht_id
@@ -190,9 +190,9 @@ export async function listTiles(db: Datenbank, user: Angemeldet): Promise<string
  * Ersetzt die Kacheln eines Zugangs. Jede Ansicht muss er sehen dürfen (eigene oder für alle, nicht für den Prüfer);
  * sonst false und nichts ändert sich. Nur Unterschiede kommen ins Audit-Log.
  */
-export async function setTiles(db: Datenbank, user: Angemeldet, ids: string[], actor: string) {
+export async function setTiles(db: Database, user: Angemeldet, ids: string[], actor: string) {
   const unique = [...new Set(ids)];
-  return mitAkteur(db, actor, async (tx) => {
+  return withActor(db, actor, async (tx) => {
     if (unique.length) {
       const [r] = await tx.execute<{ n: string }>(sql`
         select count(*) as n from gespeicherte_ansichten a

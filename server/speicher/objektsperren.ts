@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import type { Datenbank } from "../db/client.ts";
-import { objektsperren } from "../db/schema.ts";
+import type { Database } from "../db/client.ts";
+import { objectLocksTable } from "../db/schema.ts";
 import type { SperrbarerSpeicher } from "./s3.ts";
 
 /**
@@ -26,7 +26,7 @@ export function nachFristende(datum: string): Date {
   return new Date(mitternachtUtc);
 }
 
-export async function sperrenAbgleichen(db: Datenbank, speicher: SperrbarerSpeicher, { stapel = 100 } = {}) {
+export async function sperrenAbgleichen(db: Database, speicher: SperrbarerSpeicher, { stapel = 100 } = {}) {
   const offen = await db.execute<{ sha256: string; bis: string }>(sql`
     select d.sha256, max(e.frist_bis)::text as bis
       from dokumente d
@@ -46,9 +46,9 @@ export async function sperrenAbgleichen(db: Datenbank, speicher: SperrbarerSpeic
     try {
       await speicher.sperren(o.sha256, nachFristende(o.bis));
       await db
-        .insert(objektsperren)
+        .insert(objectLocksTable)
         .values({ sha256: o.sha256, bis: o.bis })
-        .onConflictDoUpdate({ target: objektsperren.sha256, set: { bis: o.bis, gesetztAm: new Date() } });
+        .onConflictDoUpdate({ target: objectLocksTable.sha256, set: { bis: o.bis, gesetztAm: new Date() } });
       gesetzt++;
     } catch (err) {
       fehler = err instanceof Error ? err.message : String(err);

@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
 import { account, passwortLinks, session, user } from "../db/schema.ts";
 
 /*
@@ -23,9 +23,9 @@ const hash = (token: string) => createHash("sha256").update(token).digest("hex")
  * Stellt einen Link für den Zugang aus und macht seine anderen offenen Links ungültig. Der Pfad (mit Token) steht nur im
  * Rückgabewert. null, wenn es den Zugang nicht gibt, er entzogen ist oder kein Passwort hat (nur OIDC).
  */
-export async function linkAusstellen(db: Datenbank, id: string, akteur: string): Promise<string | null> {
+export async function linkAusstellen(db: Database, id: string, akteur: string): Promise<string | null> {
   const token = randomBytes(32).toString("base64url");
-  const ok = await mitAkteur(db, akteur, async (tx) => {
+  const ok = await withActor(db, akteur, async (tx) => {
     const [z] = await tx
       .select({ id: user.id })
       .from(user)
@@ -47,8 +47,8 @@ export async function linkAusstellen(db: Datenbank, id: string, akteur: string):
  * Setzt das Passwort mit dem Link: löst ihn in derselben Anweisung ein, die ihn prüft (zwei gleichzeitige Aufrufe
  * bekommen ihn nicht beide), schreibt den Hash von Better Auth und beendet alle Sitzungen. false bei ungültigem Link; der teure Hash entsteht erst nach dem Einlösen, ein erratener Link kostet nichts.
  */
-export async function passwortSetzen(db: Datenbank, token: string, passwort: string): Promise<boolean> {
-  return mitAkteur(db, "system:passwort-link", async (tx) => {
+export async function passwortSetzen(db: Database, token: string, passwort: string): Promise<boolean> {
+  return withActor(db, "system:passwort-link", async (tx) => {
     const [l] = await tx
       .update(passwortLinks)
       .set({ eingeloestAm: sql`now()` })

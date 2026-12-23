@@ -1,8 +1,8 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { RetentionTemplate } from "../../shared/api/operations.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
 import { fristvorlagen } from "../db/schema.ts";
 
 /*
@@ -18,24 +18,24 @@ export const RetentionTemplateInput = z.object({
 
 const columns = { id: fristvorlagen.id, name: fristvorlagen.name, monate: fristvorlagen.monate };
 
-export const listRetentionTemplates = (db: Datenbank): Promise<RetentionTemplate[]> =>
+export const listRetentionTemplates = (db: Database): Promise<RetentionTemplate[]> =>
   db
     .select(columns)
     .from(fristvorlagen)
     .orderBy(asc(sql`lower(${fristvorlagen.name})`));
 
 export async function createRetentionTemplate(
-  db: Datenbank,
+  db: Database,
   input: z.infer<typeof RetentionTemplateInput>,
   actor: string,
 ): Promise<RetentionTemplate> {
-  const [created] = await mitAkteur(db, actor, (tx) => tx.insert(fristvorlagen).values(input).returning(columns));
+  const [created] = await withActor(db, actor, (tx) => tx.insert(fristvorlagen).values(input).returning(columns));
   return created!;
 }
 
 /** Löscht eine Vorlage; false, wenn es sie nicht gibt. Schon eingeordnete Dokumente behalten ihr Fristende */
-export async function deleteRetentionTemplate(db: Datenbank, id: string, actor: string): Promise<boolean> {
-  const deleted = await mitAkteur(db, actor, (tx) =>
+export async function deleteRetentionTemplate(db: Database, id: string, actor: string): Promise<boolean> {
+  const deleted = await withActor(db, actor, (tx) =>
     tx.delete(fristvorlagen).where(eq(fristvorlagen.id, id)).returning({ id: fristvorlagen.id }),
   );
   return deleted.length > 0;

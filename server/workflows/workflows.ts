@@ -3,8 +3,8 @@ import { z } from "zod";
 import type { Workflow as SharedWorkflow, WorkflowAction, WorkflowRun } from "../../shared/api/workflows.ts";
 import { WORKFLOW_SOURCES, WORKFLOW_TRIGGERS, type WorkflowConditions } from "../../shared/workflows.ts";
 import { verschluesseln } from "../crypto.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
 import { workflowGeheimnisse, workflows } from "../db/schema.ts";
 import { ARTEN } from "../einordnung/einordnung.ts";
 import { konflikt } from "../ordnung/ordnung.ts";
@@ -151,7 +151,7 @@ export const Reihenfolge = z.object({ ids: z.array(Id).min(1).max(200) });
 export type Workflow = SharedWorkflow;
 
 /** Tags, Dokumenttyp, Korrespondent und Felder der Aktionen gibt es, Feldwerte passen; sonst ein Konflikt */
-async function aktionenPruefen(db: Datenbank, aktionen: Aktion[]) {
+async function aktionenPruefen(db: Database, aktionen: Aktion[]) {
   await db.transaction(async (tx) => {
     for (const a of aktionen) {
       if (a.art === "tagsHinzu") await aenderungPruefen(tx, { tagsHinzu: a.tags, tagsWeg: [], felder: [] });
@@ -168,7 +168,7 @@ async function aktionenPruefen(db: Datenbank, aktionen: Aktion[]) {
   });
 }
 
-export async function workflowsListen(db: Datenbank): Promise<Workflow[]> {
+export async function workflowsListen(db: Database): Promise<Workflow[]> {
   return (await db
     .select()
     .from(workflows)
@@ -183,7 +183,7 @@ export const ohneSchluessel = () => Object.assign(new Error("BELEGT_SCHLUESSEL f
  * Kopfzeilen (Aktion senden) gehen verschlüsselt nach workflow_geheimnisse, in aktionen bleibt nur ihr Name.
  */
 export async function workflowAnlegen(
-  db: Datenbank,
+  db: Database,
   eingabe: z.infer<typeof WorkflowEingabe>,
   akteur: string,
   schluessel?: Buffer,
@@ -198,7 +198,7 @@ export async function workflowAnlegen(
       ? { ...a, kopfzeile: { name: a.kopfzeile.name, ...(a.kopfzeile.wert ? { gesetzt: true as const } : {}) } }
       : a,
   );
-  const [neu] = await mitAkteur(db, akteur, async (tx) => {
+  const [neu] = await withActor(db, akteur, async (tx) => {
     const [letzte] = await tx.execute<{ n: number | null }>(sql`select max(reihenfolge) as n from workflows`);
     const zeilen = await tx
       .insert(workflows)
@@ -215,25 +215,25 @@ export async function workflowAnlegen(
   return neu as Workflow;
 }
 
-export async function workflowSchalten(db: Datenbank, id: string, aktiv: boolean, akteur: string) {
-  const [w] = await mitAkteur(db, akteur, (tx) =>
+export async function workflowSchalten(db: Database, id: string, aktiv: boolean, akteur: string) {
+  const [w] = await withActor(db, akteur, (tx) =>
     tx.update(workflows).set({ aktiv }).where(eq(workflows.id, id)).returning(),
   );
   return (w as Workflow | undefined) ?? null;
 }
 
 /** Löscht einen Workflow; seine Läufe bleiben im Protokoll */
-export async function workflowLoeschen(db: Datenbank, id: string, akteur: string) {
-  const weg = await mitAkteur(db, akteur, (tx) =>
+export async function workflowLoeschen(db: Database, id: string, akteur: string) {
+  const weg = await withActor(db, akteur, (tx) =>
     tx.delete(workflows).where(eq(workflows.id, id)).returning({ id: workflows.id }),
   );
   return weg.length > 0;
 }
 
 /** Reihenfolge nach ids; unbekannte IDs sind ein Fehler (false). Nur geänderte Plätze kommen ins Audit-Log */
-export async function workflowsOrdnen(db: Datenbank, ids: string[], akteur: string) {
+export async function workflowsOrdnen(db: Database, ids: string[], akteur: string) {
   const eindeutig = [...new Set(ids)];
-  return mitAkteur(db, akteur, async (tx) => {
+  return withActor(db, akteur, async (tx) => {
     const da = await tx
       .select({ id: workflows.id, reihenfolge: workflows.reihenfolge })
       .from(workflows)
@@ -249,7 +249,7 @@ export async function workflowsOrdnen(db: Datenbank, ids: string[], akteur: stri
 export type Lauf = WorkflowRun;
 
 /** Die letzten Läufe, die etwas getan haben oder scheiterten (ohne „trifft nicht“ und „angehalten“), neueste zuerst */
-export async function laeufeListen(db: Datenbank, { limit = 50, alle = false } = {}): Promise<Lauf[]> {
+export async function laeufeListen(db: Database, { limit = 50, alle = false } = {}): Promise<Lauf[]> {
   const zeilen = await db.execute<{
     id: string;
     workflow_id: string;
@@ -286,6 +286,6 @@ export async function laeufeListen(db: Datenbank, { limit = 50, alle = false } =
 }
 
 /** Aktive Workflows für die Verfahrensdokumentation, in ihrer Reihenfolge */
-export async function aktiveWorkflows(db: Datenbank): Promise<Workflow[]> {
+export async function aktiveWorkflows(db: Database): Promise<Workflow[]> {
   return (await workflowsListen(db)).filter((w) => w.aktiv);
 }

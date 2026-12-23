@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
-import { freigaben } from "../db/schema.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
+import { shareLinksTable } from "../db/schema.ts";
 
 /*
  * „Öffnen mit …“: Belegt gibt einer anderen App (Office im Browser, Editor) einen kurzlebigen Link auf das Original.
@@ -27,7 +27,7 @@ export const tokenGueltig = (token: string) => /^[A-Za-z0-9_-]{43}$/.test(token)
 
 /** Legt eine Freigabe an; den Klartext gibt es nur hier */
 export async function freigeben(
-  db: Datenbank,
+  db: Database,
   dokumentId: string,
   akteur: string,
   minuten = GUELTIG_MINUTEN,
@@ -35,26 +35,26 @@ export async function freigeben(
 ) {
   const token = randomBytes(32).toString("base64url");
   const gueltigBis = new Date(Date.now() + minuten * 60_000);
-  const [f] = await mitAkteur(db, akteur, (tx) =>
+  const [f] = await withActor(db, akteur, (tx) =>
     tx
-      .insert(freigaben)
+      .insert(shareLinksTable)
       .values({ dokumentId, tokenHash: tokenHash(token), erstelltVon: akteur, gueltigBis, zweck })
-      .returning({ id: freigaben.id }),
+      .returning({ id: shareLinksTable.id }),
   );
   return { id: f!.id, token, gueltigBis };
 }
 
 /** Das Dokument einer gültigen Freigabe für „Öffnen mit …“ oder null; ein geteilter Link gilt hier nicht */
-export async function einloesen(db: Datenbank, token: string): Promise<string | null> {
+export async function einloesen(db: Database, token: string): Promise<string | null> {
   if (!tokenGueltig(token)) return null;
   const [f] = await db
-    .select({ dokumentId: freigaben.dokumentId })
-    .from(freigaben)
+    .select({ dokumentId: shareLinksTable.dokumentId })
+    .from(shareLinksTable)
     .where(
       and(
-        eq(freigaben.tokenHash, tokenHash(token)),
-        eq(freigaben.zweck, "oeffnen"),
-        gt(freigaben.gueltigBis, sql`now()`),
+        eq(shareLinksTable.tokenHash, tokenHash(token)),
+        eq(shareLinksTable.zweck, "oeffnen"),
+        gt(shareLinksTable.gueltigBis, sql`now()`),
       ),
     );
   return f?.dokumentId ?? null;

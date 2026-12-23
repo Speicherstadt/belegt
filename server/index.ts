@@ -4,7 +4,7 @@ import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import { mailAusEnv } from "./benachrichtigungen/versand.ts";
 import { schluesselAus } from "./crypto.ts";
-import { verbinden } from "./db/client.ts";
+import { connectDatabase } from "./db/client.ts";
 import { datenbankVorbereiten } from "./db/migrieren.ts";
 import { zugriffWarnung } from "./db/rollen.ts";
 import { eingerichtet } from "./db/status.ts";
@@ -23,7 +23,7 @@ if (!env.BETTER_AUTH_SECRET) throw new Error("BETTER_AUTH_SECRET fehlt (mindeste
 const zugriff = await datenbankVorbereiten({ appUrl: env.DATABASE_URL, migrationUrl: env.MIGRATION_DATABASE_URL });
 const warnung = zugriffWarnung(zugriff);
 if (warnung) console.warn(warnung);
-const { db } = verbinden(env.DATABASE_URL);
+const { db } = connectDatabase(env.DATABASE_URL);
 const { speicher, sperrbar } = speicherAusEnv(env);
 // Einrichtungscode für das erste Konto: bei jedem Start neu, nur im Log
 const einrichtungscode = createSetupCode();

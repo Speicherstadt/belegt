@@ -2,9 +2,9 @@ import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { ListedRule, Rule as RuleRow } from "../../shared/api/operations.ts";
 import { type Rule, type Suggestion, suggest } from "../../shared/rules.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
-import { regeln } from "../db/schema.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
+import { mailRulesTable } from "../db/schema.ts";
 import { laden } from "../dokumente/dokumente.ts";
 import { ARTEN } from "../einordnung/einordnung.ts";
 import {
@@ -42,17 +42,17 @@ export const RegelEingabe = z
 const ordnungLeer = (o: OrdnungsVorschlag | null | undefined) =>
   !o || (!o.tags.length && !o.dokumenttyp && !o.korrespondent && !o.felder.length);
 
-export async function listen(db: Datenbank): Promise<RuleRow[]> {
-  return db.select().from(regeln).orderBy(asc(regeln.reihenfolge), asc(regeln.erstelltAm));
+export async function listen(db: Database): Promise<RuleRow[]> {
+  return db.select().from(mailRulesTable).orderBy(asc(mailRulesTable.reihenfolge), asc(mailRulesTable.erstelltAm));
 }
 
 /** Legt eine Regel an; Tags, Dokumenttyp und Felder im Vorschlag muss es geben, Werte passen zu ihrem Feld */
-export async function anlegen(db: Datenbank, eingabe: z.infer<typeof RegelEingabe>, akteur: string) {
+export async function anlegen(db: Database, eingabe: z.infer<typeof RegelEingabe>, akteur: string) {
   const ordnung = eingabe.ordnung ? await vorschlagPruefen(db, eingabe.ordnung) : null;
   const leer = ordnungLeer(ordnung);
-  const [neu] = await mitAkteur(db, akteur, (tx) =>
+  const [neu] = await withActor(db, akteur, (tx) =>
     tx
-      .insert(regeln)
+      .insert(mailRulesTable)
       .values({
         name: eingabe.name,
         bedingung: eingabe.wenn,
@@ -66,14 +66,14 @@ export async function anlegen(db: Datenbank, eingabe: z.infer<typeof RegelEingab
 }
 
 /** Regeln mit aufgelöstem Vorschlag für Tags, Dokumenttyp und Felder (Namen statt IDs) */
-export async function listenMitOrdnung(db: Datenbank): Promise<ListedRule[]> {
+export async function listenMitOrdnung(db: Database): Promise<ListedRule[]> {
   const alle = await listen(db);
   return Promise.all(alle.map(async (r) => ({ ...r, ordnung: await vorschlagAufloesen(db, r.ordnung) })));
 }
 
-export async function aktivSetzen(db: Datenbank, id: string, aktiv: boolean, akteur: string) {
-  const [r] = await mitAkteur(db, akteur, (tx) =>
-    tx.update(regeln).set({ aktiv }).where(eq(regeln.id, id)).returning(),
+export async function aktivSetzen(db: Database, id: string, aktiv: boolean, akteur: string) {
+  const [r] = await withActor(db, akteur, (tx) =>
+    tx.update(mailRulesTable).set({ aktiv }).where(eq(mailRulesTable.id, id)).returning(),
   );
   return r ?? null;
 }
@@ -83,7 +83,7 @@ export async function aktivSetzen(db: Datenbank, id: string, aktiv: boolean, akt
  * die Regel an Tags, Dokumenttyp und Feldwerten vorschlägt
  */
 export async function vorschlag(
-  db: Datenbank,
+  db: Database,
   dokumentId: string,
 ): Promise<(Suggestion & { ordnung: AufgeloesterVorschlag | null }) | null> {
   const dokument = await laden(db, dokumentId);

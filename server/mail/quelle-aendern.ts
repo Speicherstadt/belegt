@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { verschluesseln } from "../crypto.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
-import { postfachAktionen, postfachMails, quellen } from "../db/schema.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
+import { mailboxSourcesTable, postfachAktionen, postfachMails } from "../db/schema.ts";
 import { ohneGeheimnis, QuelleEingabe, type QuelleOhneGeheimnis } from "./abruf.ts";
 
 /** Ändern: alles optional, art und Zustand nicht; das Passwort nur, wenn es neu gesetzt wird */
@@ -26,15 +26,15 @@ export const QuelleAenderung = z
  * Abruf von vorn (der Import erkennt Doppelte). null: gibt es nicht; fehler: bei OAuth nicht änderbar.
  */
 export async function aendern(
-  db: Datenbank,
+  db: Database,
   schluessel: Buffer,
   id: string,
   eingabe: z.infer<typeof QuelleAenderung>,
   akteur: string,
 ): Promise<QuelleOhneGeheimnis | { fehler: string } | null> {
   const { passwort, ...felder } = eingabe;
-  return mitAkteur(db, akteur, async (tx) => {
-    const [alt] = await tx.select().from(quellen).where(eq(quellen.id, id)).for("update");
+  return withActor(db, akteur, async (tx) => {
+    const [alt] = await tx.select().from(mailboxSourcesTable).where(eq(mailboxSourcesTable.id, id)).for("update");
     if (!alt) return null;
     const andererServer = (["host", "port", "benutzer"] as const).some(
       (k) => felder[k] !== undefined && felder[k] !== alt[k],
@@ -55,13 +55,13 @@ export async function aendern(
       (k) => felder[k] !== undefined && felder[k] !== alt[k],
     );
     const [neu] = await tx
-      .update(quellen)
+      .update(mailboxSourcesTable)
       .set({
         ...felder,
         ...(passwort === undefined ? {} : { ciphertext: verschluesseln(schluessel, Buffer.from(passwort)) }),
         ...(andereAdresse ? { letzteUid: 0, uidValidity: null, jmapStand: null, letzterFehler: null } : {}),
       })
-      .where(eq(quellen.id, id))
+      .where(eq(mailboxSourcesTable.id, id))
       .returning();
     // Vorgemerkte Aktionen gelten dem alten Postfach (UID, Benutzer); im neuen träfen sie fremde Mails
     if (andererServer) {

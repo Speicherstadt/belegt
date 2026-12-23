@@ -11,7 +11,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import { dokumente, workflows } from "./schema.ts";
+import { documentsTable, workflows } from "./schema.ts";
 
 /*
  * Workflow-Aktion „Original an Adresse senden“ (server/weitergabe/, docs/workflows.md#original-an-adresse-senden).
@@ -51,7 +51,7 @@ export const weitergaben = pgTable(
     position: smallint("position").notNull(),
     dokumentId: uuid("dokument_id")
       .notNull()
-      .references(() => dokumente.id),
+      .references(() => documentsTable.id),
     /** offen, gesendet, fehlgeschlagen (aufgegeben) oder entfallen (Dokument gelöscht, Workflow gelöscht) */
     stand: text("stand").notNull().default("offen"),
     versuche: integer("versuche").notNull().default(0),

@@ -1,11 +1,11 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { BulkResult, Organization } from "../../shared/api/organization.ts";
-import { mitAkteur, type Tx } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
+import { type Transaction, withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
 import {
+  documentsTable,
   dokumentDokumenttypen,
-  dokumente,
   dokumentKorrespondenten,
   dokumentTags,
   dokumenttypen,
@@ -63,7 +63,7 @@ export const Sammlung = z.intersection(z.object({ ids: z.array(Id).min(1).max(50
 export type Ordnung = Organization;
 
 /** Tags, Dokumenttyp, Korrespondent und Feldwerte eines Dokuments */
-export async function ordnungZu(db: Datenbank, dokumentId: string): Promise<Ordnung> {
+export async function ordnungZu(db: Database, dokumentId: string): Promise<Ordnung> {
   const [t, typ, korr, werte, alleFelder] = await Promise.all([
     db
       .select({ id: tags.id, name: tags.name, farbe: tags.farbe })
@@ -98,7 +98,7 @@ export async function ordnungZu(db: Datenbank, dokumentId: string): Promise<Ordn
 }
 
 /** Prüft eine Änderung vorab: Tags, Typ und Felder gibt es, jeder Wert passt zu seinem Feld */
-async function vorbereiten(tx: Tx, a: Aenderung) {
+async function vorbereiten(tx: Transaction, a: Aenderung) {
   const ids = [...new Set([...a.tagsHinzu, ...a.tagsWeg])];
   if (ids.length) {
     const da = await tx.select({ id: tags.id }).from(tags).where(inArray(tags.id, ids));
@@ -145,7 +145,7 @@ function meldung(err: unknown): string {
   return "Nicht möglich";
 }
 
-async function eingangstag(tx: Tx, id: string): Promise<string | null> {
+async function eingangstag(tx: Transaction, id: string): Promise<string | null> {
   const [d] = await tx.execute<{ tag: string }>(
     sql`select (eingegangen_am at time zone 'Europe/Berlin')::date::text as tag from dokumente where id = ${id}`,
   );
@@ -154,7 +154,7 @@ async function eingangstag(tx: Tx, id: string): Promise<string | null> {
 
 /** Wendet eine geprüfte Änderung auf ein Dokument an */
 async function anwenden(
-  tx: Tx,
+  tx: Transaction,
   id: string,
   a: Aenderung,
   werte: Awaited<ReturnType<typeof vorbereiten>>,
@@ -210,7 +210,7 @@ async function anwenden(
  * Eine ungültige Änderung (unbekannter Tag, falscher Wert) wirft vorab einen Konflikt.
  */
 export async function sammeln(
-  db: Datenbank,
+  db: Database,
   ids: string[],
   a: Aenderung,
   akteur: string,
@@ -220,13 +220,13 @@ export async function sammeln(
   const ergebnisse: Ergebnis[] = [];
   const zurueck = Symbol("zurück");
   try {
-    await mitAkteur(db, akteur, async (tx) => {
+    await withActor(db, akteur, async (tx) => {
       const werte = await vorbereiten(tx, a);
       for (const id of [...new Set(ids)]) {
         try {
           const r = await tx.transaction(async (sp) => {
-            const r = await anwenden(sp as Tx, id, a, werte, sicht);
-            await imSichtbereichBleiben(sp as Tx, id, sicht);
+            const r = await anwenden(sp as Transaction, id, a, werte, sicht);
+            await imSichtbereichBleiben(sp as Transaction, id, sicht);
             return r;
           });
           ergebnisse.push({ id, ok: true, eingeordnet: r.eingeordnet });
@@ -244,16 +244,16 @@ export async function sammeln(
 }
 
 /** Prüft eine Änderung, ohne sie anzuwenden (Aktionen eines Workflows beim Anlegen); wirft einen Konflikt */
-export async function aenderungPruefen(tx: Tx, a: Aenderung): Promise<void> {
+export async function aenderungPruefen(tx: Transaction, a: Aenderung): Promise<void> {
   await vorbereiten(tx, a);
 }
 
 /** Wendet eine Änderung in einer laufenden Transaktion mit Akteur auf ein Dokument an (Aktionen eines Workflows) */
-export async function aenderungAnwenden(tx: Tx, id: string, a: Aenderung): Promise<{ eingeordnet: boolean }> {
+export async function aenderungAnwenden(tx: Transaction, id: string, a: Aenderung): Promise<{ eingeordnet: boolean }> {
   return anwenden(tx, id, a, await vorbereiten(tx, a));
 }
 
 /** Ob ein Dokument existiert (für 404 vor einer Änderung) */
-export async function gibtEs(db: Datenbank, id: string): Promise<boolean> {
-  return (await db.select({ id: dokumente.id }).from(dokumente).where(eq(dokumente.id, id))).length > 0;
+export async function gibtEs(db: Database, id: string): Promise<boolean> {
+  return (await db.select({ id: documentsTable.id }).from(documentsTable).where(eq(documentsTable.id, id))).length > 0;
 }

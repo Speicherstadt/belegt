@@ -1,9 +1,16 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { FieldType } from "../../shared/organization.ts";
-import { mitAkteur, type Tx } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
-import { dokumentDokumenttypen, felder, feldwerte, importEintraege, importZuordnungen, notizen } from "../db/schema.ts";
+import { type Transaction, withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
+import {
+  dokumentDokumenttypen,
+  felder,
+  feldwerte,
+  importEintraege,
+  importZuordnungen,
+  notesTable,
+} from "../db/schema.ts";
 import { type Umgebung, zeileAnlegen } from "../dokumente/dokumente.ts";
 import { einordnenIn } from "../einordnung/einordnung.ts";
 import { korrespondentMitNamen, korrespondentSetzen } from "../einordnung/korrespondent-setzen.ts";
@@ -69,7 +76,7 @@ export interface Vorbereitet {
  * Hat ein vorhandenes Feld einen anderen Typ, nimmt es „Name (Paperless-ngx)“; passt auch das nicht, null. Einer
  * Auswahl fügt es fehlende Optionen hinzu.
  */
-async function feldFuer(tx: Tx, name: string, a: Feldabbildung): Promise<Zielfeld | null> {
+async function feldFuer(tx: Transaction, name: string, a: Feldabbildung): Promise<Zielfeld | null> {
   const basis = name.trim().slice(0, 85) || "Feld";
   for (const kandidat of [name.trim().slice(0, 100) || "Feld", `${basis} (Paperless-ngx)`]) {
     const [da] = await tx.select().from(felder).where(sql`lower(${felder.name}) = lower(${kandidat})`);
@@ -89,9 +96,9 @@ async function feldFuer(tx: Tx, name: string, a: Feldabbildung): Promise<Zielfel
 }
 
 /** Legt die Felder eines Laufs an oder ordnet sie per Namen zu und lädt die Zuordnungen zu einer Art */
-export async function vorbereiten(db: Datenbank, paperlessFelder: PaperlessFeld[]): Promise<Vorbereitet> {
+export async function vorbereiten(db: Database, paperlessFelder: PaperlessFeld[]): Promise<Vorbereitet> {
   const hinweise: string[] = [];
-  const zugeordnet = await mitAkteur(db, AKTEUR, async (tx) => {
+  const zugeordnet = await withActor(db, AKTEUR, async (tx) => {
     const m: Vorbereitet["felder"] = new Map();
     for (const f of paperlessFelder) {
       const a = feldAbbilden(f);
@@ -131,13 +138,13 @@ const vorschlag = (d: PaperlessDokument) => ({
 
 /** Hält einen Fehler zu einem Dokument fest; ein zweites Mal im selben Lauf ändert nichts */
 export async function fehlerFesthalten(
-  db: Datenbank,
+  db: Database,
   importId: string,
   d: Pick<PaperlessDokument, "id" | "pruefsumme"> & Partial<PaperlessDokument>,
   grund: string,
 ): Promise<Ergebnis> {
   const g = grund.slice(0, 1000);
-  await mitAkteur(db, AKTEUR, (tx) =>
+  await withActor(db, AKTEUR, (tx) =>
     tx
       .insert(importEintraege)
       .values({
@@ -170,7 +177,7 @@ export function fehlerMeldung(err: unknown): string {
 }
 
 /** Ein Dokument, das nicht gelöscht ist, mit diesem Original; das älteste */
-async function schonImArchiv(db: Datenbank, sha256: string): Promise<string | null> {
+async function schonImArchiv(db: Database, sha256: string): Promise<string | null> {
   const [d] = await db.execute<{ id: string }>(sql`
     select d.id from dokumente d
      where d.sha256 = ${sha256}
@@ -180,9 +187,9 @@ async function schonImArchiv(db: Datenbank, sha256: string): Promise<string | nu
 }
 
 /** Feldwerte, Archivnummer aus Paperless-ngx und Notizen eines neuen Dokuments; was in kein Feld passt, als Notiz */
-async function ordnungSetzen(tx: Tx, dokumentId: string, v: Vorbereitet, d: PaperlessDokument) {
+async function ordnungSetzen(tx: Transaction, dokumentId: string, v: Vorbereitet, d: PaperlessDokument) {
   const rest: string[] = [];
-  const setzen = (ex: Tx, feld: Zielfeld, wert: unknown) =>
+  const setzen = (ex: Transaction, feld: Zielfeld, wert: unknown) =>
     ex.insert(feldwerte).values({ dokumentId, feldId: feld.id, ...feldwertSpalten(feld, wert) });
   for (const { feldId, wert } of d.felder) {
     const f = v.felder.get(feldId);
@@ -195,7 +202,7 @@ async function ordnungSetzen(tx: Tx, dokumentId: string, v: Vorbereitet, d: Pape
     }
     try {
       // Ein eigener Savepoint: Ein Wert, den Postgres ablehnt, soll das Dokument nicht verhindern
-      await tx.transaction((sp) => setzen(sp as Tx, f.ziel!, a.wert));
+      await tx.transaction((sp) => setzen(sp as Transaction, f.ziel!, a.wert));
     } catch {
       rest.push(`${f.paperless.name}: ${String(a.wert)}`);
     }
@@ -209,7 +216,7 @@ async function ordnungSetzen(tx: Tx, dokumentId: string, v: Vorbereitet, d: Pape
     ...d.notizen.filter((n) => n.text.trim()).map((n) => notizText(n.text, n.autor, n.erstellt)),
     ...[restNotiz(rest)].filter((t): t is string => t !== null),
   ];
-  for (const text of texte) await tx.insert(notizen).values({ dokumentId, text, erstelltVon: AKTEUR });
+  for (const text of texte) await tx.insert(notesTable).values({ dokumentId, text, erstelltVon: AKTEUR });
 }
 
 /**
@@ -231,7 +238,7 @@ export async function dokumentUebernehmen(
   const v0 = vorschlag(d);
   const schon = await schonImArchiv(db, sha256);
   if (schon) {
-    await mitAkteur(db, AKTEUR, (tx) =>
+    await withActor(db, AKTEUR, (tx) =>
       tx.insert(importEintraege).values({
         importId,
         paperlessId: d.id,
@@ -245,7 +252,7 @@ export async function dokumentUebernehmen(
     return { ergebnis: "doppelt", dokumentId: schon };
   }
   await umgebung.speicher.speichern(bytes);
-  const id = await mitAkteur(db, AKTEUR, async (tx): Promise<string> => {
+  const id = await withActor(db, AKTEUR, async (tx): Promise<string> => {
     const dok = await zeileAnlegen(tx, sha256, { bytes, dateiname: d.dateiname, quelle: "import", tags: d.tags });
     if (d.dokumenttyp?.trim()) {
       const typ = await dokumenttypMitNamen(tx, d.dokumenttyp);
@@ -284,7 +291,7 @@ export async function dokumentUebernehmen(
 }
 
 /** Paperless-IDs, die ein Lauf überspringt: schon in diesem Lauf, und bei der API in früheren Läufen derselben Quelle */
-export async function erledigt(db: Datenbank, importId: string): Promise<Set<number>> {
+export async function erledigt(db: Database, importId: string): Promise<Set<number>> {
   const zeilen = await db.execute<{ paperless_id: number }>(sql`
     select e.paperless_id from import_eintraege e where e.import_id = ${importId}
     union
@@ -297,7 +304,7 @@ export async function erledigt(db: Datenbank, importId: string): Promise<Set<num
 }
 
 /** Vorschlag aus Paperless-ngx für die Einordnung eines Dokuments, aus dem neuesten Import, der es betrifft */
-export async function importVorschlagZu(db: Datenbank, dokumentId: string) {
+export async function importVorschlagZu(db: Database, dokumentId: string) {
   const [e] = await db
     .select({
       titel: importEintraege.titel,

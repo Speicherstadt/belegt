@@ -2,8 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import type { Accesses, Invitation, OpenInvitation } from "../../shared/api/access.ts";
 import type { Permission, Scope } from "../../shared/roles.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
 import { einladungen, passwortLinks, session, user } from "../db/schema.ts";
 
 /** Kopfzeile, mit der die Registrierung das Token einer Einladung mitschickt */
@@ -39,12 +39,12 @@ export type Zugang =
   | { rolle: "mitarbeiter"; zeitraum?: undefined; recht: Permission; sichtbereich: Scope };
 
 export async function einladen(
-  db: Datenbank,
+  db: Database,
   { rolle, zeitraum, recht, sichtbereich }: Zugang,
   akteur: string,
 ): Promise<{ einladung: Einladung; token: string }> {
   const token = randomBytes(32).toString("base64url");
-  const [neu] = await mitAkteur(db, akteur, (tx) =>
+  const [neu] = await withActor(db, akteur, (tx) =>
     tx
       .insert(einladungen)
       .values({
@@ -62,7 +62,7 @@ export async function einladen(
   return { einladung, token };
 }
 
-export async function offen(db: Datenbank, token: string): Promise<OpenInvitation | null> {
+export async function offen(db: Database, token: string): Promise<OpenInvitation | null> {
   const [e] = await db
     .select({
       rolle: einladungen.rolle,
@@ -79,8 +79,8 @@ export async function offen(db: Datenbank, token: string): Promise<OpenInvitatio
 }
 
 /** Löst die Einladung in derselben Anweisung ein, die sie prüft: zwei gleichzeitige Registrierungen bekommen sie nicht beide */
-export async function einloesen(db: Datenbank, token: string, email: string): Promise<Zugang | null> {
-  const [e] = await mitAkteur(db, "system:einladung", (tx) =>
+export async function einloesen(db: Database, token: string, email: string): Promise<Zugang | null> {
+  const [e] = await withActor(db, "system:einladung", (tx) =>
     tx.update(einladungen).set({ eingeloestAm: sql`now()`, eingeloestVon: email }).where(einloesbar(token)).returning({
       rolle: einladungen.rolle,
       von: einladungen.zeitraumVon,
@@ -96,8 +96,8 @@ export async function einloesen(db: Datenbank, token: string, email: string): Pr
   return e.rolle === "steuerberatung" ? { rolle: "steuerberatung" } : null;
 }
 
-export async function zurueckziehen(db: Datenbank, id: string, akteur: string): Promise<boolean> {
-  const zeilen = await mitAkteur(db, akteur, (tx) =>
+export async function zurueckziehen(db: Database, id: string, akteur: string): Promise<boolean> {
+  const zeilen = await withActor(db, akteur, (tx) =>
     tx
       .update(einladungen)
       .set({ zurueckgezogenAm: sql`now()` })
@@ -107,7 +107,7 @@ export async function zurueckziehen(db: Datenbank, id: string, akteur: string): 
   return zeilen.length > 0;
 }
 
-export async function listen(db: Datenbank): Promise<Accesses> {
+export async function listen(db: Database): Promise<Accesses> {
   const liste = await db
     .select({
       id: einladungen.id,
@@ -145,12 +145,12 @@ export async function listen(db: Datenbank): Promise<Accesses> {
 
 /** Recht und Sichtbereich eines Mitarbeiters ändern; die Änderung steht mit Akteur im Audit-Log (Tabelle user) */
 export async function mitarbeiterAendern(
-  db: Datenbank,
+  db: Database,
   id: string,
   { recht, sichtbereich }: { recht: Permission; sichtbereich: Scope },
   akteur: string,
 ): Promise<boolean> {
-  const zeilen = await mitAkteur(db, akteur, (tx) =>
+  const zeilen = await withActor(db, akteur, (tx) =>
     tx
       .update(user)
       .set({ recht, sichtbereich, updatedAt: sql`now()` })
@@ -164,8 +164,8 @@ export async function mitarbeiterAendern(
  * Entzieht einen Zugang (nie den des Inhabers): Er bleibt mit seinem Namen im Protokoll stehen, seine Sitzungen enden,
  * und anmelden kann er sich nicht mehr (server/auth.ts)
  */
-export async function entziehen(db: Datenbank, id: string, akteur: string): Promise<boolean> {
-  return mitAkteur(db, akteur, async (tx) => {
+export async function entziehen(db: Database, id: string, akteur: string): Promise<boolean> {
+  return withActor(db, akteur, async (tx) => {
     const zeilen = await tx
       .update(user)
       .set({ entzogenAm: sql`now()`, updatedAt: sql`now()` })
@@ -179,7 +179,7 @@ export async function entziehen(db: Datenbank, id: string, akteur: string): Prom
 }
 
 /** Rolle, Recht, Sichtbereich und ob entzogen, frisch aus der Datenbank (für jede Anfrage eines Zugangs) */
-export async function zugangLaden(db: Datenbank, id: string) {
+export async function zugangLaden(db: Database, id: string) {
   const [z] = await db
     .select({ recht: user.recht, sichtbereich: user.sichtbereich, entzogenAm: user.entzogenAm })
     .from(user)

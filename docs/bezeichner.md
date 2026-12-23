@@ -31,6 +31,7 @@ noch nicht hat, gelten für diese.
 | Betrag | `amount` | Immer ganze Cent: `parseAmount`, `formatAmount`. |
 | Betrieb | `operations`, `company` | `operations` für die Sicherung (`server/operations/backup.ts`), `company` für die Angaben zum Betrieb (`CompanySettings`). |
 | Dokumenttyp | `documentType` | Oberfläche: „Document type“. |
+| Drizzle-Tabellenbindung | `Table` | `documentsTable`, `classificationsTable`. SQL-Tabellen, SQL-Spalten und bestehende API-Schlüssel behalten ihre Namen. |
 | Eigenes Feld | `field` | `FieldType`, `FieldValue`; Oberfläche: „Custom fields“. |
 | Eingabe (einer Anfrage) | `Input` | Als Endung des Schemas: `NoteInput`, `SettingsInput`. |
 | Eingang | `inbox` | |

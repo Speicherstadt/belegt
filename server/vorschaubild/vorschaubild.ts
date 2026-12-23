@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { vorschaubilder } from "../db/schema.ts";
+import { thumbnailsTable } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { speicherbar } from "../inhalt/erechnung.ts";
 import { voruebergehend } from "../pdf/leser.ts";
@@ -64,12 +64,12 @@ export async function vorschaubilderErzeugen(
       const meldung = speicherbar(
         (err instanceof Error ? err.message : "Kein Vorschaubild").split("\n")[0]!.slice(0, 300),
       );
-      await db.insert(vorschaubilder).values({ dokumentId: d.id, fehler: meldung }).onConflictDoNothing();
+      await db.insert(thumbnailsTable).values({ dokumentId: d.id, fehler: meldung }).onConflictDoNothing();
       fehler++;
       continue;
     }
     await db
-      .insert(vorschaubilder)
+      .insert(thumbnailsTable)
       .values({ dokumentId: d.id, bild: Buffer.from(bild), seiten })
       .onConflictDoNothing();
     erzeugt++;
@@ -80,8 +80,8 @@ export async function vorschaubilderErzeugen(
 /** Das Vorschaubild eines Dokuments (PNG oder JPEG, siehe bildTyp), null ohne (noch nicht erzeugt, nicht möglich) */
 export async function vorschaubildZu(db: Umgebung["db"], dokumentId: string): Promise<Uint8Array | null> {
   const [v] = await db
-    .select({ bild: vorschaubilder.bild })
-    .from(vorschaubilder)
-    .where(eq(vorschaubilder.dokumentId, dokumentId));
+    .select({ bild: thumbnailsTable.bild })
+    .from(thumbnailsTable)
+    .where(eq(thumbnailsTable.dokumentId, dokumentId));
   return v?.bild ? new Uint8Array(v.bild) : null;
 }

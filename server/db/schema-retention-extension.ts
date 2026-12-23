@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, date, index, pgTable, timestamp, uuid } from "drizzle-orm/pg-core";
-import { dokumente } from "./schema.ts";
+import { documentsTable } from "./schema.ts";
 
 /**
  * Verlängerte Aufbewahrung eines Dokuments über die Frist seiner Einordnung hinaus, etwa bis ein Vertrag endet:
@@ -14,7 +14,7 @@ export const verlaengerungen = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     dokumentId: uuid("dokument_id")
       .notNull()
-      .references(() => dokumente.id),
+      .references(() => documentsTable.id),
     /** Letzter Tag der verlängerten Aufbewahrung; NULL bei „bis auf Weiteres“ und beim Aufheben */
     bis: date("bis"),
     unbefristet: boolean("unbefristet").notNull().default(false),

@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { countLabel } from "../../shared/count.ts";
 import { entschluesseln } from "../crypto.ts";
-import { mitAkteur } from "../db/akteur.ts";
+import { withActor } from "../db/actor.ts";
 import { importe, paperlessQuellen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { MAX_UPLOAD } from "../grundlagen.ts";
@@ -46,7 +46,7 @@ async function abbruchGewuenscht(umgebung: Umgebung, id: string): Promise<boolea
 }
 
 const setzen = (umgebung: Umgebung, id: string, werte: Partial<typeof importe.$inferInsert>) =>
-  mitAkteur(umgebung.db, AKTEUR, (tx) => tx.update(importe).set(werte).where(eq(importe.id, id)));
+  withActor(umgebung.db, AKTEUR, (tx) => tx.update(importe).set(werte).where(eq(importe.id, id)));
 
 async function apiLauf(umgebung: Umgebung, lauf: typeof importe.$inferSelect, o: ImportOptionen): Promise<Ende> {
   const [q] = await umgebung.db.select().from(paperlessQuellen).where(eq(paperlessQuellen.id, lauf.quelleId!));
@@ -134,7 +134,7 @@ export async function naechsterImport(
     .limit(1);
   if (!offen) return null;
   if (offen.status === "wartet") {
-    const [begonnen] = await mitAkteur(umgebung.db, AKTEUR, (tx) =>
+    const [begonnen] = await withActor(umgebung.db, AKTEUR, (tx) =>
       tx
         .update(importe)
         .set({ status: "laeuft", begonnenAm: sql`now()` })

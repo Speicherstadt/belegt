@@ -2,8 +2,8 @@ import { count, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { TwoFactorState } from "../../shared/api/access.ts";
 import { ROLES, type Role } from "../../shared/roles.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
 import { anmeldungEinstellungen, passkey, session, twoFactor, user } from "../db/schema.ts";
 
 /*
@@ -34,7 +34,7 @@ export const mitZweitemFaktor = (weg: unknown) => weg === "zwei_faktor" || weg =
 export const PflichtEingabe = z.object({ rollen: z.array(z.enum(ROLES)).max(ROLES.length) });
 
 /** Rollen, für die ein zweiter Faktor Pflicht ist */
-export async function pflichtLaden(db: Datenbank): Promise<Role[]> {
+export async function pflichtLaden(db: Database): Promise<Role[]> {
   const [e] = await db
     .select({ rollen: anmeldungEinstellungen.zweiFaktorPflicht })
     .from(anmeldungEinstellungen)
@@ -42,9 +42,9 @@ export async function pflichtLaden(db: Datenbank): Promise<Role[]> {
   return (e?.rollen ?? []).filter((r): r is Role => (ROLES as readonly string[]).includes(r));
 }
 
-export async function pflichtSetzen(db: Datenbank, rollen: Role[], akteur: string): Promise<Role[]> {
+export async function pflichtSetzen(db: Database, rollen: Role[], akteur: string): Promise<Role[]> {
   const sortiert = ROLES.filter((r) => rollen.includes(r));
-  await mitAkteur(db, akteur, (tx) =>
+  await withActor(db, akteur, (tx) =>
     tx
       .insert(anmeldungEinstellungen)
       .values({ id: 1, zweiFaktorPflicht: [...sortiert] })
@@ -63,7 +63,7 @@ export const einrichtungNoetig = (pflicht: Role[], rolle: Role, anmeldeweg: unkn
 export type ZweiFaktorStand = TwoFactorState;
 
 /** TOTP und Zahl der Passkeys je Zugang, für die Liste der Zugänge und die Verfahrensdokumentation */
-export async function staende(db: Datenbank, ids: string[]): Promise<Map<string, ZweiFaktorStand>> {
+export async function staende(db: Database, ids: string[]): Promise<Map<string, ZweiFaktorStand>> {
   if (!ids.length) return new Map();
   const [totp, keys] = await Promise.all([
     db.select({ id: user.id, an: user.twoFactorEnabled }).from(user).where(inArray(user.id, ids)),
@@ -77,7 +77,7 @@ export async function staende(db: Datenbank, ids: string[]): Promise<Map<string,
   return new Map(totp.map((t) => [t.id, { totp: t.an, passkeys: anzahl.get(t.id) ?? 0 }]));
 }
 
-export async function stand(db: Datenbank, id: string): Promise<ZweiFaktorStand> {
+export async function stand(db: Database, id: string): Promise<ZweiFaktorStand> {
   return (await staende(db, [id])).get(id) ?? { totp: false, passkeys: 0 };
 }
 
@@ -85,8 +85,8 @@ export async function stand(db: Datenbank, id: string): Promise<ZweiFaktorStand>
  * Entfernt TOTP, Backup-Codes und Passkeys eines Zugangs und beendet seine Sitzungen; im Audit-Log mit dem Akteur.
  * Danach meldet er sich mit dem Passwort an und richtet neu ein (bei Pflicht zwangsweise). false, wenn es ihn nicht gibt.
  */
-export async function zuruecksetzen(db: Datenbank, id: string, akteur: string): Promise<boolean> {
-  return mitAkteur(db, akteur, async (tx) => {
+export async function zuruecksetzen(db: Database, id: string, akteur: string): Promise<boolean> {
+  return withActor(db, akteur, async (tx) => {
     const [z] = await tx
       .update(user)
       .set({ twoFactorEnabled: false })
@@ -101,13 +101,13 @@ export async function zuruecksetzen(db: Datenbank, id: string, akteur: string): 
 }
 
 /** Ob ein Zugang Passkeys, aber kein TOTP hat: Dann meldet er sich nur mit dem Passkey an, nicht mit dem Passwort */
-export async function nurPasskey(db: Datenbank, id: string): Promise<boolean> {
+export async function nurPasskey(db: Database, id: string): Promise<boolean> {
   const s = await stand(db, id);
   return !s.totp && s.passkeys > 0;
 }
 
 /** Der Zugang mit dieser Adresse (für das Notfall-Skript) */
-export async function zugangPerAdresse(db: Datenbank, email: string) {
+export async function zugangPerAdresse(db: Database, email: string) {
   const [z] = await db
     .select({ id: user.id, email: user.email, role: user.role })
     .from(user)

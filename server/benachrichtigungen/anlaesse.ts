@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
-import type { Datenbank } from "../db/client.ts";
+import type { Database } from "../db/client.ts";
 import { keptUntil } from "../einordnung/retention-extension.ts";
 import { backupState } from "../operations/backup.ts";
 import { letztePruefung } from "../pruefung/kette.ts";
@@ -42,7 +42,7 @@ const asnListe = (asns: number[], mehr: number) =>
 
 const geloescht = sql`exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null)`;
 
-async function backup(db: Datenbank, { tage }: Anlaesse["backup"], { jetzt }: Lage): Promise<Meldung[]> {
+async function backup(db: Database, { tage }: Anlaesse["backup"], { jetzt }: Lage): Promise<Meldung[]> {
   const stand = await backupState(db, jetzt);
   const meldungen: Meldung[] = stand.fehlgeschlagen.map(({ art, lauf }) => ({
     anlass: "backup",
@@ -72,7 +72,7 @@ async function backup(db: Datenbank, { tage }: Anlaesse["backup"], { jetzt }: La
   return meldungen;
 }
 
-async function postfach(db: Datenbank, { tage }: Anlaesse["postfach"], { jetzt }: Lage): Promise<Meldung[]> {
+async function postfach(db: Database, { tage }: Anlaesse["postfach"], { jetzt }: Lage): Promise<Meldung[]> {
   const grenze = new Date(jetzt.getTime() - tage * 86_400_000);
   const alt = await db.execute<{
     id: string;
@@ -115,7 +115,7 @@ async function postfach(db: Datenbank, { tage }: Anlaesse["postfach"], { jetzt }
 }
 
 /** Der letzte gespeicherte Lauf der Prüfung (server/pruefung/kette.ts) mit Befunden; neue Befunde sind ein neuer Zustand */
-async function kette(db: Datenbank): Promise<Meldung[]> {
+async function kette(db: Database): Promise<Meldung[]> {
   const lauf = await letztePruefung(db);
   if (!lauf || lauf.ok) return [];
   const befunde = lauf.befundListe;
@@ -135,7 +135,7 @@ async function kette(db: Datenbank): Promise<Meldung[]> {
 }
 
 /** Offene Löschanträge an jede Person, die sie als zweite bestätigen darf (Inhaber und Steuerberatung, nie der Antragsteller) */
-async function loeschung(db: Datenbank): Promise<Meldung[]> {
+async function loeschung(db: Database): Promise<Meldung[]> {
   const offen = await db.execute<{ id: string; beantragt_von: string; asn: number }>(sql`
     select l.id, l.beantragt_von, a.nummer as asn from loeschungen l
       join archivnummern a on a.dokument_id = l.dokument_id
@@ -166,7 +166,7 @@ async function loeschung(db: Datenbank): Promise<Meldung[]> {
  * Wöchentlich: Fristen, die in den nächsten 30 Tagen enden (mit Verlängerung deren Ende); Zustand ist die Kalenderwoche. Gesetzliche Fristen enden
  * zum Löschen hin, freiwillige (etwa Garantie oder Kündigung) sind eine Erinnerung; die Mail nennt beide getrennt
  */
-async function fristen(db: Datenbank, { heute }: Lage): Promise<Meldung[]> {
+async function fristen(db: Database, { heute }: Lage): Promise<Meldung[]> {
   const zeilen = await db.execute<{ asn: number; freiwillig: boolean }>(sql`
     select a.nummer as asn, e.art = 'freiwillig' as freiwillig from dokumente d
       join archivnummern a on a.dokument_id = d.id
@@ -203,7 +203,7 @@ async function fristen(db: Datenbank, { heute }: Lage): Promise<Meldung[]> {
   ];
 }
 
-async function eingang(db: Datenbank, { anzahl }: Anlaesse["eingang"]): Promise<Meldung[]> {
+async function eingang(db: Database, { anzahl }: Anlaesse["eingang"]): Promise<Meldung[]> {
   const [z] = await db.execute<{ offen: string }>(sql`
     select count(*) as offen from dokumente d
      where not exists (select 1 from einordnungen e where e.dokument_id = d.id) and not ${geloescht}`);
@@ -224,7 +224,7 @@ async function eingang(db: Datenbank, { anzahl }: Anlaesse["eingang"]): Promise<
  * Fehlgeschlagene Workflows der letzten 24 Stunden, höchstens eine Mail am Tag; dazu Weitergaben (Aktion „Original an
  * Adresse senden“), bei denen Belegt aufgegeben hat
  */
-async function workflow(db: Datenbank, { jetzt, heute }: Lage): Promise<Meldung[]> {
+async function workflow(db: Database, { jetzt, heute }: Lage): Promise<Meldung[]> {
   const seit = new Date(jetzt.getTime() - 86_400_000).toISOString();
   const zeilen = await db.execute<{ name: string; anzahl: string }>(sql`
     select name, count(*) as anzahl from (
@@ -249,7 +249,7 @@ async function workflow(db: Datenbank, { jetzt, heute }: Lage): Promise<Meldung[
 }
 
 /** Alle Meldungen der eingeschalteten Anlässe */
-export async function meldungenSammeln(db: Datenbank, anlaesse: Anlaesse, lage: Lage): Promise<Meldung[]> {
+export async function meldungenSammeln(db: Database, anlaesse: Anlaesse, lage: Lage): Promise<Meldung[]> {
   const teile = await Promise.all([
     anlaesse.backup.an ? backup(db, anlaesse.backup, lage) : [],
     anlaesse.postfach.an ? postfach(db, anlaesse.postfach, lage) : [],

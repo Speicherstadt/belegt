@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Scope } from "../../shared/roles.ts";
-import type { Datenbank } from "../db/client.ts";
+import type { Database } from "../db/client.ts";
 import { listen as zugaengeListen } from "../zugang/einladungen.ts";
 import { pflichtLaden, staende, type ZweiFaktorStand } from "../zugang/zwei-faktor.ts";
 
@@ -19,7 +19,7 @@ function zweiFaktorText(s: ZweiFaktorStand | undefined): string {
 }
 
 /** Anmeldung und Pflicht zum zweiten Faktor für Abschnitt 6 */
-export async function anmeldungBeschreiben(db: Datenbank): Promise<string> {
+export async function anmeldungBeschreiben(db: Database): Promise<string> {
   const pflicht = await pflichtLaden(db);
   const fuer = pflicht.map((r) => ROLLE[r]).join(", ");
   return [
@@ -51,7 +51,7 @@ export function sichtbereichText(b: Scope, namen: Map<string, string>): string {
 }
 
 /** Die Zugänge für Abschnitt 6 der Verfahrensdokumentation, Mitarbeiter mit Recht und Sichtbereich */
-export async function zugaengeBeschreiben(db: Datenbank): Promise<string[]> {
+export async function zugaengeBeschreiben(db: Database): Promise<string[]> {
   const [{ zugaenge }, namen] = await Promise.all([
     zugaengeListen(db),
     db.execute<{ id: string; name: string }>(sql`

@@ -2,9 +2,9 @@ import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { FetchResult, MailboxFolder, MailSource } from "../../shared/api/operations.ts";
 import { entschluesseln, verschluesseln } from "../crypto.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
-import { quellen } from "../db/schema.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
+import { mailboxSourcesTable } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { freigeben, herzschlag, sperren, TAKT_MS } from "./abruf-sperre.ts";
 import { type Adresse, vormerken } from "./aktionen.ts";
@@ -79,18 +79,19 @@ export const QuelleEingabe = z.object({
 
 /** Quelle ohne Chiffrat, für Antworten an die Oberfläche */
 export type QuelleOhneGeheimnis = MailSource;
-export const ohneGeheimnis = ({ ciphertext: _, ...q }: typeof quellen.$inferSelect): QuelleOhneGeheimnis => q;
+export const ohneGeheimnis = ({ ciphertext: _, ...q }: typeof mailboxSourcesTable.$inferSelect): QuelleOhneGeheimnis =>
+  q;
 
 export async function anlegen(
-  db: Datenbank,
+  db: Database,
   schluessel: Buffer,
   eingabe: z.infer<typeof QuelleEingabe>,
   akteur: string,
 ) {
   const { passwort, ...rest } = eingabe;
-  const [neu] = await mitAkteur(db, akteur, (tx) =>
+  const [neu] = await withActor(db, akteur, (tx) =>
     tx
-      .insert(quellen)
+      .insert(mailboxSourcesTable)
       .values({ ...rest, ciphertext: verschluesseln(schluessel, Buffer.from(passwort)) })
       .returning(),
   );
@@ -99,7 +100,7 @@ export async function anlegen(
 
 /** Postfach mit OAuth: das Refresh-Token liegt verschlüsselt an der Stelle des Passworts */
 export async function oauthAnlegen(
-  db: Datenbank,
+  db: Database,
   schluessel: Buffer,
   e: {
     name: string;
@@ -111,9 +112,9 @@ export async function oauthAnlegen(
   },
   akteur: string,
 ) {
-  const [neu] = await mitAkteur(db, akteur, (tx) =>
+  const [neu] = await withActor(db, akteur, (tx) =>
     tx
-      .insert(quellen)
+      .insert(mailboxSourcesTable)
       .values({
         name: e.name,
         host: e.host,
@@ -130,19 +131,19 @@ export async function oauthAnlegen(
   return ohneGeheimnis(neu!);
 }
 
-export async function listen(db: Datenbank): Promise<QuelleOhneGeheimnis[]> {
-  return (await db.select().from(quellen).orderBy(quellen.erstelltAm)).map(ohneGeheimnis);
+export async function listen(db: Database): Promise<QuelleOhneGeheimnis[]> {
+  return (await db.select().from(mailboxSourcesTable).orderBy(mailboxSourcesTable.erstelltAm)).map(ohneGeheimnis);
 }
 
 /** Entfernt ein Postfach; "protokoll", wenn Aktionen im Postfach vorgemerkt oder protokolliert sind (append-only) */
 export async function entfernen(
-  db: Datenbank,
+  db: Database,
   id: string,
   akteur: string,
 ): Promise<"entfernt" | "unbekannt" | "protokoll"> {
   try {
-    const [q] = await mitAkteur(db, akteur, (tx) =>
-      tx.delete(quellen).where(eq(quellen.id, id)).returning({ id: quellen.id }),
+    const [q] = await withActor(db, akteur, (tx) =>
+      tx.delete(mailboxSourcesTable).where(eq(mailboxSourcesTable.id, id)).returning({ id: mailboxSourcesTable.id }),
     );
     return q ? "entfernt" : "unbekannt";
   } catch (err) {
@@ -152,23 +153,23 @@ export async function entfernen(
   }
 }
 
-export async function aktivSetzen(db: Datenbank, id: string, aktiv: boolean, akteur: string) {
-  const [q] = await mitAkteur(db, akteur, (tx) =>
-    tx.update(quellen).set({ aktiv }).where(eq(quellen.id, id)).returning(),
+export async function aktivSetzen(db: Database, id: string, aktiv: boolean, akteur: string) {
+  const [q] = await withActor(db, akteur, (tx) =>
+    tx.update(mailboxSourcesTable).set({ aktiv }).where(eq(mailboxSourcesTable.id, id)).returning(),
   );
   return q ? ohneGeheimnis(q) : null;
 }
 
 export type AbrufErgebnis = FetchResult;
 
-type QuelleZeile = typeof quellen.$inferSelect;
+type QuelleZeile = typeof mailboxSourcesTable.$inferSelect;
 
 /**
  * Zugang zu einer Quelle mit entschlüsseltem Passwort; bei OAuth mit frischem Access-Token. Microsoft gibt dabei ein
  * neues Refresh-Token, das alte verfällt irgendwann; es wird gleich wieder verschlüsselt gespeichert.
  */
 export async function zugangZu(
-  db: Datenbank,
+  db: Database,
   schluessel: Buffer,
   q: QuelleZeile,
   akteur: string,
@@ -181,11 +182,11 @@ export async function zugangZu(
   if (!app) throw new Error(`OAuth für ${q.oauth} ist auf dem Server nicht eingerichtet`);
   const t = await accessToken(q.oauth, app, geheimnis, abfragen);
   if (t.refreshToken)
-    await mitAkteur(db, akteur, (tx) =>
+    await withActor(db, akteur, (tx) =>
       tx
-        .update(quellen)
+        .update(mailboxSourcesTable)
         .set({ ciphertext: verschluesseln(schluessel, Buffer.from(t.refreshToken!)) })
-        .where(eq(quellen.id, q.id)),
+        .where(eq(mailboxSourcesTable.id, q.id)),
     );
   return { ...zugang, passwort: "", accessToken: t.accessToken, refreshToken: t.refreshToken ?? undefined };
 }
@@ -237,7 +238,7 @@ async function abrufDurchfuehren(
   inhaber: string,
 ): Promise<AbrufErgebnis> {
   const { db } = umgebung;
-  const [q] = await db.select().from(quellen).where(eq(quellen.id, quelleId));
+  const [q] = await db.select().from(mailboxSourcesTable).where(eq(mailboxSourcesTable.id, quelleId));
   if (!q) throw new Error("Quelle nicht gefunden");
   const akteur = quellenAkteur(q);
   const ergebnis: AbrufErgebnis = { neu: 0, doppelt: 0, anhaengeVorhanden: 0, fehler: null };
@@ -245,11 +246,11 @@ async function abrufDurchfuehren(
   // und dieser Lauf die Sperre hält (sonst schreibt ein verdrängter Lauf über den Stand des anderen)
   const unveraendert = and(
     sql`exists (select 1 from abruf_sperren where quelle_id = ${q.id} and inhaber = ${inhaber})`,
-    eq(quellen.id, q.id),
-    eq(quellen.host, q.host),
-    eq(quellen.port, q.port),
-    eq(quellen.benutzer, q.benutzer),
-    eq(quellen.ordner, q.ordner),
+    eq(mailboxSourcesTable.id, q.id),
+    eq(mailboxSourcesTable.host, q.host),
+    eq(mailboxSourcesTable.port, q.port),
+    eq(mailboxSourcesTable.benutzer, q.benutzer),
+    eq(mailboxSourcesTable.ordner, q.ordner),
   );
   // Erst nach der Aufnahme (Transaktion festgeschrieben) vorgemerkt; scheitert die Aufnahme, gibt es keine Aktion
   const aufnehmen = async (roh: Uint8Array, adresse: Adresse) => {
@@ -266,8 +267,12 @@ async function abrufDurchfuehren(
     if (q.aktion === "keine") return;
     // Nach einem Wechsel der Adresse gelten UID und Benutzer nicht mehr: nichts vormerken, was dem alten Postfach gehörte.
     // Die Zeile bleibt bis zum Ende gesperrt (for share), ein gleichzeitiges Ändern (for update) wartet darauf.
-    await mitAkteur(db, akteur, async (tx) => {
-      const [dort] = await tx.select({ id: quellen.id }).from(quellen).where(unveraendert).for("share");
+    await withActor(db, akteur, async (tx) => {
+      const [dort] = await tx
+        .select({ id: mailboxSourcesTable.id })
+        .from(mailboxSourcesTable)
+        .where(unveraendert)
+        .for("share");
       if (dort) await vormerken(tx, { quelleId: q.id, dokumentId: id, roh, ...adresse });
     });
   };
@@ -285,28 +290,30 @@ async function abrufDurchfuehren(
         (roh, jmapId) => aufnehmen(roh, { ordner: q.ordner, jmapId }),
         optionen.abfragen,
       );
-      await mitAkteur(db, akteur, (tx) => tx.update(quellen).set({ jmapStand: stand }).where(unveraendert));
+      await withActor(db, akteur, (tx) => tx.update(mailboxSourcesTable).set({ jmapStand: stand }).where(unveraendert));
       return ergebnis;
     }
     postfach = await oeffnen(zugang);
     const uidValidity = postfach.uidValidity;
     let seit = q.uidValidity === uidValidity ? q.letzteUid : 0;
     if (seit !== q.letzteUid || q.uidValidity !== uidValidity) {
-      await mitAkteur(db, akteur, (tx) => tx.update(quellen).set({ letzteUid: 0, uidValidity }).where(unveraendert));
+      await withActor(db, akteur, (tx) =>
+        tx.update(mailboxSourcesTable).set({ letzteUid: 0, uidValidity }).where(unveraendert),
+      );
     }
     for await (const nachricht of postfach.neue(seit)) {
       await aufnehmen(nachricht.roh, { ordner: q.ordner, uidValidity, uid: nachricht.uid });
       seit = Math.max(seit, nachricht.uid);
-      await mitAkteur(db, akteur, (tx) => tx.update(quellen).set({ letzteUid: seit }).where(unveraendert));
+      await withActor(db, akteur, (tx) => tx.update(mailboxSourcesTable).set({ letzteUid: seit }).where(unveraendert));
     }
   } catch (err) {
     // Nie das Objekt, nie die Rohantwort des Servers: bei erkanntem Grund ein fester Satz
     ergebnis.fehler = abrufFehler(err, geheimnisse);
   } finally {
     await postfach?.schliessen().catch(() => {});
-    await mitAkteur(db, akteur, (tx) =>
+    await withActor(db, akteur, (tx) =>
       tx
-        .update(quellen)
+        .update(mailboxSourcesTable)
         .set({
           letzterAbruf: new Date(),
           letzterFehler: ergebnis.fehler,

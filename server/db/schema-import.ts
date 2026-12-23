@@ -13,7 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { RetentionKind } from "../../shared/retention.ts";
-import { dokumente } from "./schema.ts";
+import { documentsTable } from "./schema.ts";
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
@@ -90,7 +90,7 @@ export const importEintraege = pgTable(
       .references(() => importe.id),
     paperlessId: integer("paperless_id").notNull(),
     ergebnis: text("ergebnis", { enum: ["uebernommen", "doppelt", "fehler"] }).notNull(),
-    dokumentId: uuid("dokument_id").references(() => dokumente.id),
+    dokumentId: uuid("dokument_id").references(() => documentsTable.id),
     pruefsumme: text("pruefsumme"),
     sha256: text("sha256"),
     grund: text("grund"),

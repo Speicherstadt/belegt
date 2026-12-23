@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { Datenbank } from "../db/client.ts";
+import type { Database } from "../db/client.ts";
 import { type Ereignis, laden, verlauf } from "../dokumente/dokumente.ts";
 import type { Sicht } from "../zugang/sicht.ts";
 
@@ -28,7 +28,7 @@ export interface Nachweis {
 }
 
 export async function nachweisZu(
-  db: Datenbank,
+  db: Database,
   id: string,
   { notizen = true, sicht }: { notizen?: boolean; sicht?: Sicht } = {},
 ): Promise<Nachweis | null> {

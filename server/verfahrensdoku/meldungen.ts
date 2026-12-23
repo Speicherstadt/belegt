@@ -1,5 +1,5 @@
 import { type Anlass, laden } from "../benachrichtigungen/einstellungen.ts";
-import type { Datenbank } from "../db/client.ts";
+import type { Database } from "../db/client.ts";
 
 /*
  * Benachrichtigungen per Mail für die Verfahrensdokumentation (docs/betrieb.md#benachrichtigungen): ob sie eingerichtet
@@ -17,7 +17,7 @@ const ANLASS: Record<Anlass, string> = {
   workflow: "fehlgeschlagene Workflows und aufgegebene Weitergaben",
 };
 
-export async function benachrichtigungenBeschreiben(db: Datenbank, eingerichtet: boolean): Promise<string> {
+export async function benachrichtigungenBeschreiben(db: Database, eingerichtet: boolean): Promise<string> {
   if (!eingerichtet)
     return "Benachrichtigungen per Mail sind nicht eingerichtet (kein SMTP-Server); Fehler von Sicherung, Abruf und Prüfung zeigt Belegt nur auf der Startseite und unter „Prüfung“.";
   const e = await laden(db);

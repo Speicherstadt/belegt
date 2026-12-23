@@ -1,7 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
 import { verlaengerungen } from "../db/schema.ts";
 import { aktuelle } from "./einordnung.ts";
 
@@ -29,12 +29,12 @@ export type Extension = typeof verlaengerungen.$inferSelect;
 
 /** Neue Zeile; die Regeln (nur verlängern, nicht nach der Löschung) prüft der Trigger und meldet check_violation */
 export async function extendRetention(
-  db: Datenbank,
+  db: Database,
   dokumentId: string,
   eingabe: ExtensionInput,
   akteur: string,
 ): Promise<Extension> {
-  const [neu] = await mitAkteur(db, akteur, (tx) =>
+  const [neu] = await withActor(db, akteur, (tx) =>
     tx
       .insert(verlaengerungen)
       .values({
@@ -48,7 +48,7 @@ export async function extendRetention(
 }
 
 /** Die geltende Verlängerung; null ohne Verlängerung oder nach dem Aufheben */
-export async function currentExtension(db: Datenbank, dokumentId: string): Promise<Extension | null> {
+export async function currentExtension(db: Database, dokumentId: string): Promise<Extension | null> {
   const [v] = await db
     .select()
     .from(verlaengerungen)
@@ -59,7 +59,7 @@ export async function currentExtension(db: Datenbank, dokumentId: string): Promi
 }
 
 /** Einordnung und Verlängerung, wie die Dokumentseite sie braucht */
-export const retentionState = async (db: Datenbank, dokumentId: string) => ({
+export const retentionState = async (db: Database, dokumentId: string) => ({
   einordnung: await aktuelle(db, dokumentId),
   verlaengerung: await currentExtension(db, dokumentId),
 });

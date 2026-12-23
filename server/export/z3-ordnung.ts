@@ -1,7 +1,7 @@
 import type { BeschriebeneTabelle } from "@speicherstadt/gobd-kern/beschreibung";
 import { sql } from "drizzle-orm";
 import { formatAmount } from "../../shared/organization.ts";
-import type { Datenbank } from "../db/client.ts";
+import type { Database } from "../db/client.ts";
 
 /*
  * Tags und eigene Felder im Datenträger: je eine CSV in langer Form (eine Zeile je Dokument und Tag oder Feld), damit
@@ -45,7 +45,7 @@ const idListe = (ids: string[]) =>
   )}]::uuid[]`;
 
 /** Zeilen für tags.csv */
-export async function tagZeilen(db: Datenbank, ids: string[]): Promise<(string | number)[][]> {
+export async function tagZeilen(db: Database, ids: string[]): Promise<(string | number)[][]> {
   if (!ids.length) return [];
   const zeilen = await db.execute<{ dokument_id: string; asn: string; name: string }>(sql`
     select dt.dokument_id, a.nummer as asn, t.name from dokument_tags dt
@@ -55,7 +55,7 @@ export async function tagZeilen(db: Datenbank, ids: string[]): Promise<(string |
 }
 
 /** Zeilen für felder.csv */
-export async function feldZeilen(db: Datenbank, ids: string[]): Promise<(string | number | null)[][]> {
+export async function feldZeilen(db: Database, ids: string[]): Promise<(string | number | null)[][]> {
   if (!ids.length) return [];
   const zeilen = await db.execute<{
     dokument_id: string;

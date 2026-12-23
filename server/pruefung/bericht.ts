@@ -1,7 +1,7 @@
 import { formatPruefwert } from "@speicherstadt/gobd-kern/pruefwert";
 import { sql } from "drizzle-orm";
 import type { AuditReport } from "../../shared/api/operations.ts";
-import type { Datenbank } from "../db/client.ts";
+import type { Database } from "../db/client.ts";
 import { listen as zeitstempelListen } from "../zeitstempel/zeitstempel.ts";
 
 /**
@@ -10,7 +10,7 @@ import { listen as zeitstempelListen } from "../zeitstempel/zeitstempel.ts";
  */
 export type Bericht = AuditReport;
 
-export async function bericht(db: Datenbank): Promise<Bericht> {
+export async function bericht(db: Database): Promise<Bericht> {
   const [letzter] = await zeitstempelListen(db);
   const [z] = await db.execute<{
     dokumente: string;

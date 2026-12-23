@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Forwarding } from "../../shared/api/workflows.ts";
 import { entschluesseln } from "../crypto.ts";
-import { mitAkteur } from "../db/akteur.ts";
+import { withActor } from "../db/actor.ts";
 import { weitergaben, workflowGeheimnisse, workflows } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import type { Aktion } from "../workflows/workflows.ts";
@@ -133,7 +133,7 @@ const meldung = (err: unknown) =>
  * einen ganzen Stapel liefe sie ab, während die letzte noch auf ihre Antwort wartet.
  */
 async function naechste(db: Umgebung["db"], zeitlimit: number) {
-  return mitAkteur(db, AKTEUR, async (tx) => {
+  return withActor(db, AKTEUR, async (tx) => {
     const [z] = await tx.execute<{
       id: string;
       workflow_id: string;
@@ -155,7 +155,7 @@ async function naechste(db: Umgebung["db"], zeitlimit: number) {
 }
 
 async function festhalten(db: Umgebung["db"], id: string, werte: Partial<typeof weitergaben.$inferInsert>) {
-  await mitAkteur(db, AKTEUR, (tx) => tx.update(weitergaben).set(werte).where(eq(weitergaben.id, id)));
+  await withActor(db, AKTEUR, (tx) => tx.update(weitergaben).set(werte).where(eq(weitergaben.id, id)));
 }
 
 /** Der Wert der Kopfzeile einer Aktion, entschlüsselt; null ohne */

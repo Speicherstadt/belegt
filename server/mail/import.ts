@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { MailImport, MailView } from "../../shared/api/documents.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import { dokumente, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
+import { withActor } from "../db/actor.ts";
+import { documentsTable, emailsTable, mailAttachmentsTable, mailVerweise } from "../db/schema.ts";
 import { dateityp } from "../dokumente/dateityp.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.ts";
@@ -39,20 +39,20 @@ export async function mailAufnehmen(
 ): Promise<{ id: string; neu: boolean; anhaengeVorhanden: number }> {
   const mail = await emlLesen(roh);
   const nichtGeloescht = sql`not exists (select 1 from loeschungen l
-    where l.dokument_id = ${dokumente.id} and l.bestaetigt_am is not null)`;
+    where l.dokument_id = ${documentsTable.id} and l.bestaetigt_am is not null)`;
   const [schon] = await db
-    .select({ id: dokumente.id })
-    .from(dokumente)
-    .innerJoin(mails, eq(mails.dokumentId, dokumente.id))
-    .where(and(eq(dokumente.sha256, mail.sha256), nichtGeloescht));
+    .select({ id: documentsTable.id })
+    .from(documentsTable)
+    .innerJoin(emailsTable, eq(emailsTable.dokumentId, documentsTable.id))
+    .where(and(eq(documentsTable.sha256, mail.sha256), nichtGeloescht));
   if (schon) return { id: schon.id, neu: false, anhaengeVorhanden: 0 };
 
   await speicher.speichern(roh);
   for (const a of mail.anhaenge) await speicher.speichern(a.bytes);
 
-  return mitAkteur(db, akteur, async (tx) => {
+  return withActor(db, akteur, async (tx) => {
     const [original] = await tx
-      .insert(dokumente)
+      .insert(documentsTable)
       .values({
         sha256: mail.sha256,
         groesse: roh.byteLength,
@@ -60,8 +60,8 @@ export async function mailAufnehmen(
         dateiname: emlName(mail.betreff),
         quelle,
       })
-      .returning({ id: dokumente.id });
-    await tx.insert(mails).values({
+      .returning({ id: documentsTable.id });
+    await tx.insert(emailsTable).values({
       dokumentId: original!.id,
       messageId: mail.messageId,
       antwortAuf: mail.antwortAuf,
@@ -88,7 +88,7 @@ export async function mailAufnehmen(
         continue;
       }
       const [anhang] = await tx
-        .insert(dokumente)
+        .insert(documentsTable)
         .values({
           sha256: a.sha256,
           groesse: a.groesse,
@@ -96,9 +96,9 @@ export async function mailAufnehmen(
           dateiname: a.dateiname,
           quelle,
         })
-        .returning({ id: dokumente.id });
+        .returning({ id: documentsTable.id });
       await tx
-        .insert(mailAnhaenge)
+        .insert(mailAttachmentsTable)
         .values({ mailDokumentId: original!.id, anhangDokumentId: anhang!.id, eingebettet: a.eingebettet });
     }
     return { id: original!.id, neu: true, anhaengeVorhanden };
@@ -132,31 +132,31 @@ export type MailAnsicht = MailView;
 /** Angaben zur Mail eines Dokuments; für einen Anhang die Mail, aus der er stammt */
 export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Promise<MailAnsicht | null> {
   const [teil] = await db
-    .select({ mail: mailAnhaenge.mailDokumentId })
-    .from(mailAnhaenge)
-    .where(eq(mailAnhaenge.anhangDokumentId, dokumentId));
+    .select({ mail: mailAttachmentsTable.mailDokumentId })
+    .from(mailAttachmentsTable)
+    .where(eq(mailAttachmentsTable.anhangDokumentId, dokumentId));
   const mailId = teil?.mail ?? dokumentId;
-  const [m] = await db.select().from(mails).where(eq(mails.dokumentId, mailId));
+  const [m] = await db.select().from(emailsTable).where(eq(emailsTable.dokumentId, mailId));
   if (!m) return null;
   const eigene = await db
     .select({
-      dokumentId: dokumente.id,
-      dateiname: dokumente.dateiname,
-      mimeType: dokumente.mimeType,
-      eingebettet: mailAnhaenge.eingebettet,
+      dokumentId: documentsTable.id,
+      dateiname: documentsTable.dateiname,
+      mimeType: documentsTable.mimeType,
+      eingebettet: mailAttachmentsTable.eingebettet,
     })
-    .from(mailAnhaenge)
-    .innerJoin(dokumente, eq(dokumente.id, mailAnhaenge.anhangDokumentId))
-    .where(eq(mailAnhaenge.mailDokumentId, mailId));
+    .from(mailAttachmentsTable)
+    .innerJoin(documentsTable, eq(documentsTable.id, mailAttachmentsTable.anhangDokumentId))
+    .where(eq(mailAttachmentsTable.mailDokumentId, mailId));
   const verwiesen = await db
     .select({
-      dokumentId: dokumente.id,
+      dokumentId: documentsTable.id,
       dateiname: mailVerweise.dateiname,
-      mimeType: dokumente.mimeType,
+      mimeType: documentsTable.mimeType,
       eingebettet: mailVerweise.eingebettet,
     })
     .from(mailVerweise)
-    .innerJoin(dokumente, eq(dokumente.id, mailVerweise.dokumentId))
+    .innerJoin(documentsTable, eq(documentsTable.id, mailVerweise.dokumentId))
     .where(eq(mailVerweise.mailDokumentId, mailId));
   const anhaenge = [
     ...eigene.map((a) => ({ ...a, vorhanden: false })),

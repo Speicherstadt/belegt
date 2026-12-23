@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { dokumente } from "./schema.ts";
+import { documentsTable } from "./schema.ts";
 
 /**
  * Ergebnis der Prüfung einer E-Rechnung mit dem KoSIT-Validator (server/erechnung/pruefung.ts). Abgeleitet wie inhalte
@@ -11,7 +11,7 @@ export const erechnungPruefungen = pgTable(
   {
     dokumentId: uuid("dokument_id")
       .primaryKey()
-      .references(() => dokumente.id),
+      .references(() => documentsTable.id),
     gueltig: boolean("gueltig").notNull(),
     szenario: text("szenario"),
     fehler: integer("fehler").notNull(),

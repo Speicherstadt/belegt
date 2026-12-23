@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { verbinden } from "./db/client.ts";
+import { connectDatabase } from "./db/client.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
 import { readEnv } from "./env.ts";
 import { smtpServer } from "./mail/smtp.ts";
@@ -11,7 +11,7 @@ import { speicherAusEnv } from "./speicher/auswahl.ts";
  */
 const env = readEnv();
 if (!env.DATABASE_URL) throw new Error("DATABASE_URL fehlt");
-const { db, sql } = verbinden(env.DATABASE_URL);
+const { db, sql } = connectDatabase(env.DATABASE_URL);
 // Mehr Rechte als nötig: Warnung im Log, Betrieb wie bisher (docs/betrieb.md, „Getrennte Datenbankrollen“)
 const warnung = zugriffWarnung(await zugriffLesen(sql));
 if (warnung) console.warn(`SMTP-Journal: ${warnung}`);

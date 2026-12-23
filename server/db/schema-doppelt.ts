@@ -1,5 +1,5 @@
 import { boolean, index, pgTable, text, uuid } from "drizzle-orm/pg-core";
-import { dokumente } from "./schema.ts";
+import { documentsTable } from "./schema.ts";
 
 /*
  * Doppelte Dateien (server/dokumente/doppelt.ts): Ein Anhang einer Mail, der schon als Dokument im Archiv liegt, wird
@@ -13,10 +13,10 @@ export const mailVerweise = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     mailDokumentId: uuid("mail_dokument_id")
       .notNull()
-      .references(() => dokumente.id),
+      .references(() => documentsTable.id),
     dokumentId: uuid("dokument_id")
       .notNull()
-      .references(() => dokumente.id),
+      .references(() => documentsTable.id),
     /** Name des Anhangs in dieser Mail; das vorhandene Dokument kann anders heißen */
     dateiname: text("dateiname"),
     eingebettet: boolean("eingebettet").notNull(),

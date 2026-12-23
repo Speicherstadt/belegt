@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
 import type { Derivation } from "../../shared/api/documents.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import { ableitungen } from "../db/schema.ts";
+import { withActor } from "../db/actor.ts";
+import { documentDerivationsTable } from "../db/schema.ts";
 import { type Dokument, laden, type Umgebung, zeileAnlegen } from "../dokumente/dokumente.ts";
 import { ausfuehren } from "../inhalt/ocr.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
@@ -84,7 +84,7 @@ export async function ableiten(
   const operation: Operation = auftrag.operation;
   const dateien: { bytes: Uint8Array; sha256: string }[] = [];
   for (const bytes of neu) dateien.push({ bytes, sha256: await umgebung.speicher.speichern(bytes) });
-  return mitAkteur(umgebung.db, akteur, async (tx) => {
+  return withActor(umgebung.db, akteur, async (tx) => {
     const dokumente: Dokument[] = [];
     for (const [i, datei] of dateien.entries()) {
       const dokument = await zeileAnlegen(tx, datei.sha256, {
@@ -92,7 +92,7 @@ export async function ableiten(
         dateiname: neuerName(erste.dateiname, operation, i + 1),
         quelle: "abgeleitet",
       });
-      await tx.insert(ableitungen).values(
+      await tx.insert(documentDerivationsTable).values(
         geladen.map((q, position) => ({
           dokumentId: dokument.id,
           quelleId: q.dokument.id,

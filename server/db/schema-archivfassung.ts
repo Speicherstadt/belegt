@@ -1,5 +1,5 @@
 import { customType, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { dokumente } from "./schema.ts";
+import { documentsTable } from "./schema.ts";
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
@@ -12,7 +12,7 @@ const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 export const archivfassungen = pgTable("archivfassungen", {
   dokumentId: uuid("dokument_id")
     .primaryKey()
-    .references(() => dokumente.id),
+    .references(() => documentsTable.id),
   pdf: bytea("pdf"),
   seiten: integer("seiten"),
   fehler: text("fehler"),

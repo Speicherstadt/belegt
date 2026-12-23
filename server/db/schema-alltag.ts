@@ -15,7 +15,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema.ts";
-import { dokumente } from "./schema.ts";
+import { documentsTable } from "./schema.ts";
 
 /*
  * Für den Alltag: gespeicherte Ansichten des Archivs, die Kacheln der Startseite und Workflows. Einstellungen, keine
@@ -113,7 +113,7 @@ export const workflowLaeufe = pgTable(
     workflowName: text("workflow_name").notNull(),
     dokumentId: uuid("dokument_id")
       .notNull()
-      .references(() => dokumente.id),
+      .references(() => documentsTable.id),
     ausloeser: text("ausloeser").notNull(),
     /** Das Ereignis (webhook_ereignisse), das den Lauf auslöste */
     ereignisId: bigint("ereignis_id", { mode: "number" }),
@@ -138,7 +138,7 @@ export const workflowLaeufe = pgTable(
 export const einlieferungen = pgTable("einlieferungen", {
   dokumentId: uuid("dokument_id")
     .primaryKey()
-    .references(() => dokumente.id),
+    .references(() => documentsTable.id),
   nutzerId: text("nutzer_id")
     .notNull()
     .references(() => user.id),

@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import type { Datenbank } from "../db/client.ts";
+import type { Database } from "../db/client.ts";
 import { LESBAR } from "../inhalt/inhalt.ts";
 
 /*
@@ -23,7 +23,7 @@ export const attributeJoins: SQL = sql`
   left join inhalte i on i.dokument_id = d.id`;
 
 /** Der Text eines Dokuments; null, wenn es das Dokument nicht gibt */
-export async function textFor(db: Datenbank, documentId: string): Promise<string | null> {
+export async function textFor(db: Database, documentId: string): Promise<string | null> {
   const [z] = await db.execute<{ text: string }>(
     sql`select ${attributeText} as text from dokumente d ${attributeJoins} where d.id = ${documentId}`,
   );

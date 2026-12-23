@@ -4,9 +4,9 @@ import { z } from "zod";
 import type { Webhook as SharedWebhook } from "../../shared/api/operations.ts";
 import { WEBHOOK_EVENTS } from "../../shared/webhook-events.ts";
 import { entschluesseln, verschluesseln } from "../crypto.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
-import { webhooks, webhookZustellungen } from "../db/schema.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
+import { webhookDeliveriesTable, webhooks } from "../db/schema.ts";
 
 /**
  * Webhooks: Belegt meldet einem Empfänger per POST, dass ein Dokument aufgenommen, eingeordnet oder gelöscht wurde
@@ -31,13 +31,13 @@ export type Webhook = SharedWebhook;
 const ohneGeheimnis = ({ ciphertext: _, ...w }: typeof webhooks.$inferSelect): Webhook => w;
 
 export async function anlegen(
-  db: Datenbank,
+  db: Database,
   schluessel: Buffer,
   eingabe: z.infer<typeof WebhookEingabe>,
   akteur: string,
 ) {
   const geheimnis = `whsec_${randomBytes(32).toString("base64url")}`;
-  const [neu] = await mitAkteur(db, akteur, (tx) =>
+  const [neu] = await withActor(db, akteur, (tx) =>
     tx
       .insert(webhooks)
       .values({
@@ -50,20 +50,20 @@ export async function anlegen(
   return { webhook: ohneGeheimnis(neu!), geheimnis };
 }
 
-export async function listen(db: Datenbank): Promise<Webhook[]> {
+export async function listen(db: Database): Promise<Webhook[]> {
   return (await db.select().from(webhooks).orderBy(webhooks.erstelltAm)).map(ohneGeheimnis);
 }
 
-export async function aktivSetzen(db: Datenbank, id: string, aktiv: boolean, akteur: string) {
-  const [w] = await mitAkteur(db, akteur, (tx) =>
+export async function aktivSetzen(db: Database, id: string, aktiv: boolean, akteur: string) {
+  const [w] = await withActor(db, akteur, (tx) =>
     tx.update(webhooks).set({ aktiv }).where(eq(webhooks.id, id)).returning(),
   );
   return w ? ohneGeheimnis(w) : null;
 }
 
 /** Ändert Name, Adresse und Arten; das Geheimnis bleibt */
-export async function aendern(db: Datenbank, id: string, eingabe: z.infer<typeof WebhookAenderung>, akteur: string) {
-  const [w] = await mitAkteur(db, akteur, (tx) =>
+export async function aendern(db: Database, id: string, eingabe: z.infer<typeof WebhookAenderung>, akteur: string) {
+  const [w] = await withActor(db, akteur, (tx) =>
     tx
       .update(webhooks)
       .set({ ...eingabe, ...(eingabe.arten ? { arten: [...new Set(eingabe.arten)] } : {}) })
@@ -75,12 +75,12 @@ export async function aendern(db: Datenbank, id: string, eingabe: z.infer<typeof
 
 /** Entfernt einen Webhook; "protokoll", wenn schon Zustellungen festgehalten sind (webhook_zustellungen) */
 export async function entfernen(
-  db: Datenbank,
+  db: Database,
   id: string,
   akteur: string,
 ): Promise<"entfernt" | "unbekannt" | "protokoll"> {
   try {
-    const [w] = await mitAkteur(db, akteur, (tx) =>
+    const [w] = await withActor(db, akteur, (tx) =>
       tx.delete(webhooks).where(eq(webhooks.id, id)).returning({ id: webhooks.id }),
     );
     return w ? "entfernt" : "unbekannt";
@@ -95,9 +95,9 @@ export const signatur = (geheimnis: string, rumpf: string) =>
   `sha256=${createHmac("sha256", geheimnis).update(rumpf).digest("hex")}`;
 
 /** Letzten Fehler und letzte Zustellung festhalten; nur bei einer Änderung, sonst stünde jeder leere Lauf im Audit-Log */
-async function vermerken(db: Datenbank, w: typeof webhooks.$inferSelect, zugestellt: number, fehler: string | null) {
+async function vermerken(db: Database, w: typeof webhooks.$inferSelect, zugestellt: number, fehler: string | null) {
   if (zugestellt === 0 && fehler === w.letzterFehler) return;
-  await mitAkteur(db, "system:webhooks", (tx) =>
+  await withActor(db, "system:webhooks", (tx) =>
     tx
       .update(webhooks)
       .set({ letzterFehler: fehler, ...(zugestellt > 0 ? { letzteZustellung: new Date() } : {}) })
@@ -112,7 +112,7 @@ export type Senden = (url: string, init: RequestInit) => Promise<Response>;
  * Webhook dort an und versucht es beim nächsten Lauf wieder; so kommt nichts doppelt und nichts außer der Reihe.
  */
 export async function zustellen(
-  db: Datenbank,
+  db: Database,
   schluessel: Buffer,
   senden: Senden = fetch,
   { stapel = 100 }: { stapel?: number } = {},
@@ -172,7 +172,7 @@ export async function zustellen(
         break;
       }
       try {
-        await db.insert(webhookZustellungen).values({ webhookId: w.id, ereignisId: Number(e.id) });
+        await db.insert(webhookDeliveriesTable).values({ webhookId: w.id, ereignisId: Number(e.id) });
       } catch (err) {
         const c = err as { code?: string; cause?: { code?: string } };
         // Der Webhook wurde währenddessen entfernt: nichts mehr zuzustellen, kein Fehler

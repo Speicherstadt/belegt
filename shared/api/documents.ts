@@ -1,4 +1,10 @@
-import type { dokumente, einordnungen, loeschungen, sperren, verlaengerungen } from "../../server/db/schema.ts";
+import type {
+  classificationsTable,
+  deletionsTable,
+  documentsTable,
+  holdsTable,
+  verlaengerungen,
+} from "../../server/db/schema.ts";
 import type { RetentionKind } from "../retention.ts";
 import type { Suggestion } from "../rules.ts";
 import type { Named, Organization, ResolvedSuggestion, TagShort } from "./organization.ts";
@@ -9,12 +15,12 @@ import type { Named, Organization, ResolvedSuggestion, TagShort } from "./organi
  */
 
 /** Ein Dokument mit seiner Archivnummer (ASN), die ein Trigger beim Einfügen vergibt */
-export type Document = typeof dokumente.$inferSelect & { asn: number };
-export type Classification = typeof einordnungen.$inferSelect;
+export type Document = typeof documentsTable.$inferSelect & { asn: number };
+export type Classification = typeof classificationsTable.$inferSelect;
 /** Verlängerte Aufbewahrung über das Fristende hinaus: bis zu einem Tag oder bis auf Weiteres (POST …/verlaengerung) */
 export type RetentionExtension = typeof verlaengerungen.$inferSelect;
-export type Deletion = typeof loeschungen.$inferSelect;
-export type Hold = typeof sperren.$inferSelect;
+export type Deletion = typeof deletionsTable.$inferSelect;
+export type Hold = typeof holdsTable.$inferSelect;
 /** GET /api/loeschungen: die Löschungen mit dem Dateinamen des Dokuments */
 export type ListedDeletion = Deletion & { dateiname: string | null };
 

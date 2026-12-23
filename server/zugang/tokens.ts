@@ -2,8 +2,8 @@ import { createApiToken, hashApiToken } from "@speicherstadt/auth-security/api-t
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { ApiToken } from "../../shared/api/access.ts";
-import { mitAkteur } from "../db/akteur.ts";
-import type { Datenbank } from "../db/client.ts";
+import { withActor } from "../db/actor.ts";
+import type { Database } from "../db/client.ts";
 import { apiTokens } from "../db/schema.ts";
 
 /** Vorsilbe, an der Belegt und Werkzeuge zur Geheimnissuche ein Token erkennen */
@@ -19,9 +19,9 @@ export type Token = ApiToken;
 const ohneHash = ({ tokenHash: _, ...t }: typeof apiTokens.$inferSelect): Token => t;
 
 /** Legt ein Token an; den Klartext gibt es nur in dieser Antwort */
-export async function anlegen(db: Datenbank, eingabe: z.infer<typeof TokenEingabe>, akteur: string) {
+export async function anlegen(db: Database, eingabe: z.infer<typeof TokenEingabe>, akteur: string) {
   const { token, hash } = createApiToken(TOKEN_PRAEFIX);
-  const [neu] = await mitAkteur(db, akteur, (tx) =>
+  const [neu] = await withActor(db, akteur, (tx) =>
     tx
       .insert(apiTokens)
       .values({ ...eingabe, tokenHash: hash })
@@ -31,7 +31,7 @@ export async function anlegen(db: Datenbank, eingabe: z.infer<typeof TokenEingab
 }
 
 /** Das gültige Token zu einem Klartext oder null */
-export async function finden(db: Datenbank, klartext: string): Promise<Token | null> {
+export async function finden(db: Database, klartext: string): Promise<Token | null> {
   if (!klartext.startsWith(TOKEN_PRAEFIX)) return null;
   const [t] = await db
     .select()
@@ -40,8 +40,8 @@ export async function finden(db: Datenbank, klartext: string): Promise<Token | n
   return t ? ohneHash(t) : null;
 }
 
-export async function widerrufen(db: Datenbank, id: string, akteur: string): Promise<boolean> {
-  const zeilen = await mitAkteur(db, akteur, (tx) =>
+export async function widerrufen(db: Database, id: string, akteur: string): Promise<boolean> {
+  const zeilen = await withActor(db, akteur, (tx) =>
     tx
       .update(apiTokens)
       .set({ widerrufenAm: sql`now()` })
@@ -51,7 +51,7 @@ export async function widerrufen(db: Datenbank, id: string, akteur: string): Pro
   return zeilen.length > 0;
 }
 
-export async function listen(db: Datenbank): Promise<Token[]> {
+export async function listen(db: Database): Promise<Token[]> {
   return (await db.select().from(apiTokens).orderBy(desc(apiTokens.erstelltAm))).map(ohneHash);
 }
 
