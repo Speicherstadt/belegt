@@ -1,7 +1,7 @@
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { Feld } from "./ordnung.ts";
-import { Betrag, Datum } from "./ordnung.ts";
+import type { Field } from "../organization/catalog.ts";
+import { AmountInput, DateInput } from "../organization/catalog.ts";
 
 /*
  * Filter der Archivliste nach Tags, Dokumenttyp, Korrespondent und eigenen Feldern. In der Abfrage von dokumente.ts ist d die Zeile
@@ -49,7 +49,7 @@ const Id = z.uuid();
  * entstandenVon, entstandenBis, eingegangenVon und eingegangenBis (JJJJ-MM-TT; von nach bis ist ein Fehler).
  * Unbekannte Felder und unpassende Werte sind ein Fehler (null), kein stilles Ignorieren.
  */
-export function filterAus(parameter: Record<string, string[] | undefined>, felder: Feld[]): OrdnungFilter | null {
+export function filterAus(parameter: Record<string, string[] | undefined>, felder: Field[]): OrdnungFilter | null {
   const tags = parameter.tag ?? [];
   if (!tags.every((t) => Id.safeParse(t).success)) return null;
   const tagsNicht = parameter.tagNicht ?? [];
@@ -66,7 +66,7 @@ export function filterAus(parameter: Record<string, string[] | undefined>, felde
   for (const name of DATUMSGRENZEN) {
     const wert = parameter[name]?.[0];
     if (wert === undefined || wert === "") continue;
-    const datum = Datum.safeParse(wert);
+    const datum = DateInput.safeParse(wert);
     if (!datum.success) return null;
     daten[name] = datum.data;
   }
@@ -106,9 +106,9 @@ export function filterAus(parameter: Record<string, string[] | undefined>, felde
   };
 }
 
-function grenzeAus(feld: Feld, wert: string): number | string | null {
-  if (feld.typ === "datum") return Datum.safeParse(wert).data ?? null;
-  if (feld.typ === "betrag") return Betrag.safeParse(/^-?\d+$/.test(wert) ? Number(wert) : wert).data ?? null;
+function grenzeAus(feld: Field, wert: string): number | string | null {
+  if (feld.typ === "datum") return DateInput.safeParse(wert).data ?? null;
+  if (feld.typ === "betrag") return AmountInput.safeParse(/^-?\d+$/.test(wert) ? Number(wert) : wert).data ?? null;
   if (feld.typ === "zahl") return /^-?\d{1,16}$/.test(wert) ? Number(wert) : null;
   return null;
 }

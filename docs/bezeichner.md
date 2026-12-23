@@ -48,7 +48,7 @@ noch nicht hat, gelten für diese.
 | Korrespondent | `correspondent` | Oberfläche: „Correspondent“. |
 | Merkmale | `attributes` | `MailAttributes`, `DocumentAttributes`: was eine Bedingung prüft. |
 | Notiz | `note` | `createNote`, `withdrawNote` (zurückziehen); Oberfläche: „Note“. |
-| Ordnung | `organization` | Tags, Dokumenttypen, Korrespondenten und Felder; Oberfläche: „Organization“. |
+| Ordnung | `organization` | Tags, Dokumenttypen, Korrespondenten und Felder. Ihre Definitionen liegen unter `server/organization/`. Oberfläche: „Organization“. |
 | Postfach | `mailbox` | Oberfläche: „Mailbox“. |
 | Recht | `permission` | Oberfläche: „Permission“. |
 | Regel (Vorschlag beim Einordnen) | `rule` | `Rule`; der Vorschlag heißt `Suggestion`, vorschlagen `suggest`. |

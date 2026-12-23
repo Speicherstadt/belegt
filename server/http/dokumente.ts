@@ -31,8 +31,8 @@ import {
 import { nachweisZu } from "../nachweis/nachweis.ts";
 import { nachweisPdf } from "../nachweis/nachweis-pdf.ts";
 import { filterAus } from "../ordnung/filter.ts";
-import { felderListen } from "../ordnung/ordnung.ts";
 import { ordnungZu } from "../ordnung/zuordnung.ts";
+import { listFields } from "../organization/catalog.ts";
 import { TRENNBLATT_CODE, trennblattPdf } from "../trennen/trennblatt.ts";
 import { begrenzt, dateiTeilen } from "../trennen/trennen.ts";
 import { bildTyp } from "../vorschaubild/raster.ts";
@@ -131,7 +131,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const sortierung = z.enum(SORT_ORDERS).safeParse(c.req.query("sortierung") ?? "neu");
     if (!sortierung.success) return c.json({ fehler: "Ungültige Sortierung" }, 400);
     const parameter = c.req.queries();
-    const felder = Object.keys(parameter).some((k) => k.startsWith("feld.")) ? await felderListen(umgebung.db) : [];
+    const felder = Object.keys(parameter).some((k) => k.startsWith("feld.")) ? await listFields(umgebung.db) : [];
     const ordnung = filterAus(parameter, felder);
     if (!ordnung) return c.json({ fehler: "Ungültiger Filter" }, 400);
     const abfrage = {

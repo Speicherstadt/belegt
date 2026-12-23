@@ -13,7 +13,7 @@ import {
   vorschlag,
 } from "../mail/regeln.ts";
 import { matchingSuggestionFor } from "../matching/suggestions.ts";
-import { istKonflikt, vorschlagImSichtbereich } from "../ordnung/ordnung.ts";
+import { isConflictError, restrictSuggestionToScope } from "../organization/catalog.ts";
 import { importVorschlagZu } from "../paperless/kern.ts";
 import { sichtbareIds, sichtVon } from "../zugang/sicht.ts";
 
@@ -79,10 +79,10 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
       importVorschlagZu(umgebung.db, id.data),
     ]);
     // Ein Mitarbeiter sieht nur Tags, Typen und Korrespondenten seines Sichtbereichs, auch nicht die Namen der Regeln,
-    // die übersprungen wurden (server/ordnung/ordnung.ts)
+    // die übersprungen wurden (server/organization/catalog.ts)
     const sicht = sichtVon(c.get("nutzer"));
-    const imBereich = <V extends Parameters<typeof vorschlagImSichtbereich>[0]>(v: V | null | undefined) =>
-      v ? vorschlagImSichtbereich(v, sicht) : null;
+    const imBereich = <V extends Parameters<typeof restrictSuggestionToScope>[0]>(v: V | null | undefined) =>
+      v ? restrictSuggestionToScope(v, sicht) : null;
     const regel = regelRoh && { ...regelRoh, ordnung: imBereich(regelRoh.ordnung) };
     const gefiltert = imBereich(zuordnungRoh);
     const zuordnung =
@@ -115,7 +115,7 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
       return c.json(await regelAnlegen(umgebung.db, eingabe.data, akteur(c.get("nutzer"))), 201);
     } catch (err) {
       // Unbekannter Tag, Dokumenttyp oder Feld im Vorschlag, oder ein Wert, der nicht zum Feld passt
-      if (!istKonflikt(err)) throw err;
+      if (!isConflictError(err)) throw err;
       return c.json({ fehler: err.message }, "ungueltig" in err ? 400 : 409);
     }
   });

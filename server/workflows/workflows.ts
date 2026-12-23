@@ -7,8 +7,8 @@ import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { workflowGeheimnisse, workflows } from "../db/schema.ts";
 import { ARTEN } from "../einordnung/einordnung.ts";
-import { konflikt } from "../ordnung/ordnung.ts";
 import { aenderungPruefen } from "../ordnung/zuordnung.ts";
+import { conflictError } from "../organization/catalog.ts";
 
 /*
  * Workflows anlegen, schalten, ordnen und löschen (docs/workflows.md). Nur der Inhaber; jede Änderung im Audit-Log.
@@ -161,7 +161,7 @@ async function aktionenPruefen(db: Datenbank, aktionen: Aktion[]) {
       if (a.art === "korrespondent")
         await aenderungPruefen(tx, { tagsHinzu: [], tagsWeg: [], felder: [], korrespondent: a.korrespondent });
       if (a.art === "feld") {
-        if (a.wert === null || a.wert === undefined || a.wert === "") throw konflikt("Feldwert fehlt");
+        if (a.wert === null || a.wert === undefined || a.wert === "") throw conflictError("Feldwert fehlt");
         await aenderungPruefen(tx, { tagsHinzu: [], tagsWeg: [], felder: [{ feldId: a.feldId, wert: a.wert }] });
       }
     }

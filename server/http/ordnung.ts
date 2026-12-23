@@ -1,49 +1,49 @@
 import type { Context } from "hono";
 import type { z } from "zod";
-import {
-  KorrespondentAenderung,
-  KorrespondentEingabe,
-  korrespondentAendern,
-  korrespondentAnlegen,
-  korrespondentenListen,
-  korrespondentLoeschen,
-  Zusammenfuehrung,
-  zusammenfuehren,
-} from "../ordnung/korrespondenten.ts";
-import {
-  DokumenttypAenderung,
-  DokumenttypEingabe,
-  dokumenttypAendern,
-  dokumenttypAnlegen,
-  dokumenttypenListen,
-  dokumenttypLoeschen,
-  FeldAenderung,
-  FeldEingabe,
-  feldAendern,
-  feldAnlegen,
-  felderListen,
-  feldLoeschen,
-  istKonflikt,
-  TagAenderung,
-  TagEingabe,
-  tagAendern,
-  tagAnlegen,
-  tagLoeschen,
-  tagsListen,
-} from "../ordnung/ordnung.ts";
 import { Aenderung, gibtEs, ordnungZu, Sammlung, sammeln } from "../ordnung/zuordnung.ts";
+import {
+  createDocumentType,
+  createField,
+  createTag,
+  DocumentTypeChange,
+  DocumentTypeInput,
+  deleteDocumentType,
+  deleteField,
+  deleteTag,
+  FieldChange,
+  FieldInput,
+  isConflictError,
+  listDocumentTypes,
+  listFields,
+  listTags,
+  TagChange,
+  TagInput,
+  updateDocumentType,
+  updateField,
+  updateTag,
+} from "../organization/catalog.ts";
+import {
+  CorrespondentChange,
+  CorrespondentInput,
+  createCorrespondent,
+  deleteCorrespondent,
+  listCorrespondents,
+  MergeCorrespondentsInput,
+  mergeCorrespondents,
+  updateCorrespondent,
+} from "../organization/correspondents.ts";
 import { type Sicht, sichtbareIds, sichtVon } from "../zugang/sicht.ts";
 import { type App, type AppUmgebung, akteur, Id } from "./gemeinsam.ts";
 
 type Ctx = Context<{ Variables: { nutzer: import("../auth.ts").Angemeldet } }>;
 
 /** Antwort auf einen Konflikt aus dem Modul (doppelter Name, unbekannter Tag, ungültiger Wert); alles andere wirft weiter */
-function konfliktAntwort(c: Ctx, err: unknown) {
-  if (!istKonflikt(err)) throw err;
+function conflictResponse(c: Ctx, err: unknown) {
+  if (!isConflictError(err)) throw err;
   return c.json({ fehler: err.message }, "ungueltig" in err ? 400 : 409);
 }
 
-async function eingabe<T extends z.ZodType>(c: Ctx, schema: T): Promise<z.infer<T> | null> {
+async function parseInput<T extends z.ZodType>(c: Ctx, schema: T): Promise<z.infer<T> | null> {
   const r = schema.safeParse(await c.req.json().catch(() => null));
   return r.success ? r.data : null;
 }
@@ -52,99 +52,99 @@ async function eingabe<T extends z.ZodType>(c: Ctx, schema: T): Promise<z.infer<
  * Anlegen, ändern und löschen für Tags, Dokumenttypen, Korrespondenten und Felder; alle gleich gebaut. Ändern ist PATCH,
  * löschen entfernt erst die Zuordnungen (jede im Audit-Log).
  */
-function verwalten<E extends z.ZodType, A extends z.ZodType, T>(
+function registerCatalogRoutes<E extends z.ZodType, A extends z.ZodType, T>(
   app: App,
-  pfad: string,
+  path: string,
   f: {
     /** sicht: die eines Prüfers oder Mitarbeiters, der nur Dokumente darin zählen sieht */
-    listen: (sicht?: Sicht) => Promise<T[]>;
-    Eingabe: E;
-    Aenderung: A;
-    anlegen: (e: z.infer<E>, akteur: string) => Promise<T>;
-    aendern: (id: string, e: z.infer<A>, akteur: string) => Promise<T | null>;
-    loeschen: (id: string, akteur: string) => Promise<boolean>;
+    list: (scope?: Sicht) => Promise<T[]>;
+    inputSchema: E;
+    changeSchema: A;
+    create: (e: z.infer<E>, akteur: string) => Promise<T>;
+    update: (id: string, e: z.infer<A>, akteur: string) => Promise<T | null>;
+    remove: (id: string, akteur: string) => Promise<boolean>;
   },
 ) {
-  app.get(pfad, async (c) => c.json(await f.listen(sichtVon(c.get("nutzer")))));
-  app.post(pfad, async (c) => {
-    const e = await eingabe(c, f.Eingabe);
+  app.get(path, async (c) => c.json(await f.list(sichtVon(c.get("nutzer")))));
+  app.post(path, async (c) => {
+    const e = await parseInput(c, f.inputSchema);
     if (!e) return c.json({ fehler: "Ungültige Angaben" }, 400);
-    return f.anlegen(e, akteur(c.get("nutzer"))).then(
-      (neu) => c.json(neu, 201),
-      (err) => konfliktAntwort(c, err),
+    return f.create(e, akteur(c.get("nutzer"))).then(
+      (created) => c.json(created, 201),
+      (err) => conflictResponse(c, err),
     );
   });
-  app.patch(`${pfad}/:id`, async (c) => {
+  app.patch(`${path}/:id`, async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const e = await eingabe(c, f.Aenderung);
+    const e = await parseInput(c, f.changeSchema);
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
     if (!e) return c.json({ fehler: "Ungültige Angaben" }, 400);
-    return f.aendern(id.data, e, akteur(c.get("nutzer"))).then(
+    return f.update(id.data, e, akteur(c.get("nutzer"))).then(
       (t) => (t ? c.json(t) : c.json({ fehler: "Nicht gefunden" }, 404)),
-      (err) => konfliktAntwort(c, err),
+      (err) => conflictResponse(c, err),
     );
   });
-  app.delete(`${pfad}/:id`, async (c) => {
+  app.delete(`${path}/:id`, async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
-    return f.loeschen(id.data, akteur(c.get("nutzer"))).then(
+    return f.remove(id.data, akteur(c.get("nutzer"))).then(
       (ok) => (ok ? c.json({ ok: true }) : c.json({ fehler: "Nicht gefunden" }, 404)),
-      (err) => konfliktAntwort(c, err),
+      (err) => conflictResponse(c, err),
     );
   });
 }
 
 export function ordnungRouten(app: App, { db }: AppUmgebung) {
-  verwalten(app, "/api/tags", {
-    listen: (sicht) => tagsListen(db, sicht),
-    Eingabe: TagEingabe,
-    Aenderung: TagAenderung,
-    anlegen: (e, a) => tagAnlegen(db, e, a),
-    aendern: (id, e, a) => tagAendern(db, id, e, a),
-    loeschen: (id, a) => tagLoeschen(db, id, a),
+  registerCatalogRoutes(app, "/api/tags", {
+    list: (scope) => listTags(db, scope),
+    inputSchema: TagInput,
+    changeSchema: TagChange,
+    create: (e, a) => createTag(db, e, a),
+    update: (id, e, a) => updateTag(db, id, e, a),
+    remove: (id, a) => deleteTag(db, id, a),
   });
-  verwalten(app, "/api/dokumenttypen", {
-    listen: (sicht) => dokumenttypenListen(db, sicht),
-    Eingabe: DokumenttypEingabe,
-    Aenderung: DokumenttypAenderung,
-    anlegen: (e, a) => dokumenttypAnlegen(db, e, a),
-    aendern: (id, e, a) => dokumenttypAendern(db, id, e, a),
-    loeschen: (id, a) => dokumenttypLoeschen(db, id, a),
+  registerCatalogRoutes(app, "/api/dokumenttypen", {
+    list: (scope) => listDocumentTypes(db, scope),
+    inputSchema: DocumentTypeInput,
+    changeSchema: DocumentTypeChange,
+    create: (e, a) => createDocumentType(db, e, a),
+    update: (id, e, a) => updateDocumentType(db, id, e, a),
+    remove: (id, a) => deleteDocumentType(db, id, a),
   });
-  verwalten(app, "/api/korrespondenten", {
-    listen: (sicht) => korrespondentenListen(db, sicht),
-    Eingabe: KorrespondentEingabe,
-    Aenderung: KorrespondentAenderung,
-    anlegen: (e, a) => korrespondentAnlegen(db, e, a),
-    aendern: (id, e, a) => korrespondentAendern(db, id, e, a),
-    loeschen: (id, a) => korrespondentLoeschen(db, id, a),
+  registerCatalogRoutes(app, "/api/korrespondenten", {
+    list: (scope) => listCorrespondents(db, scope),
+    inputSchema: CorrespondentInput,
+    changeSchema: CorrespondentChange,
+    create: (e, a) => createCorrespondent(db, e, a),
+    update: (id, e, a) => updateCorrespondent(db, id, e, a),
+    remove: (id, a) => deleteCorrespondent(db, id, a),
   });
 
   /** Zwei Schreibweisen zusammenführen: :id geht in ziel auf; Antwort: der verbleibende Korrespondent */
   app.post("/api/korrespondenten/:id/zusammenfuehren", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
-    const e = await eingabe(c, Zusammenfuehrung);
+    const e = await parseInput(c, MergeCorrespondentsInput);
     if (!e) return c.json({ fehler: "ziel (ID des verbleibenden Korrespondenten) angeben" }, 400);
-    return zusammenfuehren(db, id.data, e.ziel, akteur(c.get("nutzer"))).then(
+    return mergeCorrespondents(db, id.data, e.ziel, akteur(c.get("nutzer"))).then(
       (k) => (k ? c.json(k) : c.json({ fehler: "Nicht gefunden" }, 404)),
-      (err) => konfliktAntwort(c, err),
+      (err) => conflictResponse(c, err),
     );
   });
-  verwalten(app, "/api/felder", {
-    listen: () => felderListen(db),
-    Eingabe: FeldEingabe,
-    Aenderung: FeldAenderung,
-    anlegen: (e, a) => feldAnlegen(db, e, a),
-    aendern: (id, e, a) => feldAendern(db, id, e, a),
-    loeschen: (id, a) => feldLoeschen(db, id, a),
+  registerCatalogRoutes(app, "/api/felder", {
+    list: () => listFields(db),
+    inputSchema: FieldInput,
+    changeSchema: FieldChange,
+    create: (e, a) => createField(db, e, a),
+    update: (id, e, a) => updateField(db, id, e, a),
+    remove: (id, a) => deleteField(db, id, a),
   });
 
   /** Tags, Dokumenttyp und Feldwerte eines Dokuments ändern; Antwort: der neue Stand */
   app.post("/api/dokumente/:id/ordnung", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success || !(await gibtEs(db, id.data))) return c.json({ fehler: "Nicht gefunden" }, 404);
-    const e = await eingabe(c, Aenderung);
+    const e = await parseInput(c, Aenderung);
     if (!e) return c.json({ fehler: "Ungültige Änderung" }, 400);
     try {
       const r = await sammeln(db, [id.data], e, akteur(c.get("nutzer")), sichtVon(c.get("nutzer")));
@@ -152,13 +152,13 @@ export function ordnungRouten(app: App, { db }: AppUmgebung) {
         return c.json({ fehler: r.ergebnisse[0]?.ok === false ? r.ergebnisse[0].fehler : "Nicht möglich" }, 409);
       return c.json(await ordnungZu(db, id.data));
     } catch (err) {
-      return konfliktAntwort(c, err);
+      return conflictResponse(c, err);
     }
   });
 
   /** Sammelbearbeitung: eine Änderung für viele Dokumente, alles oder nichts, Ergebnis je Dokument */
   app.post("/api/dokumente/sammeln", async (c) => {
-    const e = await eingabe(c, Sammlung);
+    const e = await parseInput(c, Sammlung);
     if (!e) return c.json({ fehler: "Ungültige Sammelbearbeitung" }, 400);
     const { ids, ...aenderung } = e;
     // Dokumente außerhalb der Sicht gibt es für diesen Zugang nicht, auch nicht in einer Sammelbearbeitung
@@ -171,7 +171,7 @@ export function ordnungRouten(app: App, { db }: AppUmgebung) {
       const r = await sammeln(db, ids, aenderung, akteur(c.get("nutzer")), sicht);
       return c.json(r, r.ok ? 200 : 409);
     } catch (err) {
-      return konfliktAntwort(c, err);
+      return conflictResponse(c, err);
     }
   });
 }

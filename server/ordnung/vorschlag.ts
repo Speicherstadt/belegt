@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { ResolvedSuggestion } from "../../shared/api/organization.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumenttypen, korrespondenten, tags } from "../db/schema.ts";
-import { felderListen, feldwertAus, feldwertSpalten, konflikt } from "./ordnung.ts";
+import { conflictError, decodeFieldValue, encodeFieldValue, listFields } from "../organization/catalog.ts";
 
 /*
  * Vorschläge für Tags, Dokumenttyp, Korrespondent und Feldwerte, wie sie eine Regel speichert. Ein Vorschlag ist nur ein Vorschlag:
@@ -29,34 +29,34 @@ export type AufgeloesterVorschlag = ResolvedSuggestion;
 export async function vorschlagPruefen(db: Datenbank, o: OrdnungsVorschlag): Promise<OrdnungsVorschlag> {
   if (o.tags.length) {
     const da = await db.select({ id: tags.id }).from(tags).where(inArray(tags.id, o.tags));
-    if (da.length !== new Set(o.tags).size) throw konflikt("Unbekannter Tag");
+    if (da.length !== new Set(o.tags).size) throw conflictError("Unbekannter Tag");
   }
   if (o.dokumenttyp) {
     const da = await db
       .select({ id: dokumenttypen.id })
       .from(dokumenttypen)
       .where(inArray(dokumenttypen.id, [o.dokumenttyp]));
-    if (!da.length) throw konflikt("Unbekannter Dokumenttyp");
+    if (!da.length) throw conflictError("Unbekannter Dokumenttyp");
   }
   if (o.korrespondent) {
     const da = await db
       .select({ id: korrespondenten.id })
       .from(korrespondenten)
       .where(inArray(korrespondenten.id, [o.korrespondent]));
-    if (!da.length) throw konflikt("Unbekannter Korrespondent");
+    if (!da.length) throw conflictError("Unbekannter Korrespondent");
   }
-  const jeId = new Map((await felderListen(db)).map((f) => [f.id, f]));
+  const jeId = new Map((await listFields(db)).map((f) => [f.id, f]));
   return {
     tags: [...new Set(o.tags)],
     dokumenttyp: o.dokumenttyp,
     korrespondent: o.korrespondent,
     felder: o.felder.map(({ feldId, wert }) => {
       const feld = jeId.get(feldId);
-      if (!feld) throw konflikt("Unbekanntes Feld");
+      if (!feld) throw conflictError("Unbekanntes Feld");
       try {
-        return { feldId, wert: feldwertAus(feldwertSpalten(feld, wert)) };
+        return { feldId, wert: decodeFieldValue(encodeFieldValue(feld, wert)) };
       } catch {
-        throw Object.assign(konflikt(`Ungültiger Wert für „${feld.name}“`), { ungueltig: true });
+        throw Object.assign(conflictError(`Ungültiger Wert für „${feld.name}“`), { ungueltig: true });
       }
     }),
   };
@@ -83,7 +83,7 @@ export async function vorschlagAufloesen(db: Datenbank, roh: unknown): Promise<A
           .from(korrespondenten)
           .where(inArray(korrespondenten.id, [korrespondent]))
       : [],
-    felder.length ? felderListen(db) : [],
+    felder.length ? listFields(db) : [],
   ]);
   const jeId = new Map(alleFelder.map((f) => [f.id, f]));
   const aufgeloest: AufgeloesterVorschlag = {
@@ -94,7 +94,7 @@ export async function vorschlagAufloesen(db: Datenbank, roh: unknown): Promise<A
       const feld = jeId.get(feldId);
       if (!feld) return [];
       try {
-        const w = feldwertAus(feldwertSpalten(feld, wert));
+        const w = decodeFieldValue(encodeFieldValue(feld, wert));
         return w === null ? [] : [{ feldId, name: feld.name, typ: feld.typ, wert: w }];
       } catch {
         return [];

@@ -9,7 +9,7 @@ import { archivnummern, dokumente, dokumentTags, einlieferungen } from "../db/sc
 import { type Gruppe, gruppenBedingung } from "../einordnung/einordnung.ts";
 import { noteMatches } from "../notes/notes.ts";
 import { filterBedingung, type OrdnungFilter } from "../ordnung/filter.ts";
-import { tagMitNamen } from "../ordnung/ordnung.ts";
+import { tagByName } from "../organization/catalog.ts";
 import { fremdeMail, type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { ausschnittAus } from "./ausschnitt.ts";
 import { dateityp } from "./dateityp.ts";
@@ -72,7 +72,7 @@ export async function zeileAnlegen(tx: Tx, sha256: string, eingang: Omit<Eingang
   if (eingang.einlieferer)
     await tx.insert(einlieferungen).values({ dokumentId: neu!.id, nutzerId: eingang.einlieferer });
   for (const name of eingang.tags ?? []) {
-    const tag = await tagMitNamen(tx, name);
+    const tag = await tagByName(tx, name);
     await tx.insert(dokumentTags).values({ dokumentId: neu!.id, tagId: tag.id }).onConflictDoNothing();
   }
   return { ...neu!, asn: a!.nummer };
