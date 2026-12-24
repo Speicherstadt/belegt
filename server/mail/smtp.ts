@@ -15,12 +15,14 @@ export interface SmtpOptionen {
   /** Nur diese Empfänger nimmt Belegt an (klein geschrieben); leer: alle */
   empfaenger?: string[];
   tls?: { key: Buffer; cert: Buffer };
+  /** Das Journal kommt von Exchange: Journalberichte auspacken (server/mail/journal-report.ts) */
+  exchangeReports?: boolean;
 }
 
 /** Fehler mit SMTP-Antwortcode; 4xx lässt den Absender es später noch einmal versuchen. Text nur in ASCII (RFC 5321, 2.4) */
 const smtpFehler = (code: number, meldung: string) => Object.assign(new Error(meldung), { responseCode: code });
 
-export function smtpServer(umgebung: Umgebung, { empfaenger = [], tls }: SmtpOptionen = {}) {
+export function smtpServer(umgebung: Umgebung, { empfaenger = [], tls, exchangeReports = false }: SmtpOptionen = {}) {
   const erlaubt = new Set(empfaenger.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const optionen: SMTPServerOptions = {
     name: "belegt",
@@ -57,7 +59,7 @@ export function smtpServer(umgebung: Umgebung, { empfaenger = [], tls }: SmtpOpt
         // Umschlag statt Kopfzeilen: Nur hier stehen die BCC-Empfänger (docs/eingang.md#umschlag)
         const { mailFrom, rcptTo } = sitzung.envelope;
         const envelope = { sender: mailFrom ? mailFrom.address : "", recipients: rcptTo.map((r) => r.address) };
-        mailAufnehmen(umgebung, roh, "mail", `token:${String(sitzung.user)}`, envelope).then(
+        mailAufnehmen(umgebung, roh, "mail", `token:${String(sitzung.user)}`, { envelope, exchangeReports }).then(
           ({ id, neu }) => fertig(null, neu ? `Archiviert ${id}` : `Schon archiviert ${id}`),
           (err) => {
             // Nur ins Log, nicht an den Absender: die Meldung kann Teile der Mail enthalten

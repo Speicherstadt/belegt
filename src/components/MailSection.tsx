@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { Role } from "../../shared/roles.ts";
-import { api } from "../lib/api.ts";
+import { api, containedMailUrl } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
 import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
@@ -42,6 +42,20 @@ export function MailSection({ dokumentId, role }: { dokumentId: string; role: Ro
         <dt className="text-muted">{m.mail_sent()}</dt>
         <dd className="m-0">{d.gesendetAm ? zeitpunkt(d.gesendetAm) : "–"}</dd>
       </dl>
+      {d.journalbericht && (
+        <p className="m-0 text-muted text-sm">
+          {d.journalbericht === "journalbericht" ? (
+            <>
+              {m.mail_report_hint()}{" "}
+              <a href={containedMailUrl(dokumentId)} download className="text-fg underline underline-offset-2">
+                {m.mail_report_contained()}
+              </a>
+            </>
+          ) : (
+            m.mail_report_unreadable()
+          )}
+        </p>
+      )}
       {d.text && (
         <p className="m-0 max-h-80 overflow-auto whitespace-pre-wrap rounded-md bg-subtle p-3 text-sm">{d.text}</p>
       )}

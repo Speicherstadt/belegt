@@ -28,6 +28,7 @@ import {
   zurueckziehen as loeschungZurueckziehen,
   regelVerletzt,
 } from "../loeschung/loeschung.ts";
+import { journalReportOf, maySeeRecipients } from "../mail/deliveries.ts";
 import { nachweisZu } from "../nachweis/nachweis.ts";
 import { nachweisPdf } from "../nachweis/nachweis-pdf.ts";
 import { filterAus } from "../ordnung/filter.ts";
@@ -53,6 +54,31 @@ const Seite = z
   .regex(/^\d{1,9}$/)
   .transform(Number)
   .pipe(z.number().int().min(1));
+
+/** Das Original herunterladen; einen Journalbericht nur, wer auch BCC sehen darf */
+function originalRoute(app: App, umgebung: AppUmgebung) {
+  app.get("/api/dokumente/:id/datei", async (c) => {
+    const id = Id.safeParse(c.req.param("id"));
+    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
+    if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
+      return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
+    if (!maySeeRecipients(c.get("nutzer")) && (await journalReportOf(umgebung.db, dokument.id)))
+      return c.json(
+        { fehler: "Das Original ist ein Journalbericht und nennt auch BCC; nimm die enthaltene Mail" },
+        403,
+      );
+    const bytes = await umgebung.speicher.laden(dokument.sha256).catch(() => null);
+    // Fehlt die Datei oder passt ihr Hash nicht mehr, wird nichts ausgeliefert, was als Original gelten könnte
+    if (!bytes) return c.json({ fehler: "Die Datei fehlt oder wurde verändert" }, 409);
+    return c.body(new Uint8Array(bytes), 200, {
+      "Content-Type": dokument.mimeType,
+      // ?ansicht=1 zeigt Bilder im Browser an, alles andere (auch PDFs) wird immer heruntergeladen
+      "Content-Disposition": `${c.req.query("ansicht") === "1" && ANSICHT.has(dokument.mimeType) ? "inline" : "attachment"}; filename*=UTF-8''${dateinameKodiert(dokument.dateiname ?? dokument.sha256)}`,
+      "X-Content-Type-Options": "nosniff",
+    });
+  });
+}
 
 export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
   // Teilen kostet CPU: höchstens zwei Stapel zugleich, vier warten. Ungeteilt aufnehmen wäre keine Ausweichlösung,
@@ -266,22 +292,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
 
   app.get("/api/fristen/uebersicht", async (c) => c.json(await uebersicht(umgebung.db, heute())));
 
-  app.get("/api/dokumente/:id/datei", async (c) => {
-    const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
-    if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
-      return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
-    const bytes = await umgebung.speicher.laden(dokument.sha256).catch(() => null);
-    // Fehlt die Datei oder passt ihr Hash nicht mehr, wird nichts ausgeliefert, was als Original gelten könnte
-    if (!bytes) return c.json({ fehler: "Die Datei fehlt oder wurde verändert" }, 409);
-    return c.body(new Uint8Array(bytes), 200, {
-      "Content-Type": dokument.mimeType,
-      // ?ansicht=1 zeigt Bilder im Browser an, alles andere (auch PDFs) wird immer heruntergeladen
-      "Content-Disposition": `${c.req.query("ansicht") === "1" && ANSICHT.has(dokument.mimeType) ? "inline" : "attachment"}; filename*=UTF-8''${dateinameKodiert(dokument.dateiname ?? dokument.sha256)}`,
-      "X-Content-Type-Options": "nosniff",
-    });
-  });
+  originalRoute(app, umgebung);
 
   /** Die Ansicht als PDF für Office-Dateien, zum Herunterladen; abgeleitet, maßgeblich bleibt die Datei */
   app.get("/api/dokumente/:id/ansicht", async (c) => {

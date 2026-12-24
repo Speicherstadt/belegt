@@ -14,7 +14,7 @@ unter `/api/openapi.json`; alle Aufrufe stehen in [`api.md`](api.md).
 Unter **Quellen › Schnittstelle** legt der Inhaber ein Token an und kopiert es einmal (Knopf „Kopieren“). Das Programm schickt es als
 `Authorization: Bearer belegt_…`. Mit dem Recht **Lesen** liest es Dokumente, Originale, Mails und Verlauf, mit
 **Lesen, aufnehmen und einordnen** nimmt es zusätzlich Dateien und Mails auf und ordnet ein. Löschen, bestätigen und
-Einstellungen ändern kann kein Token, und die [Empfänger im Umschlag einer Mail](eingang.md#umschlag) (BCC) sieht keins. Im Protokoll steht `token:<Name>`.
+Einstellungen ändern kann kein Token, und die [Empfänger im Umschlag einer Mail](eingang.md#umschlag) (BCC) sieht keins; statt eines [Journalberichts von Exchange](eingang.md#journalberichte) liest es die enthaltene Mail. Im Protokoll steht `token:<Name>`.
 
 ## Öffnen mit einer anderen App
 

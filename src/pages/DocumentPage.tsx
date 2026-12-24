@@ -12,6 +12,7 @@ import { Forwardings } from "../components/Forwardings.tsx";
 import { MailSection } from "../components/MailSection.tsx";
 import { Notes } from "../components/Notes.tsx";
 import { OpenWith } from "../components/OpenWith.tsx";
+import { OriginalDownload } from "../components/OriginalDownload.tsx";
 import { PageEditor } from "../components/PageEditor.tsx";
 import { EmptyState, PageHeader } from "../components/PageHeader.tsx";
 import { PdfPages } from "../components/PdfPages.tsx";
@@ -208,9 +209,7 @@ export function DocumentPage() {
       {ich.data && ich.data.role !== "mitarbeiter" && <SealBadge />}
       {!geloescht && (
         <div className="flex flex-wrap items-start gap-3">
-          <a href={dateiUrl(d.id)} className={knopf}>
-            {m.doc_download()}
-          </a>
+          <OriginalDownload d={d} role={ich.data?.role} className={knopf} />
           {d.archivfassung && (
             <a href={archivfassungUrl(d.id)} download className={knopf}>
               {m.doc_download_searchable()}

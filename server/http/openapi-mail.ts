@@ -16,6 +16,19 @@ export const mailPaths = {
       responses: { "200": { description: "Mail" }, "404": fehler },
     },
   },
+  "/api/dokumente/{id}/enthaltene-mail": {
+    get: {
+      summary: "Die Mail aus einem Journalbericht von Exchange, unverändert; den Bericht selbst bekommt kein API-Token",
+      parameters: [idParam],
+      responses: {
+        "200": {
+          description: "Mail",
+          content: { "message/rfc822": { schema: { type: "string", format: "binary" } } },
+        },
+        "404": fehler,
+      },
+    },
+  },
   "/api/dokumente/{id}/zustellungen": {
     get: {
       summary:
@@ -33,6 +46,7 @@ export const mailPaths = {
                 dokumentId: uuid,
                 umschlagVon: { type: "string", description: "leer beim leeren Absender <>" },
                 umschlagAn: { type: "array", items: { type: "string" } },
+                herkunft: { type: "string", enum: ["umschlag", "journalbericht", "unlesbarer_bericht"] },
                 zugestelltAm: { type: "string", format: "date-time" },
               },
             },

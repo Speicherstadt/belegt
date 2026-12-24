@@ -5,8 +5,9 @@ import { dokumente, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.ts";
-import { type Envelope, recordDelivery } from "./deliveries.ts";
+import { type Envelope, journalReportOf, recordDelivery } from "./deliveries.ts";
 import { type Anhang, emlLesen } from "./eml.ts";
+import { readJournaled } from "./journal-report.ts";
 import { mboxAufteilen } from "./mbox.ts";
 import { istPst, pstMails } from "./pst.ts";
 
@@ -75,21 +76,24 @@ async function addAttachment(tx: Tx, mailDokumentId: string, a: Anhang, quelle: 
  * liegen vorher schon unter ihrem Hash. Eine Mail mit denselben Rohdaten kommt nicht doppelt, auch nicht gleichzeitig
  * (etwa bei wiederholtem Import desselben Archivs); eine Zustellung mit neuem Umschlag kommt an das vorhandene Dokument.
  * Liegt ein Anhang schon als Dokument im Archiv (server/dokumente/doppelt.ts), wird er kein zweites: Die Mail verweist
- * in mail_verweise auf das vorhandene. Gelöschte Dokumente zählen dabei nicht.
+ * in mail_verweise auf das vorhandene. Gelöschte Dokumente zählen dabei nicht. Bei einem Journalbericht von Exchange
+ * ist der Bericht das Original, Angaben und Anhänge sind die der enthaltenen Mail (journal-report.ts).
  */
 export async function mailAufnehmen(
   { db, speicher }: Umgebung,
   roh: Uint8Array,
   quelle: "mail" | "api",
   akteur: string,
-  envelope?: Envelope,
+  journal?: { envelope: Envelope; exchangeReports?: boolean },
 ): Promise<{ id: string; neu: boolean; anhaengeVorhanden: number }> {
-  const mail = await emlLesen(roh);
+  const { mail, deliveries } = journal
+    ? await readJournaled(roh, journal.envelope, journal.exchangeReports ?? false)
+    : { mail: await emlLesen(roh), deliveries: [] };
   /** Unter der Sperre des Hashs: die Mail, wenn sie schon im Archiv liegt, mit der neuen Zustellung */
   const deliverToArchived = async (tx: Tx) => {
     await hashSperren(tx, mail.sha256);
     const id = await archivedMail(tx, mail.sha256);
-    if (id && envelope) await recordDelivery(tx, id, envelope);
+    if (id) for (const d of deliveries) await recordDelivery(tx, id, d);
     return id && { id, neu: false, anhaengeVorhanden: 0 };
   };
   if (await archivedMail(db, mail.sha256)) {
@@ -130,7 +134,7 @@ export async function mailAufnehmen(
       gesendetAm: mail.datum ? new Date(mail.datum) : null,
       text: mail.text,
     });
-    if (envelope) await recordDelivery(tx, id, envelope);
+    for (const d of deliveries) await recordDelivery(tx, id, d);
     let anhaengeVorhanden = 0;
     for (const a of mail.anhaenge) if (await addAttachment(tx, id, a, quelle)) anhaengeVorhanden++;
     return { id, neu: true, anhaengeVorhanden };
@@ -212,6 +216,7 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
     von: m.von,
     an: m.an,
     kopie: m.kopie,
+    journalbericht: await journalReportOf(db, mailId),
     betreff: m.betreff,
     gesendetAm: m.gesendetAm?.toISOString() ?? null,
     text: m.text,

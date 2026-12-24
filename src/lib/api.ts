@@ -58,6 +58,7 @@ export type {
 } from "./api-dokumente.ts";
 export {
   archivfassungUrl,
+  containedMailUrl,
   dateiUrl,
   exportUrl,
   nachweisUrl,

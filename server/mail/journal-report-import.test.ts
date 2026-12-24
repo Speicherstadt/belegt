@@ -1,0 +1,251 @@
+import { createHash } from "node:crypto";
+import type { AddressInfo } from "node:net";
+import { unzipSync } from "fflate";
+import nodemailer from "nodemailer";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { testApp } from "../test-app.ts";
+import { testDatenbankUrl } from "../test-db.ts";
+import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
+import { weitergeben } from "../weitergabe/weitergabe.ts";
+import { workflowsAusfuehren } from "../workflows/ausfuehren.ts";
+import { smtpServer } from "./smtp.ts";
+import { containedMail, journalReport, reportLines } from "./test-journal-report.ts";
+
+/*
+ * Journalberichte von Exchange über das SMTP-Journal: Das Original bleibt der Bericht, Angaben und Text kommen aus der
+ * enthaltenen Mail. Der Bericht nennt Blindkopien, also bekommen Mitarbeiter und Tokens weder ihn noch seinen Text.
+ */
+describe.skipIf(!testDatenbankUrl)("Journalberichte gegen Postgres", () => {
+  let t: Awaited<ReturnType<typeof testApp>>;
+  let owner: string;
+  let employee: string;
+  let writeToken: string;
+  let readToken: string;
+  const servers: ReturnType<typeof smtpServer>[] = [];
+  let exchange: number;
+  let plain: number;
+
+  const BCC = "geheim-bcc@example.net";
+  const listen = async (server: ReturnType<typeof smtpServer>) => {
+    servers.push(server);
+    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+    return (server.server.address() as AddressInfo).port;
+  };
+  async function send(port: number, raw: Buffer): Promise<string> {
+    const transport = nodemailer.createTransport({
+      host: "127.0.0.1",
+      port,
+      ignoreTLS: true,
+      auth: { user: "exchange", pass: writeToken },
+    });
+    const envelope = { from: "exchange@example.org", to: ["journal@belegt.example"] };
+    return (await transport.sendMail({ envelope, raw })).response.split(" ").pop()!;
+  }
+  const withToken = (path: string) => t.anfrage(path, { headers: { authorization: `Bearer ${readToken}` } });
+  const report = (subject: string) => journalReport(subject, reportLines(subject), [containedMail(subject)]);
+  const get = async (path: string, cookie = owner) => (await t.anfrage(path, {}, cookie)).json();
+  const post = (path: string, body: unknown) =>
+    t.anfrage(
+      path,
+      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+      owner,
+    );
+
+  beforeAll(async () => {
+    t = await testApp();
+    owner = (await t.registrieren("anna@example.org")).cookie;
+    employee = await zugangAnlegen(t, owner, "team@example.org", {
+      rolle: "mitarbeiter",
+      recht: "bearbeiten",
+      sichtbereich: { ohneOrdnung: true },
+    });
+    writeToken = await tokenAnlegen(t, owner, "schreiben");
+    readToken = await tokenAnlegen(t, owner, "lesen");
+    exchange = await listen(smtpServer(t, { exchangeReports: true }));
+    plain = await listen(smtpServer(t));
+  });
+  afterAll(async () => {
+    for (const s of servers) await new Promise<void>((ok) => s.close(ok));
+    await t?.aufraeumen();
+  });
+
+  it("zeigt die enthaltene Mail, behält den Bericht Byte für Byte und hält beide Umschläge fest", async () => {
+    const raw = report("Angebot Eins");
+    const id = await send(exchange, raw);
+    expect(await get(`/api/dokumente/${id}/mail`)).toMatchObject({
+      von: "anna@example.org",
+      an: ["vertrieb@example.org"],
+      kopie: ["kollege@example.org"],
+      betreff: "Angebot Eins",
+      messageId: "<AngebotEins@example.org>",
+      text: "Gr\u00fc\u00dfe, das Angebot.",
+      anhaenge: [],
+      journalbericht: "journalbericht",
+    });
+    const original = await t.anfrage(`/api/dokumente/${id}/datei`, {}, owner);
+    expect(Buffer.from(await original.arrayBuffer())).toEqual(raw);
+    const [d] = await t.sql`select sha256, dateiname from dokumente where id = ${id}`;
+    expect(d).toEqual({ sha256: createHash("sha256").update(raw).digest("hex"), dateiname: "Angebot Eins.eml" });
+
+    const deliveries = await get(`/api/dokumente/${id}/zustellungen`);
+    const byOrigin = Object.fromEntries(deliveries.map((z: { herkunft: string }) => [z.herkunft, z]));
+    expect(byOrigin.journalbericht).toMatchObject({ umschlagVon: "anna@example.org" });
+    expect(byOrigin.journalbericht.umschlagAn).toEqual([
+      BCC,
+      "kollege@example.org",
+      "v1@example.org",
+      "v2@example.org",
+      "vertretung@example.org",
+    ]);
+    expect(byOrigin.umschlag).toMatchObject({ umschlagAn: ["journal@belegt.example"] });
+    expect(await t.sql`select * from belegt_integrity_problems(100)`).toEqual([]);
+
+    // Ein SMTP-Retry legt nichts Neues an
+    expect(await send(exchange, raw)).toBe(id);
+    expect(await get(`/api/dokumente/${id}/zustellungen`)).toHaveLength(2);
+  });
+
+  it("nimmt Anhänge der enthaltenen Mail als Dokumente auf und reiht sie in ihre Unterhaltung ein", async () => {
+    const first = await send(exchange, report("Anfrage"));
+    const answer = Buffer.from(
+      [
+        "From: b@example.org",
+        "To: anna@example.org",
+        "Subject: Re: Anfrage",
+        "Message-ID: <antwort@example.org>",
+        "In-Reply-To: <Anfrage@example.org>",
+        "References: <Anfrage@example.org>",
+        'Content-Type: multipart/mixed; boundary="innen"',
+        "",
+        "--innen",
+        "Content-Type: text/plain",
+        "",
+        "Anbei.",
+        "--innen",
+        'Content-Type: application/pdf; name="angebot.pdf"',
+        'Content-Disposition: attachment; filename="angebot.pdf"',
+        "",
+        "%PDF-1.7 Angebot",
+        "--innen--",
+        "",
+      ].join("\r\n"),
+    );
+    const lines = ["Sender: b@example.org", "Message-ID: <antwort@example.org>", `Bcc: ${BCC}`];
+    const id = await send(exchange, journalReport("Re: Anfrage", lines, [answer]));
+    const mail = await get(`/api/dokumente/${id}/mail`);
+    expect(mail.anhaenge.map((a: { dateiname: string }) => a.dateiname)).toEqual(["angebot.pdf"]);
+    expect(mail.unterhaltung.map((u: { dokumentId: string }) => u.dokumentId).sort()).toEqual([first, id].sort());
+  });
+
+  it("verrät Blindkopien weder Mitarbeitern noch Tokens; sie bekommen statt des Berichts die enthaltene Mail", async () => {
+    const id = await send(exchange, report("Vertraulich"));
+    for (const read of [(p: string) => t.anfrage(p, {}, employee), withToken]) {
+      expect((await read(`/api/dokumente/${id}/datei`)).status).toBe(403);
+      expect((await read(`/api/dokumente/${id}/zustellungen`)).status).toBe(403);
+      const contained = await read(`/api/dokumente/${id}/enthaltene-mail`);
+      expect(contained.status).toBe(200);
+      expect(Buffer.from(await contained.arrayBuffer())).toEqual(containedMail("Vertraulich"));
+      for (const path of ["", "/mail", "/verlauf", "/inhalt"]) {
+        const res = await read(`/api/dokumente/${id}${path}`);
+        expect(res.status, path).toBe(200);
+        expect(await res.text(), path).not.toContain(BCC);
+      }
+      for (const search of [BCC, "v1@example.org"])
+        expect(await (await read(`/api/dokumente?suche=${encodeURIComponent(search)}`)).json()).toEqual([]);
+      expect(await (await read("/api/dokumente?suche=Vertraulich")).json()).toHaveLength(1);
+    }
+    const [row] = await t.sql`select m.text, m::text as alles from mails m where dokument_id = ${id}`;
+    expect(row!.alles).not.toContain(BCC);
+
+    const zip = async (cookie: string) => {
+      const res = await t.anfrage(`/api/dokumente/zip?ids=${id}`, {}, cookie);
+      return Object.entries(unzipSync(new Uint8Array(await res.arrayBuffer()))).map(
+        ([name, bytes]) => `${name}\n${Buffer.from(bytes).toString("latin1")}`,
+      );
+    };
+    expect((await zip(owner)).join()).toContain(BCC);
+    const forEmployee = await zip(employee);
+    expect(forEmployee).toHaveLength(1);
+    expect(forEmployee[0]).toMatch(/^nicht-enthalten\.txt\n.*Journalbericht/);
+    expect(forEmployee[0]).not.toContain(BCC);
+  });
+
+  it("gibt den Bericht nicht per Link an Dritte; eine gewöhnliche Mail schon", async () => {
+    const id = await send(exchange, report("Teilen"));
+    const refused = await post(`/api/dokumente/${id}/links`, { tage: 1 });
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).fehler).toMatch(/BCC/);
+    const other = await send(exchange, containedMail("Gewöhnlich"));
+    expect((await post(`/api/dokumente/${other}/links`, { tage: 1 })).status).toBe(201);
+    expect((await t.anfrage(`/api/dokumente/${other}/enthaltene-mail`, {}, owner)).status).toBe(404);
+  });
+
+  it("schickt den Bericht nicht über die Workflow-Aktion „senden“ an ein Programm", async () => {
+    const workflow = await post("/api/workflows", {
+      name: "Weitergeben",
+      ausloeser: "eingang",
+      bedingungen: { betreffEnthaelt: "Weitergeben" },
+      aktionen: [{ art: "senden", url: "https://programm.example/", dateifeld: "datei", felder: [] }],
+    });
+    expect(workflow.status, await workflow.clone().text()).toBe(201);
+    const id = await send(exchange, report("Weitergeben"));
+    const other = await send(exchange, containedMail("Weitergeben ohne Bericht"));
+    await workflowsAusfuehren(t.db, { ocr: false });
+    const fetched: string[] = [];
+    const fake = async (_url: unknown, init?: RequestInit) => {
+      fetched.push(await ((init!.body as FormData).get("datei") as File).text());
+      return new Response("{}", { status: 201 });
+    };
+    await weitergeben(t, { schluessel: t.schluessel, basisUrl: "https://belegt.example", abfragen: fake as never });
+    expect(fetched).toHaveLength(1);
+    expect(await get(`/api/dokumente/${id}/weitergaben`)).toMatchObject([{ stand: "entfallen" }]);
+    expect(await get(`/api/dokumente/${other}/weitergaben`)).toMatchObject([{ stand: "gesendet" }]);
+  });
+
+  it("packt nur mit dem Schalter aus und nie einen Bericht, der in einer Mail steckt", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      // Von außen: Wer die Kopfzeile fälscht, gibt sich bei einem anderen Mailserver nicht als anna@example.org aus
+      const forged = await send(plain, report("Gefälscht"));
+      expect(await get(`/api/dokumente/${forged}/mail`)).toMatchObject({
+        von: "exchange@example.org",
+        messageId: "<bericht@example.org>",
+        journalbericht: null,
+      });
+      expect(
+        (await get(`/api/dokumente/${forged}/zustellungen`)).map((z: { umschlagAn: string[] }) => z.umschlagAn),
+      ).toEqual([["journal@belegt.example"]]);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("SMTP_JOURNALBERICHTE"));
+    } finally {
+      warn.mockRestore();
+    }
+    // Über Exchange steckt die gefälschte Mail selbst im echten Bericht; ausgepackt wird nur der äußere
+    const lines = ["Sender: angreifer@example.net", "Message-ID: <bericht@example.org>", "Recipient: anna@example.org"];
+    const id = await send(exchange, journalReport("Aussen", lines, [report("Innen")], undefined, "aussen"));
+    expect(await get(`/api/dokumente/${id}/mail`)).toMatchObject({ von: "exchange@example.org" });
+    const deliveries = await get(`/api/dokumente/${id}/zustellungen`);
+    expect(deliveries.map((z: { umschlagVon: string }) => z.umschlagVon).sort()).toEqual([
+      "angreifer@example.net",
+      "exchange@example.org",
+    ]);
+  });
+
+  it("archiviert einen Bericht, den es nicht lesen kann, ohne seinen Text zu zeigen", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const id = await send(exchange, journalReport("Kaputt", [`Bcc: ${BCC}`], [containedMail("Kaputt")]));
+      expect(await get(`/api/dokumente/${id}/mail`)).toMatchObject({
+        betreff: "Kaputt",
+        text: "",
+        anhaenge: [],
+        journalbericht: "unlesbarer_bericht",
+      });
+      expect((await t.anfrage(`/api/dokumente/${id}/datei`, {}, employee)).status).toBe(403);
+      expect((await t.anfrage(`/api/dokumente/${id}/enthaltene-mail`, {}, employee)).status).toBe(404);
+      expect((await t.anfrage(`/api/dokumente/${id}/datei`, {}, owner)).status).toBe(200);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining("Journalbericht"));
+    } finally {
+      error.mockRestore();
+    }
+  });
+});

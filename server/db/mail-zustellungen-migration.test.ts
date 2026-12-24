@@ -18,7 +18,8 @@ describe.skipIf(!testDatenbankUrl)("Migration: Cc und Zustellungen an Mails aus 
   let sql: postgres.Sql;
 
   async function admin<T>(f: (sql: postgres.Sql) => Promise<T>): Promise<T> {
-    const a = postgres(testDatenbankUrl!, { max: 1, onnotice: () => {} });
+    // Über die Einstiegsdatenbank: Die des Workers gibt es erst, wenn eine andere Datei sie angelegt hat
+    const a = postgres(process.env.TEST_DATABASE_URL!, { max: 1, onnotice: () => {} });
     try {
       return await f(a);
     } finally {
@@ -111,5 +112,32 @@ describe.skipIf(!testDatenbankUrl)("Migration: Cc und Zustellungen an Mails aus 
     });
     const befund = expect.stringMatching(/kopie.* geändert, die das Siegel nicht abdeckt/);
     expect(await befunde()).toEqual([1, 2].map(() => ({ art: "siegel", tabelle: "mails", befund })));
+  });
+
+  it("lässt Zustellungen aus dem Bestand gültig, ihre Herkunft ist der Umschlag", async () => {
+    await admin(async (a) => {
+      await sql.end();
+      await a`drop database if exists ${a(name)} with (force)`;
+      await a`create database ${a(name)}`;
+    });
+    sql = postgres(ziel, { max: 1, onnotice: () => {} });
+    await standVor("0063_journalberichte");
+    const id = await mail(5, []);
+    const deliver = (origin?: string) =>
+      sql.begin(async (tx) => {
+        await tx`select set_config('belegt.actor', 'test', true)`;
+        const row = { dokument_id: id, umschlag_von: "", umschlag_an: ["a@example.org"] };
+        await tx`insert into mail_zustellungen ${tx(origin ? { ...row, herkunft: origin } : row)}`;
+      });
+    await deliver();
+    const before = await sql`select * from seals order by id`;
+
+    await migrieren(ziel);
+
+    expect(await sql`select herkunft from mail_zustellungen`).toEqual([{ herkunft: "umschlag" }]);
+    expect(await sql`select * from seals where id <= ${before.at(-1)!.id} order by id`).toEqual(before);
+    await deliver("journalbericht");
+    await expect(deliver("erfunden")).rejects.toThrow(/mail_zustellungen_herkunft/);
+    expect(await befunde()).toEqual([]);
   });
 });
