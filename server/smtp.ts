@@ -1,7 +1,7 @@
 import { verbinden } from "./db/client.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
 import { readEnv } from "./env.ts";
-import { smtpOptions, smtpServer } from "./mail/smtp.ts";
+import { listenHost, smtpOptions, smtpServer } from "./mail/smtp.ts";
 import { protectProcessMemory } from "./process-memory.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
 
@@ -20,6 +20,6 @@ const { speicher: storage } = speicherAusEnv(env);
 const options = smtpOptions(env);
 const server = smtpServer({ db, speicher: storage }, options);
 server.on("error", (err) => console.error(`SMTP-Journal: ${err.message}`));
-server.listen(env.SMTP_PORT, () =>
+server.listen(env.SMTP_PORT, listenHost(), () =>
   console.log(`SMTP-Journal auf Port ${env.SMTP_PORT}${options.tls ? " mit STARTTLS" : " ohne TLS"}`),
 );
