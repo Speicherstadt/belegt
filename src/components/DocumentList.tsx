@@ -133,14 +133,13 @@ export function DocumentList({
   const mailEingabe = useRef<HTMLInputElement>(null);
   const mailImport = useMutation({
     mutationFn: async (dateien: File[]) => {
-      let neu = 0;
-      let doppelt = 0;
-      for (const datei of dateien) {
-        const r = await api.mailsImportieren(datei);
-        neu += r.neu.length;
-        doppelt += r.doppelt.length;
-      }
-      return { neu, doppelt };
+      const ergebnisse: Awaited<ReturnType<typeof api.mailsImportieren>>[] = [];
+      for (const datei of dateien) ergebnisse.push(await api.mailsImportieren(datei));
+      return {
+        neu: ergebnisse.reduce((n, r) => n + r.neu.length, 0),
+        doppelt: ergebnisse.reduce((n, r) => n + r.doppelt.length, 0),
+        nichtGelesen: ergebnisse.reduce((n, r) => n + (r.nichtGelesen ?? 0), 0),
+      };
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: documentKeys.lists }),
   });
@@ -253,6 +252,7 @@ export function DocumentList({
       {mailImport.data && (
         <p role="status" className="m-0 text-sm">
           {m.import_result({ neu: String(mailImport.data.neu), doppelt: String(mailImport.data.doppelt) })}
+          {mailImport.data.nichtGelesen > 0 && ` ${m.import_unread({ anzahl: String(mailImport.data.nichtGelesen) })}`}
         </p>
       )}
       {mailImport.error && (

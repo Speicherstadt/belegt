@@ -96,4 +96,13 @@ describe("emlLesen", () => {
     });
     expect(mail.text).toBe("ohne alles");
   });
+
+  it("liest den Text aus unvollständigem HTML in kurzer Zeit", async () => {
+    const html = (body: string) => new TextEncoder().encode(`Subject: S\r\nContent-Type: text/html\r\n\r\n${body}`);
+    const started = Date.now();
+    await emlLesen(html("<".repeat(400_000)));
+    await emlLesen(html("<script ".repeat(100_000)));
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect((await emlLesen(html("<style>a{}</style><p>3 &lt; 4 und 1 < 2"))).text).toBe("3 < 4 und 1 < 2");
+  });
 });
