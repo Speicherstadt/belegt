@@ -1,5 +1,4 @@
 import postgres from "postgres";
-import { CONNECTION } from "./db/client.ts";
 import { migrieren } from "./db/migrieren.ts";
 
 /*
@@ -43,5 +42,5 @@ export async function setup(): Promise<void> {
 export async function testDatenbank(): Promise<postgres.Sql> {
   if (!basis || !testDatenbankUrl) throw new Error("TEST_DATABASE_URL fehlt");
   await neuAnlegen(basis, name(testDatenbankUrl), vorlage(basis));
-  return postgres(testDatenbankUrl, { max: 2, onnotice: () => {}, connection: CONNECTION });
+  return postgres(testDatenbankUrl, { max: 2, onnotice: () => {} });
 }

@@ -84,7 +84,8 @@ Der Sichtbereich besteht aus erlaubten Tags, Dokumenttypen und Korrespondenten, 
 ([Ordnung](ordnung.md)). Innerhalb einer Art genügt einer davon, zwischen den Arten müssen alle passen; eine Art ohne
 Auswahl schränkt nicht ein. Dazu kommen:
 
-- **Ausgeschlossene Tags**: Ein Dokument mit einem davon sieht der Mitarbeiter nie, auch wenn es sonst passt. Löschst
+- **Ausgeschlossene Tags**: Ein Dokument mit einem davon sieht der Mitarbeiter nie, auch wenn es sonst passt, und auch
+  keine Mail, in der es steckt, selbst wenn es an einer Mail hängt, die ihrerseits angehängt ist. Löschst
   du einen solchen Tag, verlieren seine Dokumente ihn, und der Mitarbeiter sieht sie, wenn sie sonst passen; beim
   Löschen weist Belegt darauf hin.
 - **Auch Dokumente ohne Tag, Typ und Korrespondent**: etwa damit er den Eingang mit abarbeitet.
@@ -113,7 +114,9 @@ Adressen, und jede Änderung steht im Protokoll.
 - **Ausgeschlossene Tags gehen vor**: Trägt die Mail oder einer ihrer Anhänge einen davon, sieht er sie nicht, auch nicht
   ihre übrigen Anhänge.
 - **Gemeinsame Anhänge**: Hängt eine Datei auch an einer fremden Mail, sieht er die Datei, aber nicht die fremde Mail. Ist
-  eine archivierte Mail selbst an eine eigene angehängt (Weiterleitung als Anhang), sieht er auch sie.
+  eine archivierte Mail selbst an eine eigene angehängt (Weiterleitung als Anhang), sieht er auch sie. Die Datei gibt es im
+  Archiv nur einmal, deshalb sieht er an ihr auch Notizen, Tags und Verlauf, die von anderen stammen, und ordnet sie mit dem
+  Recht **bearbeiten** für alle.
 - **Ganze Adresse**: Groß- und Kleinschreibung zählt nicht, Teile einer Adresse oder `*` gehen nicht.
 - **Blindkopien zählen nicht**: Wer nur im [Umschlag](eingang.md#umschlag) steht (BCC), sieht die Mail nicht, denn Umschläge
   sieht ein Mitarbeiter nie. Bei Mails, zu denen Belegt „Cc“ nicht erfasst hat, zählen nur Absender und „An“.
@@ -136,7 +139,8 @@ Zeitraum.
 Mit dem Recht **lesen** öffnet und lädt er Dokumente herunter und liest Notizen. Mit **bearbeiten** nimmt er
 zusätzlich Dokumente auf, ordnet sie ein, setzt Tags, Typ, Korrespondent und Felder (auch für mehrere zugleich) und
 schreibt Notizen. Eine Änderung, nach der das Dokument außerhalb seines Sichtbereichs läge, lehnt Belegt ab und ändert
-nichts; das darf nur der Inhaber. Was er selbst hochlädt, sieht er, bis es eine Ordnung bekommt; danach gilt sein
+nichts; das darf nur der Inhaber. Ebenso, wenn er danach eine Mail sähe, die er bisher nicht sieht, weil ihr Anhang nun in
+seinen Sichtbereich fiele. Was er selbst hochlädt, sieht er, bis es eine Ordnung bekommt; danach gilt sein
 Sichtbereich wie für alle anderen Dokumente. Lädt er eine Datei hoch, die schon im Archiv liegt, erfährt er bei einem Dokument
 außerhalb seines Sichtbereichs nur, dass sie vorliegt, ohne Archivnummer.
 
@@ -155,3 +159,6 @@ jedem Aufruf unter `/api/dokumente/:id/…` prüft die Anmeldung das Dokument. W
 darf, steht in einer Liste (`server/zugang/mitarbeiter.ts`); alles andere lehnt der Server ab. Ein Test führt jede
 Route der Schnittstelle auf und prüft jede mit einem Dokument außerhalb des Sichtbereichs, eine neue Route fällt dort
 auf, bis sie eingeordnet ist.
+
+Mit 60.000 Dokumenten braucht die Liste eines Mitarbeiters mit Mailadressen rund eine Sekunde länger, weil Postgres die Abfrage
+erst übersetzt (JIT). Wen das stört, der schaltet es für die Datenbank ab: `ALTER DATABASE belegt SET jit = off;`

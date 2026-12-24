@@ -972,7 +972,7 @@
   "scope_text_except": "außer mit Tag {liste}",
   "scope_text_unsorted": "dazu Dokumente ohne Tag, Typ und Korrespondent",
   "scope_mail": "Eigene Mails",
-  "scope_mail_hint": "Zusätzlich sieht der Mitarbeiter Mails, in denen eine dieser Adressen als Absender, „An“ oder „Cc“ steht, samt Anhängen. Ausgeschlossene Tags gehen vor.",
+  "scope_mail_hint": "Der Mitarbeiter sieht Mails, in denen eine dieser Adressen als Absender, „An“ oder „Cc“ steht, samt Anhängen. Ausgeschlossene Tags gehen vor.",
   "scope_mail_addresses": "Mailadressen, eine je Zeile",
   "scope_mail_suggest": "{email} übernehmen",
   "scope_mail_only": "Nur diese Mails zeigen, keine anderen Dokumente",

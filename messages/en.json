@@ -1050,7 +1050,7 @@
   "scope_text_except": "except with tag {liste}",
   "scope_text_unsorted": "plus documents without tag, type and correspondent",
   "scope_mail": "Own mails",
-  "scope_mail_hint": "The employee also sees mails with one of these addresses as sender, “To” or “Cc”, including attachments. Excluded tags take precedence.",
+  "scope_mail_hint": "The employee sees mails with one of these addresses as sender, “To” or “Cc”, including attachments. Excluded tags take precedence.",
   "scope_mail_addresses": "Mail addresses, one per line",
   "scope_mail_suggest": "Use {email}",
   "scope_mail_only": "Show only these mails, no other documents",

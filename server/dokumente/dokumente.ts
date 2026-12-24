@@ -325,9 +325,9 @@ export async function verlauf(
             and coalesce(a.new_value, a.old_value) ->> 'dokument_id' = ${id})
         -- Eine Ableitung nur, wenn die Sicht auch das andere Dokument sieht
         or (a.table_name = 'ableitungen'
-            and ((a.new_value ->> 'dokument_id' = ${id} and ${sichtBedingung("(a.new_value ->> 'quelle_id')::uuid", sicht)})
+            and ((a.new_value ->> 'dokument_id' = ${id} and ${sichtBedingung("(a.new_value ->> 'quelle_id')::uuid", sicht, "few")})
                  or (a.new_value ->> 'quelle_id' = ${id}
-                     and ${sichtBedingung("(a.new_value ->> 'dokument_id')::uuid", sicht)})))
+                     and ${sichtBedingung("(a.new_value ->> 'dokument_id')::uuid", sicht, "few")})))
         or (${notizen} and a.table_name = 'notizen' and coalesce(a.new_value, a.old_value) ->> 'dokument_id' = ${id})
         or (${notizen} and a.table_name = 'notiz_widerrufe'
             and coalesce(a.new_value, a.old_value) ->> 'notiz_id' in (
