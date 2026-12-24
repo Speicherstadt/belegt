@@ -255,6 +255,7 @@
   "mail_deliveries_failed": "Could not load the deliveries: {meldung}",
   "mail_report_hint": "The original is a journal report from the mail server. Shown here is the mail it contains.",
   "mail_report_unreadable": "Belegt could not read this journal report. Its text and attachments are only in the original.",
+  "mail_report_unreadable_employee": "This mail came in a journal report that Belegt could not read. Ask the owner of the archive, who can download the original.",
   "mail_report_contained": "Download contained mail",
   "mail_delivery_by_report": "from the journal report",
   "suggest_label": "Suggestion: {art} (rule “{regel}”)",

@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { readJournalReport } from "./journal-report.ts";
+import PostalMime from "postal-mime";
+import { describe, expect, it, vi } from "vitest";
+import { readJournaled, readJournalReport } from "./journal-report.ts";
 import { containedMail, journalReport, reportLines } from "./test-journal-report.ts";
+import { UNPARSABLE } from "./test-unreadable-mail.ts";
 
 describe("Journalbericht von Exchange lesen", () => {
   const read = (lines: string[], contained = [containedMail("Angebot")], header?: string) =>
@@ -54,6 +56,68 @@ describe("Journalbericht von Exchange lesen", () => {
     ["mit der Message-ID einer anderen Mail", reportLines("Anderes")],
   ])("meldet einen Bericht %s als nicht lesbar", async (_name, lines) => {
     expect(await read(lines)).toEqual(unreadable);
+  });
+
+  it.each([
+    ["U+0000", "a\u0000b@example.org"],
+    ["ein anderes Steuerzeichen", "a\u0007b@example.org"],
+    ["zwei Adressen", "a@example.org b@example.org"],
+    ["einen Zusatz, den Belegt nicht kennt", "a@example.org, Sonstwas: b@example.org"],
+  ])("meldet einen Bericht als nicht lesbar, wenn ein Empfänger %s enthält", async (_name, recipient) => {
+    expect(await read([...reportLines("Angebot"), `Bcc: ${recipient}`])).toEqual(unreadable);
+  });
+
+  it("liest auch sehr lange Zeilen in kurzer Zeit", async () => {
+    const started = Date.now();
+    const long = [" ".repeat(200_000), "\t,".repeat(100_000), "a@".repeat(100_000), ":".repeat(200_000)];
+    for (const part of long) {
+      await read([...reportLines("Angebot"), `Mailbox: a${part}b`]);
+      await read([...reportLines("Angebot"), `Bcc: a${part}b`]);
+      await read([...reportLines("Angebot"), `Bcc: x@example.org${part}, Expanded: v@example.org`]);
+    }
+    expect(Date.now() - started).toBeLessThan(3_000);
+  }, 60_000);
+
+  const smtp = { sender: "exchange@example.org", recipients: ["journal@belegt.example"] };
+  it.each(UNPARSABLE)(
+    "hält einen Bericht für nicht lesbar, dessen Mail sich nicht zerlegen lässt: %s",
+    async (_n, make) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const mail = Buffer.concat([Buffer.from("Message-ID: <Angebot@example.org>\r\n"), make()]);
+      const raw = new Uint8Array(journalReport("Angebot", reportLines("Angebot"), [mail]));
+      expect(await readJournalReport(raw)).toEqual(unreadable);
+      const on = await readJournaled(raw, smtp, true);
+      expect(on.deliveries).toEqual([{ ...smtp, origin: "unlesbarer_bericht" }]);
+      expect(on.mail).toMatchObject({ text: "", anhaenge: [], betreff: "Angebot" });
+      // Ohne Schalter wie jede andere Mail
+      expect((await readJournaled(raw, smtp, false)).deliveries).toEqual([{ ...smtp, origin: "umschlag" }]);
+      vi.restoreAllMocks();
+    },
+  );
+
+  it("hält auch einen Bericht für nicht lesbar, der sich selbst nicht zerlegen lässt", async () => {
+    for (const [name, make] of UNPARSABLE) {
+      const [head, body] = [Buffer.from("X-MS-Journal-Report:\r\n"), Buffer.from(make())];
+      expect(await readJournalReport(new Uint8Array(Buffer.concat([head, body]))), name).toEqual(unreadable);
+      expect(await readJournalReport(new Uint8Array(body)), name).toBeNull();
+    }
+  });
+
+  it("urteilt nicht über einen Bericht, wenn Speicher oder Stapel gerade nicht reichen", async () => {
+    const parse = vi.spyOn(PostalMime, "parse").mockRejectedValueOnce(new RangeError("Out of memory"));
+    try {
+      await expect(read(reportLines("Angebot"))).rejects.toThrow(RangeError);
+    } finally {
+      parse.mockRestore();
+    }
+  });
+
+  it("nimmt eine enthaltene Mail an, deren Message-ID nur zu lang für die Datenbank ist", async () => {
+    const id = `<${"a".repeat(1200)}@example.org>`;
+    const mail = Buffer.from(`From: anna@example.org\r\nMessage-ID: ${id}\r\n\r\nText`);
+    const lines = ["Sender: anna@example.org", `Message-ID: ${id}`, "To: b@example.org"];
+    expect((await read(lines, [mail]))?.envelope?.recipients).toEqual(["b@example.org"]);
   });
 
   it("meldet einen Bericht ohne enthaltene Mail als nicht lesbar", async () => {

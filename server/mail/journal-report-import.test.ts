@@ -10,6 +10,7 @@ import { weitergeben } from "../weitergabe/weitergabe.ts";
 import { workflowsAusfuehren } from "../workflows/ausfuehren.ts";
 import { smtpServer } from "./smtp.ts";
 import { containedMail, journalReport, reportLines } from "./test-journal-report.ts";
+import { UNPARSABLE } from "./test-unreadable-mail.ts";
 
 /*
  * Journalberichte von Exchange über das SMTP-Journal: Das Original bleibt der Bericht, Angaben und Text kommen aus der
@@ -52,7 +53,7 @@ describe.skipIf(!testDatenbankUrl)("Journalberichte gegen Postgres", () => {
     );
 
   beforeAll(async () => {
-    t = await testApp();
+    t = await testApp({ oeffnenMit: { name: "App", url: "https://app.example/?u={url}" } });
     owner = (await t.registrieren("anna@example.org")).cookie;
     employee = await zugangAnlegen(t, owner, "team@example.org", {
       rolle: "mitarbeiter",
@@ -238,6 +239,74 @@ describe.skipIf(!testDatenbankUrl)("Journalberichte gegen Postgres", () => {
     const other = await send(exchange, containedMail("Gewöhnlich"));
     expect((await post(`/api/dokumente/${other}/links`, { tage: 1 })).status).toBe(201);
     expect((await t.anfrage(`/api/dokumente/${other}/enthaltene-mail`, {}, owner)).status).toBe(404);
+  });
+
+  it("öffnet den Bericht nicht mit einem anderen Programm; eine gewöhnliche Mail schon", async () => {
+    const id = await send(exchange, report("Oeffnen"));
+    const refused = await post(`/api/dokumente/${id}/freigabe`, {});
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).fehler).toMatch(/BCC/);
+    const other = await send(exchange, containedMail("Oeffnen gewöhnlich"));
+    expect((await post(`/api/dokumente/${other}/freigabe`, {})).status).toBe(201);
+  });
+
+  it("lässt einen Bericht, der ohne Schalter ins Archiv kam, ganz wie er ist, auch wenn er mit Schalter noch einmal kommt", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const raw = report("Vorher");
+      const id = await send(plain, raw);
+      const state = async () => ({
+        mail: await get(`/api/dokumente/${id}/mail`, employee),
+        deliveries: await get(`/api/dokumente/${id}/zustellungen`),
+        file: (await t.anfrage(`/api/dokumente/${id}/datei`, {}, employee)).status,
+        contained: (await t.anfrage(`/api/dokumente/${id}/enthaltene-mail`, {}, employee)).status,
+      });
+      const before = await state();
+      expect(before).toMatchObject({ mail: { journalbericht: null }, file: 200, contained: 404 });
+      warn.mockClear();
+      expect(await send(exchange, raw)).toBe(id);
+      expect(await state()).toEqual(before);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(id));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("bleibt bei dem, was ein Bericht bei der ersten Aufnahme war, auch wenn der Schalter später aus ist", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const good = report("Schalter aus");
+      const bad = journalReport("Schalter aus, kaputt", [`Bcc: ${BCC}`], [containedMail("Kaputt")]);
+      for (const [raw, kind, count] of [
+        [good, "journalbericht", 2],
+        [bad, "unlesbarer_bericht", 1],
+      ] as const) {
+        const id = await send(exchange, raw);
+        expect(await send(plain, raw)).toBe(id);
+        expect((await get(`/api/dokumente/${id}/mail`)).journalbericht).toBe(kind);
+        expect(await get(`/api/dokumente/${id}/zustellungen`)).toHaveLength(count);
+        expect((await t.anfrage(`/api/dokumente/${id}/datei`, {}, employee)).status).toBe(403);
+      }
+    } finally {
+      warn.mockRestore();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("archiviert Berichte mit U+0000 in einer Adresse und mit nicht zerlegbarer Mail, mit und ohne Schalter", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const [name, make] of UNPARSABLE) {
+      const raw = journalReport(name, reportLines(name), [Buffer.from(make())]);
+      const id = await send(exchange, raw);
+      expect((await get(`/api/dokumente/${id}/mail`)).journalbericht, name).toBe("unlesbarer_bericht");
+      expect(await send(plain, journalReport(`${name}, aus`, reportLines(name), [Buffer.from(make())]))).toBeTruthy();
+    }
+    const lines = [...reportLines("Null"), "Bcc: a\u0000b@example.org"];
+    const id = await send(exchange, journalReport("Null", lines, [containedMail("Null")]));
+    expect((await get(`/api/dokumente/${id}/mail`)).journalbericht).toBe("unlesbarer_bericht");
+    vi.restoreAllMocks();
   });
 
   it("schickt den Bericht nicht über die Workflow-Aktion „senden“ an ein Programm", async () => {

@@ -97,6 +97,12 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
     });
   });
 
+  suggestionRoute(app, umgebung);
+  ruleRoutes(app, umgebung);
+}
+
+/** Alle Vorschläge zu einem Dokument, soweit der Zugang sie sieht */
+function suggestionRoute(app: App, umgebung: AppUmgebung) {
   app.get("/api/dokumente/:id/vorschlag", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json(KEIN_VORSCHLAG);
@@ -136,7 +142,10 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
       import: aus,
     } satisfies Suggestions);
   });
+}
 
+/** Regeln für Vorschläge: Liste, anlegen, ein- und ausschalten */
+function ruleRoutes(app: App, umgebung: AppUmgebung) {
   app.get("/api/regeln", async (c) => c.json(await regelnListen(umgebung.db)));
 
   app.post("/api/regeln", async (c) => {

@@ -5,7 +5,7 @@ import { dokumente, loeschungen, mailAnhaenge, mails, mailVerweise } from "../db
 import { detectMimeType } from "../documents/mime-type.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.ts";
-import { type Envelope, journalReportOf, recordDelivery } from "./deliveries.ts";
+import { type Delivery, type Envelope, journalReportOf, recordDelivery } from "./deliveries.ts";
 import { type Anhang, emlLesen, type Mail, ohneAngaben } from "./eml.ts";
 import { readJournaled } from "./journal-report.ts";
 import { mboxAufteilen } from "./mbox.ts";
@@ -95,7 +95,7 @@ export async function mailAufnehmen(
   const deliverToArchived = async (tx: Tx) => {
     await hashSperren(tx, mail.sha256);
     const id = await archivedMail(tx, mail.sha256);
-    if (id) for (const d of deliveries) await recordDelivery(tx, id, d);
+    if (id) await redeliver(tx, id, deliveries);
     return id && { id, neu: false, anhaengeVorhanden: 0 };
   };
   if (await archivedMail(db, mail.sha256)) {
@@ -119,6 +119,27 @@ export async function mailAufnehmen(
       return { ...added, neu: true };
     });
   return insertReadable(insert, mail, roh);
+}
+
+/**
+ * Eine Mail, die schon im Archiv liegt, kommt noch einmal. Was ihr Dokument ist, steht seit der ersten Aufnahme fest,
+ * denn seine Angaben sind versiegelt: Ein Bericht, der damals als gewöhnliche Mail kam (ohne SMTP_JOURNALBERICHTE),
+ * bleibt eine, mit seinem Text. Dazu kommt dann nur der SMTP-Umschlag, sonst wäre das Dokument halb Bericht, halb Mail
+ */
+async function redeliver(tx: Tx, id: string, deliveries: Delivery[]): Promise<void> {
+  const [smtp] = deliveries;
+  if (!smtp) return;
+  const known = (await journalReportOf(tx, id)) ?? "umschlag";
+  const incoming = deliveries.at(-1)!.origin;
+  if (known === incoming) {
+    for (const d of deliveries) await recordDelivery(tx, id, d);
+    return;
+  }
+  await recordDelivery(tx, id, { ...smtp, origin: known === "unlesbarer_bericht" ? known : "umschlag" });
+  if (known === "umschlag")
+    console.warn(
+      `SMTP-Journal: Der Journalbericht ${id} liegt schon als gewöhnliche Mail im Archiv und bleibt es, mit den Empfängern in seinem Text (docs/eingang.md#journalberichte)`,
+    );
 }
 
 /** Legt das Dokument der Mail, ihre Angaben und ihre Anhänge an */

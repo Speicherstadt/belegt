@@ -219,6 +219,7 @@ export const openapi = {
         ],
         responses: {
           "200": { description: "Datei", content: { "application/octet-stream": {} } },
+          "403": { ...fehler, description: "Journalbericht: Mitarbeiter und API-Tokens nehmen enthaltene-mail" },
           "409": fehler,
           "410": fehler,
         },
@@ -307,7 +308,7 @@ export const openapi = {
         summary:
           "Link für „Öffnen mit …“ (OEFFNEN_MIT_URL): Adresse der App mit einem Link auf das Original, 10 Minuten gültig",
         parameters: [idParam],
-        responses: { "201": { description: "url, gueltigBis" }, "404": fehler, "410": fehler },
+        responses: { "201": { description: "url, gueltigBis" }, "404": fehler, "409": fehler, "410": fehler },
       },
     },
     "/api/freigabe/{token}": {
@@ -344,6 +345,7 @@ export const openapi = {
           "400": fehler,
           "403": fehler,
           "404": fehler,
+          "409": fehler,
           "410": fehler,
         },
       },

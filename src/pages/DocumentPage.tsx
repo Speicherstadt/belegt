@@ -209,7 +209,7 @@ export function DocumentPage() {
       {ich.data && ich.data.role !== "mitarbeiter" && <SealBadge />}
       {!geloescht && (
         <div className="flex flex-wrap items-start gap-3">
-          <OriginalDownload d={d} role={ich.data?.role} className={knopf} />
+          <OriginalDownload d={d} className={knopf} />
           {d.archivfassung && (
             <a href={archivfassungUrl(d.id)} download className={knopf}>
               {m.doc_download_searchable()}

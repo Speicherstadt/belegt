@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
 import { verbinden } from "./db/client.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
 import { readEnv } from "./env.ts";
-import { smtpServer } from "./mail/smtp.ts";
+import { smtpOptions, smtpServer } from "./mail/smtp.ts";
 import { protectProcessMemory } from "./process-memory.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
 
@@ -18,15 +17,9 @@ const { db, sql } = verbinden(env.DATABASE_URL);
 const warning = zugriffWarnung(await zugriffLesen(sql));
 if (warning) console.warn(`SMTP-Journal: ${warning}`);
 const { speicher: storage } = speicherAusEnv(env);
-const tls =
-  env.SMTP_TLS_KEY && env.SMTP_TLS_CERT
-    ? { key: readFileSync(env.SMTP_TLS_KEY), cert: readFileSync(env.SMTP_TLS_CERT) }
-    : undefined;
-const server = smtpServer(
-  { db, speicher: storage },
-  { empfaenger: env.SMTP_EMPFAENGER?.split(",") ?? [], tls, exchangeReports: env.SMTP_JOURNALBERICHTE === "exchange" },
-);
+const options = smtpOptions(env);
+const server = smtpServer({ db, speicher: storage }, options);
 server.on("error", (err) => console.error(`SMTP-Journal: ${err.message}`));
 server.listen(env.SMTP_PORT, () =>
-  console.log(`SMTP-Journal auf Port ${env.SMTP_PORT}${tls ? " mit STARTTLS" : " ohne TLS"}`),
+  console.log(`SMTP-Journal auf Port ${env.SMTP_PORT}${options.tls ? " mit STARTTLS" : " ohne TLS"}`),
 );

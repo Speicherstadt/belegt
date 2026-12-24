@@ -255,6 +255,7 @@
   "mail_deliveries_failed": "Die Zustellungen ließen sich nicht laden: {meldung}",
   "mail_report_hint": "Das Original ist ein Journalbericht des Mailservers. Hier stehen die Angaben der Mail, die er enthält.",
   "mail_report_unreadable": "Belegt konnte diesen Journalbericht nicht lesen. Text und Anhänge stehen nur im Original.",
+  "mail_report_unreadable_employee": "Diese Mail kam in einem Journalbericht, den Belegt nicht lesen konnte. Frag den Inhaber des Archivs, er kann das Original herunterladen.",
   "mail_report_contained": "Enthaltene Mail herunterladen",
   "mail_delivery_by_report": "laut Journalbericht",
   "suggest_label": "Vorschlag: {art} (Regel „{regel}“)",
