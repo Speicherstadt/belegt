@@ -162,7 +162,7 @@ jobs:
           docker compose exec -T server bun server/pdf/selbsttest.ts
       - name: Umgebung der Bun-Prozesse ist für andere Prozesse desselben Benutzers gesperrt
         run: |
-          docker compose exec -T server sh -c '
+          docker compose exec -T server sh -ec '
             test "$(id -u)" != 0
             bun -e "setTimeout(() => {}, 20000)" & sleep 2
             kill -0 $!
