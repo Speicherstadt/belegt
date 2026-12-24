@@ -1,6 +1,7 @@
 import { imapOptions, supportsTargeted } from "@speicherstadt/mail/imap";
 import { ImapFlow } from "imapflow";
 import type { Bearbeiten, Oeffnen } from "./abruf.ts";
+import { sentFolders } from "./sent-folders.ts";
 import { isTrashFolderName } from "./trash-folders.ts";
 
 /**
@@ -71,12 +72,13 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
       }
     },
     async ordner() {
-      return (await client.list()).map((o) => ({
+      const liste = await client.list();
+      const gesendet = sentFolders(liste);
+      return liste.map((o) => ({
         id: o.path,
         pfad: o.path,
         papierkorb: o.specialUse === "\\Trash" || isTrashFolderName(o.name),
-        // Exchange nennt keine SPECIAL-USE (RFC 6154); imapflow erkennt den Ordner dann am Namen, auch auf Deutsch
-        ...(o.specialUse === "\\Sent" ? { gesendet: true as const } : {}),
+        ...(gesendet.has(o.path) ? { gesendet: true as const } : {}),
       }));
     },
     ...(zugang.schreiben ? { bearbeiten } : {}),
