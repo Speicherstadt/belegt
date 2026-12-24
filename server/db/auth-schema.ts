@@ -68,7 +68,7 @@ export const session = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
-    /** Wie die Sitzung entstand: passwort, zwei_faktor, passkey oder oidc (server/zugang/zwei-faktor.ts) */
+    /** Wie die Sitzung entstand: passwort, zwei_faktor, passkey oder oidc (server/access/two-factor.ts) */
     anmeldeweg: text("anmeldeweg"),
     userId: text("user_id")
       .notNull()

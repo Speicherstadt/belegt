@@ -9,11 +9,11 @@ import { anmeldungEinstellungen, passkey, session, twoFactor, user } from "../db
 /*
  * Zweiter Faktor (docs/zugaenge.md#zwei-faktor): TOTP mit Backup-Codes und Passkeys kommen aus den Plugins twoFactor und
  * passkey von Better Auth (server/auth.ts). Hier steht, was Belegt dazu tut: wie eine Sitzung entstand, für welche
- * Rollen ein zweiter Faktor Pflicht ist, und das Zurücksetzen durch den Inhaber oder im Notfall (notfall.ts).
+ * Rollen ein zweiter Faktor Pflicht ist, und das Zurücksetzen durch den Inhaber oder im Notfall (emergency-two-factor.ts).
  */
 
-export const ANMELDEWEGE = ["passwort", "zwei_faktor", "passkey", "oidc"] as const;
-export type Anmeldeweg = (typeof ANMELDEWEGE)[number];
+export const SIGN_IN_METHODS = ["passwort", "zwei_faktor", "passkey", "oidc"] as const;
+export type SignInMethod = (typeof SIGN_IN_METHODS)[number];
 
 /**
  * Anmeldeweg einer neuen Sitzung aus dem Pfad des Aufrufs, der sie anlegt. Der zweite Schritt nach dem Passwort
@@ -21,20 +21,21 @@ export type Anmeldeweg = (typeof ANMELDEWEGE)[number];
  * Rückkehr vom OIDC-Anbieter oidc (/callback/:id, docs/einbetten.md); alles andere, auch Einrichten und Einladung, zählt
  * als Passwort allein.
  */
-export function anmeldewegAus(pfad: string | undefined): Anmeldeweg {
-  if (pfad?.startsWith("/two-factor/verify-")) return "zwei_faktor";
-  if (pfad === "/passkey/verify-authentication") return "passkey";
-  if (pfad === "/callback/:id" || pfad?.startsWith("/oauth2/callback")) return "oidc";
+export function signInMethodFromPath(path: string | undefined): SignInMethod {
+  if (path?.startsWith("/two-factor/verify-")) return "zwei_faktor";
+  if (path === "/passkey/verify-authentication") return "passkey";
+  if (path === "/callback/:id" || path?.startsWith("/oauth2/callback")) return "oidc";
   return "passwort";
 }
 
 /** Eine Sitzung mit zweitem Faktor oder über den OIDC-Anbieter, der dann für die Anmeldung zuständig ist */
-export const mitZweitemFaktor = (weg: unknown) => weg === "zwei_faktor" || weg === "passkey" || weg === "oidc";
+export const hasSecondFactor = (method: unknown) =>
+  method === "zwei_faktor" || method === "passkey" || method === "oidc";
 
-export const PflichtEingabe = z.object({ rollen: z.array(z.enum(ROLES)).max(ROLES.length) });
+export const TwoFactorPolicyInput = z.object({ rollen: z.array(z.enum(ROLES)).max(ROLES.length) });
 
 /** Rollen, für die ein zweiter Faktor Pflicht ist */
-export async function pflichtLaden(db: Datenbank): Promise<Role[]> {
+export async function loadTwoFactorPolicy(db: Datenbank): Promise<Role[]> {
   const [e] = await db
     .select({ rollen: anmeldungEinstellungen.zweiFaktorPflicht })
     .from(anmeldungEinstellungen)
@@ -42,28 +43,28 @@ export async function pflichtLaden(db: Datenbank): Promise<Role[]> {
   return (e?.rollen ?? []).filter((r): r is Role => (ROLES as readonly string[]).includes(r));
 }
 
-export async function pflichtSetzen(db: Datenbank, rollen: Role[], akteur: string): Promise<Role[]> {
-  const sortiert = ROLES.filter((r) => rollen.includes(r));
-  await mitAkteur(db, akteur, (tx) =>
+export async function setTwoFactorPolicy(db: Datenbank, roles: Role[], actor: string): Promise<Role[]> {
+  const orderedRoles = ROLES.filter((r) => roles.includes(r));
+  await mitAkteur(db, actor, (tx) =>
     tx
       .insert(anmeldungEinstellungen)
-      .values({ id: 1, zweiFaktorPflicht: [...sortiert] })
+      .values({ id: 1, zweiFaktorPflicht: [...orderedRoles] })
       .onConflictDoUpdate({
         target: anmeldungEinstellungen.id,
-        set: { zweiFaktorPflicht: [...sortiert], geaendertAm: sql`now()` },
+        set: { zweiFaktorPflicht: [...orderedRoles], geaendertAm: sql`now()` },
       }),
   );
-  return sortiert;
+  return orderedRoles;
 }
 
 /** Ob ein Zugang erst einen zweiten Faktor einrichten muss, bevor er etwas anderes aufruft */
-export const einrichtungNoetig = (pflicht: Role[], rolle: Role, anmeldeweg: unknown) =>
-  pflicht.includes(rolle) && !mitZweitemFaktor(anmeldeweg);
+export const requiresTwoFactorSetup = (requiredRoles: Role[], role: Role, method: unknown) =>
+  requiredRoles.includes(role) && !hasSecondFactor(method);
 
-export type ZweiFaktorStand = TwoFactorState;
+export type UserTwoFactorState = TwoFactorState;
 
 /** TOTP und Zahl der Passkeys je Zugang, für die Liste der Zugänge und die Verfahrensdokumentation */
-export async function staende(db: Datenbank, ids: string[]): Promise<Map<string, ZweiFaktorStand>> {
+export async function loadTwoFactorStates(db: Datenbank, ids: string[]): Promise<Map<string, UserTwoFactorState>> {
   if (!ids.length) return new Map();
   const [totp, keys] = await Promise.all([
     db.select({ id: user.id, an: user.twoFactorEnabled }).from(user).where(inArray(user.id, ids)),
@@ -73,20 +74,20 @@ export async function staende(db: Datenbank, ids: string[]): Promise<Map<string,
       .where(inArray(passkey.userId, ids))
       .groupBy(passkey.userId),
   ]);
-  const anzahl = new Map(keys.map((k) => [k.id, Number(k.anzahl)]));
-  return new Map(totp.map((t) => [t.id, { totp: t.an, passkeys: anzahl.get(t.id) ?? 0 }]));
+  const passkeyCounts = new Map(keys.map((k) => [k.id, Number(k.anzahl)]));
+  return new Map(totp.map((t) => [t.id, { totp: t.an, passkeys: passkeyCounts.get(t.id) ?? 0 }]));
 }
 
-export async function stand(db: Datenbank, id: string): Promise<ZweiFaktorStand> {
-  return (await staende(db, [id])).get(id) ?? { totp: false, passkeys: 0 };
+export async function loadTwoFactorState(db: Datenbank, id: string): Promise<UserTwoFactorState> {
+  return (await loadTwoFactorStates(db, [id])).get(id) ?? { totp: false, passkeys: 0 };
 }
 
 /**
  * Entfernt TOTP, Backup-Codes und Passkeys eines Zugangs und beendet seine Sitzungen; im Audit-Log mit dem Akteur.
  * Danach meldet er sich mit dem Passwort an und richtet neu ein (bei Pflicht zwangsweise). false, wenn es ihn nicht gibt.
  */
-export async function zuruecksetzen(db: Datenbank, id: string, akteur: string): Promise<boolean> {
-  return mitAkteur(db, akteur, async (tx) => {
+export async function resetTwoFactor(db: Datenbank, id: string, actor: string): Promise<boolean> {
+  return mitAkteur(db, actor, async (tx) => {
     const [z] = await tx
       .update(user)
       .set({ twoFactorEnabled: false })
@@ -101,13 +102,13 @@ export async function zuruecksetzen(db: Datenbank, id: string, akteur: string): 
 }
 
 /** Ob ein Zugang Passkeys, aber kein TOTP hat: Dann meldet er sich nur mit dem Passkey an, nicht mit dem Passwort */
-export async function nurPasskey(db: Datenbank, id: string): Promise<boolean> {
-  const s = await stand(db, id);
+export async function hasOnlyPasskey(db: Datenbank, id: string): Promise<boolean> {
+  const s = await loadTwoFactorState(db, id);
   return !s.totp && s.passkeys > 0;
 }
 
 /** Der Zugang mit dieser Adresse (für das Notfall-Skript) */
-export async function zugangPerAdresse(db: Datenbank, email: string) {
+export async function findAccessByEmail(db: Datenbank, email: string) {
   const [z] = await db
     .select({ id: user.id, email: user.email, role: user.role })
     .from(user)

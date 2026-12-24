@@ -7,17 +7,17 @@ import type { Datenbank } from "../db/client.ts";
 import { einladungen, passwortLinks, session, user } from "../db/schema.ts";
 
 /** Kopfzeile, mit der die Registrierung das Token einer Einladung mitschickt */
-export const EINLADUNG_HEADER = "x-belegt-einladung";
+export const INVITATION_HEADER = "x-belegt-einladung";
 /** Kopfzeile mit dem Einrichtungscode für das erste Konto */
-export const EINRICHTUNGSCODE_HEADER = "x-belegt-einrichtungscode";
+export const SETUP_CODE_HEADER = "x-belegt-einrichtungscode";
 
 /** Wie lange ein Link gilt */
-export const GUELTIG_STUNDEN = 72;
+export const INVITATION_VALID_HOURS = 72;
 
 /** Gespeichert wird nur der SHA-256; wer die Datenbank liest, kann keine Einladung einlösen */
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
-const einloesbar = (token: string) =>
+const redeemableInvitation = (token: string) =>
   and(
     eq(einladungen.tokenHash, hash(token)),
     isNull(einladungen.eingeloestAm),
@@ -25,26 +25,26 @@ const einloesbar = (token: string) =>
     gt(einladungen.gueltigBis, sql`now()`),
   );
 
-export type Einladung = Invitation;
+export type PublicInvitation = Invitation;
 
 /** Der Zeitraum, den ein Prüfer sehen darf (Z1), beide Tage eingeschlossen */
-export interface Zeitraum {
+export interface AccessDateRange {
   von: string;
   bis: string;
 }
 
-export type Zugang =
+export type InvitedAccess =
   | { rolle: "steuerberatung"; zeitraum?: undefined; recht?: undefined; sichtbereich?: undefined }
-  | { rolle: "pruefer"; zeitraum: Zeitraum; recht?: undefined; sichtbereich?: undefined }
+  | { rolle: "pruefer"; zeitraum: AccessDateRange; recht?: undefined; sichtbereich?: undefined }
   | { rolle: "mitarbeiter"; zeitraum?: undefined; recht: Permission; sichtbereich: Scope };
 
-export async function einladen(
+export async function createInvitation(
   db: Datenbank,
-  { rolle, zeitraum, recht, sichtbereich }: Zugang,
-  akteur: string,
-): Promise<{ einladung: Einladung; token: string }> {
+  { rolle, zeitraum, recht: permission, sichtbereich }: InvitedAccess,
+  actor: string,
+): Promise<{ einladung: PublicInvitation; token: string }> {
   const token = randomBytes(32).toString("base64url");
-  const [neu] = await mitAkteur(db, akteur, (tx) =>
+  const [created] = await mitAkteur(db, actor, (tx) =>
     tx
       .insert(einladungen)
       .values({
@@ -52,17 +52,17 @@ export async function einladen(
         rolle,
         zeitraumVon: zeitraum?.von ?? null,
         zeitraumBis: zeitraum?.bis ?? null,
-        recht: recht ?? null,
+        recht: permission ?? null,
         sichtbereich: sichtbereich ?? null,
-        gueltigBis: new Date(Date.now() + GUELTIG_STUNDEN * 3600_000),
+        gueltigBis: new Date(Date.now() + INVITATION_VALID_HOURS * 3600_000),
       })
       .returning(),
   );
-  const { tokenHash: _, ...einladung } = neu!;
-  return { einladung, token };
+  const { tokenHash: _, ...invitation } = created!;
+  return { einladung: invitation, token };
 }
 
-export async function offen(db: Datenbank, token: string): Promise<OpenInvitation | null> {
+export async function loadOpenInvitation(db: Datenbank, token: string): Promise<OpenInvitation | null> {
   const [e] = await db
     .select({
       rolle: einladungen.rolle,
@@ -71,23 +71,27 @@ export async function offen(db: Datenbank, token: string): Promise<OpenInvitatio
       recht: einladungen.recht,
     })
     .from(einladungen)
-    .where(einloesbar(token));
+    .where(redeemableInvitation(token));
   if (!e) return null;
-  const { recht, ...rest } = e;
+  const { recht: permission, ...rest } = e;
   // Das Recht nur bei Mitarbeitern; die Seite der Einladung nennt es
-  return recht ? { ...rest, recht } : rest;
+  return permission ? { ...rest, recht: permission } : rest;
 }
 
 /** Löst die Einladung in derselben Anweisung ein, die sie prüft: zwei gleichzeitige Registrierungen bekommen sie nicht beide */
-export async function einloesen(db: Datenbank, token: string, email: string): Promise<Zugang | null> {
+export async function redeemInvitation(db: Datenbank, token: string, email: string): Promise<InvitedAccess | null> {
   const [e] = await mitAkteur(db, "system:einladung", (tx) =>
-    tx.update(einladungen).set({ eingeloestAm: sql`now()`, eingeloestVon: email }).where(einloesbar(token)).returning({
-      rolle: einladungen.rolle,
-      von: einladungen.zeitraumVon,
-      bis: einladungen.zeitraumBis,
-      recht: einladungen.recht,
-      sichtbereich: einladungen.sichtbereich,
-    }),
+    tx
+      .update(einladungen)
+      .set({ eingeloestAm: sql`now()`, eingeloestVon: email })
+      .where(redeemableInvitation(token))
+      .returning({
+        rolle: einladungen.rolle,
+        von: einladungen.zeitraumVon,
+        bis: einladungen.zeitraumBis,
+        recht: einladungen.recht,
+        sichtbereich: einladungen.sichtbereich,
+      }),
   );
   if (!e) return null;
   if (e.rolle === "mitarbeiter" && e.recht && e.sichtbereich)
@@ -96,19 +100,19 @@ export async function einloesen(db: Datenbank, token: string, email: string): Pr
   return e.rolle === "steuerberatung" ? { rolle: "steuerberatung" } : null;
 }
 
-export async function zurueckziehen(db: Datenbank, id: string, akteur: string): Promise<boolean> {
-  const zeilen = await mitAkteur(db, akteur, (tx) =>
+export async function withdrawInvitation(db: Datenbank, id: string, actor: string): Promise<boolean> {
+  const rows = await mitAkteur(db, actor, (tx) =>
     tx
       .update(einladungen)
       .set({ zurueckgezogenAm: sql`now()` })
       .where(and(eq(einladungen.id, id), isNull(einladungen.eingeloestAm), isNull(einladungen.zurueckgezogenAm)))
       .returning({ id: einladungen.id }),
   );
-  return zeilen.length > 0;
+  return rows.length > 0;
 }
 
-export async function listen(db: Datenbank): Promise<Accesses> {
-  const liste = await db
+export async function listAccess(db: Datenbank): Promise<Accesses> {
+  const invitations = await db
     .select({
       id: einladungen.id,
       rolle: einladungen.rolle,
@@ -124,7 +128,7 @@ export async function listen(db: Datenbank): Promise<Accesses> {
     })
     .from(einladungen)
     .orderBy(desc(einladungen.erstelltAm));
-  const zugaenge = await db
+  const accounts = await db
     .select({
       id: user.id,
       email: user.email,
@@ -140,38 +144,38 @@ export async function listen(db: Datenbank): Promise<Accesses> {
     })
     .from(user)
     .orderBy(user.createdAt);
-  return { einladungen: liste, zugaenge };
+  return { einladungen: invitations, zugaenge: accounts };
 }
 
 /** Recht und Sichtbereich eines Mitarbeiters ändern; die Änderung steht mit Akteur im Audit-Log (Tabelle user) */
-export async function mitarbeiterAendern(
+export async function updateEmployeeAccess(
   db: Datenbank,
   id: string,
-  { recht, sichtbereich }: { recht: Permission; sichtbereich: Scope },
-  akteur: string,
+  { recht: permission, sichtbereich }: { recht: Permission; sichtbereich: Scope },
+  actor: string,
 ): Promise<boolean> {
-  const zeilen = await mitAkteur(db, akteur, (tx) =>
+  const rows = await mitAkteur(db, actor, (tx) =>
     tx
       .update(user)
-      .set({ recht, sichtbereich, updatedAt: sql`now()` })
+      .set({ recht: permission, sichtbereich, updatedAt: sql`now()` })
       .where(and(eq(user.id, id), eq(user.role, "mitarbeiter"), isNull(user.entzogenAm)))
       .returning({ id: user.id }),
   );
-  return zeilen.length > 0;
+  return rows.length > 0;
 }
 
 /**
  * Entzieht einen Zugang (nie den des Inhabers): Er bleibt mit seinem Namen im Protokoll stehen, seine Sitzungen enden,
  * und anmelden kann er sich nicht mehr (server/auth.ts)
  */
-export async function entziehen(db: Datenbank, id: string, akteur: string): Promise<boolean> {
-  return mitAkteur(db, akteur, async (tx) => {
-    const zeilen = await tx
+export async function revokeAccess(db: Datenbank, id: string, actor: string): Promise<boolean> {
+  return mitAkteur(db, actor, async (tx) => {
+    const rows = await tx
       .update(user)
       .set({ entzogenAm: sql`now()`, updatedAt: sql`now()` })
       .where(and(eq(user.id, id), ne(user.role, "inhaber"), isNull(user.entzogenAm)))
       .returning({ id: user.id });
-    if (!zeilen.length) return false;
+    if (!rows.length) return false;
     await tx.delete(session).where(eq(session.userId, id));
     await tx.delete(passwortLinks).where(eq(passwortLinks.userId, id));
     return true;
@@ -179,7 +183,7 @@ export async function entziehen(db: Datenbank, id: string, akteur: string): Prom
 }
 
 /** Rolle, Recht, Sichtbereich und ob entzogen, frisch aus der Datenbank (für jede Anfrage eines Zugangs) */
-export async function zugangLaden(db: Datenbank, id: string) {
+export async function loadAccess(db: Datenbank, id: string) {
   const [z] = await db
     .select({ recht: user.recht, sichtbereich: user.sichtbereich, entzogenAm: user.entzogenAm })
     .from(user)

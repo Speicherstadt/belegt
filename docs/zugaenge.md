@@ -47,7 +47,7 @@ Backup-Codes und Passkeys sind weg, die Sitzungen enden, im Protokoll steht der 
 einem Backup-Code zurück, im Notfall mit dem Eigentümerzugang der Datenbank auf dem Server:
 
 ```sh
-docker compose exec server bun server/zugang/notfall.ts inhaber@firma.de
+docker compose exec server bun server/access/emergency-two-factor.ts inhaber@firma.de
 ```
 
 Das Skript läuft nur mit `MIGRATION_DATABASE_URL` ([getrennte Rollen](betrieb.md#getrennte-datenbankrollen)) und steht
@@ -69,7 +69,7 @@ Das eigene Passwort setzt der Inhaber nicht in der Oberfläche zurück, sondern 
 auf dem Server:
 
 ```sh
-docker compose exec server bun server/zugang/notfall-passwort.ts inhaber@firma.de
+docker compose exec server bun server/access/emergency-password.ts inhaber@firma.de
 ```
 
 Das Skript läuft nur mit `MIGRATION_DATABASE_URL` ([getrennte Rollen](betrieb.md#getrennte-datenbankrollen)), baut den

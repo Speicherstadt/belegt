@@ -1,5 +1,5 @@
-import type { Zeitraum } from "./einladungen.ts";
-import { EIGENES_KONTO } from "./konto.ts";
+import { OWN_ACCOUNT } from "../access/account.ts";
+import type { AccessDateRange } from "../access/invitations.ts";
 
 /**
  * Prüferzugang (Z1, GoBD Rz. 165): nur lesen, nur Dokumente des freigegebenen Zeitraums, nur Archiv und Prüfung.
@@ -26,7 +26,7 @@ const EIGENE_ANSICHTEN = /^\/api\/(ansichten(\/[^/]+)?|start\/kacheln)$/;
 
 export const prueferDarf = (methode: string, pfad: string): boolean =>
   EIGENE_ANSICHTEN.test(pfad) ||
-  EIGENES_KONTO.test(pfad) ||
+  OWN_ACCOUNT.test(pfad) ||
   ((methode === "GET" || methode === "HEAD") && ERLAUBT.some((r) => r.test(pfad)));
 
 /** Sammelaufrufe unter /api/dokumente/, die kein einzelnes Dokument meinen; ihre IDs prüft die Route selbst */
@@ -39,13 +39,13 @@ export const dokumentImPfad = (pfad: string): string | null => {
 };
 
 /** Der Zeitraum aus dem Zugang; ohne beide Tage (ältere Zugänge) ein leerer, in dem nichts liegt */
-export const prueferZeitraum = (von: unknown, bis: unknown): Zeitraum =>
+export const prueferZeitraum = (von: unknown, bis: unknown): AccessDateRange =>
   typeof von === "string" && typeof bis === "string" && von <= bis
     ? { von, bis }
     : { von: "9999-12-31", bis: "0001-01-01" };
 
 /** Schnittmenge zweier Zeiträume oder null, wenn sie sich nicht überschneiden */
-export function schnitt(a: Zeitraum, b: Zeitraum): Zeitraum | null {
+export function schnitt(a: AccessDateRange, b: AccessDateRange): AccessDateRange | null {
   // Tage als JJJJ-MM-TT lassen sich als Text sortieren
   const von = [a.von, b.von].sort()[1]!;
   const bis = [a.bis, b.bis].sort()[0]!;

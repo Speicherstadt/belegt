@@ -13,7 +13,7 @@ export interface Me {
   /** Nur beim Mitarbeiter: was er sehen darf und ob er darin bearbeitet (server/zugang/sicht.ts) */
   sichtbereich?: Scope;
   recht?: Permission;
-  /** Die Pflicht zum zweiten Faktor gilt, und diese Sitzung hat keinen: erst einrichten (server/zugang/zwei-faktor.ts) */
+  /** Die Pflicht zum zweiten Faktor gilt, und diese Sitzung hat keinen: erst einrichten (server/access/two-factor.ts) */
   zweiFaktorEinrichten?: boolean;
   /** Nur bei einem Programm mit API-Token */
   token?: { name: string; recht: "lesen" | "schreiben" };

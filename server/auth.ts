@@ -8,12 +8,18 @@ import { deleteSessionCookie } from "better-auth/cookies";
 import { genericOAuth, twoFactor } from "better-auth/plugins";
 import type { Me } from "../shared/api/access.ts";
 import type { Role } from "../shared/roles.ts";
+import {
+  INVITATION_HEADER,
+  loadAccess,
+  loadOpenInvitation,
+  redeemInvitation,
+  SETUP_CODE_HEADER,
+} from "./access/invitations.ts";
+import { hasOnlyPasskey, signInMethodFromPath } from "./access/two-factor.ts";
 import type { Datenbank } from "./db/client.ts";
 import * as schema from "./db/schema.ts";
 import { eingerichtet } from "./db/status.ts";
 import { CLIENT_IP_HEADER } from "./http/client-ip.ts";
-import { EINLADUNG_HEADER, EINRICHTUNGSCODE_HEADER, einloesen, offen, zugangLaden } from "./zugang/einladungen.ts";
-import { anmeldewegAus, nurPasskey } from "./zugang/zwei-faktor.ts";
 
 export { oidcSubject as oidcKennung } from "@speicherstadt/auth-baseline";
 
@@ -114,18 +120,18 @@ export function createAuth({
             sichtbereich: { type: "json", input: false, required: false },
           },
         },
-        // Wie die Sitzung entstand, für die Pflicht zum zweiten Faktor (server/zugang/zwei-faktor.ts)
+        // Wie die Sitzung entstand, für die Pflicht zum zweiten Faktor (server/access/two-factor.ts)
         session: { additionalFields: { anmeldeweg: { type: "string", input: false, required: false } } },
         hooks: {
           before: createAuthMiddleware(async (ctx) => {
             if (ctx.path !== "/sign-up/email") return;
-            const token = ctx.headers?.get(EINLADUNG_HEADER);
+            const token = ctx.headers?.get(INVITATION_HEADER);
             if (token) {
-              if (!(await offen(db, token)))
+              if (!(await loadOpenInvitation(db, token)))
                 throw verboten("Die Einladung ist ungültig, abgelaufen oder schon eingelöst.");
             } else if (await eingerichtet(db)) {
               throw verboten("Belegt ist bereits eingerichtet. Weitere Zugänge gibt es nur per Einladung.");
-            } else if (!checkSetupCode(ctx.headers?.get(EINRICHTUNGSCODE_HEADER), einrichtungscode)) {
+            } else if (!checkSetupCode(ctx.headers?.get(SETUP_CODE_HEADER), einrichtungscode)) {
               throw verboten("Der Einrichtungscode stimmt nicht.");
             }
           }),
@@ -135,7 +141,7 @@ export function createAuth({
             if (ctx.path !== "/sign-in/email") return;
             const neu = ctx.context.newSession;
             if (!neu || (neu.user as { twoFactorEnabled?: boolean }).twoFactorEnabled) return;
-            if (!(await nurPasskey(db, neu.user.id))) return;
+            if (!(await hasOnlyPasskey(db, neu.user.id))) return;
             await ctx.context.internalAdapter.deleteSession(neu.session.token);
             ctx.context.setNewSession(null);
             deleteSessionCookie(ctx, true);
@@ -148,8 +154,8 @@ export function createAuth({
           session: {
             create: {
               before: async (sitzung, ctx) => {
-                if ((await zugangLaden(db, sitzung.userId))?.entzogenAm) throw verboten("Dieser Zugang ist entzogen.");
-                return { data: { ...sitzung, anmeldeweg: anmeldewegAus(ctx?.path) } };
+                if ((await loadAccess(db, sitzung.userId))?.entzogenAm) throw verboten("Dieser Zugang ist entzogen.");
+                return { data: { ...sitzung, anmeldeweg: signInMethodFromPath(ctx?.path) } };
               },
             },
           },
@@ -158,9 +164,9 @@ export function createAuth({
               before: async (user, ctx) => {
                 if (ctx?.path !== "/sign-up/email")
                   throw verboten("Konten entstehen nur über Einrichtung oder Einladung.");
-                const token = ctx.headers?.get(EINLADUNG_HEADER);
+                const token = ctx.headers?.get(INVITATION_HEADER);
                 if (token) {
-                  const zugang = await einloesen(db, token, user.email);
+                  const zugang = await redeemInvitation(db, token, user.email);
                   if (!zugang) throw verboten("Die Einladung ist ungültig, abgelaufen oder schon eingelöst.");
                   return {
                     data: {

@@ -1,16 +1,17 @@
 import { createOriginCheck } from "@speicherstadt/auth-security/origin";
 import type { AccessesWithTwoFactor, NewApiToken, NewInvitation } from "../../shared/api/access.ts";
 import { canWrite, type Role } from "../../shared/roles.ts";
-import type { Angemeldet } from "../auth.ts";
+import { OWN_ACCOUNT } from "../access/account.ts";
 import {
-  einladen,
-  entziehen,
-  mitarbeiterAendern,
-  listen as zugaengeListen,
-  zugangLaden,
-  zurueckziehen,
-} from "../zugang/einladungen.ts";
-import { EIGENES_KONTO } from "../zugang/konto.ts";
+  createInvitation,
+  listAccess,
+  loadAccess,
+  revokeAccess,
+  updateEmployeeAccess,
+  withdrawInvitation,
+} from "../access/invitations.ts";
+import { loadTwoFactorPolicy, loadTwoFactorStates, requiresTwoFactorSetup } from "../access/two-factor.ts";
+import type { Angemeldet } from "../auth.ts";
 import { mitarbeiterDarf } from "../zugang/mitarbeiter.ts";
 import { dokumentImPfad, prueferDarf, prueferZeitraum } from "../zugang/pruefer.ts";
 import { sichtbareIds, sichtVon } from "../zugang/sicht.ts";
@@ -22,7 +23,6 @@ import {
   listen as tokensListen,
   widerrufen,
 } from "../zugang/tokens.ts";
-import { einrichtungNoetig, pflichtLaden, staende } from "../zugang/zwei-faktor.ts";
 
 import {
   type App,
@@ -73,18 +73,18 @@ export function zugangRouten(app: App, umgebung: AppUmgebung) {
     const u = sitzung.user as { role?: Role; zeitraumVon?: unknown; zeitraumBis?: unknown };
     const role = u.role ?? "pruefer";
     // Recht, Sichtbereich und Entzug gelten sofort, deshalb frisch aus der Datenbank und nicht aus der Sitzung
-    const frisch = role === "inhaber" ? null : await zugangLaden(umgebung.db, sitzung.user.id);
+    const frisch = role === "inhaber" ? null : await loadAccess(umgebung.db, sitzung.user.id);
     if (role !== "inhaber" && (!frisch || frisch.entzogenAm)) return c.json({ fehler: "Zugang entzogen" }, 401);
     const bereich = role === "mitarbeiter" ? SichtbereichEingabe.safeParse(frisch?.sichtbereich) : null;
     if (bereich && (!bereich.success || !frisch?.recht))
       return c.json({ fehler: "Sichtbereich ungültig; bitte den Inhaber fragen" }, 403);
     // Pflicht zum zweiten Faktor: Ohne ihn erreicht die Sitzung nur das eigene Konto, bis er eingerichtet ist
-    const einrichten = einrichtungNoetig(
-      await pflichtLaden(umgebung.db),
+    const einrichten = requiresTwoFactorSetup(
+      await loadTwoFactorPolicy(umgebung.db),
       role,
       (sitzung.session as { anmeldeweg?: unknown }).anmeldeweg,
     );
-    if (einrichten && !EIGENES_KONTO.test(c.req.path))
+    if (einrichten && !OWN_ACCOUNT.test(c.req.path))
       return c.json({ fehler: "Zuerst den zweiten Faktor einrichten (Konto)", zweiFaktorEinrichten: true }, 403);
     const nutzer: Angemeldet = {
       id: sitzung.user.id,
@@ -112,7 +112,7 @@ export function zugangRouten(app: App, umgebung: AppUmgebung) {
       /^\/api\/dokumente\/[^/]+\/notizen(\/[^/]+\/zurueckziehen)?$/.test(c.req.path);
     // Eigene gespeicherte Ansichten, Kacheln der Startseite und das eigene Konto pflegt jede Rolle: Einstellungen, keine
     // Änderung an Dokumenten
-    const ansicht = /^\/api\/(ansichten(\/[^/]+)?|start\/kacheln)$/.test(c.req.path) || EIGENES_KONTO.test(c.req.path);
+    const ansicht = /^\/api\/(ansichten(\/[^/]+)?|start\/kacheln)$/.test(c.req.path) || OWN_ACCOUNT.test(c.req.path);
     // Der Mitarbeiter hat eine eigene Liste erlaubter Aufrufe, die auch das Schreiben regelt
     if (nutzer.role === "mitarbeiter") {
       if (!nutzer.recht || !mitarbeiterDarf(nutzer.recht, c.req.method, c.req.path))
@@ -138,8 +138,8 @@ export function zugangRouten(app: App, umgebung: AppUmgebung) {
   // Zugänge verwaltet nur der Inhaber; die Liste zeigt keine Tokens
   app.get("/api/zugaenge", async (c) => {
     if (c.get("nutzer").role !== "inhaber") return c.json({ fehler: "Nur für den Inhaber" }, 403);
-    const liste = await zugaengeListen(umgebung.db);
-    const zweiFaktor = await staende(
+    const liste = await listAccess(umgebung.db);
+    const zweiFaktor = await loadTwoFactorStates(
       umgebung.db,
       liste.zugaenge.map((z) => z.id),
     );
@@ -156,14 +156,14 @@ export function zugangRouten(app: App, umgebung: AppUmgebung) {
         { fehler: "Rolle steuerberatung, pruefer mit zeitraum (von, bis) oder mitarbeiter mit recht und sichtbereich" },
         400,
       );
-    const { einladung, token } = await einladen(umgebung.db, zugang.data, akteur(c.get("nutzer")));
+    const { einladung, token } = await createInvitation(umgebung.db, zugang.data, akteur(c.get("nutzer")));
     // Das Token steht nur in dieser Antwort; gespeichert ist nur sein Hash
     return c.json({ ...einladung, pfad: `/einladung/${token}` } satisfies NewInvitation, 201);
   });
 
   app.post("/api/einladungen/:id/zurueckziehen", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const ok = id.success && (await zurueckziehen(umgebung.db, id.data, akteur(c.get("nutzer"))));
+    const ok = id.success && (await withdrawInvitation(umgebung.db, id.data, akteur(c.get("nutzer"))));
     return ok ? c.json({ ok: true }) : c.json({ fehler: "Keine offene Einladung mit dieser ID" }, 404);
   });
 
@@ -172,14 +172,14 @@ export function zugangRouten(app: App, umgebung: AppUmgebung) {
     if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
     const eingabe = MitarbeiterEingabe.safeParse(await c.req.json().catch(() => null));
     if (!eingabe.success) return c.json({ fehler: "recht (lesen oder bearbeiten) und sichtbereich angeben" }, 400);
-    const ok = await mitarbeiterAendern(umgebung.db, c.req.param("id"), eingabe.data, akteur(c.get("nutzer")));
+    const ok = await updateEmployeeAccess(umgebung.db, c.req.param("id"), eingabe.data, akteur(c.get("nutzer")));
     return ok ? c.json({ ok: true }) : c.json({ fehler: "Kein Mitarbeiter mit dieser ID" }, 404);
   });
 
   /** Einen Zugang entziehen, nie den des Inhabers */
   app.post("/api/zugaenge/:id/entziehen", async (c) => {
     if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
-    const ok = await entziehen(umgebung.db, c.req.param("id"), akteur(c.get("nutzer")));
+    const ok = await revokeAccess(umgebung.db, c.req.param("id"), akteur(c.get("nutzer")));
     return ok ? c.json({ ok: true }) : c.json({ fehler: "Kein Zugang mit dieser ID, der sich entziehen lässt" }, 404);
   });
 

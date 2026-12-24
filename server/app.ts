@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Status } from "../shared/api/access.ts";
+import { loadOpenInvitation } from "./access/invitations.ts";
 import { eingerichtet } from "./db/status.ts";
 import { archiveViewRoutes } from "./http/archive-views.ts";
 import { benachrichtigungenRouten } from "./http/benachrichtigungen.ts";
@@ -28,7 +29,6 @@ import { statischRouten } from "./http/statisch.ts";
 import { teilenRouten } from "./http/teilen.ts";
 import { workflowsRouten } from "./http/workflows.ts";
 import { zugangRouten } from "./http/zugang.ts";
-import { offen as einladungOffen } from "./zugang/einladungen.ts";
 
 export { MAX_UPLOAD } from "./http/gemeinsam.ts";
 
@@ -65,7 +65,7 @@ export function createApp(umgebung?: AppUmgebung) {
 
     /** Öffentlich: ob ein Einladungslink noch gilt und für welche Rolle (Seite /einladung/…) */
     app.get("/api/einladung/:token", async (c) => {
-      const e = await einladungOffen(umgebung.db, c.req.param("token"));
+      const e = await loadOpenInvitation(umgebung.db, c.req.param("token"));
       return e ? c.json(e) : c.json({ fehler: "Die Einladung ist ungültig, abgelaufen oder schon eingelöst." }, 404);
     });
 

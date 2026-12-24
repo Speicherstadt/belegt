@@ -1,9 +1,9 @@
 import { type SQL, sql } from "drizzle-orm";
 import type { Scope } from "../../shared/roles.ts";
+import type { AccessDateRange } from "../access/invitations.ts";
 import type { Angemeldet } from "../auth.ts";
 import type { Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import type { Zeitraum } from "./einladungen.ts";
 
 /*
  * Die eine Stelle, die entscheidet, welche Dokumente ein Zugang sieht (docs/zugaenge.md). Der Prüfer sieht die
@@ -13,7 +13,7 @@ import type { Zeitraum } from "./einladungen.ts";
  */
 
 export type Sicht =
-  | { zeitraum: Zeitraum; bereich?: undefined }
+  | { zeitraum: AccessDateRange; bereich?: undefined }
   | { zeitraum?: undefined; bereich: Scope; nutzerId: string };
 
 /** Die Sicht eines Zugangs; undefined heißt: sieht alles */

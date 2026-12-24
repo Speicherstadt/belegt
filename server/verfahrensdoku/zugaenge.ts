@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import type { Scope } from "../../shared/roles.ts";
+import { listAccess } from "../access/invitations.ts";
+import { loadTwoFactorPolicy, loadTwoFactorStates, type UserTwoFactorState } from "../access/two-factor.ts";
 import type { Datenbank } from "../db/client.ts";
-import { listen as zugaengeListen } from "../zugang/einladungen.ts";
-import { pflichtLaden, staende, type ZweiFaktorStand } from "../zugang/zwei-faktor.ts";
 
 const ROLLE: Record<string, string> = {
   inhaber: "Inhaber",
@@ -12,7 +12,7 @@ const ROLLE: Record<string, string> = {
 };
 
 /** Der zweite Faktor eines Zugangs in Worten */
-function zweiFaktorText(s: ZweiFaktorStand | undefined): string {
+function zweiFaktorText(s: UserTwoFactorState | undefined): string {
   if (!s || (!s.totp && !s.passkeys)) return "ohne zweiten Faktor";
   const teile = [s.totp ? "TOTP" : "", s.passkeys ? `${s.passkeys} Passkey${s.passkeys > 1 ? "s" : ""}` : ""];
   return `zweiter Faktor: ${teile.filter(Boolean).join(" und ")}`;
@@ -20,7 +20,7 @@ function zweiFaktorText(s: ZweiFaktorStand | undefined): string {
 
 /** Anmeldung und Pflicht zum zweiten Faktor für Abschnitt 6 */
 export async function anmeldungBeschreiben(db: Datenbank): Promise<string> {
-  const pflicht = await pflichtLaden(db);
+  const pflicht = await loadTwoFactorPolicy(db);
   const fuer = pflicht.map((r) => ROLLE[r]).join(", ");
   return [
     "Personen melden sich mit E-Mail-Adresse und Passwort an, als zweiten Faktor mit einem Code aus einer Authenticator-App (TOTP, mit einmal nutzbaren Backup-Codes) oder mit einem Passkey.",
@@ -53,13 +53,13 @@ export function sichtbereichText(b: Scope, namen: Map<string, string>): string {
 /** Die Zugänge für Abschnitt 6 der Verfahrensdokumentation, Mitarbeiter mit Recht und Sichtbereich */
 export async function zugaengeBeschreiben(db: Datenbank): Promise<string[]> {
   const [{ zugaenge }, namen] = await Promise.all([
-    zugaengeListen(db),
+    listAccess(db),
     db.execute<{ id: string; name: string }>(sql`
       select id::text, name from tags union all select id::text, name from dokumenttypen
       union all select id::text, name from korrespondenten`),
   ]);
   const name = new Map([...namen].map((n) => [n.id, n.name]));
-  const zweiFaktor = await staende(
+  const zweiFaktor = await loadTwoFactorStates(
     db,
     zugaenge.map((u) => u.id),
   );
