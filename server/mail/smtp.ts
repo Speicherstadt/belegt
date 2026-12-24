@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { networkInterfaces } from "node:os";
 import { SMTPServer, type SMTPServerOptions } from "smtp-server";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import type { Env } from "../env.ts";
@@ -32,6 +33,14 @@ export function smtpOptions(env: Env): SmtpOptionen {
     exchangeReports: env.SMTP_JOURNALBERICHTE === "exchange",
   };
 }
+
+/**
+ * Worauf das Journal lauscht: mit IPv6 auf beiden Protokollen (::), sonst nur auf IPv4. Ohne Angabe nimmt Bun immer ::
+ * und scheitert auf einem System ohne IPv6 mit einer Meldung ohne Fehlercode. Darum entscheidet das System, nicht ein
+ * zweiter Versuch: So bleibt jeder andere Fehler sichtbar, etwa ein belegter Port. IPv6 hat immer mindestens ::1
+ */
+export const listenHost = (interfaces = networkInterfaces()): "::" | "0.0.0.0" =>
+  Object.values(interfaces).some((addresses) => addresses?.some((a) => a.family === "IPv6")) ? "::" : "0.0.0.0";
 
 /** Fehler mit SMTP-Antwortcode; 4xx lässt den Absender es später noch einmal versuchen. Text nur in ASCII (RFC 5321, 2.4) */
 const smtpFehler = (code: number, meldung: string) => Object.assign(new Error(meldung), { responseCode: code });
