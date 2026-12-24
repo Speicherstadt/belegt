@@ -104,10 +104,14 @@ describe("Journalbericht von Exchange lesen", () => {
     }
   });
 
-  it("urteilt nicht über einen Bericht, wenn Speicher oder Stapel gerade nicht reichen", async () => {
-    const parse = vi.spyOn(PostalMime, "parse").mockRejectedValueOnce(new RangeError("Out of memory"));
+  it("urteilt nicht über einen Bericht, wenn gerade der Arbeitsspeicher fehlt", async () => {
+    const parse = vi.spyOn(PostalMime, "parse");
     try {
+      parse.mockRejectedValueOnce(new RangeError("Array buffer allocation failed"));
       await expect(read(reportLines("Angebot"))).rejects.toThrow(RangeError);
+      // Eine zu tiefe Verschachtelung ist auch ein RangeError, bleibt aber
+      parse.mockRejectedValueOnce(new RangeError("Maximum call stack size exceeded"));
+      expect(await read(reportLines("Angebot"))).toEqual(unreadable);
     } finally {
       parse.mockRestore();
     }
