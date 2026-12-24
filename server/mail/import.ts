@@ -42,10 +42,12 @@ async function archivedMail(db: Umgebung["db"] | Tx, sha256: string): Promise<st
   return found?.id ?? null;
 }
 
-/** Legt einen Anhang als eigenes Dokument an; liegt er schon im Archiv, verweist die Mail darauf und es gibt true zurück */
+/**
+ * Legt einen Anhang als eigenes Dokument an; liegt er schon im Archiv, verweist die Mail darauf und es gibt true
+ * zurück. Der Aufrufer hält die Sperre seines Hashs, damit ein gleichzeitiger Upload derselben Datei nicht
+ * dazwischenkommt
+ */
 async function addAttachment(tx: Tx, mailDokumentId: string, a: Anhang, quelle: "mail" | "api"): Promise<boolean> {
-  // Unter der Sperre des Hashs, damit ein gleichzeitiger Upload derselben Datei nicht dazwischenkommt
-  await hashSperren(tx, a.sha256);
   const vorhanden = await vorhandenes(tx, a.sha256);
   if (vorhanden?.id) {
     await tx
@@ -99,6 +101,10 @@ export async function mailAufnehmen(
   for (const a of mail.anhaenge) await speicher.speichern(a.bytes);
 
   return mitAkteur(db, akteur, async (tx) => {
+    // Alle Hashes vor der ersten Zeile, denn die sperrt die Hash-Kette, und in fester Reihenfolge: Sonst warten zwei
+    // Aufnahmen aufeinander, etwa eine Mail und ihre Weiterleitung als Anhang
+    const hashes = new Set([mail.sha256, ...mail.anhaenge.map((a) => a.sha256)]);
+    for (const sha256 of [...hashes].sort()) await hashSperren(tx, sha256);
     const archived = await deliverToArchived(tx);
     if (archived) return archived;
     const [original] = await tx
