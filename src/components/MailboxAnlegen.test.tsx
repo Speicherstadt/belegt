@@ -208,6 +208,7 @@ describe("Listeneintrag", () => {
     oauth: null,
     letzterAbruf: null,
     letzterFehler: null,
+    aktiv: true,
     aktion: "keine",
   } as Quelle;
   const eintrag = (q: Quelle) =>
@@ -221,6 +222,11 @@ describe("Listeneintrag", () => {
     expect(eintrag(quelle)).toContain("Noch nicht abgerufen");
     const html = eintrag({ ...quelle, letzterFehler: "Anmeldung abgelehnt" });
     expect(html).toContain("Fehler: Anmeldung abgelehnt");
+  });
+
+  it("bietet „Jetzt abrufen“ nur an, solange das Postfach aktiv ist", () => {
+    expect(eintrag(quelle)).toContain("Jetzt abrufen");
+    expect(eintrag({ ...quelle, aktiv: false })).not.toContain("Jetzt abrufen");
   });
 
   it("macht „Jetzt abrufen“, „Ändern“, „Entfernen“ und „Aktion ändern“ mindestens 40 px (am Touch-Gerät 44 px) hoch", () => {

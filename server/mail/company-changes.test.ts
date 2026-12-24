@@ -61,7 +61,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenzugang ändern und entfernen", () => {
     const an = await senden("POST", `/api/quellen/${id}/aktivieren`);
     expect([an.status, (await an.json()).fehler]).toEqual([409, expect.stringContaining("Firmenzugang")]);
     const abruf = await senden("POST", `/api/quellen/${id}/abrufen`);
-    expect((await abruf.json()).fehler).toBe("Der Zugang der Firma ist nicht mehr eingerichtet");
+    expect([abruf.status, (await abruf.json()).fehler]).toEqual([409, expect.stringContaining("Firmenzugang")]);
   });
 
   it("wechselt den Mandanten, wenn die Postfächer des bisherigen deaktiviert sind", async () => {
@@ -75,7 +75,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenzugang ändern und entfernen", () => {
     expect(await anzahl("quellen")).toBe(1);
   });
 
-  it.each(["verschwindet", "deaktiviert und der Zugang entfernt"])(
+  it.each(["verschwindet", "deaktiviert wird", "deaktiviert und der Zugang entfernt wird"])(
     "beendet den laufenden Abruf bald, wenn das Postfach %s",
     async (art) => {
       await einrichten();
@@ -98,7 +98,8 @@ describe.skipIf(!testDatenbankUrl)("Firmenzugang ändern und entfernen", () => {
                   await abgleichen();
                 } else {
                   await senden("POST", `/api/quellen/${q!.id}/deaktivieren`);
-                  expect((await senden("DELETE", "/api/firmenzugang")).status).toBe(204);
+                  if (art !== "deaktiviert wird")
+                    expect((await senden("DELETE", "/api/firmenzugang")).status).toBe(204);
                 }
               }
             },
@@ -107,9 +108,48 @@ describe.skipIf(!testDatenbankUrl)("Firmenzugang ändern und entfernen", () => {
         { abfragen: c.ms.abfragen },
       );
       expect(await anzahl("mails")).toBe(1);
-      expect((await c.t.sql`select letzter_fehler from quellen`)[0]!.letzter_fehler).toMatch(/gibt es bei|nicht mehr/);
+      expect((await c.t.sql`select letzter_fehler from quellen`)[0]!.letzter_fehler).toBe(
+        art === "verschwindet" ? "Das Postfach gibt es bei Microsoft 365 nicht mehr" : null,
+      );
     },
   );
+
+  it("ruft ein Postfach nicht mehr ab, das in derselben Runde vorher deaktiviert wurde", async () => {
+    await einrichten();
+    for (const wer of ["anna", "bernd"]) {
+      c.ms.einliefern(`${wer}@firma.example`, c.ms.mailRoh(1, wer));
+      await verbinden(`${wer}@firma.example`, ["posteingang"]);
+    }
+    const geoeffnet: string[] = [];
+    await alleAbrufen(
+      c.t,
+      c.t.schluessel,
+      async (z) => {
+        geoeffnet.push(z.benutzer);
+        for (const q of await c.t.sql`select id from quellen where benutzer <> ${z.benutzer}`)
+          await senden("POST", `/api/quellen/${q.id}/deaktivieren`);
+        return c.ms.oeffnen(z);
+      },
+      { abfragen: c.ms.abfragen },
+    );
+    expect(geoeffnet).toHaveLength(1);
+    expect(await anzahl("mails")).toBe(1);
+  });
+
+  it("nennt einen Ordner aus einem entfernten Zugang und den neu angebundenen verschieden", async () => {
+    const id = await mitProtokoll();
+    await senden("POST", `/api/quellen/${id}/deaktivieren`);
+    expect((await laden()).postfaecher[0]).toMatchObject({ ordner: ["INBOX"], deaktiviert: ["INBOX"] });
+    await senden("DELETE", "/api/firmenzugang");
+    const ordner = await senden("GET", `/api/quellen/${id}/ordner`);
+    expect([ordner.status, (await ordner.json()).fehler]).toEqual([502, expect.stringContaining("Firmenzugang")]);
+    await einrichten();
+    await verbinden("anna@firma.example", ["posteingang"]);
+    expect((await c.t.sql`select name from quellen order by erstellt_am`).map((q) => q.name)).toEqual([
+      "anna@firma.example (Posteingang)",
+      "anna@firma.example (Posteingang) 2",
+    ]);
+  });
 
   it("bindet eine neu vergebene Adresse nach dem Abgleich eigens an", async () => {
     await einrichten();

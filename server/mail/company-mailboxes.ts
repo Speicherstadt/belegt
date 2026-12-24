@@ -72,6 +72,11 @@ export const ConnectInput = z.object({ ordner: z.array(z.enum(COMPANY_FOLDERS)).
 
 const FOLDER_LABEL: Record<CompanyFolder, string> = { posteingang: "Posteingang", gesendet: "Gesendet" };
 
+const freeName = (name: string, vergeben: ReadonlySet<string>, n = 1): string => {
+  const kandidat = n === 1 ? name : `${name} ${n}`;
+  return vergeben.has(kandidat) ? freeName(name, vergeben, n + 1) : kandidat;
+};
+
 /**
  * Bindet Ordner eines Postfachs an: je Ordner eine Quelle, die der Worker wie jede andere abruft. Vorher öffnet Belegt
  * das Postfach und sucht die Ordner für Gesendetes (sent-folders.ts, auch mehrere); scheitert das, legt es nichts an.
@@ -118,10 +123,16 @@ export async function connectCompanyMailbox(
       .from(quellen)
       .where(eq(quellen.firmenpostfachId, id));
     const neue = [...pfade].filter(([pfad]) => !angebunden.some((q) => q.ordner === pfad));
+    // Eine deaktivierte Quelle aus einem entfernten Zugang behält ihren Namen; die neue bekommt dann eine Nummer
+    const namen = new Set(
+      (await tx.select({ name: quellen.name }).from(quellen).where(eq(quellen.benutzer, da.adresse))).map(
+        (q) => q.name,
+      ),
+    );
     if (neue.length)
       await tx.insert(quellen).values(
         neue.map(([ordner, label]) => ({
-          name: `${da.adresse} (${label})`,
+          name: freeName(`${da.adresse} (${label})`, namen),
           ...COMPANY_MAIL_SERVER,
           benutzer: da.adresse,
           ordner,

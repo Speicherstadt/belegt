@@ -13,9 +13,12 @@ const haken = "flex min-h-10 pointer-coarse:min-h-11 items-center gap-2 text-sm"
 /** Ab so vielen Postfächern gibt es ein Suchfeld */
 const SEARCH_FROM = 10;
 
-/** Auswählbar: noch da, und Posteingang oder Gesendetes fehlt noch; für Gesendetes kann es mehrere Ordner geben */
-export const isSelectable = (p: Eintrag) =>
-  !p.verschwundenAm && !(p.ordner.includes("INBOX") && p.ordner.some((o) => o !== "INBOX"));
+/** Auswählbar, solange es noch da ist: Auch ein ganz angebundenes kann einen neuen Ordner für Gesendetes haben */
+export const isSelectable = (p: Eintrag) => !p.verschwundenAm;
+
+/** Frei: Posteingang oder Gesendetes fehlt noch; nur diese nimmt „Alle freien auswählen“ */
+export const isFree = (p: Eintrag) =>
+  isSelectable(p) && !(p.ordner.includes("INBOX") && p.ordner.some((o) => o !== "INBOX"));
 
 function reasonOf(err: unknown): string {
   if (!(err instanceof ApiFehler)) return String(err);
@@ -44,8 +47,10 @@ export async function connectAll(
 }
 
 function MailboxRow({ p, an, gesperrt, setAn }: { p: Eintrag; an: boolean; gesperrt: boolean; setAn: () => void }) {
+  const aktive = p.ordner.filter((o) => !p.deaktiviert.includes(o));
   const stand = [
-    p.ordner.length > 0 && m.company_mail_connected({ ordner: p.ordner.join(", ") }),
+    aktive.length > 0 && m.company_mail_connected({ ordner: aktive.join(", ") }),
+    p.deaktiviert.length > 0 && m.company_mail_deactivated({ ordner: p.deaktiviert.join(", ") }),
     p.verschwundenAm ? m.company_mail_status_gone() : !p.gesehen && m.company_mail_status_new(),
   ].filter(Boolean);
   const text = (
@@ -122,7 +127,7 @@ export function CompanyMailboxPicker({ postfaecher }: { postfaecher: Eintrag[] }
   const laeuft = anbinden.isPending;
   const gesucht = suche.trim().toLowerCase();
   const sichtbar = postfaecher.filter((p) => `${p.name} ${p.adresse}`.toLowerCase().includes(gesucht));
-  const freie = sichtbar.filter(isSelectable);
+  const freie = sichtbar.filter(isFree);
   const alle = freie.length > 0 && freie.every((p) => auswahl.has(p.id));
   const umschalten = (ids: string[], an: boolean) => {
     const neu = new Set(auswahl);

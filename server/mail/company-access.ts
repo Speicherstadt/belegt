@@ -50,7 +50,8 @@ type AccessRow = typeof companyAccess.$inferSelect;
 
 /** Ein Zustand des Firmenzugangs, den der Inhaber beheben kann; die Meldung geht so an ihn */
 export class CompanyAccessError extends Error {}
-export const NO_COMPANY_ACCESS = "Der Zugang der Firma ist nicht mehr eingerichtet";
+export const NO_COMPANY_ACCESS =
+  "Der Firmenzugang zu diesem Postfach ist entfernt. Richte ihn neu ein und binde es dort wieder an.";
 
 export function companyApp(schluessel: Buffer, z: AccessRow): AnbieterKonfig {
   try {
@@ -252,6 +253,9 @@ export async function loadCompanyMailboxes(db: Datenbank): Promise<CompanyMailbo
       gesehen: companyMailboxes.gesehen,
       ordner: sql<string[]>`array(select q.ordner from quellen q where q.firmenpostfach_id = firmenpostfaecher.id
                                    order by q.erstellt_am, q.ordner <> 'INBOX', q.ordner)`,
+      deaktiviert: sql<string[]>`array(select q.ordner from quellen q
+                                        where q.firmenpostfach_id = firmenpostfaecher.id and not q.aktiv
+                                        order by q.erstellt_am, q.ordner <> 'INBOX', q.ordner)`,
     })
     .from(companyMailboxes)
     .orderBy(sql`lower(${companyMailboxes.name})`, companyMailboxes.adresse);

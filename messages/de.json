@@ -1688,6 +1688,7 @@
   "company_mail_search_none": "Kein Postfach passt zur Suche.",
   "company_mail_all": "Alle freien auswählen",
   "company_mail_connected": "angebunden: {ordner}",
+  "company_mail_deactivated": "deaktiviert: {ordner}",
   "company_mail_status_new": "neu",
   "company_mail_status_gone": "nicht mehr in Microsoft 365",
   "company_mail_folders": "Was archiviert wird",
