@@ -63,6 +63,42 @@ test("Tag anlegen, einem Dokument zuweisen und im Archiv danach filtern", async 
   await expect(page.getByRole("link", { name: anderes })).toHaveCount(0);
 });
 
+test("Escape gibt den Fokus an den Knopf zurück: Tags, Korrespondent, Dokumenttyp", async ({ page }, info) => {
+  const filter = [
+    { pfad: "tags", knopf: "Tags" },
+    { pfad: "korrespondenten", knopf: "Korrespondent" },
+    { pfad: "dokumenttypen", knopf: "Dokumenttyp" },
+  ].map((f) => ({ ...f, name: `Fokus ${f.knopf} ${info.project.name}` }));
+  for (const { pfad, name } of filter)
+    expect((await page.request.post(`/api/${pfad}`, { data: { name } })).status(), pfad).toBe(201);
+  await page.goto("/archiv");
+  const main = page.getByRole("main");
+  const volltext = page.getByRole("searchbox", { name: /^Volltext/ });
+  for (const { knopf, name } of filter) {
+    const ausloeser = main.getByRole("button", { name: new RegExp(`^${knopf}`) }).and(page.locator("[aria-expanded]"));
+    const feld = page.getByRole("searchbox", { name: knopf === "Tags" ? "Tags durchsuchen" : `${knopf} suchen` });
+    await ausloeser.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(feld).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(feld).toHaveCount(0);
+    await expect(ausloeser).toBeFocused();
+    // Mit einer Wahl steht × oder ein Chip zwischen Knopf und Fläche
+    await page.keyboard.press("Enter");
+    await main.getByRole("listitem").getByRole("button", { name }).click();
+    if (!(await feld.count())) await ausloeser.click();
+    await feld.focus();
+    await page.keyboard.press("Escape");
+    await expect(ausloeser).toBeFocused();
+    // Ein Klick außerhalb schließt, der Fokus geht dorthin
+    await ausloeser.click();
+    await volltext.click();
+    await expect(feld).toHaveCount(0);
+    await expect(volltext).toBeFocused();
+  }
+});
+
 test("Tag-Filter: alle gewählten oder mindestens einer", async ({ page }, info) => {
   const projekt = info.project.name;
   const [erstes, zweites] = [`Modus-A-${projekt}.pdf`, `Modus-B-${projekt}.pdf`];

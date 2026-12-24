@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { COLORS } from "../../shared/organization.ts";
 import type { ListenFilter, Tag } from "../lib/api.ts";
+import { usePopover } from "../lib/popover.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse } from "./FieldInput.tsx";
 
@@ -25,22 +26,8 @@ export function TagFilter({
   filter: ListenFilter;
   onChange: (f: ListenFilter) => void;
 }) {
-  const [offen, setOffen] = useState(false);
+  const { open: offen, setOpen: setOffen, frame: rahmen } = usePopover();
   const [suche, setSuche] = useState("");
-  const rahmen = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!offen) return;
-    const zu = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !rahmen.current?.contains(e.target as Node))
-        setOffen(false);
-    };
-    document.addEventListener("mousedown", zu);
-    document.addEventListener("keydown", zu);
-    return () => {
-      document.removeEventListener("mousedown", zu);
-      document.removeEventListener("keydown", zu);
-    };
-  }, [offen]);
 
   // Erster Klick wählt, zweiter schließt aus, dritter hebt beides auf
   const umschalten = (id: string) => {

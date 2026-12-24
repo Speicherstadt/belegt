@@ -1,34 +1,22 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { type ArchiveView, EMPTY_VIEW } from "../../shared/archive-view.ts";
+import { parseMailSearch } from "../../shared/mail-search.ts";
 import { canEdit, canWrite } from "../../shared/roles.ts";
 import { api, type Doppelt, type Gruppe } from "../lib/api.ts";
 import { listeMerken } from "../lib/blaettern.ts";
-import { accessKeys, documentKeys, operationKeys, organizationKeys } from "../lib/keys.ts";
+import { accessKeys, documentKeys, organizationKeys } from "../lib/keys.ts";
 import { filterParameter } from "../lib/ordnung.ts";
+import { searchErrorText } from "../lib/search-error.ts";
 import { m } from "../paraglide/messages.js";
+import { ArchiveFilters } from "./ArchiveFilters.tsx";
 import { CameraButton } from "./CameraButton.tsx";
-import { DateFilter } from "./DateFilter.tsx";
 import { type Auswahl, DocumentGrid, DocumentTable } from "./DocumentTable.tsx";
 import { ListOptions } from "./ListOptions.tsx";
-import { OrderFilter } from "./OrderFilter.tsx";
 import { EmptyState } from "./PageHeader.tsx";
 import { Pagination } from "./Pagination.tsx";
 import { AuswahlMeldung, SelectionBar } from "./SelectionBar.tsx";
-import { PUNKT } from "./Symbole.tsx";
 import { UploadDuplicates } from "./UploadDuplicates.tsx";
-
-const FILTER: { gruppe: Gruppe; label: () => string }[] = [
-  { gruppe: "alle", label: () => m.filter_all() },
-  { gruppe: "pflicht", label: () => m.filter_required() },
-  { gruppe: "freiwillig", label: () => m.filter_voluntary() },
-  { gruppe: "frei", label: () => m.filter_free() },
-  { gruppe: "offen", label: () => m.filter_open() },
-  { gruppe: "loeschbar", label: () => m.filter_deletable() },
-  { gruppe: "geloescht", label: () => m.filter_deleted() },
-];
-/** Nur mit eingerichtetem Prüfdienst (VALIDATOR_URL) */
-const UNGUELTIG = { gruppe: "erechnung_ungueltig" as const, label: () => m.filter_einvoice_invalid() };
 
 type Darstellung = "liste" | "kacheln" | "kompakt";
 const DARSTELLUNG = "belegt.darstellung.liste";
@@ -67,10 +55,10 @@ export function DocumentList({
 }) {
   const { suche, proSeite, sortierung } = ansicht;
   const gruppe = feste ?? ansicht.gruppe;
+  // Markiert wird nur, was im Text steht, nicht „von:“ und die übrigen Kürzel
+  const suchtext = parseMailSearch(suche).text;
   const queryClient = useQueryClient();
   const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
-  const status = useQuery({ queryKey: operationKeys.status, queryFn: api.status });
-  const gruppenFilter = status.data?.erechnungPruefung || gruppe === UNGUELTIG.gruppe ? [...FILTER, UNGUELTIG] : FILTER;
   const felder = useQuery({ queryKey: organizationKeys.fields, queryFn: api.felder, enabled: !feste });
   const parameter = feste ? "" : filterParameter(ansicht, felder.data ?? []);
   // Seite ab 1; eine andere Suche, Gruppe oder ein anderer Filter beginnt wieder vorn
@@ -255,29 +243,11 @@ export function DocumentList({
           ))}
         </fieldset>
       </div>
-      {!feste && (
-        <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0">
-          <legend className="sr-only">{m.archive_filter_label()}</legend>
-          {gruppenFilter.map((f) => (
-            <button
-              key={f.gruppe}
-              type="button"
-              aria-pressed={gruppe === f.gruppe}
-              onClick={() => setAnsicht({ ...ansicht, gruppe: f.gruppe })}
-              className="inline-flex h-8 items-center gap-2 rounded-full border border-border px-3 font-medium text-sm hover:bg-subtle aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-onprimary"
-            >
-              {PUNKT[f.gruppe] && <span aria-hidden="true" className={`size-2 rounded-full ${PUNKT[f.gruppe]}`} />}
-              {f.label()}
-            </button>
-          ))}
-        </fieldset>
-      )}
-      {!feste && <OrderFilter filter={ansicht} onChange={(f) => setAnsicht({ ...ansicht, ...f })} />}
-      {!feste && <DateFilter filter={ansicht} onChange={(f) => setAnsicht({ ...ansicht, ...f })} />}
+      {!feste && <ArchiveFilters ansicht={ansicht} setAnsicht={setAnsicht} />}
       {!feste && <ListOptions ansicht={{ ...ansicht, darstellung }} setAnsicht={setAnsicht} />}
       {liste.error && (
         <p role="alert" className="m-0 text-red-700 text-sm dark:text-red-400">
-          {m.list_failed({ meldung: liste.error.message })}
+          {searchErrorText(liste.error)}
         </p>
       )}
       {mailImport.data && (
@@ -366,14 +336,14 @@ export function DocumentList({
           <DocumentGrid
             eintraege={liste.data}
             auswahl={auswahlFuerListe}
-            suche={suche}
+            suche={suchtext}
             kompakt={darstellung === "kompakt"}
           />
         ) : (
           <DocumentTable
             eintraege={liste.data}
             auswahl={auswahlFuerListe}
-            suche={suche}
+            suche={suchtext}
             sortierung={sortierung}
             sortieren={feste ? undefined : (s) => setAnsicht({ ...ansicht, sortierung: s })}
           />

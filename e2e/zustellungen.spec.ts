@@ -55,6 +55,13 @@ test("Cc sehen alle, Zustellungen mit Bcc sieht ein Mitarbeiter nicht", async ({
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
+  // Gefunden wird die Mail auch über die Blindkopie, und die Oberfläche sagt es
+  const found = (p: Page) => p.getByRole("link", { name: /\.eml/ });
+  await page.goto(`/archiv?suche=${encodeURIComponent(`an:${bcc}`)}`);
+  await expect(found(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Mail", exact: true }).click();
+  await expect(page.getByText("die nur unter „Zustellungen“ stehen")).toBeVisible();
+
   const invitation = await (
     await page.request.post("/api/einladungen", {
       data: { rolle: "mitarbeiter", recht: "lesen", sichtbereich: { ohneOrdnung: true } },
@@ -78,6 +85,13 @@ test("Cc sehen alle, Zustellungen mit Bcc sieht ein Mitarbeiter nicht", async ({
     await expect(employee.getByText("Zustellungen")).toHaveCount(0);
     await expect(employee.getByText(bcc)).toHaveCount(0);
     // Die Oberfläche fragt gar nicht erst danach, und der Server lehnt es ab
+    await employee.goto(`/archiv?suche=${encodeURIComponent(`an:${bcc}`)}`);
+    await expect(employee.getByRole("button", { name: "Mail", exact: true })).toBeVisible();
+    await employee.waitForLoadState("networkidle");
+    await expect(found(employee)).toHaveCount(0);
+    await employee.getByRole("button", { name: "Mail", exact: true }).click();
+    await expect(employee.getByText("„An“ schließt Cc ein.")).toBeVisible();
+    await expect(employee.getByText("Zustellungen")).toHaveCount(0);
     expect(requests).not.toContain(`/api/dokumente/${id}/zustellungen`);
     expect((await employee.request.get(`/api/dokumente/${id}/zustellungen`)).status()).toBe(403);
   } finally {

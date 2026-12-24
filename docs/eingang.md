@@ -272,6 +272,8 @@ der Liste, bei Mails Absender,
 Betreff und Text, bei Anhängen dazu Absender und Betreff ihrer Mail, dazu der Text aus PDFs, Office- und Textdateien
 Nummer und Verkäufer einer E-Rechnung, Tags, Dokumenttyp und Textfelder ([Ordnung](ordnung.md)) und Notizen ([Dokument](dokument.md#notizen)). Sie versteht deutsche Wortformen („Rechnungen“ findet „Rechnung“), Wortgruppen in Anführungszeichen
 und Ausschlüsse mit Minus. `ASN 123` oder nur `123` findet das Dokument mit dieser Archivnummer.
+Nach Absender, Empfänger, Betreff und Anhang einer Mail suchst du mit `von:`, `an:`, `betreff:` und `anhang:ja` oder dem
+Filter „Mail“ ([Ordnung](ordnung.md#mails)).
 
 ## Outlook-Datendateien (PST, OST)
 
@@ -317,8 +319,9 @@ ein Dokument und bekommt eine weitere Zustellung; eine Wiederholung mit gleichem
 nichts Neues an. Belegt bestätigt eine Mail erst, wenn auch ihre Zustellung gespeichert ist.
 
 Die Zustellungen stehen auf der Seite der Mail und im [Z3-Export](pruefung.md), aber nur für Inhaber, Steuerberatung und
-Prüfer. Mitarbeiter und API-Tokens bekommen sie nicht ([Zugänge](zugaenge.md#mitarbeiter)), und die Suche findet sie
-nicht.
+Prüfer. Dieselben Zugänge finden eine Mail auch über einen Empfänger aus dem Umschlag, mit dem Filter „An“ oder dem
+Kürzel `an:` ([Mails suchen](ordnung.md#mails)). Mitarbeiter und API-Tokens sehen und finden diese Empfänger nicht
+([Zugänge](zugaenge.md#mitarbeiter)), und die Suche ohne Kürzel findet sie für niemanden.
 
 - Belegt speichert, was dein Mailserver im Umschlag schickt. Leitet er jede Mail an eine feste Archivadresse weiter,
   steht dort nur diese Adresse. Für BCC muss er die Kopie mit den ursprünglichen Empfängern im Umschlag schicken.

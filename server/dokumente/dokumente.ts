@@ -3,14 +3,17 @@ import { eq, sql } from "drizzle-orm";
 import type { Document, Entry, Event } from "../../shared/api/documents.ts";
 import type { Finding } from "../../shared/api/operations.ts";
 import type { SortOrder } from "../../shared/archive-view.ts";
+import { parseMailSearch } from "../../shared/mail-search.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
+import { containsPattern } from "../db/like.ts";
 import { archivnummern, dokumente, dokumentTags, einlieferungen } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import { type Gruppe, gruppenBedingung } from "../einordnung/einordnung.ts";
 import { nichtGeloescht } from "../loeschung/loeschung.ts";
 import { noteMatches } from "../notes/notes.ts";
 import { filterBedingung, type OrdnungFilter } from "../ordnung/filter.ts";
+import { combineMailFilters } from "../ordnung/mail-filter.ts";
 import { tagMitNamen } from "../ordnung/ordnung.ts";
 import { fremdeMail, type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { ausschnittAus } from "./ausschnitt.ts";
@@ -89,15 +92,18 @@ export function archivnummerAus(suche: string | undefined): number | null {
 
 /** Suche und Filter der Liste: dieselben für die Seite und die Gesamtzahl */
 export interface ListenAbfrage {
+  /** Suchtext, auch mit Kürzeln für Mails wie „von:“ (shared/mail-search.ts) */
   suche?: string;
   gruppe?: Gruppe;
   heute: string;
   /** Was der Zugang sieht (server/zugang/sicht.ts) */
   sicht?: Sicht;
-  /** Tags, Dokumenttyp und eigene Felder (server/ordnung/filter.ts) */
+  /** Tags, Dokumenttyp, eigene Felder, Mail (server/ordnung/filter.ts) */
   ordnung?: OrdnungFilter;
   /** Auch in Notizen suchen; nicht für Prüfer, die Notizen nicht sehen */
   notizen?: boolean;
+  /** „An“ trifft auch Empfänger, die nur im SMTP-Umschlag stehen (BCC); nur mit canSeeEnvelopes (shared/roles.ts) */
+  umschlag?: boolean;
 }
 
 /**
@@ -123,20 +129,35 @@ function volltext(suche: string, sicht?: Sicht) {
     and (not ${fremdeMail("d.id", sicht)} or to_tsvector('german', ${eigenerText}) @@ ${frage}))`;
 }
 
+/** Nimmt die Kürzel für Mails aus dem Suchtext und legt sie zum Filter; danach unterscheidet sie nichts mehr */
+function withMailShortcuts(abfrage: ListenAbfrage): ListenAbfrage {
+  const { text, mail } = parseMailSearch(abfrage.suche ?? "");
+  const ordnung = { ...abfrage.ordnung, mail: combineMailFilters(abfrage.ordnung?.mail, mail) };
+  return { ...abfrage, suche: text, ordnung };
+}
+
 /**
  * FROM und WHERE der Liste. Die Suche geht über den Volltext (Postgres, deutsch: „Rechnungen“ findet „Rechnung“) aus
  * Dateiname, Einordnung, Mail, Tags, Dokumenttyp und Textfeldern, dazu über Teile von Dateiname und Titel (findet auch
  * „_100%“ oder Teilwörter), über die Archivnummer („ASN 123“) und auf Wunsch über Notizen.
  */
-function listenQuelle({ suche, gruppe = "alle", heute, sicht, ordnung, notizen = false }: ListenAbfrage) {
-  const muster = suche?.trim() ? `%${suche.trim().replace(/[\\%_]/g, (z) => `\\${z}`)}%` : null;
+function listenQuelle({
+  suche,
+  gruppe = "alle",
+  heute,
+  sicht,
+  ordnung,
+  notizen = false,
+  umschlag = false,
+}: ListenAbfrage) {
+  const muster = suche?.trim() ? containsPattern(suche.trim()) : null;
   return sql`
       from dokumente d
       join archivnummern a on a.dokument_id = d.id
       left join lateral (select * from einordnungen x where x.dokument_id = d.id order by x.erstellt_am desc, x.id desc limit 1) e on true
       left join suchtexte st on st.dokument_id = d.id
      where ${gruppenBedingung(gruppe, heute)}
-       and ${filterBedingung(ordnung)}
+       and ${filterBedingung(ordnung, umschlag)}
        and ${sichtBedingung("d.id", sicht)}
        and (${muster}::text is null or d.dateiname ilike ${muster} or e.titel ilike ${muster}
             or ${volltext(suche?.trim() ?? "", sicht)}
@@ -146,7 +167,7 @@ function listenQuelle({ suche, gruppe = "alle", heute, sicht, ordnung, notizen =
 
 /** Wie viele Dokumente die Liste mit dieser Suche und diesen Filtern hat, über alle Seiten */
 export async function anzahl(db: Datenbank, abfrage: ListenAbfrage): Promise<number> {
-  const [z] = await db.execute<{ n: string }>(sql`select count(*) as n ${listenQuelle(abfrage)}`);
+  const [z] = await db.execute<{ n: string }>(sql`select count(*) as n ${listenQuelle(withMailShortcuts(abfrage))}`);
   return Number(z?.n ?? 0);
 }
 
@@ -174,9 +195,10 @@ export async function listen(
     limit = 50,
     versatz = 0,
     sortierung = "neu",
-    ...abfrage
+    ...eingabe
   }: ListenAbfrage & { limit?: number; versatz?: number; sortierung?: SortOrder },
 ): Promise<Eintrag[]> {
+  const abfrage = withMailShortcuts(eingabe);
   const zeilen = await db.execute<{
     id: string;
     sha256: string;
