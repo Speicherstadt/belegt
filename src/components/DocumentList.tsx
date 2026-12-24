@@ -139,6 +139,7 @@ export function DocumentList({
         neu: ergebnisse.reduce((n, r) => n + r.neu.length, 0),
         doppelt: ergebnisse.reduce((n, r) => n + r.doppelt.length, 0),
         nichtGelesen: ergebnisse.reduce((n, r) => n + (r.nichtGelesen ?? 0), 0),
+        unvollstaendig: ergebnisse.some((r) => r.unvollstaendig),
       };
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: documentKeys.lists }),
@@ -253,6 +254,7 @@ export function DocumentList({
         <p role="status" className="m-0 text-sm">
           {m.import_result({ neu: String(mailImport.data.neu), doppelt: String(mailImport.data.doppelt) })}
           {mailImport.data.nichtGelesen > 0 && ` ${m.import_unread({ anzahl: String(mailImport.data.nichtGelesen) })}`}
+          {mailImport.data.unvollstaendig && <span className="block"> {m.import_incomplete()}</span>}
         </p>
       )}
       {mailImport.error && (

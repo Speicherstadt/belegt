@@ -211,6 +211,8 @@ export interface MailImport {
   pst?: string;
   /** Mails oder Ordner der Outlook-Datei, die sich nicht lesen ließen; sie stehen nur in der Datei selbst */
   nichtGelesen?: number;
+  /** Das Lesen der Outlook-Datei brach vorher ab; wie viele Mails fehlen, ist nicht bekannt */
+  unvollstaendig?: true;
 }
 
 export interface Note {

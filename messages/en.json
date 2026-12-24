@@ -233,6 +233,7 @@
   "confirm_cancel": "Cancel",
   "delete_open_title": "Open deletions",
   "delete_open_none": "No open requests.",
+  "import_incomplete": "The import is incomplete: an Outlook file could not be read to the end. The mails up to that point are archived; the rest are only in the original file.",
   "import_mails": "Import mails",
   "import_mails_busy": "Importing …",
   "import_result": "{neu} new, {doppelt} already there",

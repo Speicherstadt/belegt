@@ -73,6 +73,22 @@ test("Regel anlegen, Mail mit Anhang importieren, Vorschlag übernehmen", async 
   await expect(page.getByRole("status")).toHaveText("0 neu, 1 schon vorhanden");
 });
 
+test("ein abgebrochener Import einer Outlook-Datei sagt, dass Mails fehlen", async ({ page }) => {
+  await page.route("**/api/mails", (route) =>
+    route.fulfill({
+      status: 201,
+      json: { neu: ["1", "2"], doppelt: [], anhaengeVorhanden: 0, pst: "3", unvollstaendig: true },
+    }),
+  );
+  await page.goto("/eingang");
+  await page
+    .getByTestId("mail-import")
+    .setInputFiles({ name: "postfach.pst", mimeType: "application/octet-stream", buffer: Buffer.from("!BDN") });
+  await expect(page.getByRole("status")).toHaveText(
+    "2 neu, 0 schon vorhanden Der Import ist unvollständig: Eine Outlook-Datei ließ sich nicht bis zum Ende lesen. Die Mails bis dahin sind archiviert, die übrigen stehen nur im Original der Datei.",
+  );
+});
+
 test("eine Mail ohne Text verweist auf das Original", async ({ page }, info) => {
   const buffer = Buffer.from(`From: anna@example.org\r\nSubject: Ohne Text ${info.project.name}\r\n\r\n`);
   const datei = { name: "leer.eml", mimeType: "message/rfc822", buffer };

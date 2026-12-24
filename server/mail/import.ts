@@ -8,7 +8,8 @@ import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.
 import { type Envelope, recordDelivery } from "./deliveries.ts";
 import { type Anhang, emlLesen, type Mail, ohneAngaben } from "./eml.ts";
 import { mboxAufteilen } from "./mbox.ts";
-import { istPst, pstMails } from "./pst.ts";
+import { istPst } from "./pst.ts";
+import { pstMailsInChild } from "./pst-process.ts";
 
 /** Ein MBOX-Archiv beginnt mit einer From-Zeile (RFC 4155), eine einzelne Mail nicht */
 const istMbox = (bytes: Uint8Array) => Buffer.from(bytes.subarray(0, 5)).toString("latin1") === "From ";
@@ -175,12 +176,16 @@ async function insertReadable<R extends { id: string; neu: boolean }>(
   throw new Error("Die Mail ließ sich auch ohne ihre Angaben nicht speichern");
 }
 
-/** Eine .eml oder ein MBOX-Archiv: jede Mail für sich, in ihrer Reihenfolge */
+/**
+ * Eine .eml, ein MBOX-Archiv oder eine Outlook-Datei: jede Mail für sich, in ihrer Reihenfolge. Endet das Lesen einer
+ * Outlook-Datei vorzeitig, bleiben die Mails bis dahin archiviert, und das Ergebnis ist unvollstaendig
+ */
 export async function importieren(
   umgebung: Umgebung,
   bytes: Uint8Array,
   akteur: string,
   dateiname: string | null = null,
+  readPst = pstMailsInChild,
 ): Promise<Ergebnis> {
   const ergebnis: Ergebnis = { neu: [], doppelt: [], anhaengeVorhanden: 0 };
   if (istPst(bytes)) {
@@ -191,8 +196,12 @@ export async function importieren(
   const unlesbar = (anzahl: number) => {
     ergebnis.nichtGelesen = (ergebnis.nichtGelesen ?? 0) + anzahl;
   };
-  const mails = istPst(bytes) ? pstMails(bytes, unlesbar) : istMbox(bytes) ? mboxAufteilen(bytes) : [bytes];
-  for (const roh of mails) {
+  const aborted = (reason: string) => {
+    ergebnis.unvollstaendig = true;
+    console.warn(`PST ${ergebnis.pst}: Lesen abgebrochen (${reason}), die übrigen Mails stehen nur im Original`);
+  };
+  const mails = istPst(bytes) ? readPst(bytes, { unlesbar, aborted }) : istMbox(bytes) ? mboxAufteilen(bytes) : [bytes];
+  for await (const roh of mails) {
     const { id, neu, anhaengeVorhanden } = await mailAufnehmen(umgebung, roh, "mail", akteur);
     (neu ? ergebnis.neu : ergebnis.doppelt).push(id);
     ergebnis.anhaengeVorhanden += anhaengeVorhanden;

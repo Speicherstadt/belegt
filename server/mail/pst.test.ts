@@ -5,7 +5,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { emlLesen } from "./eml.ts";
+import { importieren } from "./import.ts";
 import { folderItems, istPst, pstMails } from "./pst.ts";
+import type { PstReading } from "./pst-process.ts";
 
 // Die Beispieldatei, die pst-extractor mitbringt (öffentliche Enron-Daten); geprüft wird nur die Struktur
 const BEISPIEL = new URL("../../node_modules/pst-extractor/example/testdata/enron.pst", import.meta.url);
@@ -85,6 +87,27 @@ describe.skipIf(!da)("Outlook-Datendatei (PST)", { timeout: 60_000 }, () => {
       expect(unreadable).not.toHaveBeenCalled();
       expect(new Set(items.map((m) => m.descriptorNodeId.toNumber())).size).toBe(160);
       expect(new Set(items.map((m) => m.messageClass))).toEqual(new Set(["IPM.Appointment"]));
+      pst.close();
+    }
+  });
+
+  it("übernimmt aus der Tabelle eines Ordners keinen Knoten, der keine Mail und kein anderer Eintrag ist (OST)", () => {
+    const pst = new PSTFile(Buffer.from(read(WITH_SEARCH_FOLDER)));
+    const root = pst.getRootFolder();
+    const folder = findFolder(root, "United States holidays")!;
+    const next = PSTFolder.prototype.getNextChild;
+    const calls: number[] = [];
+    vi.spyOn(PSTFolder.prototype, "getNextChild").mockImplementation(function (this: PSTFolder) {
+      return calls.push(1) === 25 ? root : calls.length > 25 ? null : next.call(this);
+    });
+    try {
+      const unreadable = vi.fn();
+      const items = [...folderItems(pst, folder, unreadable)];
+      expect(items).toHaveLength(160);
+      expect(items).not.toContain(root);
+      expect(unreadable).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
       pst.close();
     }
   });
@@ -310,8 +333,9 @@ describe.skipIf(!da)("Outlook-Datendatei (PST)", { timeout: 60_000 }, () => {
 describe.skipIf(!da || !testDatenbankUrl)("PST-Import gegen Postgres", { timeout: 120_000 }, () => {
   let t: Awaited<ReturnType<typeof testApp>>;
   let cookie: string;
+  const keepOpen = vi.fn();
   beforeAll(async () => {
-    t = await testApp();
+    t = await testApp({ keepOpen });
     cookie = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());
@@ -334,12 +358,15 @@ describe.skipIf(!da || !testDatenbankUrl)("PST-Import gegen Postgres", { timeout
     expect(zweit.doppelt.length).toBe(erst.neu.length + erst.doppelt.length);
   });
 
+  it("hält die Verbindung für den Import offen, aber nicht für jemanden ohne Anmeldung", async () => {
+    keepOpen.mockClear();
+    expect((await t.anfrage("/api/mails", { method: "POST", body: new FormData() })).status).toBe(401);
+    expect(keepOpen).not.toHaveBeenCalled();
+    expect((await t.anfrage("/api/mails", { method: "POST", body: new FormData() }, cookie)).status).toBe(400);
+    expect(keepOpen).toHaveBeenCalledTimes(1);
+  });
+
   it("holt beim erneuten Import nach, was beim ersten Mal gefehlt hat, und erkennt die übrigen als doppelt", async () => {
-    const upload = async () => {
-      const f = new FormData();
-      f.append("datei", new File([read(WITH_SEARCH_FOLDER)], "postfach.ost"));
-      return (await t.anfrage("/api/mails", { method: "POST", body: f }, cookie)).json();
-    };
     // So endete die Liste bisher: Die Tabelle hört nach dem dritten Eintrag auf
     changeTree(() => new Map());
     const next = PSTFolder.prototype.getNextChild;
@@ -348,9 +375,14 @@ describe.skipIf(!da || !testDatenbankUrl)("PST-Import gegen Postgres", { timeout
       calls.set(this, (calls.get(this) ?? 0) + 1);
       return calls.get(this)! > 3 ? null : next.call(this);
     });
-    const first = await upload().finally(() => vi.restoreAllMocks());
+    // Im selben Prozess gelesen, sonst wirkten die Änderungen oben nicht
+    async function* here(bytes: Uint8Array, { unlesbar }: PstReading) {
+      yield* pstMails(bytes, unlesbar);
+    }
+    const file = read(WITH_SEARCH_FOLDER);
+    const first = await importieren(t, file, "test", "postfach.ost", here).finally(() => vi.restoreAllMocks());
     expect(first.nichtGelesen).toBeGreaterThan(0);
-    const second = await upload();
+    const second = await importieren(t, file, "test", "postfach.ost");
     expect(second.nichtGelesen ?? 0).toBe(0);
     expect(second.pst).toBe(first.pst);
     expect(second.neu.length).toBeGreaterThan(0);

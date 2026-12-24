@@ -98,7 +98,7 @@ export function emlAusPst(m: PSTMessage): Uint8Array {
 }
 
 /** Meldet, wie viele Mails oder Ordner Belegt nicht lesen konnte */
-type Unlesbar = (anzahl: number) => void;
+export type Unlesbar = (anzahl: number) => void;
 
 /** Arten von Knoten (PSTUtil.NID_TYPE_…); ein Suchordner nennt nur Mails, die in anderen Ordnern liegen */
 const NORMAL_FOLDER = 2;
@@ -124,12 +124,15 @@ function childNodes(pst: PSTFile, folder: PSTFolder, type: number) {
   return nodes.filter((n) => folder.getNodeType(n.descriptorIdentifier) === type);
 }
 
-/** Die Einträge aus der Tabelle des Ordners; sie endet, wo pst-extractor eine Zeile nicht lesen kann */
+/**
+ * Die Einträge aus der Tabelle des Ordners; sie endet, wo pst-extractor eine Zeile nicht lesen kann. Liest es an der
+ * falschen Stelle, kann dort die Kennung eines Ordners oder eines anderen Knotens stehen; das ist kein Eintrag
+ */
 function* tableItems(folder: PSTFolder): Generator<PSTMessage> {
   for (;;) {
     const item = versuchen(() => folder.getNextChild() as PSTMessage | null, skip);
     if (!item) return;
-    yield item;
+    if (versuchen(() => item.getNodeType(), skip) === MESSAGE) yield item;
   }
 }
 
@@ -185,28 +188,38 @@ function* ordnerDurchgehen(
   pst: PSTFile,
   ordner: PSTFolder,
   unlesbar: Unlesbar,
+  progress: () => void,
   visited = new Set<number>(),
 ): Generator<PSTMessage> {
   const id = ordner.descriptorNodeId.toNumber();
   if (visited.has(id)) return;
   visited.add(id);
-  for (const u of subfolders(pst, ordner, unlesbar)) yield* ordnerDurchgehen(pst, u, unlesbar, visited);
+  for (const u of subfolders(pst, ordner, unlesbar)) yield* ordnerDurchgehen(pst, u, unlesbar, progress, visited);
   // Nur Mails, keine Termine, Kontakte oder Aufgaben
-  for (const m of folderItems(pst, ordner, unlesbar))
+  for (const m of folderItems(pst, ordner, unlesbar)) {
+    progress();
     if (versuchen(() => m.messageClass?.startsWith("IPM.Note"), unlesbar)) yield m;
+  }
 }
 
 export const istPst = (b: Uint8Array) =>
   b.length > 4 && b[0] === 0x21 && b[1] === 0x42 && b[2] === 0x44 && b[3] === 0x4e;
 
-/** Jede Mail der PST als .eml; was sich nicht lesen lässt, meldet unlesbar, die übrigen Mails kommen trotzdem */
-export function* pstMails(bytes: Uint8Array, unlesbar: Unlesbar = () => {}): Generator<Uint8Array> {
+/**
+ * Jede Mail der PST als .eml; was sich nicht lesen lässt, meldet unlesbar, die übrigen Mails kommen trotzdem. progress
+ * läuft bei jedem Eintrag, auch bei einem Termin. Liest ohne Pause; der Server nimmt deshalb pstMailsInChild
+ */
+export function* pstMails(
+  bytes: Uint8Array,
+  unlesbar: Unlesbar = skip,
+  progress: () => void = skip,
+): Generator<Uint8Array> {
   const pst = versuchen(() => new PSTFile(Buffer.from(bytes)), unlesbar);
   if (!pst) return;
   try {
     const wurzel = versuchen(() => pst.getRootFolder(), unlesbar);
     if (!wurzel) return;
-    for (const m of ordnerDurchgehen(pst, wurzel, unlesbar)) {
+    for (const m of ordnerDurchgehen(pst, wurzel, unlesbar, progress)) {
       const eml = versuchen(() => emlAusPst(m), unlesbar);
       if (eml) yield eml;
     }

@@ -233,6 +233,7 @@
   "confirm_cancel": "Abbrechen",
   "delete_open_title": "Offene Löschungen",
   "delete_open_none": "Keine offenen Anträge.",
+  "import_incomplete": "Der Import ist unvollständig: Eine Outlook-Datei ließ sich nicht bis zum Ende lesen. Die Mails bis dahin sind archiviert, die übrigen stehen nur im Original der Datei.",
   "import_mails": "Mails importieren",
   "import_mails_busy": "Importiert …",
   "import_result": "{neu} neu, {doppelt} schon vorhanden",
