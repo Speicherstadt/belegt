@@ -7,7 +7,7 @@ import { testDatenbankUrl } from "../test-db.ts";
 import { MIGRATIONEN, migrieren } from "./migrieren.ts";
 
 /*
- * „Cc“ an der versiegelten Tabelle mails (drizzle/0062_mail_zustellungen.sql): Mails aus dem Bestand behalten Siegel und
+ * „Cc“ an der versiegelten Tabelle mails (drizzle/0063_mail_zustellungen.sql): Mails aus dem Bestand behalten Siegel und
  * Einträge, ihr Cc ist unbekannt (NULL), und wer es an den Triggern vorbei nachträgt, fällt der Prüfung auf.
  */
 describe.skipIf(!testDatenbankUrl)("Migration: Cc und Zustellungen an Mails aus dem Bestand", () => {
@@ -69,7 +69,7 @@ describe.skipIf(!testDatenbankUrl)("Migration: Cc und Zustellungen an Mails aus 
     // Je eine Mail mit einem Siegel über die Zeile (Format 0) und über das Dokument (Format 1)
     await standVor("0060_siegel_dokumente");
     const zeile = await mail(1);
-    await standVor("0062_mail_zustellungen");
+    await standVor("0063_mail_zustellungen");
     const dokument = await mail(2);
     const siegelVorher = await sql`select id, row_id, format, digest from seals order by id`;
     const ketteVorher = await sql`select seq, row_hash from audit_log order by seq`;
