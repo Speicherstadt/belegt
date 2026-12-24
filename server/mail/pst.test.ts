@@ -122,6 +122,51 @@ describe.skipIf(!da)("Outlook-Datendatei (PST)", { timeout: 60_000 }, () => {
     }
   });
 
+  it("liest nach der Tabelle, wenn das Verzeichnis andere Einträge nennt", () => {
+    const all = hashes(pstMails(read(BEISPIEL)));
+    // Im größten Ordner steht im Verzeichnis ein fremder Eintrag, einmal bei gleicher Anzahl, einmal bei kleinerer
+    for (const dropped of [1, 2]) {
+      changeTree((tree) => {
+        const other = [...tree.values()].find((nodes) => nodes.length === 14)![0]!;
+        return new Map(
+          [...tree].map(([id, nodes]) => [id, nodes.length === 47 ? [...nodes.slice(dropped), other] : nodes]),
+        );
+      });
+      try {
+        const unreadable = vi.fn();
+        expect(hashes(pstMails(read(BEISPIEL), unreadable))).toEqual(all);
+        expect(unreadable.mock.calls).toEqual([[1]]);
+      } finally {
+        vi.restoreAllMocks();
+      }
+    }
+  });
+
+  it("zählt einen nur teilweise lesbaren Kalender nicht als fehlende Mails (OST)", () => {
+    changeTree(() => new Map());
+    try {
+      const unreadable = vi.fn();
+      expect([...pstMails(read(WITH_SEARCH_FOLDER), unreadable)]).toHaveLength(8);
+      expect(unreadable).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("liest jeden Ordner einmal, auch wenn ihn die Datei mehrfach nennt", () => {
+    const all = hashes(pstMails(read(BEISPIEL)));
+    const list = PSTFolder.prototype.getSubFolders;
+    vi.spyOn(PSTFolder.prototype, "getSubFolders").mockImplementation(function (this: PSTFolder) {
+      const folders = list.call(this);
+      return [...folders, ...folders, this];
+    });
+    try {
+      expect(hashes(pstMails(read(BEISPIEL)))).toEqual(all);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it("meldet die Mails eines Ordners, dessen Anzahl nicht stimmt oder nicht lesbar ist", () => {
     const all = [...pstMails(read(BEISPIEL))];
     const count = Object.getOwnPropertyDescriptor(PSTFolder.prototype, "contentCount")!.get!;

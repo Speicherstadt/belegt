@@ -134,32 +134,35 @@ function* tableItems(folder: PSTFolder): Generator<PSTMessage> {
 }
 
 /**
- * Jeder lesbare Eintrag eines Ordners, einmal; was fehlt, meldet unlesbar. pst-extractor rechnet in der Tabelle eines
- * Ordners mit Blöcken fester Größe; neuere OST haben größere, und die Liste endet dort nach dem ersten Block. Darum gilt
- * das Verzeichnis der Datei, wenn es so viele Einträge nennt wie der Ordner selbst. Nennt es weniger, ergänzt es die
- * Tabelle. Nennt es mehr, können Reste gelöschter Mails darunter sein, oder die Anzahl im Ordner stimmt nicht; dann gilt
- * nur die Tabelle, und die übrigen Einträge zählen als nicht gelesen
+ * Jeder lesbare Eintrag eines Ordners, einmal; was fehlt, meldet unlesbar. Zuerst gilt die Tabelle des Ordners.
+ * pst-extractor rechnet darin mit Blöcken fester Größe; neuere OST haben größere, und die Liste endet dort nach dem
+ * ersten Block. Darum ergänzt das Verzeichnis der Datei, was die Tabelle nicht hergibt. Nennen beide zusammen mehr
+ * Einträge als der Ordner selbst, können Reste gelöschter Mails darunter sein, oder die Anzahl im Ordner stimmt nicht;
+ * dann bleibt es bei der Tabelle, und die übrigen Einträge zählen als nicht gelesen
  */
 export function* folderItems(pst: PSTFile, folder: PSTFolder, unlesbar: Unlesbar): Generator<PSTMessage> {
   if (folder.getNodeType() === SEARCH_FOLDER) return;
   const count = versuchen(() => folder.contentCount, unlesbar) ?? 0;
-  const nodes = childNodes(pst, folder, MESSAGE);
   const seen = new Set<number>();
-  if (nodes.length !== count)
-    for (const item of tableItems(folder)) {
-      const id = item.descriptorNodeId.toNumber();
-      if (!seen.has(id)) yield item;
-      seen.add(id);
-    }
-  for (const node of nodes.length > count ? [] : nodes) {
-    const id = node.descriptorIdentifier;
-    const item = seen.has(id) ? null : versuchen(() => new PSTMessage(pst, node), skip);
+  for (const item of tableItems(folder)) {
+    const id = item.descriptorNodeId.toNumber();
+    if (!seen.has(id)) yield item;
+    seen.add(id);
+  }
+  const rest = new Map(
+    childNodes(pst, folder, MESSAGE)
+      .filter((n) => !seen.has(n.descriptorIdentifier))
+      .map((n) => [n.descriptorIdentifier, n]),
+  );
+  const known = seen.size + rest.size;
+  for (const [id, node] of known > count ? [] : rest) {
+    const item = versuchen(() => new PSTMessage(pst, node), skip);
     if (!item) continue;
     seen.add(id);
     yield item;
   }
   // Was sich nicht laden ließ, zeigt nur der Unterschied zur Anzahl
-  const missing = Math.max(count, nodes.length) - seen.size;
+  const missing = Math.max(count, known) - seen.size;
   if (missing > 0 && !versuchen(() => NOT_MAIL.test(folder.containerClass), skip)) unlesbar(missing);
 }
 
@@ -177,8 +180,17 @@ function subfolders(pst: PSTFile, folder: PSTFolder, unlesbar: Unlesbar): PSTFol
   return nodes.flatMap((n) => versuchen(() => new PSTFolder(pst, n), unlesbar) ?? []);
 }
 
-function* ordnerDurchgehen(pst: PSTFile, ordner: PSTFolder, unlesbar: Unlesbar): Generator<PSTMessage> {
-  for (const u of subfolders(pst, ordner, unlesbar)) yield* ordnerDurchgehen(pst, u, unlesbar);
+/** Liest jeden Ordner einmal, auch wenn eine beschädigte Datei ihn an mehreren Stellen nennt */
+function* ordnerDurchgehen(
+  pst: PSTFile,
+  ordner: PSTFolder,
+  unlesbar: Unlesbar,
+  visited = new Set<number>(),
+): Generator<PSTMessage> {
+  const id = ordner.descriptorNodeId.toNumber();
+  if (visited.has(id)) return;
+  visited.add(id);
+  for (const u of subfolders(pst, ordner, unlesbar)) yield* ordnerDurchgehen(pst, u, unlesbar, visited);
   // Nur Mails, keine Termine, Kontakte oder Aufgaben
   for (const m of folderItems(pst, ordner, unlesbar))
     if (versuchen(() => m.messageClass?.startsWith("IPM.Note"), unlesbar)) yield m;
