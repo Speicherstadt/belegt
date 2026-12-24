@@ -413,6 +413,15 @@ eigenen Prozess mit den Grenzen des Hintergrunds; dann laufen bis zu drei. Plane
 wenn große Scans kommen, und gut 5 GiB, wenn auch Stapel über die Schnittstelle geteilt werden.
 Der Arbeitsprozess braucht `bun` und `/bin/sh`; beides bringt das Image mit.
 
+### Andere Prozesse für fremde Dateien { #kindprozesse }
+
+Office-Dateien, Bilder, eingebettete E-Rechnungen, Tesseract und das Bearbeiten von Seiten laufen ebenfalls in eigenen
+Prozessen, je Auftrag einer. Von der Umgebung der App sehen sie nur `PATH` und, falls gesetzt, `OCR_SPRACHEN`,
+`TESSDATA_PREFIX` und `OMP_THREAD_LIMIT`; eine `.env` im Ordner der App lesen sie nicht. Jeder darf höchstens 2 GiB
+Arbeitsspeicher belegen, gemessen wie oben alle 100 ms, und wird sonst beendet. Üblich sind 50 bis 200 MiB, bei einem
+Bild mit 50 Millionen Bildpunkten knapp 1 GiB. Die Grenze ist nicht einstellbar. In Log und am Dokument steht nur,
+womit ein Prozess endete, nicht seine Fehlerausgabe, denn sie kann Inhalt der Datei zitieren.
+
 ## Texterkennung
 
 Das Image bringt Tesseract mit Deutsch und Englisch mit. Andere Sprachen: Paket `tesseract-ocr-<sprache>` im

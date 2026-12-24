@@ -1,5 +1,6 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import type { PdfInfo, PdfReader } from "@speicherstadt/pdf";
+import { childEnv, MAX_MEMORY_BYTES, spawnIsolated, watchMemory } from "../child-process.ts";
 import { arbeitsLeser, DPI, fristPruefen, MAX_BILDPUNKTE, quelleAus, seiteRastern } from "../pdf/leser.ts";
 
 /**
@@ -17,53 +18,52 @@ const ZEITLIMIT = 120_000;
 let verfuegbar: boolean | undefined;
 /** Ob Tesseract installiert ist; einmal geprüft */
 export const ocrVerfuegbar = () =>
-  (verfuegbar ??= spawnSync("tesseract", ["--version"], { stdio: "ignore" }).status === 0);
+  (verfuegbar ??= spawnSync("tesseract", ["--version"], { stdio: "ignore", env: childEnv() }).status === 0);
 
 /**
- * Startet ein Programm mit Eingabe auf stdin und gibt stdout zurück; nach dem Zeitlimit wird es beendet. Mit gruppe
- * läuft es in einer eigenen Prozessgruppe, und das Zeitlimit beendet auch die Programme, die es selbst startet (etwa
- * Tesseract im Kind von archivfassungImKind); sonst rechneten die ohne Grenze weiter.
+ * Startet ein Programm mit Eingabe auf stdin und gibt stdout zurück, ohne die Umgebung der App (server/child-process.ts).
+ * Nach dem Zeitlimit oder über der Speichergrenze wird es beendet. Mit gruppe läuft es in einer eigenen Prozessgruppe,
+ * und beide Grenzen beenden auch die Programme, die es selbst startet (etwa Tesseract im Kind von archivfassungImKind);
+ * sonst rechneten die ohne Grenze weiter. Was es auf stderr schreibt, steht in keiner Meldung: Es kann die Datei zitieren.
  */
 export function ausfuehren(
   programm: string,
   argumente: string[],
   eingabe?: Uint8Array,
   zeitlimit = ZEITLIMIT,
-  { gruppe = false }: { gruppe?: boolean } = {},
+  { gruppe = false, speichergrenze = MAX_MEMORY_BYTES }: { gruppe?: boolean; speichergrenze?: number } = {},
 ): Promise<string> {
   return new Promise((ok, fehler) => {
-    const p = spawn(programm, argumente, { stdio: ["pipe", "pipe", "pipe"], detached: gruppe });
-    let abgebrochen = false;
-    const uhr = setTimeout(() => {
-      abgebrochen = true;
+    const p = spawnIsolated(programm, argumente, { group: gruppe });
+    const abbruch = new AbortController();
+    const abbrechen = (grund: string) => {
+      if (abbruch.signal.aborted) return;
+      abbruch.abort(grund);
       try {
         if (gruppe && p.pid) process.kill(-p.pid, "SIGKILL");
         else p.kill("SIGKILL");
       } catch {
         p.kill("SIGKILL");
       }
-    }, zeitlimit);
-    const aus: Buffer[] = [];
-    let fehlertext = "";
-    p.stdout.on("data", (d: Buffer) => aus.push(d));
-    p.stderr.on("data", (d: Buffer) => {
-      fehlertext = (fehlertext + d.toString()).slice(-500);
-    });
-    p.on("error", (err) => {
+    };
+    const uhr = setTimeout(() => abbrechen("Zeitlimit"), zeitlimit);
+    const messungBeenden = watchMemory(p.pid, speichergrenze, () => abbrechen("zu viel Speicher"));
+    const aufraeumen = () => {
       clearTimeout(uhr);
+      messungBeenden();
+    };
+    const aus: Buffer[] = [];
+    p.stdout.on("data", (d: Buffer) => aus.push(d));
+    p.stderr.resume();
+    p.on("error", (err) => {
+      aufraeumen();
       fehler(err);
     });
     p.on("close", (code, signal) => {
-      clearTimeout(uhr);
-      if (code === 0 && !abgebrochen) ok(Buffer.concat(aus).toString("utf8"));
-      else
-        fehler(
-          new Error(
-            signal || abgebrochen
-              ? `${programm}: abgebrochen (${signal ?? "SIGKILL"})`
-              : `${programm}: ${fehlertext.trim() || code}`,
-          ),
-        );
+      aufraeumen();
+      if (abbruch.signal.aborted) fehler(new Error(`${programm}: abgebrochen (${abbruch.signal.reason})`));
+      else if (code === 0) ok(Buffer.concat(aus).toString("utf8"));
+      else fehler(new Error(`${programm}: ${signal ? `abgebrochen (${signal})` : `beendet mit Code ${code}`}`));
     });
     p.stdin.on("error", () => {});
     p.stdin.end(eingabe ? Buffer.from(eingabe) : undefined);
