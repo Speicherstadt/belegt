@@ -17,6 +17,7 @@ import {
 } from "./company-access.ts";
 import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
+import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
 import type { ImapStore } from "./mailbox-store.ts";
 import { accessToken, type OAuthKonfig } from "./oauth.ts";
 import { abrufFehler } from "./pruefen.ts";
@@ -227,7 +228,7 @@ export const quellenAkteur = (q: Pick<QuelleZeile, "art" | "name">) => `system:$
 
 /**
  * Holt neue Mails einer Quelle, höchstens einen Abruf je Quelle über alle Prozesse (abruf-sperre.ts): Läuft schon einer,
- * tut dieser Aufruf nichts und meldet laeuft. Die Sperre wird auch nach einem Fehler freigegeben.
+ * tut dieser Aufruf nichts und meldet laeuft. Ein deaktiviertes Postfach ruft er nicht ab (MailboxInactiveError). Die Sperre wird auch nach einem Fehler freigegeben.
  */
 export async function abrufen(
   umgebung: Umgebung,
@@ -269,6 +270,7 @@ async function abrufDurchfuehren(
   inhaber: string,
 ): Promise<AbrufErgebnis> {
   const { db } = umgebung;
+  await assertActive(db, quelleId);
   const [q] = await db.select().from(quellen).where(eq(quellen.id, quelleId));
   if (!q) throw new Error("Quelle nicht gefunden");
   const akteur = quellenAkteur(q);
@@ -291,6 +293,7 @@ async function abrufDurchfuehren(
       throw new Error("Die Sperre des Abrufs ließ sich nicht prüfen");
     });
     if (!gehalten) throw new Error("Ein anderer Abruf hat das Postfach übernommen");
+    await assertActive(db, q.id);
     if (q.firmenpostfachId) await assertCompanyMailbox(db, q.id);
     // Aus dem Archiv zurückgelegt: Der Mailserver kann sie umgeschrieben haben, und keine Aktion darf sie wieder wegräumen
     const returned = await returnedMail(db, q, roh, adresse);
@@ -339,8 +342,9 @@ async function abrufDurchfuehren(
       await mitAkteur(db, akteur, (tx) => tx.update(quellen).set({ letzteUid: seit }).where(unveraendert));
     }
   } catch (err) {
+    if (err instanceof MailboxInactiveError) ergebnis.deaktiviert = true;
     // Nie das Objekt, nie die Rohantwort des Servers: bei erkanntem Grund ein fester Satz
-    ergebnis.fehler = abrufFehler(err, geheimnisse);
+    else ergebnis.fehler = abrufFehler(err, geheimnisse);
   } finally {
     await postfach?.schliessen().catch(() => {});
     await mitAkteur(db, akteur, (tx) =>
@@ -349,7 +353,7 @@ async function abrufDurchfuehren(
         .set({
           letzterAbruf: new Date(),
           letzterFehler: ergebnis.fehler,
-          ...(ergebnis.fehler ? {} : { letzterErfolg: new Date() }),
+          ...(ergebnis.fehler || ergebnis.deaktiviert ? {} : { letzterErfolg: new Date() }),
         })
         .where(unveraendert),
     );
@@ -359,7 +363,7 @@ async function abrufDurchfuehren(
 
 /**
  * Ruft alle aktiven Quellen nacheinander ab; danach die fälligen Aktionen im Postfach. Scheitert eine Quelle ganz (etwa
- * weil sie inzwischen entfernt ist), kommen die übrigen trotzdem dran.
+ * weil sie inzwischen entfernt ist), kommen die übrigen trotzdem dran; eine inzwischen deaktivierte lässt er aus.
  */
 export async function alleAbrufen(
   umgebung: Umgebung,
@@ -375,6 +379,7 @@ export async function alleAbrufen(
       const aktionen = await runMailboxActions(umgebung, schluessel, q.id, oeffnen, optionen);
       ergebnisse[q.name] = { ...abruf, aktionen };
     } catch (err) {
+      if (err instanceof MailboxInactiveError) continue;
       console.error(`Abruf der Quelle ${q.id} abgebrochen: ${abrufFehler(err, [])}`);
     }
   }

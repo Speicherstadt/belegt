@@ -186,7 +186,8 @@ beginnt der Abruf von vorn; bei einem anderen Server, Port oder Benutzer entfall
 (im Protokoll als entfallen), weil ihre UIDs zum alten Postfach gehörten. Bei einem Postfach
 über Microsoft oder Google gehen nur Name und Ordner; Passwort, Server, Port, TLS und Benutzer bleiben. Entfernen geht,
 solange keine [Aktion nach dem Abholen](#nach-dem-abholen) vorgemerkt oder protokolliert wurde; danach nur Deaktivieren,
-weil das Protokoll der Aktionen unveränderbar ist.
+weil das Protokoll der Aktionen unveränderbar ist. Deaktivieren wirkt sofort: Ein laufender Abruf und laufende Aktionen
+enden vor der nächsten Mail. Nach dem Aktivieren geht es dort weiter.
 
 Mit der Art **JMAP** (etwa bei Stalwart) holt Belegt die Sitzung unter `https://<Server>:<Port>/.well-known/jmap` und
 meldet sich mit Benutzer und Passwort an. Zeigt die Sitzung für API oder Download auf einen anderen Host oder Port,
@@ -221,7 +222,8 @@ unter Postfächer wie jedes andere und wird genauso abgerufen, nur lesend. Googl
   Online-Archiv. Mails, die eine Regel sofort aus dem Posteingang verschiebt, kommen so nicht ins Archiv; das
   [SMTP-Journal](#smtp-journal) erfasst neue Mails unabhängig vom Ordner.
 - **Gesendet:** Exchange kennzeichnet den Ordner nicht, Belegt erkennt ihn am Namen, etwa „Gesendete Elemente“ oder „Sent
-  Items“. Hat ein Postfach mehrere, etwa zusätzlich „Sent“ von einem anderen Mailprogramm, bindet Belegt alle an.
+  Items“. Hat ein Postfach mehrere, etwa zusätzlich „Sent“ von einem anderen Mailprogramm, bindet Belegt alle an. Kommt
+  später einer dazu, wähl das Postfach noch einmal aus; schon Angebundenes bleibt.
 - **Neu und verschwunden:** Einmal am Tag gleicht Belegt die Liste ab, auch während ein langer Abruf läuft, sofort mit „Jetzt abgleichen“. Neue und
   verschwundene Postfächer meldet es auf der Seite und per [Benachrichtigung](betrieb.md#benachrichtigungen). Archiviert
   wird ein neues erst, wenn du es auswählst. Ein verschwundenes ruft Belegt nicht mehr ab, ein laufender
@@ -295,7 +297,8 @@ Postfach zum Prüfen ein. Belegt meldet die App an, liest die Liste, öffnet das
 Entfernen lässt sich der Zugang, wenn alle Postfächer daraus entfernt oder deaktiviert sind; ebenso der Wechsel zu einem
 anderen Mandanten. Belegt löscht dabei das Geheimnis. Deaktivieren statt Entfernen brauchst du, wenn es zu einem Postfach
 schon ein Protokoll der [Aktionen](#nach-dem-abholen) gibt: Es bleibt mit seinem Protokoll in der Liste, lässt sich ohne
-den Zugang aber nicht wieder einschalten. Richtest du ihn neu ein, bindest du das Postfach neu an.
+den Zugang aber nicht wieder einschalten. Richtest du ihn neu ein, bindest du das Postfach neu an; der neue Eintrag
+bekommt eine Nummer hinter dem Namen.
 
 ### Nach dem Abholen
 
@@ -429,6 +432,8 @@ dem Inhalt abgeleitet und geht mit der Löschung mit. Die Verfahrensdokumentatio
 Statt Postfächer abzurufen, kann der Mailserver jede Mail zusätzlich per SMTP an Belegt schicken (Journal, etwa per
 Kopie an eine eigene Adresse mit Weiterleitung zu Belegt). Belegt archiviert sie unverändert, so wie sie ankommt. Der
 Dienst läuft als eigener Prozess (`bun server/smtp.ts`, in Compose mit `--profile journal`) auf `SMTP_PORT` (2525).
+
+Startet der Container des Journals immer wieder neu, steht der Grund in `docker compose logs smtp`.
 
 Der Mailserver meldet sich mit AUTH an: Benutzername beliebig, Passwort ein API-Token mit dem Recht schreiben. Im
 Protokoll steht dann `token:<Name>`, und ein widerrufenes Token wird abgelehnt. `SMTP_EMPFAENGER` beschränkt die

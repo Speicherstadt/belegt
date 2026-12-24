@@ -5,6 +5,7 @@ import { dokumente, mails, postfachAktionen, postfachMails, quellen } from "../d
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { type AbrufOptionen, type Oeffnen, type Ordner, quellenAkteur, type Zugang, zugangZu } from "./abruf.ts";
 import { jmapBearbeiten } from "./jmap.ts";
+import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
 import { wasReturned } from "./returned-mails.ts";
 
 /*
@@ -149,6 +150,8 @@ async function applyActions(
   q: MailboxSourceRow,
   entries: QueuedMail[],
   record: (e: QueuedMail, result: ActionOutcome, message?: string | null, finalFailure?: boolean) => Promise<void>,
+  /** Wirft, wenn das Postfach inzwischen deaktiviert ist; was noch offen ist, bleibt vorgemerkt */
+  checkActive: () => Promise<void>,
 ) {
   // Wie Paperless-ngx (_handle_mail_rule): beim Verschieben zuerst prüfen, ob es den Zielordner gibt
   if (q.aktion === "verschieben") {
@@ -165,6 +168,7 @@ async function applyActions(
     }
   }
   for (const e of entries) {
+    await checkActive();
     const reason = a.invalidAddressReason(e);
     if (reason) {
       await record(e, "entfallen", reason);
@@ -297,8 +301,9 @@ export async function runMailboxActions(
       const connection = { ...(await zugangZu(environment.db, key, q, actor, options)), ordner: folder };
       adapter =
         q.art === "jmap" ? await jmapAdapter(connection, options.abfragen) : await imapAdapter(openMailbox, connection);
-      await applyActions(adapter, q, entries, record);
+      await applyActions(adapter, q, entries, record, () => assertActive(environment.db, q.id));
     } catch (err) {
+      if (err instanceof MailboxInactiveError) return result;
       for (const e of entries) if (!processed.has(e.id)) await record(e, "fehler", errorMessage(err));
     } finally {
       await adapter?.close().catch(() => {});

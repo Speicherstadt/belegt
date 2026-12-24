@@ -14,6 +14,7 @@ import { journalReportOf } from "./deliveries.ts";
 import { emlLesen } from "./eml.ts";
 import { openJmapStore } from "./jmap-store.ts";
 import { readJournalReport } from "./journal-report.ts";
+import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
 import { type MailboxStore, openImapStore, type StoredAddress } from "./mailbox-store.ts";
 import { bereinigen, fehlerGrund, GRUND_MELDUNG } from "./pruefen.ts";
 
@@ -276,7 +277,9 @@ export async function returnMail(
   const mail = await loadMail(environment, documentId);
   const [q] = await db.select().from(quellen).where(eq(quellen.id, input.quelleId));
   if (!q) throw new MailReturnError(404, "Das Postfach gibt es nicht");
-  if (!q.aktiv) throw new MailReturnError(409, "Das Postfach ist deaktiviert. Aktiviere es unter Quellen.");
+  await assertActive(db, q.id).catch((err: unknown) => {
+    throw err instanceof MailboxInactiveError ? new MailReturnError(409, err.message) : err;
+  });
   const secrets: string[] = [];
   // Ein Fehler der Datenbank trägt Anweisung und Parameter: Der geht nie als Meldung hinaus
   const explain = (err: unknown): never => {

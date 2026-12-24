@@ -25,6 +25,8 @@ export interface FetchResult {
   fehler: string | null;
   /** Für dieses Postfach lief schon ein Abruf (Worker, „Jetzt abrufen“, erster Abruf): dieser Aufruf hat nichts getan */
   laeuft?: true;
+  /** Das Postfach wurde währenddessen deaktiviert; was bis dahin kam, ist archiviert, der Rest nicht abgeholt */
+  deaktiviert?: true;
 }
 
 /** Ordner eines Postfachs: id ist bei IMAP der Pfad, bei JMAP die Mailbox-ID; Verschieben in einen Papierkorb gilt wie Löschen */
@@ -78,8 +80,10 @@ export interface CompanyMailbox {
   verschwundenAm: Date | null;
   /** false: neu oder verschwunden, und der Inhaber hat den Hinweis noch nicht bestätigt */
   gesehen: boolean;
-  /** Angebundene Ordner */
+  /** Angebundene Ordner, auch deaktivierte */
   ordner: string[];
+  /** Die davon, die Belegt gerade nicht abruft */
+  deaktiviert: string[];
 }
 
 /** GET /api/firmenzugang */
