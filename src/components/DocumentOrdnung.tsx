@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { canEdit } from "../../shared/roles.ts";
 import { api, type Feld, type Ordnung, type OrdnungAenderung } from "../lib/api.ts";
+import { accessKeys, organizationKeys } from "../lib/keys.ts";
 import { feldwertText } from "../lib/ordnung.ts";
+import { useCorrespondents, useDocumentTypes, useTags } from "../lib/queries.ts";
 import { m } from "../paraglide/messages.js";
 import { ausEingabe, FieldInput, feldKlasse } from "./FieldInput.tsx";
 import { PartyChip } from "./PartyChip.tsx";
@@ -25,12 +27,12 @@ export function DocumentOrdnung({
   ordnung: Ordnung;
   geloescht: boolean;
 }) {
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
   const schreiben = canEdit(ich.data) && !geloescht;
-  const tags = useQuery({ queryKey: ["tags"], queryFn: api.tags });
-  const typen = useQuery({ queryKey: ["dokumenttypen"], queryFn: api.dokumenttypen });
-  const korrespondenten = useQuery({ queryKey: ["korrespondenten"], queryFn: api.korrespondenten, enabled: schreiben });
-  const felder = useQuery({ queryKey: ["felder"], queryFn: api.felder });
+  const tags = useTags();
+  const typen = useDocumentTypes();
+  const korrespondenten = useCorrespondents(schreiben);
+  const felder = useQuery({ queryKey: organizationKeys.fields, queryFn: api.felder });
   const queryClient = useQueryClient();
   const [ungueltig, setUngueltig] = useState<string | null>(null);
   const aendern = useMutation({

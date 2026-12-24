@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { ApiFehler, api, type Quelle, type QuelleAenderung } from "../lib/api.ts";
+import { mailboxKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 
@@ -44,7 +45,7 @@ export function MailboxEditForm({ quelle, fertig, id: formId }: { quelle: Quelle
   const speichern = useMutation({
     mutationFn: (e: QuelleAenderung) => api.quelleAendern(quelle.id, e),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["quellen"] });
+      await queryClient.invalidateQueries({ queryKey: mailboxKeys.mailboxes });
       fertig();
     },
   });
@@ -155,7 +156,7 @@ export function MailboxEdit({
     mutationFn: () => api.quelleEntfernen(quelle.id),
     onSuccess: async () => {
       setFragen(false);
-      await queryClient.invalidateQueries({ queryKey: ["quellen"] });
+      await queryClient.invalidateQueries({ queryKey: mailboxKeys.mailboxes });
       nachEntfernen?.();
     },
   });

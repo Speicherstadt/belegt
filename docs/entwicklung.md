@@ -44,6 +44,7 @@ eine Schnittmenge mit `&`). Geheime Spalten wie `tokenHash` oder `ciphertext` l�
 Antworten mit diesen Typen (bei Bedarf `satisfies`), `src/lib/api-*.ts` macht daraus mit `Serialized<T>` die Form nach
 JSON (`Date` wird zum String). Ändert sich eine Spalte, meldet `bun run typecheck` die Stellen in der Oberfläche.
 `shared/` holt aus `server/db/` nur Typen (`import type`), damit nichts von Drizzle oder Postgres ins Bundle kommt.
+Die Query-Keys der Oberfläche kommen aus `src/lib/keys.ts`, je Bereich.
 
 ## Tests
 

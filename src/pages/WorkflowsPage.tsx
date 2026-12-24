@@ -6,6 +6,7 @@ import { WorkflowForm } from "../components/workflows/WorkflowForm.tsx";
 import { WorkflowList } from "../components/workflows/WorkflowList.tsx";
 import { WorkflowRuns } from "../components/workflows/WorkflowRuns.tsx";
 import { api } from "../lib/api.ts";
+import { accessKeys, workflowKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 const abschnitt = "flex flex-col gap-3";
@@ -28,8 +29,8 @@ function NeuKnopf({ onClick }: { onClick: () => void }) {
  * Knopf in der Mitte.
  */
 export function WorkflowsPage() {
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
-  const liste = useQuery({ queryKey: ["workflows"], queryFn: api.workflows });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
+  const liste = useQuery({ queryKey: workflowKeys.workflows, queryFn: api.workflows });
   const [neu, setNeu] = useState(false);
   const schreiben = canWrite(ich.data?.role);
   const leer = liste.data?.length === 0;

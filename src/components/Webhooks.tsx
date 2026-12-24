@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { api, EREIGNISSE, type Ereignisart } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
+import { accessKeys, operationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { Ausklappbar, verwaltungsKarte } from "./Ausklappbar.tsx";
 import { Einmalwert } from "./Einmalwert.tsx";
@@ -19,11 +20,11 @@ export function Webhooks() {
   const id = useId();
   const queryClient = useQueryClient();
   const titel = useRef<HTMLHeadingElement>(null);
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
-  const liste = useQuery({ queryKey: ["webhooks"], queryFn: api.webhooks });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
+  const liste = useQuery({ queryKey: operationKeys.webhooks, queryFn: api.webhooks });
   const [geheimnis, setGeheimnis] = useState<string | null>(null);
   const [offen, setOffen] = useState(false);
-  const neu = () => queryClient.invalidateQueries({ queryKey: ["webhooks"] });
+  const neu = () => queryClient.invalidateQueries({ queryKey: operationKeys.webhooks });
   const anlegen = useMutation({
     mutationFn: api.webhookAnlegen,
     onSuccess: async (w) => {

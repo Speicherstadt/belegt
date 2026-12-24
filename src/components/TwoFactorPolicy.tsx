@@ -2,13 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ROLES, type Role } from "../../shared/roles.ts";
 import { api } from "../lib/api.ts";
+import { accountKeys } from "../lib/keys.ts";
 import { rolleLabel } from "../lib/rollen.ts";
 import { m } from "../paraglide/messages.js";
 
 /** Für welche Rollen ein zweiter Faktor Pflicht ist; auf der Seite Zugänge, nur für den Inhaber */
 export function TwoFactorPolicy() {
   const queryClient = useQueryClient();
-  const pflicht = useQuery({ queryKey: ["zwei-faktor"], queryFn: api.zweiFaktorPflicht });
+  const pflicht = useQuery({ queryKey: accountKeys.twoFactorPolicy, queryFn: api.zweiFaktorPflicht });
   const [rollen, setRollen] = useState<Role[]>([]);
   useEffect(() => {
     if (pflicht.data) setRollen(pflicht.data.pflicht);

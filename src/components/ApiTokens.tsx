@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 import { type ApiToken, api } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
+import { accessKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { Einmalwert } from "./Einmalwert.tsx";
 
@@ -9,9 +10,9 @@ import { Einmalwert } from "./Einmalwert.tsx";
 export function ApiTokens() {
   const id = useId();
   const queryClient = useQueryClient();
-  const tokens = useQuery({ queryKey: ["tokens"], queryFn: api.tokens });
+  const tokens = useQuery({ queryKey: accessKeys.tokens, queryFn: api.tokens });
   const [neuesToken, setNeuesToken] = useState<{ id: string; klartext: string } | null>(null);
-  const neu = () => queryClient.invalidateQueries({ queryKey: ["tokens"] });
+  const neu = () => queryClient.invalidateQueries({ queryKey: accessKeys.tokens });
   const anlegen = useMutation({
     mutationFn: ({ name, recht }: { name: string; recht: ApiToken["recht"] }) => api.tokenAnlegen(name, recht),
     onSuccess: async (t) => {

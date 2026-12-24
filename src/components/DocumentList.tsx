@@ -4,6 +4,7 @@ import { type ArchiveView, EMPTY_VIEW } from "../../shared/archive-view.ts";
 import { canEdit, canWrite } from "../../shared/roles.ts";
 import { api, type Doppelt, type Gruppe } from "../lib/api.ts";
 import { listeMerken } from "../lib/blaettern.ts";
+import { accessKeys, documentKeys, operationKeys, organizationKeys } from "../lib/keys.ts";
 import { filterParameter } from "../lib/ordnung.ts";
 import { m } from "../paraglide/messages.js";
 import { CameraButton } from "./CameraButton.tsx";
@@ -67,17 +68,17 @@ export function DocumentList({
   const { suche, proSeite, sortierung } = ansicht;
   const gruppe = feste ?? ansicht.gruppe;
   const queryClient = useQueryClient();
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
-  const status = useQuery({ queryKey: ["status"], queryFn: api.status });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
+  const status = useQuery({ queryKey: operationKeys.status, queryFn: api.status });
   const gruppenFilter = status.data?.erechnungPruefung || gruppe === UNGUELTIG.gruppe ? [...FILTER, UNGUELTIG] : FILTER;
-  const felder = useQuery({ queryKey: ["felder"], queryFn: api.felder, enabled: !feste });
+  const felder = useQuery({ queryKey: organizationKeys.fields, queryFn: api.felder, enabled: !feste });
   const parameter = feste ? "" : filterParameter(ansicht, felder.data ?? []);
   // Seite ab 1; eine andere Suche, Gruppe oder ein anderer Filter beginnt wieder vorn
   const [seiteWahl, setSeiteWahl] = useState({ seite: 1, fuer: "" });
   const abfrage = JSON.stringify([suche, gruppe, parameter, proSeite, sortierung]);
   const seite = seiteWahl.fuer === abfrage ? seiteWahl.seite : 1;
   const abfrageDaten = useQuery({
-    queryKey: ["dokumente", suche, gruppe, parameter, seite, proSeite, sortierung],
+    queryKey: documentKeys.list(suche, gruppe, parameter, seite, proSeite, sortierung),
     queryFn: () => api.dokumente(suche, gruppe, parameter, seite, proSeite, sortierung),
     placeholderData: keepPreviousData,
   });
@@ -153,7 +154,7 @@ export function DocumentList({
       }
       return { neu, doppelt };
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["dokumente"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: documentKeys.lists }),
   });
   const hochladen = useMutation({
     // Dateien, die schon im Archiv liegen, legt der Server nicht noch einmal an; sie stehen danach mit Link da
@@ -165,7 +166,7 @@ export function DocumentList({
       }
       return doppelt;
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["dokumente"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: documentKeys.lists }),
   });
 
   return (

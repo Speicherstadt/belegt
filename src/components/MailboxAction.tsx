@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 import { type AktionenProtokoll, api, type PostfachAktion, type Quelle } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
+import { mailboxKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 const feld = "h-9 rounded-md border border-border bg-bg px-3 font-normal";
@@ -32,7 +33,7 @@ const ERGEBNIS: Record<AktionenProtokoll["eintraege"][number]["ergebnis"], () =>
 function Protokoll({ quelle }: { quelle: Quelle }) {
   const [auf, setAuf] = useState(false);
   const p = useQuery({
-    queryKey: ["quelle-aktionen", quelle.id],
+    queryKey: mailboxKeys.actions(quelle.id),
     queryFn: () => api.quelleAktionen(quelle.id),
     enabled: auf,
   });
@@ -74,7 +75,7 @@ export function Formular({ quelle, fertig }: { quelle: Quelle; fertig: () => voi
   const [aktion, setAktion] = useState<PostfachAktion>(quelle.aktion);
   const [ziel, setZiel] = useState(quelle.aktionZiel ?? "");
   const ordner = useQuery({
-    queryKey: ["quelle-ordner", quelle.id],
+    queryKey: mailboxKeys.folders(quelle.id),
     queryFn: () => api.quelleOrdner(quelle.id),
     enabled: aktion === "verschieben",
     retry: false,
@@ -83,14 +84,14 @@ export function Formular({ quelle, fertig }: { quelle: Quelle; fertig: () => voi
   const papierkorb = aktion === "verschieben" && Boolean(ordner.data?.ordner.find((o) => o.id === ziel)?.papierkorb);
   const wieLoeschen = aktion === "loeschen" || papierkorb;
   const protokoll = useQuery({
-    queryKey: ["quelle-aktionen", quelle.id],
+    queryKey: mailboxKeys.actions(quelle.id),
     queryFn: () => api.quelleAktionen(quelle.id),
     enabled: wieLoeschen,
   });
   const speichern = useMutation({
     mutationFn: api.quelleAktion,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["quellen"] });
+      void queryClient.invalidateQueries({ queryKey: mailboxKeys.mailboxes });
       fertig();
     },
   });

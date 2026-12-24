@@ -2,11 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api } from "../../lib/api.ts";
 import { zeitpunkt } from "../../lib/format.ts";
+import { workflowKeys } from "../../lib/keys.ts";
 import { m } from "../../paraglide/messages.js";
 
 /** Die letzten Läufe, die etwas taten oder scheiterten; Fehler mit Meldung */
 export function WorkflowRuns() {
-  const laeufe = useQuery({ queryKey: ["workflowLaeufe"], queryFn: api.workflowLaeufe, refetchInterval: 10_000 });
+  const laeufe = useQuery({ queryKey: workflowKeys.runs, queryFn: api.workflowLaeufe, refetchInterval: 10_000 });
   if (!laeufe.data) return null;
   if (!laeufe.data.length) return <p className="m-0 text-muted text-sm">{m.workflow_runs_none()}</p>;
   return (

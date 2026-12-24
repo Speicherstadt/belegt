@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type Eintrag } from "../lib/api.ts";
+import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { name } from "./DocumentTable.tsx";
 
@@ -17,7 +18,7 @@ export function MergePdfs({ gewaehlt, fertig }: { gewaehlt: Eintrag[]; fertig: (
   const zusammenfuegen = useMutation({
     mutationFn: () => api.zusammenfuegen(ordnung),
     onSuccess: (d) => {
-      void queryClient.invalidateQueries({ queryKey: ["dokumente"] });
+      void queryClient.invalidateQueries({ queryKey: documentKeys.lists });
       fertig(m.merge_done({ name: d.dateiname ?? m.unnamed() }));
     },
   });

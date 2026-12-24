@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { canWrite } from "../../../shared/roles.ts";
 import { api, type Workflow } from "../../lib/api.ts";
+import { accessKeys, organizationKeys, workflowKeys } from "../../lib/keys.ts";
 import { m } from "../../paraglide/messages.js";
 import { AUSLOESER_LABEL, aktionText, bedingungenText } from "./labels.ts";
 
@@ -9,12 +10,12 @@ const knopf = "h-8 rounded-md border border-border px-2.5 font-medium text-sm ho
 /** Die Workflows in ihrer Reihenfolge: Auslöser, Bedingungen, Aktionen; der Inhaber schaltet, ordnet und löscht */
 export function WorkflowList() {
   const queryClient = useQueryClient();
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
-  const liste = useQuery({ queryKey: ["workflows"], queryFn: api.workflows });
-  const tags = useQuery({ queryKey: ["tags"], queryFn: api.tags });
-  const typen = useQuery({ queryKey: ["dokumenttypen"], queryFn: api.dokumenttypen });
-  const korrespondenten = useQuery({ queryKey: ["korrespondenten"], queryFn: api.korrespondenten });
-  const neu = () => queryClient.invalidateQueries({ queryKey: ["workflows"] });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
+  const liste = useQuery({ queryKey: workflowKeys.workflows, queryFn: api.workflows });
+  const tags = useQuery({ queryKey: organizationKeys.tags, queryFn: api.tags });
+  const typen = useQuery({ queryKey: organizationKeys.documentTypes, queryFn: api.dokumenttypen });
+  const korrespondenten = useQuery({ queryKey: organizationKeys.correspondents, queryFn: api.korrespondenten });
+  const neu = () => queryClient.invalidateQueries({ queryKey: workflowKeys.workflows });
   const schalten = useMutation({
     mutationFn: ({ id, aktiv }: { id: string; aktiv: boolean }) => api.workflowSchalten(id, aktiv),
     onSuccess: neu,

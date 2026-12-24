@@ -7,6 +7,7 @@ import { ChainStatus, SourceStatus } from "../components/start/SystemStatus.tsx"
 import { Ueberblick } from "../components/start/Ueberblick.tsx";
 import { ViewTiles } from "../components/start/ViewTiles.tsx";
 import { api } from "../lib/api.ts";
+import { accessKeys, startKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 /**
@@ -14,8 +15,8 @@ import { m } from "../paraglide/messages.js";
  * Ansichten. Was eine Rolle nicht sehen darf, liefert der Server gar nicht erst (server/start/start.ts).
  */
 export function StartPage() {
-  const start = useQuery({ queryKey: ["start"], queryFn: api.start });
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
+  const start = useQuery({ queryKey: startKeys.start, queryFn: api.start });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
   return (
     <div className="flex flex-col gap-5">
       {/* Überschrift nur für Screenreader und den Tab: „Überblick“ darunter sagt, was die Seite zeigt */}

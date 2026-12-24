@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { type Art, api, type Dokumenttyp } from "../lib/api.ts";
 import { ARTEN, artLabel } from "../lib/arten.ts";
+import { organizationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse } from "./FieldInput.tsx";
 import { MatchingRule, regelAus, regelText } from "./MatchingRule.tsx";
@@ -111,7 +112,7 @@ function TypZeile({ typ, schreiben }: { typ: Dokumenttyp; schreiben: boolean }) 
 /** Dokumenttypen: frei definierbar, getrennt von der Art; die Vorgabe-Art schlägt beim Einordnen nur vor */
 export function DoctypesAdmin({ schreiben, filter = "" }: { schreiben: boolean; filter?: string }) {
   const queryClient = useQueryClient();
-  const liste = useQuery({ queryKey: ["dokumenttypen"], queryFn: api.dokumenttypen });
+  const liste = useQuery({ queryKey: organizationKeys.documentTypes, queryFn: api.dokumenttypen });
   const anlegen = useMutation({
     mutationFn: api.dokumenttypAnlegen,
     onSuccess: () => queryClient.invalidateQueries(),

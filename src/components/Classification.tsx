@@ -5,6 +5,7 @@ import { canEdit } from "../../shared/roles.ts";
 import { type Art, api, type Einordnung, type OrdnungsVorschlag } from "../lib/api.ts";
 import { artLabel } from "../lib/arten.ts";
 import { tag } from "../lib/format.ts";
+import { accessKeys, documentKeys, organizationKeys, retentionKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { ArtFeld, FristVorschau, useFristEingabe } from "./FristVorschau.tsx";
 import { LearnedSuggestion, RuleMatchSuggestion } from "./MatchSuggestions.tsx";
@@ -42,7 +43,7 @@ export function Classification({
   /** Schnellmodus des Eingangs: Tasten 1 bis 7 für die Art, Enter ordnet ein und geht weiter */
   schnell?: boolean;
 }) {
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
   const queryClient = useQueryClient();
   const [offen, setOffen] = useState(!einordnung);
   // Welcher Knopf abgeschickt hat: „Einordnen und weiter“ springt nach dem Speichern zum nächsten Dokument
@@ -53,20 +54,20 @@ export function Classification({
   // Angaben aus einer erkannten E-Rechnung; das Formular übernimmt sie beim Klick auf „Übernehmen“
   const [vorgabe, setVorgabe] = useState<{ entstanden?: string; titel?: string; korrespondent?: string } | null>(null);
   const vorschlag = useQuery({
-    queryKey: ["vorschlag", dokumentId],
+    queryKey: documentKeys.suggestion(dokumentId),
     queryFn: () => api.vorschlag(dokumentId),
     // Vorschläge gibt es nur für den, der einordnen darf
     enabled: !einordnung && canEdit(ich.data),
   });
   // Vorhandene Korrespondenten zur Auswahl; ein neuer Name legt beim Einordnen einen an
   const korrespondenten = useQuery({
-    queryKey: ["korrespondenten"],
+    queryKey: organizationKeys.correspondents,
     queryFn: api.korrespondenten,
     enabled: canEdit(ich.data),
   });
   // Eigene Fristvorlagen füllen bei „freiwillig mit Frist“ das Fristende aus
   const vorlagen = useQuery({
-    queryKey: ["fristvorlagen"],
+    queryKey: retentionKeys.templates,
     queryFn: api.fristvorlagen,
     enabled: canEdit(ich.data) && art === "freiwillig",
   });
@@ -86,8 +87,8 @@ export function Classification({
     mutationFn: (o: OrdnungsVorschlag) => api.ordnen(dokumentId, alsAenderung(o)),
     onSuccess: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["dokument", dokumentId] }),
-        queryClient.invalidateQueries({ queryKey: ["verlauf", dokumentId] }),
+        queryClient.invalidateQueries({ queryKey: documentKeys.detail(dokumentId) }),
+        queryClient.invalidateQueries({ queryKey: documentKeys.history(dokumentId) }),
       ]),
   });
 

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { ApiFehler, api, EREIGNISSE, type Ereignisart, type Webhook, type WebhookAenderung } from "../lib/api.ts";
+import { operationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 
@@ -29,7 +30,7 @@ export function WebhookEditForm({ webhook, fertig, id }: { webhook: Webhook; fer
   const speichern = useMutation({
     mutationFn: (e: WebhookAenderung) => api.webhookAendern(webhook.id, e),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["webhooks"] });
+      await queryClient.invalidateQueries({ queryKey: operationKeys.webhooks });
       fertig();
     },
   });
@@ -108,7 +109,7 @@ export function WebhookEdit({
     mutationFn: () => api.webhookEntfernen(webhook.id),
     onSuccess: async () => {
       setFragen(false);
-      await queryClient.invalidateQueries({ queryKey: ["webhooks"] });
+      await queryClient.invalidateQueries({ queryKey: operationKeys.webhooks });
       nachEntfernen?.();
     },
   });

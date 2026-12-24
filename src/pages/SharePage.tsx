@@ -5,6 +5,7 @@ import { EmptyState, PageHeader } from "../components/PageHeader.tsx";
 import { UploadDuplicates } from "../components/UploadDuplicates.tsx";
 import { api, type Doppelt } from "../lib/api.ts";
 import { groesse } from "../lib/format.ts";
+import { accessKeys, documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { geteilteDateien, geteilteVerwerfen, geteiltHochladen } from "../pwa/teilen.ts";
 
@@ -14,11 +15,11 @@ import { geteilteDateien, geteilteVerwerfen, geteiltHochladen } from "../pwa/tei
  */
 export function SharePage() {
   const queryClient = useQueryClient();
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
-  const dateien = useQuery({ queryKey: ["geteilt"], queryFn: geteilteDateien, gcTime: 0 });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
+  const dateien = useQuery({ queryKey: documentKeys.sharedFiles, queryFn: geteilteDateien, gcTime: 0 });
   const fertig = async () => {
     await geteilteVerwerfen();
-    await queryClient.invalidateQueries({ queryKey: ["geteilt"] });
+    await queryClient.invalidateQueries({ queryKey: documentKeys.sharedFiles });
   };
   const hochladen = useMutation({
     // Jede angekommene Datei verschwindet sofort aus der Zwischenablage; ein zweiter Versuch lädt nur den Rest hoch
@@ -32,8 +33,8 @@ export function SharePage() {
       return { anzahl, doppelt };
     },
     onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["geteilt"] });
-      await queryClient.invalidateQueries({ queryKey: ["dokumente"] });
+      await queryClient.invalidateQueries({ queryKey: documentKeys.sharedFiles });
+      await queryClient.invalidateQueries({ queryKey: documentKeys.lists });
     },
   });
   const verwerfen = useMutation({ mutationFn: fertig });

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../lib/api.ts";
+import { accessKeys, operationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 /** Typen, die eine Office-App öffnet: Word, Excel, PowerPoint, OpenDocument, alte Formate, RTF und Text (CSV) */
@@ -12,8 +13,8 @@ const OFFICE =
  * Tab. Das Fenster öffnet sich sofort beim Klick, sonst hielte der Browser es nach der Anfrage für ein Popup.
  */
 export function OpenWith({ dokumentId, mimeType }: { dokumentId: string; mimeType: string }) {
-  const status = useQuery({ queryKey: ["status"], queryFn: api.status });
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
+  const status = useQuery({ queryKey: operationKeys.status, queryFn: api.status });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
   const [fehler, setFehler] = useState(false);
   const app = status.data?.oeffnenMit;
   if (!app || !OFFICE.test(mimeType) || !ich.data || ich.data.role === "pruefer" || ich.data.role === "mitarbeiter")

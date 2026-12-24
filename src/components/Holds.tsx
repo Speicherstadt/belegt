@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { canWrite } from "../../shared/roles.ts";
 import { api } from "../lib/api.ts";
 import { tag, zeitpunkt } from "../lib/format.ts";
+import { accessKeys, retentionKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { Ausklappbar, verwaltungsKarte } from "./Ausklappbar.tsx";
 import { Explain } from "./WasIstDas.tsx";
@@ -12,8 +13,8 @@ const feld = "h-9 rounded-md border border-border bg-bg px-3 font-normal";
 /** Sperren (Legal Hold): Liste, anlegen und aufheben */
 export function Holds() {
   const queryClient = useQueryClient();
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
-  const liste = useQuery({ queryKey: ["sperren"], queryFn: api.sperren });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
+  const liste = useQuery({ queryKey: retentionKeys.holds, queryFn: api.sperren });
   const neu = async () => queryClient.invalidateQueries();
   const anlegen = useMutation({ mutationFn: api.sperreAnlegen, onSuccess: neu });
   const aufheben = useMutation({ mutationFn: api.sperreAufheben, onSuccess: neu });

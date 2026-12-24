@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { useAnsichtTreffer } from "../../lib/ansichtTreffer.ts";
 import { api, type GespeicherteAnsicht } from "../../lib/api.ts";
 import { tag } from "../../lib/format.ts";
+import { startKeys } from "../../lib/keys.ts";
 import { m } from "../../paraglide/messages.js";
 import { TagChip } from "../TagChip.tsx";
 import { Thumbnail } from "../Thumbnail.tsx";
@@ -72,13 +73,13 @@ function ViewTile({ ansicht }: { ansicht: GespeicherteAnsicht }) {
 /** Kacheln aus gespeicherten Ansichten, je Zugang selbst gewählt */
 export function ViewTiles() {
   const queryClient = useQueryClient();
-  const ansichten = useQuery({ queryKey: ["ansichten"], queryFn: api.ansichten });
-  const kacheln = useQuery({ queryKey: ["startKacheln"], queryFn: api.startKacheln });
+  const ansichten = useQuery({ queryKey: startKeys.views, queryFn: api.ansichten });
+  const kacheln = useQuery({ queryKey: startKeys.tiles, queryFn: api.startKacheln });
   const [waehlen, setWaehlen] = useState(false);
   const setzen = useMutation({
     mutationFn: api.startKachelnSetzen,
     onSuccess: (neu) => {
-      queryClient.setQueryData(["startKacheln"], neu);
+      queryClient.setQueryData(startKeys.tiles, neu);
       setWaehlen(false);
     },
   });

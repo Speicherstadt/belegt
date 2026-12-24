@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Quelle } from "../lib/api.ts";
+import { mailboxKeys } from "../lib/keys.ts";
 import { Formular } from "./MailboxAction.tsx";
 
 const quelle: Quelle = {
@@ -50,7 +51,7 @@ describe("Aktion nach dem Abholen: Formular", () => {
 
   it("zeigt mit S3 „erst nach Sperre“ mit dem bisherigen Wert und lässt speichern", () => {
     const client = new QueryClient();
-    client.setQueryData(["quelle-aktionen", "q1"], {
+    client.setQueryData(mailboxKeys.actions("q1"), {
       stand: { offen: 0, erledigt: 0, entfallen: 0, fehlgeschlagen: 0 },
       eintraege: [],
       objektsperre: true,

@@ -2,11 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
+import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 /** Kopf, Text, Anhänge und Unterhaltung einer Mail; bei einem Anhang der Verweis auf seine Mail */
 export function MailSection({ dokumentId }: { dokumentId: string }) {
-  const mail = useQuery({ queryKey: ["mail", dokumentId], queryFn: () => api.mail(dokumentId) });
+  const mail = useQuery({ queryKey: documentKeys.mail(dokumentId), queryFn: () => api.mail(dokumentId) });
   const d = mail.data;
   if (!d) return null;
   if (d.ausMail) {

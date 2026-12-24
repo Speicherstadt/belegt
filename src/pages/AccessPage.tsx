@@ -13,6 +13,7 @@ import {
 import { TwoFactorPolicy } from "../components/TwoFactorPolicy.tsx";
 import { api } from "../lib/api.ts";
 import { tag, zeitpunkt } from "../lib/format.ts";
+import { accessKeys } from "../lib/keys.ts";
 import { rolleLabel } from "../lib/rollen.ts";
 import { m } from "../paraglide/messages.js";
 
@@ -21,7 +22,7 @@ const zeitraumText = (von: string, bis: string) => m.access_period({ von: tag(vo
 /** Zugänge: Konten (Mitarbeiter ändern, entziehen), Einladungen anlegen und zurückziehen; nur für den Inhaber */
 export function AccessPage() {
   const queryClient = useQueryClient();
-  const daten = useQuery({ queryKey: ["zugaenge"], queryFn: api.zugaenge });
+  const daten = useQuery({ queryKey: accessKeys.accesses, queryFn: api.zugaenge });
   const [rolle, setRolle] = useState<"steuerberatung" | "pruefer" | "mitarbeiter">("steuerberatung");
   const [mitarbeiter, setMitarbeiter] = useState<MitarbeiterWahl>({
     recht: "lesen",
@@ -44,7 +45,7 @@ export function AccessPage() {
       ),
     onSuccess: async (e) => {
       setLink({ id: e.id, url: `${window.location.origin}${e.pfad}` });
-      await queryClient.invalidateQueries({ queryKey: ["zugaenge"] });
+      await queryClient.invalidateQueries({ queryKey: accessKeys.accesses });
     },
   });
   const zurueckziehen = useMutation({
@@ -52,7 +53,7 @@ export function AccessPage() {
     onSuccess: (_, id) => {
       // Eine zurückgezogene Einladung soll nicht weiter auf der Seite stehen
       if (link?.id === id) setLink(null);
-      return queryClient.invalidateQueries({ queryKey: ["zugaenge"] });
+      return queryClient.invalidateQueries({ queryKey: accessKeys.accesses });
     },
   });
 

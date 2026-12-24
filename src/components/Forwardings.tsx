@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, type Weitergabe } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
+import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 const STAND: Record<Weitergabe["stand"], () => string> = {
@@ -12,7 +13,10 @@ const STAND: Record<Weitergabe["stand"], () => string> = {
 
 /** Wohin Workflows das Original gesendet haben (Aktion „Original an Adresse senden“); nichts, wenn es keine gibt */
 export function Forwardings({ dokumentId }: { dokumentId: string }) {
-  const liste = useQuery({ queryKey: ["weitergaben", dokumentId], queryFn: () => api.weitergaben(dokumentId) });
+  const liste = useQuery({
+    queryKey: documentKeys.forwardings(dokumentId),
+    queryFn: () => api.weitergaben(dokumentId),
+  });
   if (!liste.data?.length) return null;
   return (
     <section aria-labelledby="weitergaben" className="flex flex-col gap-2 rounded-lg border border-border p-4">

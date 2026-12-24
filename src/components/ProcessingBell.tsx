@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api.ts";
+import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 /**
@@ -11,14 +12,14 @@ export function ProcessingBell() {
   const queryClient = useQueryClient();
   const [offen, setOffen] = useState(false);
   const stand = useQuery({
-    queryKey: ["verarbeitung"],
+    queryKey: documentKeys.processing,
     queryFn: api.verarbeitung,
     refetchInterval: (q) => ((q.state.data?.textOffen ?? 0) > 0 ? 5_000 : 30_000),
   });
   const anzahl = stand.data?.textOffen ?? 0;
   const vorher = useRef(0);
   useEffect(() => {
-    if (vorher.current > anzahl) void queryClient.invalidateQueries({ queryKey: ["dokumente"] });
+    if (vorher.current > anzahl) void queryClient.invalidateQueries({ queryKey: documentKeys.lists });
     vorher.current = anzahl;
   }, [anzahl, queryClient]);
 

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { type Art, api, type WorkflowAktion, type WorkflowBedingungen, type WorkflowQuelle } from "../../lib/api.ts";
+import { organizationKeys, workflowKeys } from "../../lib/keys.ts";
 import { m } from "../../paraglide/messages.js";
 import { ausEingabe, feldKlasse } from "../FieldInput.tsx";
 import { sendenAus } from "./SendAction.tsx";
@@ -54,10 +55,10 @@ function Schritt({ nummer, titel, children }: { nummer: number; titel: string; c
  */
 export function WorkflowForm({ onFertig, onAbbrechen }: { onFertig?: () => void; onAbbrechen?: () => void }) {
   const queryClient = useQueryClient();
-  const tags = useQuery({ queryKey: ["tags"], queryFn: api.tags });
-  const typen = useQuery({ queryKey: ["dokumenttypen"], queryFn: api.dokumenttypen });
-  const korrespondenten = useQuery({ queryKey: ["korrespondenten"], queryFn: api.korrespondenten });
-  const felder = useQuery({ queryKey: ["felder"], queryFn: api.felder });
+  const tags = useQuery({ queryKey: organizationKeys.tags, queryFn: api.tags });
+  const typen = useQuery({ queryKey: organizationKeys.documentTypes, queryFn: api.dokumenttypen });
+  const korrespondenten = useQuery({ queryKey: organizationKeys.correspondents, queryFn: api.korrespondenten });
+  const felder = useQuery({ queryKey: organizationKeys.fields, queryFn: api.felder });
   const [feldId, setFeldId] = useState("");
   const [einordnen, setEinordnen] = useState(false);
   const [senden, setSenden] = useState(false);
@@ -67,7 +68,7 @@ export function WorkflowForm({ onFertig, onAbbrechen }: { onFertig?: () => void;
   const [hinweis, setHinweis] = useState<string | null>(null);
   const anlegen = useMutation({
     mutationFn: api.workflowAnlegen,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["workflows"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: workflowKeys.workflows }),
   });
   const gewaehltesFeld = felder.data?.find((x) => x.id === feldId);
 

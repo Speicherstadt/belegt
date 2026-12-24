@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api } from "../lib/api.ts";
 import { tag } from "../lib/format.ts";
+import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { verwaltungsKarte } from "./Ausklappbar.tsx";
 import { name } from "./DocumentTable.tsx";
@@ -9,7 +10,7 @@ import { name } from "./DocumentTable.tsx";
 /** Die Dokumente, deren Frist als nächstes endet: oben auf der Fristen-Seite, mit dem Weg ins Archiv */
 export function DueSoon() {
   const liste = useQuery({
-    queryKey: ["dokumente", "", "alle", "", 1, 25, "frist"],
+    queryKey: documentKeys.list("", "alle", "", 1, 25, "frist"),
     queryFn: () => api.dokumente("", "alle", "", 1, 25, "frist"),
   });
   const mitFrist = (liste.data?.eintraege ?? []).filter((d) => d.fristBis).slice(0, 8);

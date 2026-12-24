@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api } from "../../lib/api.ts";
+import { operationKeys } from "../../lib/keys.ts";
 import { m } from "../../paraglide/messages.js";
 import { BackupStatus } from "../BackupStatus.tsx";
 
@@ -9,9 +10,9 @@ const fehler = "m-0 text-red-700 text-sm dark:text-red-400";
 
 /** Betrieb auf der Startseite (GET /api/betrieb): Rechte der Datenbankanmeldung und Stand der Sicherung */
 export function OperationStatus({ inhaber = false }: { inhaber?: boolean }) {
-  const stand = useQuery({ queryKey: ["betrieb"], queryFn: api.betrieb });
+  const stand = useQuery({ queryKey: operationKeys.health, queryFn: api.betrieb });
   // Ohne MAIL_SMTP_URL keine Benachrichtigungen; das sieht nur der Inhaber, der sie einstellt
-  const mail = useQuery({ queryKey: ["benachrichtigungen"], queryFn: api.benachrichtigungen, enabled: inhaber });
+  const mail = useQuery({ queryKey: operationKeys.notifications, queryFn: api.benachrichtigungen, enabled: inhaber });
   const db = stand.data?.datenbank;
   return (
     <section aria-labelledby="start-betrieb" className={kachel}>

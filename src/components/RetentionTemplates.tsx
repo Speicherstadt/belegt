@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { canWrite } from "../../shared/roles.ts";
 import { api } from "../lib/api.ts";
+import { accessKeys, retentionKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { Ausklappbar, verwaltungsKarte } from "./Ausklappbar.tsx";
 import { feldKlasse } from "./FieldInput.tsx";
@@ -12,10 +13,10 @@ import { feldKlasse } from "./FieldInput.tsx";
  */
 export function RetentionTemplates() {
   const queryClient = useQueryClient();
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
-  const liste = useQuery({ queryKey: ["fristvorlagen"], queryFn: api.fristvorlagen });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
+  const liste = useQuery({ queryKey: retentionKeys.templates, queryFn: api.fristvorlagen });
   const [offen, setOffen] = useState(false);
-  const neu = () => queryClient.invalidateQueries({ queryKey: ["fristvorlagen"] });
+  const neu = () => queryClient.invalidateQueries({ queryKey: retentionKeys.templates });
   const anlegen = useMutation({ mutationFn: api.fristvorlageAnlegen, onSuccess: neu });
   const loeschen = useMutation({ mutationFn: api.fristvorlageLoeschen, onSuccess: neu });
   const schreiben = canWrite(ich.data?.role);

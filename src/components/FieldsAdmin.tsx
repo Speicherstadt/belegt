@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { FIELD_TYPES, type FieldType } from "../../shared/organization.ts";
 import { api, type Feld } from "../lib/api.ts";
+import { organizationKeys } from "../lib/keys.ts";
 import { FELDTYP_LABEL } from "../lib/ordnung.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse } from "./FieldInput.tsx";
@@ -113,7 +114,7 @@ function FeldZeile({ feld, schreiben }: { feld: Feld; schreiben: boolean }) {
 /** Eigene Felder: Typ bei der Anlage fest; Name und Optionen einer Auswahl lassen sich ändern */
 export function FieldsAdmin({ schreiben, filter = "" }: { schreiben: boolean; filter?: string }) {
   const queryClient = useQueryClient();
-  const liste = useQuery({ queryKey: ["felder"], queryFn: api.felder });
+  const liste = useQuery({ queryKey: organizationKeys.fields, queryFn: api.felder });
   const [typ, setTyp] = useState<FieldType>("text");
   const anlegen = useMutation({ mutationFn: api.feldAnlegen, onSuccess: () => queryClient.invalidateQueries() });
 

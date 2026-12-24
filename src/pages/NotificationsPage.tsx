@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { PageHeader } from "../components/PageHeader.tsx";
 import { type Anlaesse, api, type BenachrichtigungsEinstellungen } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
+import { operationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 const feld = "h-9 w-20 rounded-md border border-border bg-bg px-2 font-normal";
@@ -63,7 +64,7 @@ function AnlassZeile({
  */
 export function NotificationsPage() {
   const queryClient = useQueryClient();
-  const daten = useQuery({ queryKey: ["benachrichtigungen"], queryFn: api.benachrichtigungen });
+  const daten = useQuery({ queryKey: operationKeys.notifications, queryFn: api.benachrichtigungen });
   const [wahl, setWahl] = useState<BenachrichtigungsEinstellungen | null>(null);
   const [weitere, setWeitere] = useState("");
   useEffect(() => {
@@ -71,7 +72,7 @@ export function NotificationsPage() {
     setWahl(daten.data.einstellungen);
     setWeitere(daten.data.einstellungen.weitereEmpfaenger.join("\n"));
   }, [daten.data, wahl]);
-  const neu = () => queryClient.invalidateQueries({ queryKey: ["benachrichtigungen"] });
+  const neu = () => queryClient.invalidateQueries({ queryKey: operationKeys.notifications });
   const speichern = useMutation({ mutationFn: api.benachrichtigungenSpeichern, onSuccess: neu });
   const test = useMutation({ mutationFn: api.testmail, onSettled: neu });
 

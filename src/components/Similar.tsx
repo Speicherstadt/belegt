@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api } from "../lib/api.ts";
+import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { Thumbnail } from "./Thumbnail.tsx";
 
 /** Bis zu fünf ähnliche Dokumente aus dem Volltext; ohne Treffer nichts */
 export function Similar({ dokumentId }: { dokumentId: string }) {
-  const aehnliche = useQuery({ queryKey: ["aehnliche", dokumentId], queryFn: () => api.aehnliche(dokumentId) });
+  const aehnliche = useQuery({ queryKey: documentKeys.similar(dokumentId), queryFn: () => api.aehnliche(dokumentId) });
   if (!aehnliche.data?.length) return null;
   return (
     <section aria-labelledby="aehnliche" className="flex flex-col gap-3 rounded-lg border border-border p-4">

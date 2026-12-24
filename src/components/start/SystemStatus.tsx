@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api, type ImportStatus, type Start } from "../../lib/api.ts";
 import { zeitpunkt } from "../../lib/format.ts";
+import { auditKeys } from "../../lib/keys.ts";
 import { m } from "../../paraglide/messages.js";
 import { SealBadge, VERALTET_STUNDEN } from "../SealBadge.tsx";
 import { BereichSymbol } from "../Symbole.tsx";
@@ -82,10 +83,10 @@ export function SourceStatus({ quellen }: { quellen: NonNullable<Start["quellen"
  */
 export function ChainStatus({ inhaber }: { inhaber: boolean }) {
   const queryClient = useQueryClient();
-  const kette = useQuery({ queryKey: ["kette"], queryFn: api.kette });
+  const kette = useQuery({ queryKey: auditKeys.chain, queryFn: api.kette });
   const jetzt = useMutation({
     mutationFn: api.ketteJetztPruefen,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["kette"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: auditKeys.chain }),
   });
   const lauf = kette.data?.lauf;
   const z = kette.data?.zeitstempel;

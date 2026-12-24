@@ -3,6 +3,7 @@ import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } fr
 import { canWrite } from "../../shared/roles.ts";
 import { api, type Einordnung, type Verlaengerung } from "../lib/api.ts";
 import { tag } from "../lib/format.ts";
+import { accessKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 const heute = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
@@ -47,7 +48,7 @@ export function RetentionExtension({
   verlaengerung: Verlaengerung | null;
 }) {
   const queryClient = useQueryClient();
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
   const [offen, setOffen] = useState(false);
   const [art, setArt] = useState<"bis" | "unbefristet">(verlaengerung?.unbefristet ? "unbefristet" : "bis");
   const [zuFrueh, setZuFrueh] = useState(false);

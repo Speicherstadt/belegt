@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
+import { auditKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 /** Nach so vielen Stunden ohne Lauf gilt die Prüfung als veraltet (der Worker prüft alle 24 Stunden) */
@@ -74,7 +75,7 @@ export function siegelZustand(lauf: { geprueftAm: string; ok: boolean } | null |
  * schlichtes Etikett im Kopf eines Dokuments; beide führen zur Prüfung
  */
 export function SealBadge({ gross = false }: { gross?: boolean }) {
-  const kette = useQuery({ queryKey: ["kette"], queryFn: api.kette });
+  const kette = useQuery({ queryKey: auditKeys.chain, queryFn: api.kette });
   const lauf = kette.data?.lauf;
   if (!kette.data) return null;
   const zustand = siegelZustand(lauf);

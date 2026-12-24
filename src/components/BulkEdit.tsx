@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { type Art, api, type Eintrag, type OrdnungAenderung, type SammelEinordnung } from "../lib/api.ts";
 import { ARTEN } from "../lib/arten.ts";
+import { organizationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { feldLabel } from "./DocumentOrdnung.tsx";
 import { ausEingabe, FieldInput, feldKlasse } from "./FieldInput.tsx";
@@ -28,7 +29,7 @@ export function BulkEdit({
   fertig: (meldung: string) => void;
 }) {
   const queryClient = useQueryClient();
-  const felder = useQuery({ queryKey: ["felder"], queryFn: api.felder });
+  const felder = useQuery({ queryKey: organizationKeys.fields, queryFn: api.felder });
   const [feldId, setFeldId] = useState("");
   const [art, setArt] = useState<Art>("beleg");
   const [eingangstag, setEingangstag] = useState(true);

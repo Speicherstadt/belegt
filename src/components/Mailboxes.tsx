@@ -5,6 +5,7 @@ import { type Ref, type RefObject, useEffect, useRef, useState } from "react";
 import { canWrite } from "../../shared/roles.ts";
 import { type ApiFehler, api, type Quelle } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
+import { accessKeys, mailboxKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { verwaltungsKarte } from "./Ausklappbar.tsx";
 import { MailboxAction } from "./MailboxAction.tsx";
@@ -64,21 +65,25 @@ function usePostfaecher() {
   const einstieg = useRef<HTMLButtonElement>(null);
   const erfolg = useRef<HTMLParagraphElement>(null);
   const nachListe = useRef<"erfolg" | "knopf" | null>(null);
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
   const [ansicht, setAnsicht] = useState<"liste" | "anlegen">("liste");
   const [rueckmeldung, setRueckmeldung] = useState(ausDerAdresse);
   const [pollenBis, setPollenBis] = useState(() =>
     rueckmeldung?.art === "verbunden" ? Date.now() + ERSTER_ABRUF_MS : 0,
   );
   const liste = useQuery({
-    queryKey: ["quellen"],
+    queryKey: mailboxKeys.mailboxes,
     queryFn: api.quellen,
     // Nach dem Anlegen läuft der erste Abruf von selbst: die Liste fragt nach, bis er gemeldet ist (höchstens eine Minute)
     refetchInterval: (q) =>
       Date.now() < pollenBis && q.state.data?.some((x) => !x.letzterAbruf && !x.letzterFehler) ? 2000 : false,
   });
   const anlegen = useMutation({ mutationFn: api.quelleAnlegen });
-  const anbieter = useQuery({ queryKey: ["oauth"], queryFn: api.oauthAnbieter, enabled: ich.data?.role === "inhaber" });
+  const anbieter = useQuery({
+    queryKey: mailboxKeys.oauthProviders,
+    queryFn: api.oauthAnbieter,
+    enabled: ich.data?.role === "inhaber",
+  });
 
   useEffect(() => {
     if (ansicht !== "liste" || !nachListe.current) return;

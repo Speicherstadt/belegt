@@ -3,6 +3,7 @@ import { useState } from "react";
 import { canEdit } from "../../shared/roles.ts";
 import { api, type Ich } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
+import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 /**
@@ -12,10 +13,10 @@ import { m } from "../paraglide/messages.js";
 export function Notes({ dokumentId, ich, geloescht }: { dokumentId: string; ich: Ich; geloescht: boolean }) {
   const queryClient = useQueryClient();
   const [text, setText] = useState("");
-  const notizen = useQuery({ queryKey: ["notizen", dokumentId], queryFn: () => api.notizen(dokumentId) });
+  const notizen = useQuery({ queryKey: documentKeys.notes(dokumentId), queryFn: () => api.notizen(dokumentId) });
   const neu = () => {
-    void queryClient.invalidateQueries({ queryKey: ["notizen", dokumentId] });
-    void queryClient.invalidateQueries({ queryKey: ["verlauf", dokumentId] });
+    void queryClient.invalidateQueries({ queryKey: documentKeys.notes(dokumentId) });
+    void queryClient.invalidateQueries({ queryKey: documentKeys.history(dokumentId) });
   };
   const anlegen = useMutation({
     mutationFn: () => api.notizAnlegen(dokumentId, text),

@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ApiFehler } from "../lib/api.ts";
+import { accessKeys, operationKeys } from "../lib/keys.ts";
 import { Shell } from "../Shell.tsx";
 import { SeitenFehler, ServerAntwortetNicht } from "./Fehlerseiten.tsx";
 import { ErneutVersuchen, Meldung } from "./Meldung.tsx";
@@ -82,13 +83,13 @@ describe("Shell", () => {
     const ich = { email: "a@example.org", role: "inhaber" };
     client
       .getQueryCache()
-      .build(client, { queryKey: ["ich"] })
+      .build(client, { queryKey: accessKeys.me })
       .setState({
         data: ich,
         error: new ApiFehler(500, "kaputt"),
         status: "error",
       } as never);
-    client.setQueryData(["status"], {});
+    client.setQueryData(operationKeys.status, {});
     const html = renderToStaticMarkup(
       <QueryClientProvider client={client}>
         <Shell>

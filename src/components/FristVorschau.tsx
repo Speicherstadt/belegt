@@ -4,6 +4,7 @@ import { type ChangeEvent, useEffect, useState } from "react";
 import { ApiFehler, type Art, api } from "../lib/api.ts";
 import { ARTEN, artHilfe } from "../lib/arten.ts";
 import { tag } from "../lib/format.ts";
+import { retentionKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 /** Wert, der sich erst 300 ms nach der letzten Änderung ändert */
@@ -60,7 +61,7 @@ export function FristVorschau({
   const fehlt = (datum: string) => !datum || Number(datum.slice(0, 4)) < 1000;
   const ohneDatum = fehlt(e) || (a === "freiwillig" && fehlt(bis));
   const frage = useQuery({
-    queryKey: ["fristvorschau", a, e, a === "freiwillig" ? bis : ""],
+    queryKey: retentionKeys.preview(a, e, a === "freiwillig" ? bis : ""),
     // Das Eingabedatum bleibt am Ergebnis, damit Titel, Jahreszeile und Sperre immer aus derselben Antwort stammen
     queryFn: async () => ({
       ...(await api.fristVorschau({ art: a, entstanden: e, freiwilligBis: a === "freiwillig" ? bis : undefined })),

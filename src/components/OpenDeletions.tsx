@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
+import { accessKeys, documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { kannBestaetigen } from "./Deletion.tsx";
@@ -10,8 +11,8 @@ import { kannBestaetigen } from "./Deletion.tsx";
 /** Offene Anträge auf der Seite Fristen, zum Bestätigen durch die zweite Person */
 export function OpenDeletions() {
   const queryClient = useQueryClient();
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
-  const liste = useQuery({ queryKey: ["loeschungen"], queryFn: api.loeschungen });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
+  const liste = useQuery({ queryKey: documentKeys.deletions, queryFn: api.loeschungen });
   const bestaetigen = useMutation({
     mutationFn: api.loeschungBestaetigen,
     onSuccess: () => queryClient.invalidateQueries(),

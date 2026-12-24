@@ -9,6 +9,7 @@ import { ScannerAnbinden } from "../components/ScannerAnbinden.tsx";
 import { Scanning } from "../components/Scanning.tsx";
 import { Webhooks } from "../components/Webhooks.tsx";
 import { api } from "../lib/api.ts";
+import { accessKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 const ALLE = ["postfaecher", "scannen", "umzug", "schnittstelle"] as const;
@@ -25,7 +26,7 @@ const NAMEN: Record<Bereich, () => string> = {
  * Scannen, der Umzug aus Paperless-ngx und die Schnittstelle; die letzten beiden nur für den Inhaber
  */
 export function SourcesPage() {
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
   const inhaber = ich.data?.role === "inhaber";
   const bereiche = ALLE.filter((b) => inhaber || (b !== "umzug" && b !== "schnittstelle"));
   const bereich = useBereich(bereiche, "postfaecher");

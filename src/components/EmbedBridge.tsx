@@ -3,10 +3,11 @@ import { useLocation, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { api } from "../lib/api.ts";
 import { eingebettet, istAppPfad, nachrichtLesen, senden } from "../lib/einbetten.ts";
+import { operationKeys } from "../lib/keys.ts";
 
 /** Verbindung zur einbettenden Seite: Design, Navigation, Abmelden hinein; Bereit, Seite und Titel hinaus */
 export function EmbedBridge() {
-  const status = useQuery({ queryKey: ["status"], queryFn: api.status });
+  const status = useQuery({ queryKey: operationKeys.status, queryFn: api.status });
   const router = useRouter();
   const ort = useLocation();
   const origin = status.data?.embedOrigin ?? null;

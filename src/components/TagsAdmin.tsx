@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { COLOR_NAMES, type Color } from "../../shared/organization.ts";
 import { api, type Tag } from "../lib/api.ts";
+import { accessKeys, organizationKeys } from "../lib/keys.ts";
 import { ausgeschlossenBei } from "../lib/rollen.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse } from "./FieldInput.tsx";
@@ -47,7 +48,7 @@ function TagZeile({ tag, schreiben }: { tag: Tag; schreiben: boolean }) {
   });
   const weg = useMutation({ mutationFn: () => api.tagLoeschen(tag.id), onSuccess: neu });
   // Vor dem Löschen: Schließt ein Mitarbeiter den Tag aus, sähe er danach dessen Dokumente
-  const zugaenge = useQuery({ queryKey: ["zugaenge"], queryFn: api.zugaenge, enabled: loeschen && schreiben });
+  const zugaenge = useQuery({ queryKey: accessKeys.accesses, queryFn: api.zugaenge, enabled: loeschen && schreiben });
   const ausgeschlossen = zugaenge.data ? ausgeschlossenBei(tag.id, zugaenge.data) : 0;
 
   function absenden(e: FormEvent<HTMLFormElement>) {
@@ -130,7 +131,7 @@ function TagZeile({ tag, schreiben }: { tag: Tag; schreiben: boolean }) {
 /** Tags: Liste mit Anzahl der Dokumente, anlegen, ändern und löschen (löschen entfernt nur die Zuordnungen) */
 export function TagsAdmin({ schreiben, filter = "" }: { schreiben: boolean; filter?: string }) {
   const queryClient = useQueryClient();
-  const liste = useQuery({ queryKey: ["tags"], queryFn: api.tags });
+  const liste = useQuery({ queryKey: organizationKeys.tags, queryFn: api.tags });
   const anlegen = useMutation({ mutationFn: api.tagAnlegen, onSuccess: () => queryClient.invalidateQueries() });
 
   function absenden(e: FormEvent<HTMLFormElement>) {

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { api } from "../lib/api.ts";
 import { tag } from "../lib/format.ts";
+import { accessKeys } from "../lib/keys.ts";
 import { rolleLabel } from "../lib/rollen.ts";
 import { m } from "../paraglide/messages.js";
 
@@ -11,7 +12,7 @@ const feld = "h-9 rounded-md border border-border bg-bg px-3 font-normal";
 /** Einladung annehmen: legt das Konto mit der Rolle der Einladung an */
 export function InvitePage() {
   const { token } = useParams({ from: "/einladung/$token" });
-  const einladung = useQuery({ queryKey: ["einladung", token], queryFn: () => api.einladung(token) });
+  const einladung = useQuery({ queryKey: accessKeys.invitation(token), queryFn: () => api.einladung(token) });
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [fehler, setFehler] = useState<string | null>(null);

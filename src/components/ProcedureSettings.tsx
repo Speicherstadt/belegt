@@ -2,6 +2,7 @@ import { ANGABE_NAMEN, ANGABEN_FELDER, type AngabeName } from "@speicherstadt/go
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId } from "react";
 import { api, type Einstellungen, type EinstellungenEingabe } from "../lib/api.ts";
+import { operationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 const feld = "rounded-md border border-border bg-bg px-3 py-2 font-normal text-sm";
@@ -27,10 +28,10 @@ export function ProcedureSettings({ werte, darfAendern }: { werte: Einstellungen
   const speichern = useMutation({
     mutationFn: async (e: EinstellungenEingabe) => {
       const neu = await api.einstellungenSpeichern(e);
-      queryClient.setQueryData(["einstellungen"], neu);
+      queryClient.setQueryData(operationKeys.settings, neu);
       return neu;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["verfahrensdoku"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: operationKeys.procedureDocumentation }),
   });
 
   function absenden(e: FormEvent<HTMLFormElement>) {

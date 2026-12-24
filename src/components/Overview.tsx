@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api.ts";
+import { retentionKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 /** Zahlen zu Archiv, Eingang, Sperren und Löschbarem */
 export function Overview() {
-  const u = useQuery({ queryKey: ["uebersicht"], queryFn: api.uebersicht });
+  const u = useQuery({ queryKey: retentionKeys.overview, queryFn: api.uebersicht });
   if (!u.data) return null;
   const kacheln = [
     { label: m.overview_total(), wert: u.data.gesamt },

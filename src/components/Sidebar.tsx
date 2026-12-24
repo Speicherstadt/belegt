@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { viewFromParams, viewSearch } from "../../shared/archive-view.ts";
 import { useAnsichtTreffer } from "../lib/ansichtTreffer.ts";
 import { api, type GespeicherteAnsicht, type Ich } from "../lib/api.ts";
+import { accountKeys, documentKeys, startKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { Darstellung } from "./Darstellung.tsx";
 import { BereichSymbol } from "./Symbole.tsx";
@@ -51,7 +52,7 @@ const eintrag =
  */
 function OffenImEingang({ aktiv }: { aktiv: boolean }) {
   const eingang = useQuery({
-    queryKey: ["dokumente", "", "offen", "", 1, 1, "neu"],
+    queryKey: documentKeys.list("", "offen", "", 1, 1, "neu"),
     queryFn: () => api.dokumente("", "offen", "", 1, 1, "neu"),
     enabled: aktiv,
   });
@@ -106,7 +107,7 @@ export function Sidebar({
   oidc?: { name: string } | null;
   version?: string;
 }) {
-  const ansichten = useQuery({ queryKey: ["ansichten"], queryFn: api.ansichten });
+  const ansichten = useQuery({ queryKey: startKeys.views, queryFn: api.ansichten });
   const ort = useLocation();
   // Jeder Seitenwechsel, auch Zurück und Vor, klappt das Menü zu (der Klick auf einen Link allein deckt ihn nicht ab)
   // biome-ignore lint/correctness/useExhaustiveDependencies: der Pfad ist der Auslöser
@@ -120,7 +121,11 @@ export function Sidebar({
             viewSearch(viewFromParams(ort.search as Record<string, string>)),
         )
       : undefined;
-  const konten = useQuery({ queryKey: ["konten"], queryFn: api.konten, enabled: !!oidc && !eingebettet });
+  const konten = useQuery({
+    queryKey: accountKeys.linkedAccounts,
+    queryFn: api.konten,
+    enabled: !!oidc && !eingebettet,
+  });
   const verbunden = konten.data?.some((k) => k.providerId === "oidc");
   const queryClient = useQueryClient();
   const navigate = useNavigate();

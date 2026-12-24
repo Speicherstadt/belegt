@@ -8,6 +8,7 @@ import {
   viewToParams,
 } from "../../shared/archive-view.ts";
 import { api } from "../lib/api.ts";
+import { accessKeys, startKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse } from "./FieldInput.tsx";
 import { SavedViews } from "./SavedViews.tsx";
@@ -26,14 +27,14 @@ const gleich = (a: Record<string, string>, b: Record<string, string>) =>
 /** Sortierung, Einträge je Seite und die gespeicherten Ansichten unter den Filtern des Archivs */
 export function ListOptions({ ansicht, setAnsicht }: { ansicht: ArchiveView; setAnsicht: (a: ArchiveView) => void }) {
   const queryClient = useQueryClient();
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
-  const ansichten = useQuery({ queryKey: ["ansichten"], queryFn: api.ansichten });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
+  const ansichten = useQuery({ queryKey: startKeys.views, queryFn: api.ansichten });
   const [speichern, setSpeichern] = useState(false);
   const anlegen = useMutation({
     mutationFn: api.ansichtAnlegen,
     onSuccess: () => {
       setSpeichern(false);
-      void queryClient.invalidateQueries({ queryKey: ["ansichten"] });
+      void queryClient.invalidateQueries({ queryKey: startKeys.views });
     },
   });
   const parameter = viewToParams(ansicht);

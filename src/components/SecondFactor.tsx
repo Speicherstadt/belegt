@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type Konto } from "../lib/api.ts";
 import { tag } from "../lib/format.ts";
+import { accountKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 const feld = "h-9 rounded-md border border-border bg-bg px-3 font-normal";
@@ -45,7 +46,7 @@ export function BackupCodes({ codes, schliessen }: { codes: string[]; schliessen
 function PasskeyZeile({ p }: { p: Konto["passkeys"][number] }) {
   const queryClient = useQueryClient();
   const [umbenennen, setUmbenennen] = useState(false);
-  const neu = () => queryClient.invalidateQueries({ queryKey: ["konto"] });
+  const neu = () => queryClient.invalidateQueries({ queryKey: accountKeys.account });
   const speichern = useMutation({
     mutationFn: (name: string) => api.passkeyUmbenennen(p.id, name),
     onSuccess: async () => {

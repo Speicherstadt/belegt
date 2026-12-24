@@ -6,6 +6,7 @@ import { ProcedureSettings } from "../components/ProcedureSettings.tsx";
 import { Reiterleiste, useBereich } from "../components/Reiter.tsx";
 import { api, type Verfahrensdoku } from "../lib/api.ts";
 import { tag } from "../lib/format.ts";
+import { accessKeys, operationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 /**
@@ -49,9 +50,9 @@ const knopf = "h-9 rounded-md border border-border px-3 font-medium text-sm hove
  * den Reiter wechselt.
  */
 export function ProcedurePage() {
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
-  const werte = useQuery({ queryKey: ["einstellungen"], queryFn: api.einstellungen });
-  const doku = useQuery({ queryKey: ["verfahrensdoku"], queryFn: api.verfahrensdoku });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
+  const werte = useQuery({ queryKey: operationKeys.settings, queryFn: api.einstellungen });
+  const doku = useQuery({ queryKey: operationKeys.procedureDocumentation, queryFn: api.verfahrensdoku });
   const [anfang, setAnfang] = useState<Bereich | null>(null);
   const vollstaendig = doku.data?.vollstaendig;
   useEffect(() => {

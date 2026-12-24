@@ -12,12 +12,13 @@ import { Sidebar } from "./components/Sidebar.tsx";
 import { DemoHinweis } from "./demo/DemoHinweis.tsx";
 import { ApiFehler, api } from "./lib/api.ts";
 import { eingebettet, stillAnmeldenErlaubt } from "./lib/einbetten.ts";
+import { accessKeys, operationKeys } from "./lib/keys.ts";
 import { AccountPage } from "./pages/AccountPage.tsx";
 import { m } from "./paraglide/messages.js";
 
 export function Shell({ children }: { children: ReactNode }) {
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
-  const status = useQuery({ queryKey: ["status"], queryFn: api.status });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
+  const status = useQuery({ queryKey: operationKeys.status, queryFn: api.status });
   const embedOrigin = status.data?.embedOrigin ?? null;
   const imFrame = !!embedOrigin && eingebettet(embedOrigin);
   const abgemeldet = ich.error instanceof ApiFehler && ich.error.status === 401;

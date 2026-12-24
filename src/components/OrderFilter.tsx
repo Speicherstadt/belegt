@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, type ListenFilter } from "../lib/api.ts";
+import { organizationKeys } from "../lib/keys.ts";
 import { feldFilterArten } from "../lib/ordnung.ts";
 import { m } from "../paraglide/messages.js";
 import { ChoiceFilter } from "./ChoiceFilter.tsx";
@@ -18,10 +19,10 @@ const ART_LABEL = {
  * eigenen Feld
  */
 export function OrderFilter({ filter, onChange }: { filter: ListenFilter; onChange: (f: ListenFilter) => void }) {
-  const tags = useQuery({ queryKey: ["tags"], queryFn: api.tags });
-  const typen = useQuery({ queryKey: ["dokumenttypen"], queryFn: api.dokumenttypen });
-  const felder = useQuery({ queryKey: ["felder"], queryFn: api.felder });
-  const korrespondenten = useQuery({ queryKey: ["korrespondenten"], queryFn: api.korrespondenten });
+  const tags = useQuery({ queryKey: organizationKeys.tags, queryFn: api.tags });
+  const typen = useQuery({ queryKey: organizationKeys.documentTypes, queryFn: api.dokumenttypen });
+  const felder = useQuery({ queryKey: organizationKeys.fields, queryFn: api.felder });
+  const korrespondenten = useQuery({ queryKey: organizationKeys.correspondents, queryFn: api.korrespondenten });
   const feld = filter.feld && felder.data?.find((f) => f.id === filter.feld!.feldId);
   if (
     !tags.data?.length &&

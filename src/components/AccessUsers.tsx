@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type Zugaenge } from "../lib/api.ts";
 import { tag } from "../lib/format.ts";
+import { accessKeys } from "../lib/keys.ts";
 import { rolleLabel } from "../lib/rollen.ts";
 import { m } from "../paraglide/messages.js";
 import { PasswordReset } from "./PasswordReset.tsx";
@@ -20,7 +21,7 @@ function KontoZeile({ z, name }: { z: Konto; name: Map<string, string> }) {
     recht: z.recht ?? "lesen",
     sichtbereich: { ...LEERER_SICHTBEREICH, ...z.sichtbereich },
   });
-  const neu = () => queryClient.invalidateQueries({ queryKey: ["zugaenge"] });
+  const neu = () => queryClient.invalidateQueries({ queryKey: accessKeys.accesses });
   const speichern = useMutation({
     mutationFn: () => api.mitarbeiterAendern(z.id, wahl.recht, wahl.sichtbereich),
     onSuccess: async () => {

@@ -9,6 +9,7 @@ import { FieldsAdmin } from "../components/FieldsAdmin.tsx";
 import { PageHeader } from "../components/PageHeader.tsx";
 import { TagsAdmin } from "../components/TagsAdmin.tsx";
 import { api } from "../lib/api.ts";
+import { accessKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 const BEREICHE = ["korrespondenten", "tags", "typen", "felder"] as const;
@@ -25,7 +26,7 @@ const BEREICH_LABEL: Record<Bereich, () => string> = {
  * einem Filter nach Namen, damit auch lange Listen übersichtlich bleiben; anlegen und ändern nur der Inhaber
  */
 export function OrderPage() {
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
   const schreiben = canWrite(ich.data?.role);
   const search = useSearch({ strict: false }) as { bereich?: string };
   const bereich: Bereich = BEREICHE.includes(search.bereich as Bereich)

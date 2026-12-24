@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api.ts";
+import { documentKeys, startKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 interface Stand {
@@ -74,8 +75,8 @@ export function DropUpload() {
     }
     // Die Startseite liest ihre Zahlen (Karte „Nächster Schritt“) aus ["start"]
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["dokumente"] }),
-      queryClient.invalidateQueries({ queryKey: ["start"] }),
+      queryClient.invalidateQueries({ queryKey: documentKeys.lists }),
+      queryClient.invalidateQueries({ queryKey: startKeys.start }),
     ]);
   }
 

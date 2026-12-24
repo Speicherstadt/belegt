@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { api, type GespeicherteAnsicht } from "../lib/api.ts";
+import { startKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse } from "./FieldInput.tsx";
 
@@ -10,7 +11,7 @@ const knopf = "h-8 rounded-md border border-border px-2.5 font-medium text-sm ho
 export function SavedViews({ ansichten }: { ansichten: GespeicherteAnsicht[] }) {
   const queryClient = useQueryClient();
   const eigene = ansichten.filter((a) => a.eigene);
-  const neu = () => queryClient.invalidateQueries({ queryKey: ["ansichten"] });
+  const neu = () => queryClient.invalidateQueries({ queryKey: startKeys.views });
   const ordnen = useMutation({ mutationFn: api.ansichtenOrdnen, onSuccess: neu });
   const loeschen = useMutation({ mutationFn: api.ansichtLoeschen, onSuccess: neu });
   const [bearbeitet, setBearbeitet] = useState<string | null>(null);

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 import { api } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
+import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { Einmalwert } from "./Einmalwert.tsx";
 
@@ -18,8 +19,8 @@ const DAUER: Record<(typeof TAGE)[number], () => string> = {
  */
 export function ShareLinks({ dokumentId }: { dokumentId: string }) {
   const queryClient = useQueryClient();
-  const liste = useQuery({ queryKey: ["links", dokumentId], queryFn: () => api.links(dokumentId) });
-  const neu = () => queryClient.invalidateQueries({ queryKey: ["links", dokumentId] });
+  const liste = useQuery({ queryKey: documentKeys.links(dokumentId), queryFn: () => api.links(dokumentId) });
+  const neu = () => queryClient.invalidateQueries({ queryKey: documentKeys.links(dokumentId) });
   const anlegen = useMutation({
     mutationFn: (tage: 1 | 7 | 30) => api.linkAnlegen(dokumentId, tage),
     onSuccess: neu,

@@ -3,14 +3,15 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Ich } from "../lib/api.ts";
+import { documentKeys, startKeys } from "../lib/keys.ts";
 import { Sidebar } from "./Sidebar.tsx";
 
 async function leiste(role: Ich["role"], eingang?: number) {
   const client = new QueryClient();
-  client.setQueryData(["ansichten"], []);
+  client.setQueryData(startKeys.views, []);
   // Dieselbe Abfrage wie die Liste „offen“ im Eingang: die Gesamtzahl
   if (eingang !== undefined)
-    client.setQueryData(["dokumente", "", "offen", "", 1, 1, "neu"], { eintraege: [], gesamt: eingang });
+    client.setQueryData(documentKeys.list("", "offen", "", 1, 1, "neu"), { eintraege: [], gesamt: eingang });
   const router = createRouter({
     routeTree: createRootRoute({
       component: () => <Sidebar ich={{ role } as Ich} eingebettet />,

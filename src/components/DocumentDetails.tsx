@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { Ereignis } from "../lib/api.ts";
 import { api } from "../lib/api.ts";
 import { groesse, tag, zeitpunkt } from "../lib/format.ts";
+import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { operationLabel } from "./Derivations.tsx";
 import { Explain } from "./WasIstDas.tsx";
@@ -46,7 +47,7 @@ function ereignis(e: Ereignis): string {
 
 /** Verlauf und Nachweis eines Dokuments (Reiter „Verlauf“) */
 export function DocumentDetails({ d }: { d: Awaited<ReturnType<typeof api.dokument>> }) {
-  const verlauf = useQuery({ queryKey: ["verlauf", d.id], queryFn: () => api.verlauf(d.id) });
+  const verlauf = useQuery({ queryKey: documentKeys.history(d.id), queryFn: () => api.verlauf(d.id) });
   return (
     <>
       <section aria-labelledby="verlauf" className="flex flex-col gap-2 rounded-lg border border-border p-4">
@@ -91,7 +92,7 @@ export function DocumentDetails({ d }: { d: Awaited<ReturnType<typeof api.dokume
 
 /** Angaben zum Original: ASN, Quelle, Eingang, Typ, Größe, Text (Reiter „Einordnung“, die ASN braucht man oft) */
 export function DocumentFacts({ d }: { d: Awaited<ReturnType<typeof api.dokument>> }) {
-  const inhalt = useQuery({ queryKey: ["inhalt", d.id], queryFn: () => api.inhalt(d.id) });
+  const inhalt = useQuery({ queryKey: documentKeys.content(d.id), queryFn: () => api.inhalt(d.id) });
   return (
     <section aria-labelledby="angaben" className="flex flex-col gap-2 rounded-lg border border-border p-4">
       <h2 id="angaben" className="m-0 font-semibold text-base">

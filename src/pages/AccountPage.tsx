@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { PageHeader } from "../components/PageHeader.tsx";
 import { BackupCodes, Passkeys } from "../components/SecondFactor.tsx";
 import { api } from "../lib/api.ts";
+import { accountKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 const feld = "h-9 rounded-md border border-border bg-bg px-3 font-normal";
@@ -161,7 +162,7 @@ function TotpVerwalten({ neueCodes }: { neueCodes: (codes: string[]) => void }) 
  */
 export function AccountPage() {
   const queryClient = useQueryClient();
-  const konto = useQuery({ queryKey: ["konto"], queryFn: api.konto });
+  const konto = useQuery({ queryKey: accountKeys.account, queryFn: api.konto });
   const [codes, setCodes] = useState<string[] | null>(null);
   const k = konto.data;
 

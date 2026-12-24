@@ -1,32 +1,30 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { documentKeys } from "../lib/keys.ts";
 import { ShareLinks } from "./ShareLinks.tsx";
 
 describe("ShareLinks", () => {
   it("gibt jedem Widerrufen-Knopf einen eigenen zugänglichen Namen mit dem Ablauf", () => {
     const client = new QueryClient();
-    client.setQueryData(
-      ["links", "d1"],
-      [
-        {
-          id: "l1",
-          erstelltVon: "a",
-          erstelltAm: "2026-11-01T10:00:00Z",
-          gueltigBis: "2026-11-08T10:00:00Z",
-          abrufe: 0,
-          letzterAbruf: null,
-        },
-        {
-          id: "l2",
-          erstelltVon: "a",
-          erstelltAm: "2026-11-01T10:00:00Z",
-          gueltigBis: "2026-12-01T10:00:00Z",
-          abrufe: 0,
-          letzterAbruf: null,
-        },
-      ],
-    );
+    client.setQueryData(documentKeys.links("d1"), [
+      {
+        id: "l1",
+        erstelltVon: "a",
+        erstelltAm: "2026-11-01T10:00:00Z",
+        gueltigBis: "2026-11-08T10:00:00Z",
+        abrufe: 0,
+        letzterAbruf: null,
+      },
+      {
+        id: "l2",
+        erstelltVon: "a",
+        erstelltAm: "2026-11-01T10:00:00Z",
+        gueltigBis: "2026-12-01T10:00:00Z",
+        abrufe: 0,
+        letzterAbruf: null,
+      },
+    ]);
     const html = renderToStaticMarkup(
       <QueryClientProvider client={client}>
         <ShareLinks dokumentId="d1" />

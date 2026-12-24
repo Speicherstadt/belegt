@@ -4,6 +4,7 @@ import type { FieldValue } from "../../shared/organization.ts";
 import { canWrite } from "../../shared/roles.ts";
 import { type Art, api, type Feld } from "../lib/api.ts";
 import { ARTEN, artLabel } from "../lib/arten.ts";
+import { accessKeys, organizationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { Ausklappbar, verwaltungsKarte } from "./Ausklappbar.tsx";
 import { feldLabel } from "./DocumentOrdnung.tsx";
@@ -15,8 +16,8 @@ const feldKlasseRegel = "h-9 rounded-md border border-border bg-bg px-3 font-nor
 /** Regeln für Vorschläge: Liste, anlegen, ein- und ausschalten */
 export function Rules() {
   const queryClient = useQueryClient();
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
-  const liste = useQuery({ queryKey: ["regeln"], queryFn: api.regeln });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
+  const liste = useQuery({ queryKey: organizationKeys.rules, queryFn: api.regeln });
   // "" heißt: keine Art, die Regel schlägt nur Tags, Dokumenttyp oder Feldwerte vor
   const [art, setArt] = useState<Art | "">("beleg");
   // Vorgeschlagene Feldwerte: je Zeile ein Feld; der Schlüssel hält die Eingabe beim Entfernen einer Zeile fest
@@ -24,12 +25,12 @@ export function Rules() {
   const [offen, setOffen] = useState(false);
   const [naechste, setNaechste] = useState(0);
   const [ungueltig, setUngueltig] = useState<Feld | null>(null);
-  const tags = useQuery({ queryKey: ["tags"], queryFn: api.tags });
-  const typen = useQuery({ queryKey: ["dokumenttypen"], queryFn: api.dokumenttypen });
-  const korrespondenten = useQuery({ queryKey: ["korrespondenten"], queryFn: api.korrespondenten });
-  const felder = useQuery({ queryKey: ["felder"], queryFn: api.felder });
+  const tags = useQuery({ queryKey: organizationKeys.tags, queryFn: api.tags });
+  const typen = useQuery({ queryKey: organizationKeys.documentTypes, queryFn: api.dokumenttypen });
+  const korrespondenten = useQuery({ queryKey: organizationKeys.correspondents, queryFn: api.korrespondenten });
+  const felder = useQuery({ queryKey: organizationKeys.fields, queryFn: api.felder });
   const feldZu = (id: string) => felder.data?.find((f) => f.id === id);
-  const neu = () => queryClient.invalidateQueries({ queryKey: ["regeln"] });
+  const neu = () => queryClient.invalidateQueries({ queryKey: organizationKeys.rules });
   const anlegen = useMutation({ mutationFn: api.regelAnlegen, onSuccess: neu });
   const schalten = useMutation({
     mutationFn: ({ id, aktiv }: { id: string; aktiv: boolean }) => api.regelSchalten(id, aktiv),

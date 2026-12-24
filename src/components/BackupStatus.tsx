@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
+import { operationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 export const BACKUP_DOKU = "https://belegt.store/betrieb.html#sichern";
@@ -14,7 +15,7 @@ const ART = { backup: () => m.backup_kind_backup(), restore_check: () => m.backu
  * Fehler. Unter „Prüfung“ ausführlich, auf der Startseite knapp.
  */
 export function BackupStatus({ knapp = false }: { knapp?: boolean }) {
-  const stand = useQuery({ queryKey: ["betrieb"], queryFn: api.betrieb });
+  const stand = useQuery({ queryKey: operationKeys.health, queryFn: api.betrieb });
   const b = stand.data?.backup;
   if (stand.error) return <p className={fehler}>{stand.error.message}</p>;
   if (!b) return null;

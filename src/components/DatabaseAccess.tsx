@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, type DatenbankProblem } from "../lib/api.ts";
+import { operationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 export const ROLLEN_DOKU = "https://belegt.store/betrieb.html#getrennte-datenbankrollen";
@@ -22,7 +23,7 @@ const ja = (wert: boolean) => (wert ? m.db_yes() : m.db_no());
 
 /** Wirksame Rechte der Datenbankanmeldung (GET /api/betrieb), unter „Prüfung“ */
 export function DatabaseAccess() {
-  const stand = useQuery({ queryKey: ["betrieb"], queryFn: api.betrieb });
+  const stand = useQuery({ queryKey: operationKeys.health, queryFn: api.betrieb });
   const z = stand.data?.datenbank;
   return (
     <section aria-labelledby="datenbankzugriff" className="flex flex-col gap-2 rounded-lg border border-border p-4">

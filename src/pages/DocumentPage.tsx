@@ -21,6 +21,7 @@ import { ShareLinks } from "../components/ShareLinks.tsx";
 import { Similar } from "../components/Similar.tsx";
 import { api, archivfassungUrl, dateiUrl, nachweisUrl } from "../lib/api.ts";
 import { ausEingang, listeLesen, nachbarn } from "../lib/blaettern.ts";
+import { accessKeys, documentKeys } from "../lib/keys.ts";
 import { vorschauVon } from "../lib/vorschau.ts";
 import { m } from "../paraglide/messages.js";
 
@@ -85,8 +86,8 @@ export function DocumentPage() {
   const navigate = useNavigate();
   const router = useRouter();
   const reiter: Reiter = REITER.includes(search.reiter as Reiter) ? (search.reiter as Reiter) : "einordnung";
-  const dok = useQuery({ queryKey: ["dokument", id], queryFn: () => api.dokument(id) });
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
+  const dok = useQuery({ queryKey: documentKeys.detail(id), queryFn: () => api.dokument(id) });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
   const liste = listeLesen();
   const { vorher, weiter, stelle, anzahl } = nachbarn(liste, id);
   // Zurück in die Liste, aus der man kam; sonst ins Archiv

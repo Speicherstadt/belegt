@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type Ableitungsart, api, type Verknuepfung } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
+import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 export function operationLabel(op: string | null): string {
@@ -46,7 +47,10 @@ function Eintraege({ titel, liste }: { titel: string; liste: Verknuepfung[] }) {
  */
 export function Derivations({ dokumentId, schreiben }: { dokumentId: string; schreiben: boolean }) {
   const queryClient = useQueryClient();
-  const ableitungen = useQuery({ queryKey: ["ableitungen", dokumentId], queryFn: () => api.ableitungen(dokumentId) });
+  const ableitungen = useQuery({
+    queryKey: documentKeys.derivations(dokumentId),
+    queryFn: () => api.ableitungen(dokumentId),
+  });
   const uebernehmen = useMutation({
     mutationFn: async (quelle: string) => {
       const q = await api.dokument(quelle);
@@ -59,8 +63,8 @@ export function Derivations({ dokumentId, schreiben }: { dokumentId: string; sch
       return true;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["dokument", dokumentId] });
-      void queryClient.invalidateQueries({ queryKey: ["verlauf", dokumentId] });
+      void queryClient.invalidateQueries({ queryKey: documentKeys.detail(dokumentId) });
+      void queryClient.invalidateQueries({ queryKey: documentKeys.history(dokumentId) });
     },
   });
   const d = ableitungen.data;

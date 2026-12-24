@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 import { api, type ImportLauf, type ImportStatus } from "../lib/api.ts";
+import { paperlessKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { verwaltungsKarte } from "./Ausklappbar.tsx";
 import { ImportMapping } from "./ImportMapping.tsx";
@@ -22,7 +23,7 @@ const offen = (l: ImportLauf) => l.status === "wartet" || l.status === "laeuft";
 function Fehlerliste({ lauf }: { lauf: ImportLauf }) {
   const [auf, setAuf] = useState(false);
   const fehler = useQuery({
-    queryKey: ["import-fehler", lauf.id, lauf.fehler],
+    queryKey: paperlessKeys.errors(lauf.id, lauf.fehler),
     queryFn: () => api.importFehler(lauf.id),
     enabled: auf,
   });
@@ -152,17 +153,17 @@ function ExportHochladen({ hochladen, laedt }: { hochladen: (datei: File) => voi
 export function PaperlessImport() {
   const id = useId();
   const queryClient = useQueryClient();
-  const quellen = useQuery({ queryKey: ["paperless-quellen"], queryFn: api.paperlessQuellen });
+  const quellen = useQuery({ queryKey: paperlessKeys.sources, queryFn: api.paperlessQuellen });
   const laeufe = useQuery({
-    queryKey: ["importe"],
+    queryKey: paperlessKeys.imports,
     queryFn: api.importe,
     // Solange etwas läuft, alle zwei Sekunden den Stand
     refetchInterval: (q) => (q.state.data?.some(offen) ? 2000 : false),
   });
-  const neu = () => queryClient.invalidateQueries({ queryKey: ["importe"] });
+  const neu = () => queryClient.invalidateQueries({ queryKey: paperlessKeys.imports });
   const anlegen = useMutation({
     mutationFn: api.paperlessQuelleAnlegen,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["paperless-quellen"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: paperlessKeys.sources }),
   });
   const starten = useMutation({ mutationFn: api.paperlessStarten, onSuccess: neu });
   const hochladen = useMutation({ mutationFn: api.paperlessExport, onSuccess: neu });

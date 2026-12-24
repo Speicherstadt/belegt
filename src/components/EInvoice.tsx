@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, type ERechnungsPruefung } from "../lib/api.ts";
 import { betrag, tag, zeitpunkt } from "../lib/format.ts";
+import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 /** Kopfdaten einer erkannten E-Rechnung (XRechnung, ZUGFeRD); nichts, solange keine erkannt ist */
 export function EInvoice({ dokumentId }: { dokumentId: string }) {
-  const inhalt = useQuery({ queryKey: ["inhalt", dokumentId], queryFn: () => api.inhalt(dokumentId) });
+  const inhalt = useQuery({ queryKey: documentKeys.content(dokumentId), queryFn: () => api.inhalt(dokumentId) });
   const r = inhalt.data?.erechnung;
   if (!r) return null;
   return (

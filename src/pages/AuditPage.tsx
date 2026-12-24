@@ -7,13 +7,14 @@ import { PageHeader } from "../components/PageHeader.tsx";
 import { SealStatus } from "../components/SealBadge.tsx";
 import { api } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
+import { accessKeys, auditKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 export function AuditPage() {
-  const ich = useQuery({ queryKey: ["ich"], queryFn: api.ich });
-  const stempel = useQuery({ queryKey: ["zeitstempel"], queryFn: api.zeitstempel });
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
+  const stempel = useQuery({ queryKey: auditKeys.timestamps, queryFn: api.zeitstempel });
   const [dateien, setDateien] = useState(false);
-  const pruefung = useQuery({ queryKey: ["pruefung", dateien], queryFn: () => api.pruefung(dateien) });
+  const pruefung = useQuery({ queryKey: auditKeys.audit(dateien), queryFn: () => api.pruefung(dateien) });
   return (
     <div className="flex flex-col gap-5">
       <PageHeader title={m.audit_title()} intro={m.audit_intro()} />

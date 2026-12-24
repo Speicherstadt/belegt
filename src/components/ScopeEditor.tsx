@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Permission, Scope } from "../../shared/roles.ts";
 import { api } from "../lib/api.ts";
+import { organizationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 export const LEERER_SICHTBEREICH: Scope = {
@@ -18,9 +19,9 @@ export interface MitarbeiterWahl {
 
 /** Namen zu den IDs eines Sichtbereichs, für die Zusammenfassung */
 export function useNamen() {
-  const tags = useQuery({ queryKey: ["tags"], queryFn: api.tags });
-  const typen = useQuery({ queryKey: ["dokumenttypen"], queryFn: api.dokumenttypen });
-  const korrespondenten = useQuery({ queryKey: ["korrespondenten"], queryFn: api.korrespondenten });
+  const tags = useQuery({ queryKey: organizationKeys.tags, queryFn: api.tags });
+  const typen = useQuery({ queryKey: organizationKeys.documentTypes, queryFn: api.dokumenttypen });
+  const korrespondenten = useQuery({ queryKey: organizationKeys.correspondents, queryFn: api.korrespondenten });
   return {
     tags: tags.data ?? [],
     typen: typen.data ?? [],

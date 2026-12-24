@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId } from "react";
 import { api, type ImportZuordnung, type ZielArt } from "../lib/api.ts";
 import { ARTEN, artLabel } from "../lib/arten.ts";
+import { paperlessKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 const feld = "h-9 rounded-md border border-border bg-bg px-3 font-normal";
@@ -15,8 +16,8 @@ const herkunft = (z: ImportZuordnung) => (z.art === "tag" ? m.paperless_mapping_
 export function ImportMapping() {
   const id = useId();
   const queryClient = useQueryClient();
-  const liste = useQuery({ queryKey: ["import-zuordnungen"], queryFn: api.zuordnungen });
-  const neu = () => queryClient.invalidateQueries({ queryKey: ["import-zuordnungen"] });
+  const liste = useQuery({ queryKey: paperlessKeys.mappings, queryFn: api.zuordnungen });
+  const neu = () => queryClient.invalidateQueries({ queryKey: paperlessKeys.mappings });
   const anlegen = useMutation({ mutationFn: api.zuordnungAnlegen, onSuccess: neu });
   const loeschen = useMutation({ mutationFn: api.zuordnungLoeschen, onSuccess: neu });
 

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { api, type Korrespondent } from "../lib/api.ts";
+import { organizationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse } from "./FieldInput.tsx";
 import { MatchingRule, regelAus, regelText } from "./MatchingRule.tsx";
@@ -142,7 +143,7 @@ function KorrespondentZeile({ k, alle, schreiben }: { k: Korrespondent; alle: Ko
 /** Korrespondenten als Liste: anlegen mit Zuordnungsregel, umbenennen, zusammenführen, löschen */
 export function CorrespondentsAdmin({ schreiben, filter = "" }: { schreiben: boolean; filter?: string }) {
   const queryClient = useQueryClient();
-  const liste = useQuery({ queryKey: ["korrespondenten"], queryFn: api.korrespondenten });
+  const liste = useQuery({ queryKey: organizationKeys.correspondents, queryFn: api.korrespondenten });
   const anlegen = useMutation({
     mutationFn: api.korrespondentAnlegen,
     onSuccess: () => queryClient.invalidateQueries(),

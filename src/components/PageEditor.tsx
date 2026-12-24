@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, type Dokument, type SeitenOperation, seiteUrl } from "../lib/api.ts";
+import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 const KNOPF = "h-9 rounded-md border border-border px-3 font-medium text-sm hover:bg-subtle disabled:opacity-60";
@@ -12,7 +13,11 @@ const KNOPF = "h-9 rounded-md border border-border px-3 font-medium text-sm hove
  */
 export function PageEditor({ dokumentId }: { dokumentId: string }) {
   const queryClient = useQueryClient();
-  const seiten = useQuery({ queryKey: ["seiten", dokumentId], queryFn: () => api.seiten(dokumentId), retry: false });
+  const seiten = useQuery({
+    queryKey: documentKeys.pages(dokumentId),
+    queryFn: () => api.seiten(dokumentId),
+    retry: false,
+  });
   const [drehung, setDrehung] = useState<Record<number, number>>({});
   const [gewaehlt, setGewaehlt] = useState<Set<number>>(new Set());
   const [nach, setNach] = useState(1);
@@ -23,7 +28,7 @@ export function PageEditor({ dokumentId }: { dokumentId: string }) {
       setNeu(r.dokumente);
       setDrehung({});
       setGewaehlt(new Set());
-      for (const key of [["ableitungen", dokumentId], ["verlauf", dokumentId], ["dokumente"]])
+      for (const key of [documentKeys.derivations(dokumentId), documentKeys.history(dokumentId), documentKeys.lists])
         void queryClient.invalidateQueries({ queryKey: key });
     },
   });

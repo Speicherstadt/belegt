@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { api, type Doppelt } from "../lib/api.ts";
+import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { UploadDuplicates } from "./UploadDuplicates.tsx";
 
@@ -23,7 +24,7 @@ export function CameraButton() {
       return { neu: dateien.length - doppelt.length, doppelt };
     },
     onSuccess: (r) => setAnzahl((a) => a + r.neu),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["dokumente"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: documentKeys.lists }),
   });
   return (
     <>

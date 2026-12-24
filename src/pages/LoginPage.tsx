@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { api } from "../lib/api.ts";
+import { operationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { hatGeteilteDateien } from "../pwa/teilen.ts";
 
@@ -10,7 +11,7 @@ const ziel = async () => ((await hatGeteilteDateien()) ? "/teilen" : "/");
 
 /** Anmelden; solange es keinen Zugang gibt, richtet dieselbe Seite den Inhaber ein */
 export function LoginPage() {
-  const status = useQuery({ queryKey: ["status"], queryFn: api.status });
+  const status = useQuery({ queryKey: operationKeys.status, queryFn: api.status });
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [fehler, setFehler] = useState<string | null>(null);
