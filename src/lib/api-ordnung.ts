@@ -55,7 +55,7 @@ export interface SammelEinordnung {
   nurOffene: boolean;
 }
 
-/** Filter der Archivliste nach Tags, Dokumenttyp, einem Feld und einem Zeitraum (server/ordnung/filter.ts) */
+/** Filter der Archivliste nach Tags, Dokumenttyp, einem Feld, einem Zeitraum und dem Kopf einer Mail (server/ordnung/filter.ts) */
 export interface ListenFilter {
   tags: string[];
   /** „alle“: jedes gewählte Tag; „einer“: mindestens eines */
@@ -72,6 +72,11 @@ export interface ListenFilter {
   zeitraum: DateRange;
   datumVon: string;
   datumBis: string;
+  /** Mails nach ihrem Kopf (shared/mail-search.ts) */
+  mailFrom: string;
+  mailTo: string;
+  mailSubject: string;
+  mailAttachment: boolean;
 }
 
 /** Vorschlag für Tags, Dokumenttyp, Korrespondent und Feldwerte aus einer Regel oder vom Sprachmodell, mit Namen */

@@ -34,6 +34,10 @@ export const LEERER_FILTER: ListenFilter = {
   zeitraum: "",
   datumVon: "",
   datumBis: "",
+  mailFrom: "",
+  mailTo: "",
+  mailSubject: "",
+  mailAttachment: false,
 };
 
 /**
@@ -64,6 +68,8 @@ export function filterParameter(f: ListenFilter, felder: Feld[]): string {
   const { von, bis } = dateRangeBounds(f.zeitraum, { von: f.datumVon, bis: f.datumBis });
   if (von) p.set(`${f.datumArt}Von`, von);
   if (bis) p.set(`${f.datumArt}Bis`, bis);
+  for (const name of ["mailFrom", "mailTo", "mailSubject"] as const) if (f[name].trim()) p.set(name, f[name].trim());
+  if (f.mailAttachment) p.set("mailAttachment", "1");
   const text = p.toString();
   return text ? `&${text}` : "";
 }

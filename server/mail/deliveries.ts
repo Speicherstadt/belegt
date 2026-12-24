@@ -1,6 +1,5 @@
 import { and, asc, eq, ne } from "drizzle-orm";
 import type { DeliveryOrigin, MailDelivery, MailView } from "../../shared/api/documents.ts";
-import type { Angemeldet } from "../auth.ts";
 import type { Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { mailDeliveries } from "../db/schema.ts";
@@ -60,6 +59,3 @@ export async function journalReportOf(db: Datenbank | Tx, dokumentId: string): P
     .limit(1);
   return found && found.origin !== "umschlag" ? found.origin : null;
 }
-
-/** Wer Umschlagempfänger nicht sehen darf, bekommt auch keinen Journalbericht als Original (docs/zugaenge.md) */
-export const maySeeRecipients = (n: Pick<Angemeldet, "role" | "token">) => n.role !== "mitarbeiter" && !n.token;

@@ -14,7 +14,7 @@ unter `/api/openapi.json`; alle Aufrufe stehen in [`api.md`](api.md).
 Unter **Quellen › Schnittstelle** legt der Inhaber ein Token an und kopiert es einmal (Knopf „Kopieren“). Das Programm schickt es als
 `Authorization: Bearer belegt_…`. Mit dem Recht **Lesen** liest es Dokumente, Originale, Mails und Verlauf, mit
 **Lesen, aufnehmen und einordnen** nimmt es zusätzlich Dateien und Mails auf und ordnet ein. Löschen, bestätigen und
-Einstellungen ändern kann kein Token, und die [Empfänger im Umschlag einer Mail](eingang.md#umschlag) (BCC) sieht keins; statt eines [Journalberichts von Exchange](eingang.md#journalberichte) liest es die enthaltene Mail. Im Protokoll steht `token:<Name>`.
+Einstellungen ändern kann kein Token, und die [Empfänger im Umschlag einer Mail](eingang.md#umschlag) (BCC) sieht keins und findet auch keins über `mailTo` oder `an:`; statt eines [Journalberichts von Exchange](eingang.md#journalberichte) liest es die enthaltene Mail. Im Protokoll steht `token:<Name>`.
 
 ## Öffnen mit einer anderen App
 
@@ -47,7 +47,7 @@ schreibenden Werkzeuge gar nicht erst angezeigt (`tools/list`); mit einer Sitzun
 
 | Werkzeug | Eingaben | Schreibt |
 | --- | --- | --- |
-| `dokumente_suchen` | `suche` (bis 500 Zeichen, Volltext wie im Archiv), `gruppe` (`offen`, `pflicht`, `freiwillig`, `frei`, `loeschbar`, `geloescht`), `limit` 1 bis 100 (Vorgabe 20) | nein |
+| `dokumente_suchen` | `suche` (bis 500 Zeichen, Volltext und [Kürzel für Mails](ordnung.md#mails) wie im Archiv), `mailFrom`, `mailTo`, `mailSubject`, `mailAttachment` (`true`), `gruppe` (`offen`, `pflicht`, `freiwillig`, `frei`, `loeschbar`, `geloescht`), `limit` 1 bis 100 (Vorgabe 20) | nein |
 | `dokument_lesen` | `id` | nein |
 | `dokument_text` | `id`, `von` (ab Zeichen, Vorgabe 0), `laenge` 1 bis 50 000 (Vorgabe 20 000): der Text kommt in Stücken | nein |
 | `ordnung_listen` | – | nein |

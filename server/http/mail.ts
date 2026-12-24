@@ -1,5 +1,6 @@
 import { bodyLimit } from "hono/body-limit";
 import type { MailView, Suggestions } from "../../shared/api/documents.ts";
+import { canSeeEnvelopes } from "../../shared/roles.ts";
 import { aiSuggestionFor } from "../ai/suggestions.ts";
 import { laden } from "../dokumente/dokumente.ts";
 import { inhaltZu } from "../inhalt/inhalt.ts";
@@ -70,9 +71,10 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
     } satisfies MailView);
   });
 
-  // Umschläge aus dem SMTP-Journal, auch mit BCC. Mitarbeiter und API-Tokens lehnt die Middleware ab: Der Pfad steht
-  // nicht in ihren Listen (server/zugang/mitarbeiter.ts, tokens.ts), und in keine andere Antwort gehören sie hinein
+  // Umschläge aus dem SMTP-Journal, auch mit BCC; in keine andere Antwort gehören sie hinein. Mitarbeiter und API-Tokens
+  // lehnt schon die Middleware ab: Der Pfad steht nicht in ihren Listen (server/zugang/mitarbeiter.ts, tokens.ts)
   app.get("/api/dokumente/:id/zustellungen", async (c) => {
+    if (!canSeeEnvelopes(c.get("nutzer"))) return c.json({ fehler: "Nicht für diesen Zugang" }, 403);
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
     return c.json(await listDeliveries(umgebung.db, id.data));

@@ -86,7 +86,8 @@ export const openapi = {
             name: "suche",
             in: "query",
             schema: { type: "string" },
-            description: "Volltext (deutsch); „ASN 123“ oder eine bloße Zahl findet auch die Archivnummer",
+            description:
+              "Volltext (deutsch); „ASN 123“ oder eine bloße Zahl findet auch die Archivnummer; von:, an:, betreff: und anhang:ja (from:, to:, subject:, attachment:yes) wirken wie mailFrom, mailTo, mailSubject und mailAttachment. Höchstens 10 verschiedene dieser Angaben je Suche, Kürzel und Parameter zusammen, sonst 400 mit code too_many_mail_filters",
           },
           {
             name: "gruppe",

@@ -112,6 +112,16 @@ describe("Tags ausschließen und ohne Tag", () => {
   });
 });
 
+describe("Mail-Filter in der Ansicht", () => {
+  it("hält Von, An, Betreff und Anhang in der Adresse, leere Angaben nicht", () => {
+    const params = { mailFrom: "mueller", mailTo: "@example.org", mailSubject: "Dach neu", mailAttachment: "1" };
+    const view = { ...EMPTY_VIEW, ...params, mailAttachment: true };
+    expect(viewToParams(view)).toEqual(params);
+    expect(viewFromParams(params)).toEqual(view);
+    expect(normalizeParams({ mailFrom: "  ", mailTo: " a ", mailAttachment: "ja" })).toEqual({ mailTo: "a" });
+  });
+});
+
 describe("Darstellung", () => {
   it("kennt Liste, Kacheln und kompakte Kacheln", () => {
     expect(viewFromParams({ darstellung: "kompakt" }).darstellung).toBe("kompakt");

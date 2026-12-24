@@ -40,7 +40,7 @@ nachweisbar.</p>
 ## Ein Suchfeld für alles
 
 Dateiname, Einordnung, Mail und der Text im Dokument: aus PDFs, Word, Excel und OpenDocument, aus Scans per
-Texterkennung. Filter nach Tags, Korrespondent, Dokumenttyp und eigenen Feldern, jede Ansicht als Link speicherbar,
+Texterkennung. Filter nach Tags, Korrespondent, Dokumenttyp, eigenen Feldern und Mails, jede Ansicht als Link speicherbar,
 jedes Dokument mit fortlaufender Archivnummer.
 
 [Eingang, Mails und Suche](eingang.md) · [Filter und Suche](ordnung.md#filter-und-suche)

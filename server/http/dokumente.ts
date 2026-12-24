@@ -2,6 +2,8 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Content, DocumentDetail } from "../../shared/api/documents.ts";
 import { SORT_ORDERS } from "../../shared/archive-view.ts";
+import { TOO_MANY_MAIL_FILTERS } from "../../shared/mail-search.ts";
+import { canSeeEnvelopes } from "../../shared/roles.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
@@ -28,10 +30,10 @@ import {
   zurueckziehen as loeschungZurueckziehen,
   regelVerletzt,
 } from "../loeschung/loeschung.ts";
-import { journalReportOf, maySeeRecipients } from "../mail/deliveries.ts";
 import { nachweisZu } from "../nachweis/nachweis.ts";
 import { nachweisPdf } from "../nachweis/nachweis-pdf.ts";
 import { filterAus } from "../ordnung/filter.ts";
+import { isTooManyMailFilters } from "../ordnung/mail-filter.ts";
 import { felderListen } from "../ordnung/ordnung.ts";
 import { ordnungZu } from "../ordnung/zuordnung.ts";
 import { TRENNBLATT_CODE, trennblattPdf } from "../trennen/trennblatt.ts";
@@ -40,7 +42,8 @@ import { bildTyp } from "../vorschaubild/raster.ts";
 import { vorschaubildZu } from "../vorschaubild/vorschaubild.ts";
 import { istSichtbereichsFehler, sichtVon } from "../zugang/sicht.ts";
 
-import { ANSICHT, type App, type AppUmgebung, akteur, dateinameKodiert, heute, Id, MAX_UPLOAD } from "./gemeinsam.ts";
+import { type App, type AppUmgebung, akteur, dateinameKodiert, heute, Id, MAX_UPLOAD } from "./gemeinsam.ts";
+import { originalRoute } from "./original.ts";
 
 /** Wie beim Verlauf: Prüfer sehen keine Notizen, Mitarbeiter nur Ableitungen in ihrer Sicht */
 const nachweisSicht = (n: Parameters<typeof sichtVon>[0] & { zeitraum?: unknown }) => ({
@@ -55,29 +58,21 @@ const Seite = z
   .transform(Number)
   .pipe(z.number().int().min(1));
 
-/** Das Original herunterladen; einen Journalbericht nur, wer auch BCC sehen darf */
-function originalRoute(app: App, umgebung: AppUmgebung) {
-  app.get("/api/dokumente/:id/datei", async (c) => {
-    const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
-    if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
-      return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
-    if (!maySeeRecipients(c.get("nutzer")) && (await journalReportOf(umgebung.db, dokument.id)))
-      return c.json(
-        { fehler: "Das Original ist ein Journalbericht und nennt auch BCC; nimm die enthaltene Mail" },
-        403,
-      );
-    const bytes = await umgebung.speicher.laden(dokument.sha256).catch(() => null);
-    // Fehlt die Datei oder passt ihr Hash nicht mehr, wird nichts ausgeliefert, was als Original gelten könnte
-    if (!bytes) return c.json({ fehler: "Die Datei fehlt oder wurde verändert" }, 409);
-    return c.body(new Uint8Array(bytes), 200, {
-      "Content-Type": dokument.mimeType,
-      // ?ansicht=1 zeigt Bilder im Browser an, alles andere (auch PDFs) wird immer heruntergeladen
-      "Content-Disposition": `${c.req.query("ansicht") === "1" && ANSICHT.has(dokument.mimeType) ? "inline" : "attachment"}; filename*=UTF-8''${dateinameKodiert(dokument.dateiname ?? dokument.sha256)}`,
-      "X-Content-Type-Options": "nosniff",
-    });
-  });
+type ListQuery = Parameters<typeof listen>[1];
+
+/** Eine Seite der Liste mit der Trefferzahl; mit zu vielen Angaben zu Mails nur deren Meldung */
+async function listPage(
+  db: AppUmgebung["db"],
+  query: Parameters<typeof anzahl>[1],
+  page: Pick<ListQuery, "limit" | "versatz" | "sortierung">,
+) {
+  try {
+    const [eintraege, gesamt] = await Promise.all([listen(db, { ...query, ...page }), anzahl(db, query)]);
+    return { eintraege, gesamt };
+  } catch (err) {
+    if (isTooManyMailFilters(err)) return { tooMany: err.message };
+    throw err;
+  }
 }
 
 export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
@@ -167,16 +162,12 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       sicht: sichtVon(c.get("nutzer")),
       ordnung,
       notizen: !c.get("nutzer").zeitraum,
+      umschlag: canSeeEnvelopes(c.get("nutzer")),
     };
-    const [eintraege, gesamt] = await Promise.all([
-      listen(umgebung.db, {
-        ...abfrage,
-        limit: proSeite,
-        versatz: (seite.data - 1) * proSeite,
-        sortierung: sortierung.data,
-      }),
-      anzahl(umgebung.db, abfrage),
-    ]);
+    const page = { limit: proSeite, versatz: (seite.data - 1) * proSeite, sortierung: sortierung.data };
+    const result = await listPage(umgebung.db, abfrage, page);
+    if ("tooMany" in result) return c.json({ fehler: result.tooMany, code: TOO_MANY_MAIL_FILTERS }, 400);
+    const { eintraege, gesamt } = result;
     c.header("X-Gesamt", String(gesamt));
     return c.json(eintraege);
   });

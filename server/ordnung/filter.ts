@@ -1,11 +1,14 @@
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
+import type { MailFilter } from "../../shared/mail-search.ts";
+import { containsPattern } from "../db/like.ts";
+import { mailConditions, mailFilterFrom } from "./mail-filter.ts";
 import type { Feld } from "./ordnung.ts";
 import { Betrag, Datum } from "./ordnung.ts";
 
 /*
- * Filter der Archivliste nach Tags, Dokumenttyp, Korrespondent und eigenen Feldern. In der Abfrage von dokumente.ts ist d die Zeile
- * aus dokumente. Mehrere Tags: das Dokument hat alle (tagModus „alle“) oder mindestens einen („einer“); mehrere
+ * Filter der Archivliste nach Tags, Dokumenttyp, Korrespondent, eigenen Feldern, Zeitraum und dem Kopf einer Mail
+ * (mail-filter.ts). In der Abfrage von dokumente.ts ist d die Zeile aus dokumente. Mehrere Tags: das Dokument hat alle (tagModus „alle“) oder mindestens einen („einer“); mehrere
  * Bedingungen: alle gelten.
  */
 
@@ -35,6 +38,7 @@ export interface OrdnungFilter {
   entstandenBis?: string;
   eingegangenVon?: string;
   eingegangenBis?: string;
+  mail?: MailFilter;
 }
 
 const DATUMSGRENZEN = ["entstandenVon", "entstandenBis", "eingegangenVon", "eingegangenBis"] as const;
@@ -47,6 +51,7 @@ const Id = z.uuid();
  * feld.<id>.enthaelt, feld.<id>.von und feld.<id>.bis (Betrag in Cent oder „1.234,56“, Datum JJJJ-MM-TT, Zahl).
  * tagNicht (mehrfach, schließt aus), ohneTags=1 (nur ohne Tag),
  * entstandenVon, entstandenBis, eingegangenVon und eingegangenBis (JJJJ-MM-TT; von nach bis ist ein Fehler).
+ * mailFrom, mailTo, mailSubject und mailAttachment=1 (mail-filter.ts).
  * Unbekannte Felder und unpassende Werte sind ein Fehler (null), kein stilles Ignorieren.
  */
 export function filterAus(parameter: Record<string, string[] | undefined>, felder: Feld[]): OrdnungFilter | null {
@@ -72,6 +77,8 @@ export function filterAus(parameter: Record<string, string[] | undefined>, felde
   }
   if (daten.entstandenVon && daten.entstandenBis && daten.entstandenVon > daten.entstandenBis) return null;
   if (daten.eingegangenVon && daten.eingegangenBis && daten.eingegangenVon > daten.eingegangenBis) return null;
+  const mail = mailFilterFrom(parameter);
+  if (!mail) return null;
   const jeFeld = new Map<string, FeldFilter>();
   const jeId = new Map(felder.map((f) => [f.id, f]));
   for (const [schluessel, werte] of Object.entries(parameter)) {
@@ -103,6 +110,7 @@ export function filterAus(parameter: Record<string, string[] | undefined>, felde
     ...(korrespondent ? { korrespondent } : {}),
     ...(jeFeld.size ? { felder: [...jeFeld.values()] } : {}),
     ...daten,
+    mail,
   };
 }
 
@@ -113,10 +121,8 @@ function grenzeAus(feld: Feld, wert: string): number | string | null {
   return null;
 }
 
-const wort = (t: string) => `%${t.replace(/[\\%_]/g, (z) => `\\${z}`)}%`;
-
-/** SQL-Bedingung für den Filter; true ohne Filter */
-export function filterBedingung(f: OrdnungFilter | undefined): SQL {
+/** SQL-Bedingung für den Filter; true ohne Filter. umschlag wie in mailConditions */
+export function filterBedingung(f: OrdnungFilter | undefined, umschlag: boolean): SQL {
   const teile: SQL[] = [];
   const tagBedingungen = (f?.tags ?? []).map(
     (tag) => sql`exists (select 1 from dokument_tags dt where dt.dokument_id = d.id and dt.tag_id = ${tag}::uuid)`,
@@ -142,7 +148,7 @@ export function filterBedingung(f: OrdnungFilter | undefined): SQL {
     );
   for (const ff of f?.felder ?? []) {
     const bedingungen: SQL[] = [sql`fw.dokument_id = d.id`, sql`fw.feld_id = ${ff.feldId}::uuid`];
-    if (ff.enthaelt) bedingungen.push(sql`fw.wert_text ilike ${wort(ff.enthaelt)}`);
+    if (ff.enthaelt) bedingungen.push(sql`fw.wert_text ilike ${containsPattern(ff.enthaelt)}`);
     for (const [grenze, op] of [
       [ff.von, sql`>=`],
       [ff.bis, sql`<=`],
@@ -161,5 +167,6 @@ export function filterBedingung(f: OrdnungFilter | undefined): SQL {
   const eingang = sql`(d.eingegangen_am at time zone 'Europe/Berlin')::date`;
   if (f?.eingegangenVon) teile.push(sql`${eingang} >= ${f.eingegangenVon}::date`);
   if (f?.eingegangenBis) teile.push(sql`${eingang} <= ${f.eingegangenBis}::date`);
+  if (f?.mail) teile.push(...mailConditions(f.mail, umschlag));
   return teile.length ? sql.join(teile, sql` and `) : sql`true`;
 }
