@@ -390,7 +390,9 @@ Uploads durchlassen, bei nginx etwa `client_max_body_size 20g;` für `/api/paper
 Fremde PDFs (Uploads, Mail-Anhänge, Scans) sind der größte Angriffsweg auf ein Archiv. Belegt liest sie deshalb nie im
 Prozess von Server oder Worker, sondern mit `@speicherstadt/pdf` in einem eigenen **Arbeitsprozess**: MuPDF als
 WebAssembly, ohne ein weiteres Programm im Image. Von der Umgebung der App sieht dieser Prozess nur `PATH`,
-also weder die Adresse der Datenbank noch einen Schlüssel. Der Browser bekommt Seitenbilder und Text, nie das PDF
+also weder die Adresse der Datenbank noch einen Schlüssel. Unter Linux sperren Server, Worker und SMTP-Journal beim
+Start außerdem ihre eigene Umgebung und ihren Speicher für andere Prozesse desselben Benutzers; gelingt das nicht, steht
+eine Warnung im Log. Der Browser bekommt Seitenbilder und Text, nie das PDF
 ([Vorschau](dokument.md#vorschau)).
 
 Es gibt zwei Arten solcher Prozesse, damit die Vorschau nicht hinter einem Stapel Scans wartet. Jeder startet mit dem

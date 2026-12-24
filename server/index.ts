@@ -13,8 +13,10 @@ import { clientIpErmittler, proxysLesen } from "./http/client-ip.ts";
 import { imapOeffnen } from "./mail/imapflow.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
 import { leserSchliessen } from "./pdf/leser.ts";
+import { protectProcessMemory } from "./process-memory.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
 
+protectProcessMemory();
 const env = readEnv();
 if (!env.DATABASE_URL) throw new Error("DATABASE_URL fehlt");
 if (!env.BETTER_AUTH_SECRET) throw new Error("BETTER_AUTH_SECRET fehlt (mindestens 32 Zeichen)");

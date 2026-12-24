@@ -37,5 +37,6 @@ RUN mkdir -p /var/lib/belegt/dokumente /var/lib/belegt/import && chown -R bun:bu
 USER bun
 VOLUME /var/lib/belegt
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD bun -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+# Ohne die Umgebung des Containers: Dieser Prozess schützt sich nicht vor Kindprozessen (server/process-memory.ts)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD exec env -i PATH="$PATH" PORT="$PORT" bun -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 CMD ["sh", "server/start.sh"]
