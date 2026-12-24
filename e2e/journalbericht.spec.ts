@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import nodemailer from "nodemailer";
 import { containedMail, journalReport, reportLines } from "../server/mail/test-journal-report.ts";
 import { begrenzt } from "./begrenzt.ts";
@@ -114,9 +114,33 @@ test("in den Kacheln lädt ein Mitarbeiter die enthaltene Mail; einen nicht lesb
     expect((await download).suggestedFilename()).toBe(`${good}.eml`);
     await expect(tile(bad)).toBeVisible();
     await expect(tile(bad).getByRole("link", { name: "Herunterladen" })).toHaveCount(0);
+    // Ohne den Knopf bleibt keine leere Spalte: „Öffnen“ ist so breit wie die Leiste
+    const width = async (locator: Locator) => (await locator.boundingBox())!.width;
+    const open = tile(bad).getByRole("link", { name: "Öffnen" });
+    await expect.poll(async () => (await width(open)) / (await width(open.locator("..")))).toBeGreaterThan(0.95);
 
     await employee.goto(`/dokumente/${unreadable}`);
     await expect(mailSection(employee)).toContainText("Frag den Inhaber des Archivs");
     await expect(employee.getByRole("link", { name: "Original herunterladen" })).toHaveCount(0);
+  });
+});
+
+test("kommen die Angaben einer Mail nicht, sagt die Seite das, statt den Download still wegzulassen", async ({
+  page,
+  browser,
+}, info) => {
+  const [name, subject] = [`fehler-${info.project.name}`, `Fehler Bericht ${info.project.name}`];
+  const id = await journaled(page, name, journalReport(subject, reportLines(subject), [containedMail(subject)]));
+  await asEmployee(page, browser, name, async (employee) => {
+    await employee.route(`**/api/dokumente/${id}/mail`, (route) => route.abort());
+    await employee.goto("/archiv");
+    await employee.getByRole("button", { name: "Kacheln", exact: true }).click();
+    await expect(employee.getByRole("listitem").filter({ hasText: subject })).toContainText(
+      "Download gerade nicht möglich",
+    );
+    await employee.goto(`/dokumente/${id}`);
+    await expect(employee.getByText("Download gerade nicht möglich")).toBeVisible();
+    await expect(employee.getByText("Die Angaben der Mail ließen sich nicht laden")).toBeVisible();
+    expect((await new AxeBuilder({ page: employee }).withTags(WCAG).analyze()).violations).toEqual([]);
   });
 });

@@ -309,6 +309,25 @@ describe.skipIf(!testDatenbankUrl)("Journalberichte gegen Postgres", () => {
     vi.restoreAllMocks();
   });
 
+  it("findet einen Bericht über „An“ mit einer Adresse aus BCC nur für den, der BCC sehen darf", async () => {
+    const id = await send(exchange, report("Suche nach BCC"));
+    const found = async (query: string, init: RequestInit = {}, cookie?: string) => {
+      const res = await t.anfrage(`/api/dokumente?${query}`, init, cookie);
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { id: string }[]).some((d) => d.id === id);
+    };
+    const token = { headers: { authorization: `Bearer ${readToken}` } };
+    for (const [recipient, hidden] of [
+      ["geheim-bcc", true],
+      ["vertrieb@example.org", false],
+    ] as const)
+      for (const query of [`mailTo=${recipient}`, `suche=an:${recipient}`]) {
+        expect(await found(query, {}, owner), query).toBe(true);
+        expect(await found(query, {}, employee), query).toBe(!hidden);
+        expect(await found(query, token), query).toBe(!hidden);
+      }
+  });
+
   it("schickt den Bericht nicht über die Workflow-Aktion „senden“ an ein Programm", async () => {
     const workflow = await post("/api/workflows", {
       name: "Weitergeben",

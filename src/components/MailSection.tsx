@@ -15,14 +15,22 @@ export function MailSection({
   dokumentId,
   role,
   deleted,
+  isMail,
 }: {
   dokumentId: string;
+  /** Das Dokument ist selbst eine Mail; bei anderen gibt es meist keine, und ein Fehler hier sagt nichts */
+  isMail: boolean;
   role: Role | undefined;
   deleted: boolean;
 }) {
   const mail = useQuery({ queryKey: documentKeys.mail(dokumentId), queryFn: () => api.mail(dokumentId) });
   const d = mail.data;
-  if (!d) return null;
+  if (!d)
+    return mail.isError && isMail ? (
+      <p role="alert" className="m-0 text-red-700 dark:text-red-400 text-sm">
+        {m.mail_load_failed()}
+      </p>
+    ) : null;
   if (d.ausMail) {
     return (
       <p className="m-0 text-sm">

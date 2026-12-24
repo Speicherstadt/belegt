@@ -300,10 +300,7 @@ export function DocumentGrid({
               </span>
               {!kompakt && <span className="text-xs">{aufbewahrung(d)}</span>}
             </div>
-            <div
-              hidden={kompakt}
-              className={`grid border-border border-t text-xs ${hatVorschau(d.mimeType) ? "grid-cols-3" : "grid-cols-2"}`}
-            >
+            <div hidden={kompakt} className="grid auto-cols-fr grid-flow-col border-border border-t text-xs">
               <Link
                 to="/dokumente/$id"
                 params={{ id: d.id }}
