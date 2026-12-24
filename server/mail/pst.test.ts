@@ -112,6 +112,48 @@ describe.skipIf(!da)("Outlook-Datendatei (PST)", { timeout: 60_000 }, () => {
     }
   });
 
+  it("zählt eine Mail aus einem anderen Ordner nicht als eigene, übernimmt sie aber", () => {
+    const pst = new PSTFile(Buffer.from(read(BEISPIEL)));
+    const all = (f: PSTFolder): PSTFolder[] => [f, ...(f.hasSubfolders ? f.getSubFolders().flatMap(all) : [])];
+    const folders = all(pst.getRootFolder());
+    const folder = folders.find((f) => f.contentCount === 47)!;
+    const other = folders.find((f) => f.contentCount === 14)!.getNextChild() as PSTMessage;
+    const next = PSTFolder.prototype.getNextChild;
+    const replaced: number[] = [];
+    const calls: number[] = [];
+    vi.spyOn(PSTFolder.prototype, "getNextChild").mockImplementation(function (this: PSTFolder) {
+      const item = next.call(this);
+      if (calls.push(1) !== 5) return item;
+      replaced.push(item.descriptorNodeId.toNumber());
+      return other;
+    });
+    const items = () => {
+      calls.length = 0;
+      folder.moveChildCursorTo(0);
+      const unreadable = vi.fn();
+      const ids = [...folderItems(pst, folder, unreadable)].map((m) => m.descriptorNodeId.toNumber());
+      return { ids, unread: unreadable.mock.calls.flat() };
+    };
+    try {
+      // Das Verzeichnis nennt die verdrängte Mail noch: Sie kommt, und nichts fehlt
+      const known = items();
+      expect(known.ids).toHaveLength(48);
+      expect(known.ids).toContain(replaced[0]);
+      expect(known.ids).toContain(other.descriptorNodeId.toNumber());
+      expect(known.unread).toEqual([]);
+      // Es nennt sie nicht mehr: Sie fehlt, und das Ergebnis sagt es
+      changeTree(
+        (tree) => new Map([...tree].map(([id, n]) => [id, n.filter((x) => x.descriptorIdentifier !== replaced[0])])),
+      );
+      const lost = items();
+      expect(lost.ids).toHaveLength(47);
+      expect(lost.unread).toEqual([1]);
+    } finally {
+      vi.restoreAllMocks();
+      pst.close();
+    }
+  });
+
   it("ergibt dieselben .eml, ob die Einträge aus der Tabelle des Ordners kommen oder aus dem Verzeichnis", () => {
     for (const [path, count] of [
       [BEISPIEL, 71],
@@ -333,9 +375,8 @@ describe.skipIf(!da)("Outlook-Datendatei (PST)", { timeout: 60_000 }, () => {
 describe.skipIf(!da || !testDatenbankUrl)("PST-Import gegen Postgres", { timeout: 120_000 }, () => {
   let t: Awaited<ReturnType<typeof testApp>>;
   let cookie: string;
-  const keepOpen = vi.fn();
   beforeAll(async () => {
-    t = await testApp({ keepOpen });
+    t = await testApp();
     cookie = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());
@@ -356,14 +397,6 @@ describe.skipIf(!da || !testDatenbankUrl)("PST-Import gegen Postgres", { timeout
     const zweit = await (await t.anfrage("/api/mails", { method: "POST", body: form() }, cookie)).json();
     expect(zweit.neu).toEqual([]);
     expect(zweit.doppelt.length).toBe(erst.neu.length + erst.doppelt.length);
-  });
-
-  it("hält die Verbindung für den Import offen, aber nicht für jemanden ohne Anmeldung", async () => {
-    keepOpen.mockClear();
-    expect((await t.anfrage("/api/mails", { method: "POST", body: new FormData() })).status).toBe(401);
-    expect(keepOpen).not.toHaveBeenCalled();
-    expect((await t.anfrage("/api/mails", { method: "POST", body: new FormData() }, cookie)).status).toBe(400);
-    expect(keepOpen).toHaveBeenCalledTimes(1);
   });
 
   it("holt beim erneuten Import nach, was beim ersten Mal gefehlt hat, und erkennt die übrigen als doppelt", async () => {

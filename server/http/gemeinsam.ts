@@ -56,8 +56,6 @@ export type AppUmgebung = Umgebung & {
   pdfLeser?: PdfReader;
   /** Adresse des Clients einer Anfrage (server/http/client-ip.ts); ohne sie, etwa in Tests, keine */
   clientIp?: (req: Request) => string | undefined;
-  /** Lässt die Verbindung einer Anfrage offen, die lange rechnet; Bun schließt sie sonst nach 10 Sekunden ohne Daten */
-  keepOpen?: (req: Request) => void;
 };
 export type App = Hono<{ Variables: { nutzer: Angemeldet } }>;
 

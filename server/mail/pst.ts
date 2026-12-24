@@ -136,28 +136,40 @@ function* tableItems(folder: PSTFolder): Generator<PSTMessage> {
   }
 }
 
+/** Ob der Eintrag laut Datei in einem anderen Ordner liegt; ist das nicht lesbar, gilt er als eigener */
+const isForeign = (pst: PSTFile, folder: PSTFolder, item: PSTMessage) => {
+  const parent = versuchen(
+    () => pst.getDescriptorIndexNode(item.descriptorNodeId).parentDescriptorIndexIdentifier,
+    skip,
+  );
+  return parent !== null && parent !== folder.descriptorNodeId.toNumber();
+};
+
 /**
  * Jeder lesbare Eintrag eines Ordners, einmal; was fehlt, meldet unlesbar. Zuerst gilt die Tabelle des Ordners.
  * pst-extractor rechnet darin mit Blöcken fester Größe; neuere OST haben größere, und die Liste endet dort nach dem
  * ersten Block. Darum ergänzt das Verzeichnis der Datei, was die Tabelle nicht hergibt. Nennen beide zusammen mehr
  * Einträge als der Ordner selbst, können Reste gelöschter Mails darunter sein, oder die Anzahl im Ordner stimmt nicht;
- * dann bleibt es bei der Tabelle, und die übrigen Einträge zählen als nicht gelesen
+ * dann bleibt es bei der Tabelle, und die übrigen Einträge zählen als nicht gelesen. Nennt die Tabelle eine Mail aus
+ * einem anderen Ordner, kommt sie mit, zählt hier aber nicht; sonst verdeckte sie eine, die fehlt
  */
 export function* folderItems(pst: PSTFile, folder: PSTFolder, unlesbar: Unlesbar): Generator<PSTMessage> {
   if (folder.getNodeType() === SEARCH_FOLDER) return;
   const count = versuchen(() => folder.contentCount, unlesbar) ?? 0;
   const seen = new Set<number>();
+  const foreign = new Set<number>();
   for (const item of tableItems(folder)) {
     const id = item.descriptorNodeId.toNumber();
     if (!seen.has(id)) yield item;
     seen.add(id);
+    if (isForeign(pst, folder, item)) foreign.add(id);
   }
   const rest = new Map(
     childNodes(pst, folder, MESSAGE)
       .filter((n) => !seen.has(n.descriptorIdentifier))
       .map((n) => [n.descriptorIdentifier, n]),
   );
-  const known = seen.size + rest.size;
+  const known = seen.size - foreign.size + rest.size;
   for (const [id, node] of known > count ? [] : rest) {
     const item = versuchen(() => new PSTMessage(pst, node), skip);
     if (!item) continue;
@@ -165,7 +177,7 @@ export function* folderItems(pst: PSTFile, folder: PSTFolder, unlesbar: Unlesbar
     yield item;
   }
   // Was sich nicht laden ließ, zeigt nur der Unterschied zur Anzahl
-  const missing = Math.max(count, known) - seen.size;
+  const missing = Math.max(count, known) - (seen.size - foreign.size);
   if (missing > 0 && !versuchen(() => NOT_MAIL.test(folder.containerClass), skip)) unlesbar(missing);
 }
 
