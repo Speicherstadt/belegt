@@ -67,7 +67,7 @@ Speicherstadt/bausteine; das echte restic läuft in der CI im Job „Container b
 Die E2E-Tests starten einen eigenen Server mit frischer Datenbank unter `E2E_DATABASE_URL` (Vorgabe
 `postgres://belegt:belegt@localhost:5432/belegt_e2e`; sie wird gelöscht und neu angelegt) und richten Belegt zuerst
 über die Oberfläche ein (`e2e/einrichten.setup.ts`). Für die Testmail läuft daneben ein nachgebauter SMTP-Server auf
-Port 3187 (`E2E_SMTP_PORT`). Der Server läuft dabei wie im Betrieb als eigene App-Rolle
+Port 3187 (`E2E_SMTP_PORT`), dazu das SMTP-Journal auf Port 3188 (`E2E_JOURNAL_PORT`). Der Server läuft dabei wie im Betrieb als eigene App-Rolle
 `<name>_app`; der Benutzer aus `E2E_DATABASE_URL` migriert und braucht dafür `CREATEROLE`.
 
 Jeder Test läuft am Desktop und am Handy (Projekte `desktop` und `handy`). In der CI laufen beide je in zwei Teilen

@@ -390,9 +390,36 @@ export const openapi = {
     },
     "/api/dokumente/{id}/mail": {
       get: {
-        summary: "Mail zum Dokument",
+        summary: "Mail zum Dokument; kopie (Cc) ist null, wenn die Mail vor dieser Angabe archiviert wurde",
         parameters: [idParam],
         responses: { "200": { description: "Mail" }, "404": fehler },
+      },
+    },
+    "/api/dokumente/{id}/zustellungen": {
+      get: {
+        summary:
+          "Zustellungen einer Mail über das SMTP-Journal mit den Empfängern des Umschlags, auch BCC (nur Inhaber, Steuerberatung und Prüfer mit Sitzung, kein API-Token)",
+        parameters: [idParam],
+        responses: {
+          "200": {
+            description: "Zustellungen, älteste zuerst; leer für Mails von anderen Quellen",
+            content: json({
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  id: uuid,
+                  dokumentId: uuid,
+                  umschlagVon: { type: "string", description: "leer beim leeren Absender <>" },
+                  umschlagAn: { type: "array", items: { type: "string" } },
+                  zugestelltAm: { type: "string", format: "date-time" },
+                },
+              },
+            }),
+          },
+          "403": fehler,
+          "404": fehler,
+        },
       },
     },
     "/api/dokumente/{id}/inhalt": {

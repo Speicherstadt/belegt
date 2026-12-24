@@ -23,6 +23,7 @@ const VERSIEGELT = [
   "Archivnummern, ab dem Einfügen",
   "Einordnungen mit Art, Frist und dem Namen des Korrespondenten beim Einordnen, ab dem Einfügen",
   "Mails und die Verknüpfung ihrer Anhänge, ab dem Einfügen",
+  "Zustellungen über das SMTP-Journal mit den Empfängern des Umschlags, ab dem Einfügen",
   "Löschnachweise, sobald die Löschung bestätigt ist",
   "Verknüpfungen abgeleiteter Dokumente mit ihrer Quelle, ab dem Einfügen",
   "Ergebnisse je Dokument eines Imports aus Paperless-ngx, ab dem Einfügen",

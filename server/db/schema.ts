@@ -29,6 +29,7 @@ export * from "./schema-betrieb.ts";
 export * from "./schema-doppelt.ts";
 export * from "./schema-erechnung.ts";
 export * from "./schema-import.ts";
+export * from "./schema-mail.ts";
 export * from "./schema-ordnung.ts";
 export * from "./schema-postfach.ts";
 export * from "./schema-retention-extension.ts";
@@ -165,6 +166,8 @@ export const mails = pgTable(
     betreff: text("betreff").notNull(),
     gesendetAm: timestamp("gesendet_am", { withTimezone: true }),
     text: text("text").notNull(),
+    /** „Cc“; NULL heißt unbekannt: Die Mail kam ins Archiv, bevor Belegt es gespeichert hat. Leer heißt keine */
+    kopie: text("kopie").array(),
   },
   (t) => [index("mails_message_id").on(t.messageId), index("mails_von").on(t.von)],
 );

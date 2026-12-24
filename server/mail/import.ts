@@ -1,11 +1,12 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { MailImport, MailView } from "../../shared/api/documents.ts";
-import { mitAkteur } from "../db/akteur.ts";
+import { mitAkteur, type Tx } from "../db/akteur.ts";
 import { dokumente, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.ts";
-import { emlLesen } from "./eml.ts";
+import { type Envelope, recordDelivery } from "./deliveries.ts";
+import { type Anhang, emlLesen } from "./eml.ts";
 import { mboxAufteilen } from "./mbox.ts";
 import { istPst, pstMails } from "./pst.ts";
 
@@ -24,33 +25,82 @@ function emlName(betreff: string): string {
 
 export type Ergebnis = MailImport;
 
+/** Das älteste nicht gelöschte Dokument einer Mail mit diesen Rohdaten */
+async function archivedMail(db: Umgebung["db"] | Tx, sha256: string): Promise<string | null> {
+  const [found] = await db
+    .select({ id: dokumente.id })
+    .from(dokumente)
+    .innerJoin(mails, eq(mails.dokumentId, dokumente.id))
+    .where(
+      and(
+        eq(dokumente.sha256, sha256),
+        sql`not exists (select 1 from loeschungen l where l.dokument_id = ${dokumente.id} and l.bestaetigt_am is not null)`,
+      ),
+    )
+    .orderBy(dokumente.eingegangenAm, dokumente.id)
+    .limit(1);
+  return found?.id ?? null;
+}
+
+/** Legt einen Anhang als eigenes Dokument an; liegt er schon im Archiv, verweist die Mail darauf und es gibt true zurück */
+async function addAttachment(tx: Tx, mailDokumentId: string, a: Anhang, quelle: "mail" | "api"): Promise<boolean> {
+  // Unter der Sperre des Hashs, damit ein gleichzeitiger Upload derselben Datei nicht dazwischenkommt
+  await hashSperren(tx, a.sha256);
+  const vorhanden = await vorhandenes(tx, a.sha256);
+  if (vorhanden?.id) {
+    await tx
+      .insert(mailVerweise)
+      .values({ mailDokumentId, dokumentId: vorhanden.id, dateiname: a.dateiname, eingebettet: a.eingebettet });
+    return true;
+  }
+  const [anhang] = await tx
+    .insert(dokumente)
+    .values({
+      sha256: a.sha256,
+      groesse: a.groesse,
+      mimeType: detectMimeType(a.bytes, a.mimeType ?? "application/octet-stream"),
+      dateiname: a.dateiname,
+      quelle,
+    })
+    .returning({ id: dokumente.id });
+  await tx.insert(mailAnhaenge).values({ mailDokumentId, anhangDokumentId: anhang!.id, eingebettet: a.eingebettet });
+  return false;
+}
+
 /**
  * Nimmt eine Mail auf: die .eml unverändert als Dokument, ihre Angaben in mails, jeden Anhang als eigenes Dokument
- * mit Verweis. Alles in einer Transaktion; die Dateien liegen vorher schon unter ihrem Hash. Eine Mail mit denselben
- * Rohdaten kommt nicht doppelt (etwa bei wiederholtem Import desselben Archivs). Liegt ein Anhang schon als Dokument im
- * Archiv (server/dokumente/doppelt.ts), wird er kein zweites: Die Mail verweist in mail_verweise auf das vorhandene.
- * Gelöschte Dokumente zählen dabei nicht.
+ * mit Verweis, dazu aus dem SMTP-Journal die Zustellung mit ihrem Umschlag. Alles in einer Transaktion; die Dateien
+ * liegen vorher schon unter ihrem Hash. Eine Mail mit denselben Rohdaten kommt nicht doppelt, auch nicht gleichzeitig
+ * (etwa bei wiederholtem Import desselben Archivs); eine Zustellung mit neuem Umschlag kommt an das vorhandene Dokument.
+ * Liegt ein Anhang schon als Dokument im Archiv (server/dokumente/doppelt.ts), wird er kein zweites: Die Mail verweist
+ * in mail_verweise auf das vorhandene. Gelöschte Dokumente zählen dabei nicht.
  */
 export async function mailAufnehmen(
   { db, speicher }: Umgebung,
   roh: Uint8Array,
   quelle: "mail" | "api",
   akteur: string,
+  envelope?: Envelope,
 ): Promise<{ id: string; neu: boolean; anhaengeVorhanden: number }> {
   const mail = await emlLesen(roh);
-  const nichtGeloescht = sql`not exists (select 1 from loeschungen l
-    where l.dokument_id = ${dokumente.id} and l.bestaetigt_am is not null)`;
-  const [schon] = await db
-    .select({ id: dokumente.id })
-    .from(dokumente)
-    .innerJoin(mails, eq(mails.dokumentId, dokumente.id))
-    .where(and(eq(dokumente.sha256, mail.sha256), nichtGeloescht));
-  if (schon) return { id: schon.id, neu: false, anhaengeVorhanden: 0 };
+  /** Unter der Sperre des Hashs: die Mail, wenn sie schon im Archiv liegt, mit der neuen Zustellung */
+  const deliverToArchived = async (tx: Tx) => {
+    await hashSperren(tx, mail.sha256);
+    const id = await archivedMail(tx, mail.sha256);
+    if (id && envelope) await recordDelivery(tx, id, envelope);
+    return id && { id, neu: false, anhaengeVorhanden: 0 };
+  };
+  if (await archivedMail(db, mail.sha256)) {
+    const archived = await mitAkteur(db, akteur, deliverToArchived);
+    if (archived) return archived;
+  }
 
   await speicher.speichern(roh);
   for (const a of mail.anhaenge) await speicher.speichern(a.bytes);
 
   return mitAkteur(db, akteur, async (tx) => {
+    const archived = await deliverToArchived(tx);
+    if (archived) return archived;
     const [original] = await tx
       .insert(dokumente)
       .values({
@@ -61,47 +111,23 @@ export async function mailAufnehmen(
         quelle,
       })
       .returning({ id: dokumente.id });
+    const id = original!.id;
     await tx.insert(mails).values({
-      dokumentId: original!.id,
+      dokumentId: id,
       messageId: mail.messageId,
       antwortAuf: mail.antwortAuf,
       verweise: mail.verweise,
       von: mail.von?.adresse ?? null,
       an: mail.an.map((p) => p.adresse),
+      kopie: mail.kopie.map((p) => p.adresse),
       betreff: mail.betreff,
       gesendetAm: mail.datum ? new Date(mail.datum) : null,
       text: mail.text,
     });
+    if (envelope) await recordDelivery(tx, id, envelope);
     let anhaengeVorhanden = 0;
-    for (const a of mail.anhaenge) {
-      // Unter der Sperre des Hashs, damit ein gleichzeitiger Upload derselben Datei nicht dazwischenkommt
-      await hashSperren(tx, a.sha256);
-      const vorhanden = await vorhandenes(tx, a.sha256);
-      if (vorhanden?.id) {
-        await tx.insert(mailVerweise).values({
-          mailDokumentId: original!.id,
-          dokumentId: vorhanden.id,
-          dateiname: a.dateiname,
-          eingebettet: a.eingebettet,
-        });
-        anhaengeVorhanden++;
-        continue;
-      }
-      const [anhang] = await tx
-        .insert(dokumente)
-        .values({
-          sha256: a.sha256,
-          groesse: a.groesse,
-          mimeType: detectMimeType(a.bytes, a.mimeType ?? "application/octet-stream"),
-          dateiname: a.dateiname,
-          quelle,
-        })
-        .returning({ id: dokumente.id });
-      await tx
-        .insert(mailAnhaenge)
-        .values({ mailDokumentId: original!.id, anhangDokumentId: anhang!.id, eingebettet: a.eingebettet });
-    }
-    return { id: original!.id, neu: true, anhaengeVorhanden };
+    for (const a of mail.anhaenge) if (await addAttachment(tx, id, a, quelle)) anhaengeVorhanden++;
+    return { id, neu: true, anhaengeVorhanden };
   });
 }
 
@@ -179,6 +205,7 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
     messageId: m.messageId,
     von: m.von,
     an: m.an,
+    kopie: m.kopie,
     betreff: m.betreff,
     gesendetAm: m.gesendetAm?.toISOString() ?? null,
     text: m.text,

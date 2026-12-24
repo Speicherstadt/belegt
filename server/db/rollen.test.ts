@@ -78,6 +78,9 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
     ["den Replikationsmodus lokal setzen", "set local session_replication_role = replica"],
     ["eine versiegelte Zeile ändern", "update dokumente set dateiname = 'geaendert'"],
     ["eine versiegelte Zeile löschen", "delete from dokumente"],
+    ["die Empfänger einer Zustellung ändern", "update mail_zustellungen set umschlag_an = '{a@example.org}'"],
+    ["eine Zustellung löschen", "delete from mail_zustellungen"],
+    ["die Zustellungen leeren", "truncate mail_zustellungen"],
     ["das Audit-Log ändern", "update audit_log set actor = 'jemand'"],
     ["das Audit-Log leeren", "truncate audit_log"],
     ["Siegel löschen", "delete from seals"],
@@ -126,6 +129,14 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
              where c.relkind = 'S' and c.relnamespace = 'public'::regnamespace and has_sequence_privilege(c.oid, 'USAGE')
                and c.relname in ('audit_log_id_seq', 'seals_id_seq')) as sequenzen`;
     expect(r).toEqual({ funktionen: [], sequenzen: [] });
+  });
+
+  it("erlaubt der App-Rolle, eine Zustellung zu einer Mail zu ergänzen", async () => {
+    expect(
+      await alsApp(`${dokumentAnlegen};
+        insert into mail_zustellungen (dokument_id, umschlag_von, umschlag_an)
+          select id, 'a@example.org', '{b@example.org}' from dokumente where sha256 = '${sha}'`),
+    ).toBeNull();
   });
 
   it("erlaubt der App-Rolle, Dokumente aufzunehmen; Siegel und Kette entstehen dabei", async () => {

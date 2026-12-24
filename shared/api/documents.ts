@@ -1,4 +1,11 @@
-import type { dokumente, einordnungen, loeschungen, sperren, verlaengerungen } from "../../server/db/schema.ts";
+import type {
+  dokumente,
+  einordnungen,
+  loeschungen,
+  mailDeliveries,
+  sperren,
+  verlaengerungen,
+} from "../../server/db/schema.ts";
 import type { RetentionKind } from "../retention.ts";
 import type { Suggestion } from "../rules.ts";
 import type { Named, Organization, ResolvedSuggestion, TagShort } from "./organization.ts";
@@ -171,6 +178,8 @@ export interface MailView {
   messageId: string | null;
   von: string | null;
   an: string[];
+  /** „Cc“; null heißt unbekannt (archiviert, bevor Belegt es gespeichert hat), eine leere Liste keine */
+  kopie: string[] | null;
   betreff: string;
   gesendetAm: string | null;
   text: string;
@@ -187,6 +196,9 @@ export interface MailView {
   /** Ist das Dokument ein Anhang, die Mail, zu der es gehört */
   ausMail: string | null;
 }
+
+/** GET /api/dokumente/:id/zustellungen: Umschlag einer Zustellung über das SMTP-Journal, auch mit BCC */
+export type MailDelivery = typeof mailDeliveries.$inferSelect;
 
 /** POST /api/mails */
 export interface MailImport {

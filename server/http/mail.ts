@@ -4,6 +4,7 @@ import { aiSuggestionFor } from "../ai/suggestions.ts";
 import { inhaltZu } from "../inhalt/inhalt.ts";
 import { gelerntInSicht, gelerntVorschlagZu } from "../lernen/lernen.ts";
 import { gelerntOhneDoppelte } from "../lernen/reihenfolge.ts";
+import { listDeliveries } from "../mail/deliveries.ts";
 import { importieren, mailZuDokument } from "../mail/import.ts";
 import {
   aktivSetzen,
@@ -64,6 +65,14 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
       unterhaltung: mail.unterhaltung.filter((u) => sichtbar.has(u.dokumentId)),
       anhaenge: mail.anhaenge.filter((a) => sichtbar.has(a.dokumentId)),
     } satisfies MailView);
+  });
+
+  // Umschläge aus dem SMTP-Journal, auch mit BCC. Mitarbeiter und API-Tokens lehnt die Middleware ab: Der Pfad steht
+  // nicht in ihren Listen (server/zugang/mitarbeiter.ts, tokens.ts), und in keine andere Antwort gehören sie hinein
+  app.get("/api/dokumente/:id/zustellungen", async (c) => {
+    const id = Id.safeParse(c.req.param("id"));
+    if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
+    return c.json(await listDeliveries(umgebung.db, id.data));
   });
 
   app.get("/api/dokumente/:id/vorschlag", async (c) => {

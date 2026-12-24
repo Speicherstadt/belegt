@@ -5,7 +5,8 @@ import { finden } from "../zugang/tokens.ts";
 import { mailAufnehmen } from "./import.ts";
 
 /**
- * SMTP-Journal: Ein Mailserver (etwa Stalwart) schickt jede Mail zusätzlich an Belegt, das sie unverändert archiviert.
+ * SMTP-Journal: Ein Mailserver (etwa Stalwart) schickt jede Mail zusätzlich an Belegt, das sie unverändert archiviert und
+ * ihren Umschlag als Zustellung festhält; quittiert wird erst, wenn beides gespeichert ist.
  * Anmelden muss er sich mit AUTH und einem API-Token mit dem Recht schreiben als Passwort (Benutzername beliebig); so
  * gilt ein Widerruf auch hier, und im Audit-Log steht token:<Name>. Ohne TLS nur in einem geschützten Netz betreiben.
  */
@@ -53,7 +54,10 @@ export function smtpServer(umgebung: Umgebung, { empfaenger = [], tls }: SmtpOpt
       strom.on("end", () => {
         if ((strom as { sizeExceeded?: boolean }).sizeExceeded) return fertig(smtpFehler(552, "Mail zu gross"));
         const roh = new Uint8Array(Buffer.concat(teile));
-        mailAufnehmen(umgebung, roh, "mail", `token:${String(sitzung.user)}`).then(
+        // Umschlag statt Kopfzeilen: Nur hier stehen die BCC-Empfänger (docs/eingang.md#umschlag)
+        const { mailFrom, rcptTo } = sitzung.envelope;
+        const envelope = { sender: mailFrom ? mailFrom.address : "", recipients: rcptTo.map((r) => r.address) };
+        mailAufnehmen(umgebung, roh, "mail", `token:${String(sitzung.user)}`, envelope).then(
           ({ id, neu }) => fertig(null, neu ? `Archiviert ${id}` : `Schon archiviert ${id}`),
           (err) => {
             // Nur ins Log, nicht an den Absender: die Meldung kann Teile der Mail enthalten
