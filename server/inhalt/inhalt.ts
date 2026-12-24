@@ -6,6 +6,7 @@ import { inhalte } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import { OFFICE_MIME_TYPES, officeText } from "../documents/office.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
+import { withoutBcc } from "../mail/mail-head.ts";
 import { eingedeutscht, pdfText, voruebergehend } from "../pdf/leser.ts";
 import { type ERechnung, eRechnungLesen, speicherbar } from "./erechnung.ts";
 import { ausfuehren, bildText, ocrVerfuegbar, pdfScanText } from "./ocr.ts";
@@ -71,7 +72,8 @@ export async function lesen(bytes: Uint8Array, gespeichert: string, { ocr = fals
     return pdfTextLesen(bytes, xml ? eRechnungLesen(xml) : null, { ocr });
   }
   if (OFFICE.includes(mimeType)) return { text: fuerDatenbank(officeText(bytes, mimeType)), erechnung: null };
-  if (mimeType === "text/plain") return { text: fuerDatenbank(new TextDecoder().decode(bytes)), erechnung: null };
+  if (mimeType === "text/plain")
+    return { text: fuerDatenbank(withoutBcc(new TextDecoder().decode(bytes))), erechnung: null };
   if (ocr && BILDER.includes(mimeType))
     return { text: fuerDatenbank(await bildText(bytes)), erechnung: null, ocr: true };
   if (mimeType === "application/xml") {
@@ -193,6 +195,25 @@ export async function inhalteErzeugen(
     }
   }
   return { gelesen, fehler };
+}
+
+/**
+ * Nimmt Blindkopien aus Texten, die Belegt vor withoutBcc gelesen hat. Läuft beim Start des Workers; der Text ist
+ * abgeleitet, das Original bleibt. Gibt zurück, wie viele Texte sich geändert haben
+ */
+export async function removeBccFromTexts(db: Umgebung["db"]): Promise<number> {
+  const candidates = await db.execute<{ id: string }>(sql`
+    select i.dokument_id as id from inhalte i join dokumente d on d.id = i.dokument_id
+     where d.mime_type in ('text/plain', 'application/octet-stream') and i.text ~* '(^|\n|\r)(resent-)?bcc[ \t]*:'`);
+  const changed: string[] = [];
+  for (const { id } of candidates) {
+    const [row] = await db.select({ text: inhalte.text }).from(inhalte).where(eq(inhalte.dokumentId, id));
+    const text = row && withoutBcc(row.text);
+    if (text === undefined || text === row!.text) continue;
+    await db.update(inhalte).set({ text }).where(eq(inhalte.dokumentId, id));
+    changed.push(id);
+  }
+  return changed.length;
 }
 
 export async function inhaltZu(db: Umgebung["db"], dokumentId: string) {

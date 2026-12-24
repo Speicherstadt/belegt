@@ -187,17 +187,18 @@ test("ein Mitarbeiter sieht nur die Dokumente seines Sichtbereichs und bearbeite
 
 test("ein Mitarbeiter sieht über seine Mailadresse nur die eigenen Mails", async ({ page, browser }, info) => {
   const email = `mails-${info.project.name}@example.org`;
-  const send = (to: string, subject: string) =>
+  const send = (to: string, subject: string, head = "") =>
     page.request.post("/api/mails", {
       multipart: {
         datei: {
           name: "mail.eml",
           mimeType: "message/rfc822",
-          buffer: Buffer.from(`From: chef@example.org\r\nTo: ${to}\r\nSubject: ${subject}\r\n\r\nText\r\n`),
+          buffer: Buffer.from(`From: chef@example.org\r\nTo: ${to}\r\nSubject: ${subject}\r\n${head}\r\nText\r\n`),
         },
       },
     });
   await send(email, `Eigene ${info.project.name}`);
+  await send(email, `Blindkopie ${info.project.name}`, "Bcc: blind@example.net\r\n");
   await send("tom@example.org", `Fremde ${info.project.name}`);
 
   await page.goto("/zugaenge");
@@ -249,7 +250,18 @@ test("ein Mitarbeiter sieht über seine Mailadresse nur die eigenen Mails", asyn
 
     await employee.reload();
     await expect(employee.getByRole("link", { name: `Eigene ${info.project.name}` })).toBeVisible();
-    await expect(employee.getByRole("row")).toHaveCount(2);
+    await expect(employee.getByRole("row")).toHaveCount(3);
+
+    // Das Original gibt es, nur nicht das mit einer Zeile Bcc
+    const original = employee.getByRole("link", { name: "Original herunterladen" });
+    await employee.getByRole("link", { name: `Eigene ${info.project.name}` }).click();
+    const [download] = await Promise.all([employee.waitForEvent("download"), original.click()]);
+    expect(await download.failure()).toBeNull();
+    await employee.goto("/archiv");
+    await employee.getByRole("link", { name: `Blindkopie ${info.project.name}` }).click();
+    await original.click();
+    await expect(employee.getByText("Das Original kann Blindkopien (BCC) nennen.")).toBeVisible();
+    await expect(original).toHaveCount(0);
   } finally {
     await other.close();
   }

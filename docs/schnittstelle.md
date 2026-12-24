@@ -14,7 +14,7 @@ unter `/api/openapi.json`; alle Aufrufe stehen in [`api.md`](api.md).
 Unter **Quellen › Schnittstelle** legt der Inhaber ein Token an und kopiert es einmal (Knopf „Kopieren“). Das Programm schickt es als
 `Authorization: Bearer belegt_…`. Mit dem Recht **Lesen** liest es Dokumente, Originale, Mails und Verlauf, mit
 **Lesen, aufnehmen und einordnen** nimmt es zusätzlich Dateien und Mails auf und ordnet ein. Löschen, bestätigen und
-Einstellungen ändern kann kein Token, und die [Empfänger im Umschlag einer Mail](eingang.md#umschlag) (BCC) sieht keins und findet auch keins über `mailTo` oder `an:`; statt eines [Journalberichts von Exchange](eingang.md#journalberichte) liest es die enthaltene Mail. Im Protokoll steht `token:<Name>`.
+Einstellungen ändern kann kein Token, und die [Empfänger im Umschlag einer Mail](eingang.md#umschlag) (BCC) sieht keins und findet auch keins über `mailTo` oder `an:`; statt eines [Journalberichts von Exchange](eingang.md#journalberichte) liest es die enthaltene Mail, und Originale [mit einer Zeile `Bcc`](zugaenge.md#blindkopien) bekommt es nicht. Im Protokoll steht `token:<Name>`.
 
 ## Öffnen mit einer anderen App
 
@@ -28,7 +28,7 @@ OEFFNEN_MIT_URL=https://office.firma.de/oeffnen?datei={url}&name={name}
 
 Beim Klick legt Belegt einen Link auf das Original an und öffnet die Adresse in einem neuen Tab, mit dem Link für
 `{url}` und dem Dateinamen für `{name}`. Über den Link holt die App die Datei ohne Anmeldung, zehn Minuten lang und nur
-dieses eine Dokument; nur ihr Origin darf die Antwort im Browser lesen. Inhaber und Steuerberatung dürfen das, der
+dieses eine Dokument, aber keine Mail [mit Blindkopien](zugaenge.md#blindkopien); nur ihr Origin darf die Antwort im Browser lesen. Inhaber und Steuerberatung dürfen das, der
 Prüfer nicht. Wer wann einen Link anlegte, steht im Protokoll, der Link selbst nicht.
 
 Die App bearbeitet eine Kopie. Was sie speichern will, nimmt sie als neues Dokument mit einem API-Token auf; das Original

@@ -116,6 +116,7 @@
   "doc_unchanged": "Unverändert seit Eingang",
   "doc_download": "Original herunterladen",
   "doc_download_unavailable": "Download gerade nicht möglich",
+  "doc_download_bcc": "Das Original kann Blindkopien (BCC) nennen. Frag den Inhaber des Archivs.",
   "doc_preview": "Vorschau",
   "doc_no_preview": "Für diesen Typ gibt es keine Vorschau.",
   "doc_details": "Angaben",

@@ -122,8 +122,23 @@ Adressen, und jede Änderung steht im Protokoll.
   sieht ein Mitarbeiter nie. Bei Mails, zu denen Belegt „Cc“ nicht erfasst hat, zählen nur Absender und „An“.
 
 **Absender lassen sich fälschen.** Belegt vergleicht, was in den Kopfzeilen steht. Kommt eine Mail von außen mit der Adresse
-des Mitarbeiters als Absender, sieht er sie wie eine eigene. Die Datei einer Mail (`.eml`) zeigt ihm außerdem alle Kopfzeilen;
-stammt sie aus dem Ordner „Gesendet“ des Absenders, kann darin eine Zeile `Bcc` stehen.
+des Mitarbeiters als Absender, sieht er sie wie eine eigene.
+
+### Blindkopien im Original { #blindkopien }
+
+Eine Mail aus dem Ordner „Gesendet“ kann im Kopf eine Zeile `Bcc` haben. Inhaber, Steuerberatung und Prüfer laden ein solches
+Original wie jedes andere. Mitarbeiter sehen die Mail, bekommen die Datei aber nur, wenn die Mail von einer ihrer
+eingetragenen Mailadressen kommt; sonst antwortet Belegt mit einem Hinweis (`403`). API-Tokens bekommen sie nie, und über
+[Links](teilen.md), „Öffnen mit …“ und [Workflows](workflows.md#original-an-adresse-senden) geht sie nicht an Dritte, auch
+nicht für den Inhaber. Im ZIP steht sie in `nicht-enthalten.txt`.
+
+- Belegt liest die Zeile bei jedem Zugriff aus dem Original, die Regel gilt also auch für Mails, die schon im Archiv liegen.
+  Eine leere Zeile zählt nicht, `Resent-Bcc` zählt wie `Bcc`; dort ist Absender, wer die Mail weitergeschickt hat.
+- Sie gilt ebenso für eine Mail, die an einer anderen hängt, für die äußere Mail und für eine `.eml`, die als Datei
+  hochgeladen wurde. Lässt sich eine Mail nicht sicher lesen, gibt Belegt sie wie eine mit Blindkopien nicht heraus.
+- In den Text für Suche, Ausschnitt und Vorschläge kommen die Zeilen nicht. Ist eine Mail direkt im Text einer anderen
+  weitergeleitet, gilt das für Mails, die ab dieser Version ankommen; bei älteren kann die Suche sie noch finden.
+- Dateien, die Belegt nicht als Mail liest, prüft es nicht: Outlook-Dateien (`.msg`) und Archive wie ZIP oder MBOX.
 
 Ein Dokument außerhalb gibt es für den Mitarbeiter nicht: Er findet es weder in Liste, Suche und Startseite noch über
 seine Adresse (`404`), Zahlen bei Tags, Typen und Korrespondenten zählen nur seine Dokumente, ähnliche Dokumente,
@@ -147,7 +162,7 @@ außerhalb seines Sichtbereichs nur, dass sie vorliegt, ohne Archivnummer.
 Nie: Löschung beantragen oder bestätigen, Aufbewahrung verlängern, Sperren, Fristen, Prüfung, Z3-Export, Seiten
 bearbeiten, teilen per Link, „Öffnen mit …“, Mails importieren, Tags und andere Listen anlegen oder ändern, Regeln,
 Workflows, Quellen, Import aus Paperless-ngx, Einstellungen, Zugänge, API-Tokens, Webhooks und MCP. Auch die Empfänger
-aus dem [Umschlag einer Mail](eingang.md#umschlag) sieht und findet er nie, denn dort stehen Blindkopien (BCC); Cc sieht er. Statt eines [Journalberichts von Exchange](eingang.md#journalberichte) lädt er die enthaltene Mail herunter. Das eigene Konto
+aus dem [Umschlag einer Mail](eingang.md#umschlag) sieht und findet er nie, denn dort stehen Blindkopien (BCC); Cc sieht er. Statt eines [Journalberichts von Exchange](eingang.md#journalberichte) lädt er die enthaltene Mail herunter, und für Originale mit einer Zeile `Bcc` gilt [eine eigene Regel](#blindkopien). Das eigene Konto
 (zweiter Faktor) pflegt jede Rolle. API-Tokens gehören dem Inhaber und sehen alle Dokumente, finden und sehen aber ebenfalls keine Umschlagempfänger: Wer die
 Ausgabe des Programms dahinter liest, weiß Belegt nicht. Mitarbeiter bekommen keine Tokens.
 

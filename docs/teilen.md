@@ -15,7 +15,8 @@ gespeichert ist nur sein Hash.
 Darunter stehen die gültigen Links mit Ablauf und Abrufen. **Widerrufen** beendet einen Link sofort. Nach Ablauf oder
 Widerruf antwortet der Link mit 404, nach der [Löschung](fristen.md) des Dokuments mit 410.
 
-- **Was nicht**: ein [Journalbericht von Exchange](eingang.md#journalberichte), denn er nennt auch Blindkopien (BCC).
+- **Was nicht**: ein [Journalbericht von Exchange](eingang.md#journalberichte) und eine Mail mit einer Zeile `Bcc`, denn beide nennen
+  Blindkopien ([Zugänge](zugaenge.md#blindkopien)). Auch ein schon bestehender Link liefert sie nicht mehr.
 - **Wer**: nur der Inhaber. Steuerberatung und Prüfer lesen nur, und ein API-Token teilt nicht; ein Original an Dritte
   zu geben, entscheidet der Inhaber.
 - **Protokoll**: Anlegen und Widerruf stehen mit Person im Protokoll, jeder Abruf mit Zeitpunkt. Belegt speichert dabei

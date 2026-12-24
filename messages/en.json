@@ -116,6 +116,7 @@
   "doc_unchanged": "Unchanged since receipt",
   "doc_download": "Download original",
   "doc_download_unavailable": "Download not available right now",
+  "doc_download_bcc": "The original may name blind copies (BCC). Ask the owner of the archive.",
   "doc_preview": "Preview",
   "doc_no_preview": "There is no preview for this type.",
   "doc_details": "Details",

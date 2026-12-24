@@ -1,7 +1,9 @@
 import { makeZip } from "client-zip";
 import { sql } from "drizzle-orm";
+import type { Angemeldet } from "../auth.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
-import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
+import { originalWithheld, WITHHELD } from "../mail/original-access.ts";
+import { sichtBedingung, sichtVon } from "../zugang/sicht.ts";
 
 /*
  * Mehrere Dokumente als ZIP (docs/dokument.md): die Originale unverändert, unter lesbaren Namen. Nur was der Zugang
@@ -94,7 +96,6 @@ type ExportRow = {
   tag: string;
   titel: string | null;
   geloescht: boolean;
-  bericht: boolean;
 };
 
 export type ZipResult =
@@ -108,9 +109,11 @@ export type ZipResult =
 export async function exportSelectedDocuments(
   environment: Umgebung,
   ids: string[],
-  visibility?: Sicht,
+  /** Wer das ZIP bekommt; ohne: alles, für Aufrufe aus dem Code */
+  reader?: Angemeldet,
   { maxBytes = ZIP_MAX_BYTES }: { maxBytes?: number } = {},
 ): Promise<ZipResult> {
+  const visibility = reader && sichtVon(reader);
   // Postgres liefert UUIDs klein geschrieben; so findet die Reihenfolge jede Zeile wieder
   const uniqueIds = [...new Set(ids.map((id) => id.toLowerCase()))];
   if (!uniqueIds.length) return { ok: false, reason: "none" };
@@ -118,8 +121,7 @@ export async function exportSelectedDocuments(
     ...(await environment.db.execute<ExportRow>(sql`
       select d.id, d.sha256, d.groesse, d.mime_type, d.dateiname, d.eingegangen_am, a.nummer as asn,
              belegt_dokument_tag(d.id)::text as tag, e.titel,
-             exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null) as geloescht,
-             exists (select 1 from mail_zustellungen z where z.dokument_id = d.id and z.herkunft <> 'umschlag') as bericht
+             exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null) as geloescht
         from dokumente d
         join archivnummern a on a.dokument_id = d.id
         left join lateral (select titel from einordnungen x where x.dokument_id = d.id
@@ -155,15 +157,17 @@ export async function exportSelectedDocuments(
         missing.push(`${name}: gelöscht`);
         continue;
       }
-      // Ein Journalbericht nennt auch BCC, die ein Mitarbeiter nicht sieht (server/mail/deliveries.ts)
-      if (z.bericht && visibility?.bereich) {
-        missing.push(`${name}: Journalbericht des Mailservers, enthält vertrauliche Empfänger`);
-        continue;
-      }
       // laden prüft den Hash; was nicht passt, geht nicht als Original hinaus
       const bytes = await environment.speicher.laden(z.sha256).catch(() => null);
       if (!bytes) {
         missing.push(`${name}: Datei fehlt oder wurde verändert`);
+        continue;
+      }
+      const document = { id: z.id, mimeType: z.mime_type, dateiname: z.dateiname };
+      const withheld =
+        reader && (await originalWithheld(environment.db, document, reader, async () => new Uint8Array(bytes)));
+      if (withheld) {
+        missing.push(`${name}: ${WITHHELD[withheld]}`);
         continue;
       }
       yield { name, input: new Uint8Array(bytes), lastModified: new Date(z.eingegangen_am) };
