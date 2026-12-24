@@ -237,7 +237,7 @@
   "import_mails_busy": "Importiert …",
   "import_result": "{neu} neu, {doppelt} schon vorhanden",
   "import_unread": "Nicht lesbar in der Outlook-Datei: {anzahl} (Mails oder Ordner). Sie stehen nur im Original der Datei.",
-  "mail_no_text": "Kein Text gelesen. Die ganze Mail steht im Original.",
+  "mail_no_text": "Diese Mail hat keinen lesbaren Text. Die ganze Mail steht im Original.",
   "mail_title": "E-Mail",
   "mail_from": "Von",
   "mail_to": "An",

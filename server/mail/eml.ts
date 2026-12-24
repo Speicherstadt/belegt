@@ -46,6 +46,12 @@ export interface Mail {
 const MAX_ZEILE = 998;
 /** Betreff und Dateinamen gehen in den Suchindex, der je Dokument höchstens 1 MB fasst */
 const MAX_NAME = 2_000;
+/**
+ * So viele Bytes Text gehen in Anzeige und Suche; das Original bleibt vollständig. Der Suchindex von Postgres fasst 1 MB
+ * je Dokument und kann mehr Platz brauchen als der Text selbst. Die Grenze liegt mit Abstand unter dem, was gemessen für
+ * jede Art Text passt, damit Titel, Tags, Korrespondent und Felder auch später noch Platz haben.
+ */
+const MAX_TEXT_BYTES = 200_000;
 /** Kopf, den Belegt noch liest, wenn sich die ganze Mail nicht zerlegen lässt */
 const MAX_KOPF = 1024 * 1024;
 
@@ -134,6 +140,11 @@ function klartext(text: string | undefined, html: string | undefined): string {
   return zeichenAufloesen(ohneTags).replace(/\s+/g, " ").trim();
 }
 
+/** Der Anfang eines Textes, höchstens MAX_TEXT_BYTES und ohne angeschnittenes Zeichen am Ende */
+const textStart = (text: string) =>
+  // stream hält ein unvollständiges Zeichen am Ende zurück
+  new TextDecoder().decode(Buffer.from(text.slice(0, MAX_TEXT_BYTES)).subarray(0, MAX_TEXT_BYTES), { stream: true });
+
 /** Eine Angabe für eine Spalte mit Index; null, wenn sie dafür zu lang ist */
 const kurz = (wert: string | null | undefined) => (wert && Buffer.byteLength(wert) <= MAX_ZEILE ? wert : null);
 
@@ -141,9 +152,13 @@ async function zerlegen(roh: Uint8Array): Promise<Mail> {
   const mail = await PostalMime.parse(roh, { attachmentEncoding: "arraybuffer" });
   const von = personen(mail.from ? [mail.from as Adresse] : [])[0] ?? null;
   const messageId = messageIds(mail.messageId)[0] ?? null;
-  const zuLang = [von && !kurz(von.adresse) && "Absender", messageId && !kurz(messageId) && "Message-ID"].filter(
-    Boolean,
-  );
+  const ganzerText = klartext(ohneNull(mail.text), ohneNull(mail.html));
+  const text = textStart(ganzerText);
+  const ungelesen = [
+    von && !kurz(von.adresse) && "Absender (zu lang)",
+    messageId && !kurz(messageId) && "Message-ID (zu lang)",
+    text.length < ganzerText.length && "Text nach dem Anfang",
+  ].filter(Boolean);
   return {
     sha256: sha256(roh),
     von: von && kurz(von.adresse) ? von : null,
@@ -154,7 +169,7 @@ async function zerlegen(roh: Uint8Array): Promise<Mail> {
     messageId: kurz(messageId),
     antwortAuf: messageIds(mail.inReplyTo)[0] ?? null,
     verweise: messageIds(mail.references),
-    text: klartext(ohneNull(mail.text), ohneNull(mail.html)),
+    text,
     anhaenge: mail.attachments.map((a) => {
       const bytes = typeof a.content === "string" ? new TextEncoder().encode(a.content) : new Uint8Array(a.content);
       return {
@@ -166,7 +181,7 @@ async function zerlegen(roh: Uint8Array): Promise<Mail> {
         eingebettet: a.disposition === "inline" && Boolean(a.contentId),
       };
     }),
-    ungelesen: zuLang.length ? `${zuLang.join(" und ")} zu lang` : null,
+    ungelesen: ungelesen.join(", ") || null,
   };
 }
 
@@ -194,18 +209,24 @@ export const ohneAngaben = (roh: Uint8Array, ungelesen: string): Mail => ({
   ungelesen,
 });
 
+/** Zu wenig Arbeitsspeicher; ein RangeError ist aber auch eine zu tiefe Verschachtelung, und die bleibt */
+const outOfMemory = (err: unknown) => err instanceof RangeError && /memory|allocation/i.test(err.message);
+
 /**
- * Liest die Angaben einer Mail und wirft nie: Lässt sie sich nicht zerlegen (postal-mime begrenzt Ebenen, Teile und
- * Kopf), bleiben die Angaben aus ihrem Kopf, sonst keine. Archiviert wird sie in jedem Fall
+ * Liest die Angaben einer Mail. Lässt sie sich nicht zerlegen (postal-mime begrenzt Ebenen, Teile und Kopf), bleiben die
+ * Angaben aus ihrem Kopf, sonst keine; archiviert wird sie in jedem Fall. Wirft nur, wenn gerade der Arbeitsspeicher
+ * fehlt: Später lässt sich dieselbe Mail ganz lesen
  */
 export async function emlLesen(roh: Uint8Array): Promise<Mail> {
   try {
     return await zerlegen(roh);
   } catch (err) {
+    if (outOfMemory(err)) throw err;
     const grund = `Text und Anhänge (${(err as { code?: string }).code ?? "nicht zerlegbar"})`;
     try {
       return { ...(await zerlegen(kopfVon(roh))), sha256: sha256(roh), text: "", anhaenge: [], ungelesen: grund };
-    } catch {
+    } catch (kopfFehler) {
+      if (outOfMemory(kopfFehler)) throw kopfFehler;
       return ohneAngaben(roh, `alle Angaben und ${grund}`);
     }
   }

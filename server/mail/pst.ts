@@ -97,14 +97,19 @@ export function emlAusPst(m: PSTMessage): Uint8Array {
   return Buffer.from(`${[...kopf, "MIME-Version: 1.0"].join("\r\n")}\r\n${koerper}\r\n`);
 }
 
-/** Meldet eine Mail oder einen Ordner, den Belegt nicht lesen konnte */
-type Unlesbar = (err: unknown) => void;
+/** Meldet, wie viele Mails oder Ordner Belegt nicht lesen konnte */
+type Unlesbar = (anzahl: number) => void;
+
+/** PSTUtil.NID_TYPE_SEARCH_FOLDER: ein Suchordner nennt nur Mails, die in anderen Ordnern liegen */
+const SEARCH_FOLDER = 3;
+/** Ordner für Termine, Kontakte und anderes, das Belegt nicht übernimmt; dort fehlt auch nichts */
+const NOT_MAIL = /^IPF\.(Appointment|Contact|Task|Journal|StickyNote|Configuration)\b/i;
 
 function versuchen<T>(lesen: () => T, unlesbar: Unlesbar): T | null {
   try {
     return lesen();
-  } catch (err) {
-    unlesbar(err);
+  } catch {
+    unlesbar(1);
     return null;
   }
 }
@@ -112,11 +117,23 @@ function versuchen<T>(lesen: () => T, unlesbar: Unlesbar): T | null {
 function* ordnerDurchgehen(ordner: PSTFolder, unlesbar: Unlesbar): Generator<PSTMessage> {
   const unterordner = versuchen(() => (ordner.hasSubfolders ? ordner.getSubFolders() : []), unlesbar);
   for (const u of unterordner ?? []) yield* ordnerDurchgehen(u, unlesbar);
-  // Lässt sich die Liste eines Ordners nicht weiter lesen, geht es mit dem nächsten Ordner weiter
-  const naechste = () => versuchen(() => (ordner.contentCount > 0 ? ordner.getNextChild() : null), unlesbar);
-  for (let m: PSTMessage | null = naechste(); m; m = naechste()) {
+  const anzahl = versuchen(() => (ordner.getNodeType() === SEARCH_FOLDER ? 0 : ordner.contentCount), unlesbar) ?? 0;
+  // Einen Eintrag, der sich nicht laden lässt, überspringt pst-extractor ohne Fehler, oder die Liste endet dort. Darum
+  // zählt am Ende der Unterschied zur Anzahl, die der Ordner selbst nennt
+  const naechste = () =>
+    versuchen(
+      () => (anzahl > 0 ? ordner.getNextChild() : null),
+      () => {},
+    );
+  // let: Zähler einer Liste, die nur der Reihe nach zu lesen ist
+  for (let gelesen = 0; ; gelesen++) {
+    const m = naechste();
+    if (!m) {
+      if (gelesen < anzahl && !NOT_MAIL.test(ordner.containerClass)) unlesbar(anzahl - gelesen);
+      return;
+    }
     // Nur Mails, keine Termine, Kontakte oder Aufgaben
-    if (m.messageClass?.startsWith("IPM.Note")) yield m;
+    if (versuchen(() => m.messageClass?.startsWith("IPM.Note"), unlesbar)) yield m;
   }
 }
 
