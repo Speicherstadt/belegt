@@ -44,7 +44,7 @@ Jeden Wert einzeln erzeugen. Die ersten vier braucht jede Installation, die übr
 | `POSTGRES_PASSWORD` | nur Buchstaben und Ziffern, steht in `MIGRATION_DATABASE_URL` | `openssl rand -hex 24` | Eigentümer `belegt` der Datenbank, für die Migrationen |
 | `APP_DB_PASSWORD` | nur Buchstaben und Ziffern, steht in `DATABASE_URL` | `openssl rand -hex 24` | App-Rolle `belegt_app` ([Getrennte Datenbankrollen](#getrennte-datenbankrollen)) |
 | `BETTER_AUTH_SECRET` | mindestens 32 Zeichen | `openssl rand -hex 32` | Sitzungen; verschlüsselt TOTP-Geheimnisse und Backup-Codes |
-| `BELEGT_SCHLUESSEL` | 32 Bytes base64 (44 Zeichen) | `openssl rand -base64 32` | verschlüsselt Passwörter und Refresh-Tokens der Postfächer, Paperless-Tokens, Webhook-Geheimnisse und Kopfzeilen von Workflows in der Datenbank |
+| `BELEGT_SCHLUESSEL` | 32 Bytes base64 (44 Zeichen) | `openssl rand -base64 32` | verschlüsselt Passwörter und Refresh-Tokens der Postfächer, das Geheimnis des Firmenzugangs, Paperless-Tokens, Webhook-Geheimnisse und Kopfzeilen von Workflows in der Datenbank |
 | `S3_SCHLUESSEL` | 32 Bytes base64, nicht derselbe wie `BELEGT_SCHLUESSEL`; mehrere mit Komma | `openssl rand -base64 32` | Originale im S3-Bucket ([S3](#dateien-in-s3-mit-object-lock)) |
 | `RESTIC_PASSWORD` | beliebig | `openssl rand -base64 32` | Sicherung mit restic ([Sichern](#sichern)) |
 | `FTP_PASSWORT` | mindestens 8 Zeichen | `openssl rand -hex 12` | FTP für Netzwerkscanner ([Scannen](scannen.md)) |
@@ -290,7 +290,7 @@ Unter **Benachrichtigungen** (nur der Inhaber) schaltest du jeden Anlass an oder
 | Anlass | Wann | Vorgabe |
 | --- | --- | --- |
 | Sicherung | Backup oder Test-Restore fehlgeschlagen, oder seit X Tagen kein erfolgreiches Backup ([Sichern](#sichern)) | an, 2 Tage |
-| Postfach | seit X Tagen nicht erfolgreich abgerufen, oder eine [Aktion im Postfach](eingang.md#nach-dem-abholen) fehlgeschlagen | an, 1 Tag |
+| Postfach | seit X Tagen nicht erfolgreich abgerufen, oder eine [Aktion im Postfach](eingang.md#nach-dem-abholen) fehlgeschlagen; dazu wöchentlich, bis du es bestätigst: neue oder verschwundene [Firmenpostfächer](eingang.md#firmenpostfaecher) (nur die Zahl), und wenn deren Liste sich nicht abgleichen lässt | an, 1 Tag |
 | Kette | die [tägliche Prüfung](pruefung.md#taegliche-pruefung) von Kette, Kopf, Siegeln und Abgleich meldet Befunde | an |
 | Löschung | ein Antrag wartet auf die zweite Person; geht an Inhaber und Steuerberatung außer dem Antragsteller | an |
 | Fristen | wöchentlich: Fristen, die in den nächsten 30 Tagen enden, getrennt nach gesetzlichen (danach löschbar) und freiwilligen wie Garantie oder Kündigung (eine Erinnerung, noch etwas zu tun) | an |

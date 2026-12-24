@@ -1,5 +1,5 @@
 import type { ExistingDocument } from "../../shared/api/documents.ts";
-import type { MailboxCheckReason } from "../../shared/api/operations.ts";
+import type { CompanyAccessCheckReason, MailboxCheckReason } from "../../shared/api/operations.ts";
 import type { BulkResponse } from "../../shared/api/organization.ts";
 import type { Serialized } from "../../shared/api/serialized.ts";
 import type { SammelErgebnis } from "./api-ordnung.ts";
@@ -17,8 +17,8 @@ export class ApiFehler extends Error {
     readonly vorhanden?: ExistingDocument,
     /** true, wenn die Antwort kein JSON mit fehler/message war (HTML, Klartext, leer: oft ein Proxy) */
     readonly ohneHinweis?: boolean,
-    /** Beim Anlegen eines Postfachs: woran die Prüfung scheiterte; fehlt er, gilt unbekannt */
-    readonly grund?: MailboxCheckReason,
+    /** Beim Anlegen eines Postfachs oder Firmenzugangs: woran die Prüfung scheiterte; fehlt er, gilt unbekannt */
+    readonly grund?: MailboxCheckReason | CompanyAccessCheckReason,
     /** Rohtext des Servers (ohne Passwort), nur eingeklappt zu zeigen */
     readonly details?: string,
     /** Bei 400 (Zod): das Feld, auf das der erste Fehler zeigt (erstes Pfadstück) */

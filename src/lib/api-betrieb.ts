@@ -5,6 +5,8 @@ import type {
   AuditReport,
   ChainCheck,
   ChainState,
+  CompanyFolder,
+  CompanyMailboxes,
   CompanySettings,
   FetchResult,
   Finding,
@@ -38,6 +40,9 @@ export type RegelZeile = Serialized<Rule>;
 /** Eine Regel der Liste, der Vorschlag mit Namen */
 export type Regel = Serialized<ListedRule>;
 export type Quelle = Serialized<MailSource>;
+export type CompanyMailboxList = Serialized<CompanyMailboxes>;
+/** PUT /api/firmenzugang: das Geheimnis geht nur hinein */
+export type CompanyAccessInput = { mandant: string; clientId: string; geheimnis: string; postfach: string };
 export type PostfachOrdner = MailboxFolder;
 export type AbrufErgebnis = FetchResult;
 
@@ -119,6 +124,18 @@ export const betriebApi = {
   quelleAktion: ({ id, ...e }: AktionEingabe & { id: string }) => aufruf<Quelle>(`/api/quellen/${id}/aktion`, json(e)),
   quelleOrdner: (id: string) => aufruf<MailboxFolders>(`/api/quellen/${id}/ordner`),
   quelleAktionen: (id: string) => aufruf<AktionenProtokoll>(`/api/quellen/${id}/aktionen`),
+  companyMailboxes: () => aufruf<CompanyMailboxList>("/api/firmenzugang"),
+  saveCompanyAccess: (e: CompanyAccessInput) =>
+    aufruf<CompanyMailboxList>("/api/firmenzugang", { ...json(e), method: "PUT" }),
+  removeCompanyAccess: async () => {
+    await antwort("/api/firmenzugang", { method: "DELETE" });
+  },
+  syncCompanyMailboxes: () => aufruf<CompanyMailboxList>("/api/firmenzugang/abgleichen", { method: "POST" }),
+  markMailboxesSeen: async (ids: string[]) => {
+    await antwort("/api/firmenpostfaecher/gesehen", json({ ids }));
+  },
+  connectCompanyMailbox: (id: string, ordner: CompanyFolder[]) =>
+    aufruf<{ ordner: string[] }>(`/api/firmenpostfaecher/${id}/verbinden`, json({ ordner })),
   oauthAnbieter: () => aufruf<OAuthProviders>("/api/oauth"),
   webhooks: () => aufruf<Webhook[]>("/api/webhooks"),
   webhookAnlegen: (w: { name: string; url: string; arten: Ereignisart[] }) =>

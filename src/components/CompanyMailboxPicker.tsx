@@ -1,0 +1,255 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState } from "react";
+import { COMPANY_FOLDERS, type CompanyFolder } from "../../shared/api/operations.ts";
+import { ApiFehler, api, type CompanyMailboxList } from "../lib/api.ts";
+import { m } from "../paraglide/messages.js";
+import { feldKlasse, knopf } from "./MailboxAnlegenTeile.tsx";
+import { Meldung } from "./Meldung.tsx";
+
+type Eintrag = CompanyMailboxList["postfaecher"][number];
+type Ergebnis = { angebunden: number; fehler: { id: string; adresse: string; grund: string }[] };
+
+const haken = "flex min-h-10 pointer-coarse:min-h-11 items-center gap-2 text-sm";
+/** Ab so vielen Postfächern gibt es ein Suchfeld */
+const SEARCH_FROM = 10;
+
+/** Auswählbar: noch da und noch nicht mit beiden Ordnern angebunden */
+export const isSelectable = (p: Eintrag) => !p.verschwundenAm && p.ordner.length < COMPANY_FOLDERS.length;
+
+function reasonOf(err: unknown): string {
+  if (!(err instanceof ApiFehler)) return String(err);
+  if (err.grund === "anmeldung") return m.company_mail_err_mailbox_access();
+  return err.grund === "ordner" ? m.company_mail_err_mailbox_folder() : err.message;
+}
+
+/** Bindet Postfächer nacheinander an; ein Fehler bei einem hält die übrigen nicht auf */
+export async function connectAll(
+  wahl: Pick<Eintrag, "id" | "adresse">[],
+  ordner: CompanyFolder[],
+  verbinden: typeof api.connectCompanyMailbox,
+  fortschritt: (n: number) => void,
+): Promise<Ergebnis> {
+  const ergebnis: Ergebnis = { angebunden: 0, fehler: [] };
+  for (const [i, p] of wahl.entries()) {
+    try {
+      await verbinden(p.id, ordner);
+      ergebnis.angebunden++;
+    } catch (err) {
+      ergebnis.fehler.push({ id: p.id, adresse: p.adresse, grund: reasonOf(err) });
+    }
+    fortschritt(i + 1);
+  }
+  return ergebnis;
+}
+
+function MailboxRow({ p, an, gesperrt, setAn }: { p: Eintrag; an: boolean; gesperrt: boolean; setAn: () => void }) {
+  const stand = [
+    p.ordner.length > 0 && m.company_mail_connected({ ordner: p.ordner.join(", ") }),
+    p.verschwundenAm ? m.company_mail_status_gone() : !p.gesehen && m.company_mail_status_new(),
+  ].filter(Boolean);
+  const text = (
+    <span className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
+      <span className="font-medium">{p.name}</span>
+      <span className="text-muted">
+        {p.adresse}
+        {stand.length > 0 && ` · ${stand.join(" · ")}`}
+      </span>
+    </span>
+  );
+  return (
+    <li className="py-2">
+      {isSelectable(p) ? (
+        <label className={haken}>
+          <input type="checkbox" className="size-5 shrink-0" checked={an} disabled={gesperrt} onChange={setAn} />
+          {text}
+        </label>
+      ) : (
+        <div className={`${haken} pl-7`}>{text}</div>
+      )}
+    </li>
+  );
+}
+
+/** Ergebnis nach dem Anbinden: Zahl der angebundenen als Zeile, gescheiterte mit Grund als Meldung */
+function ConnectResult({ ergebnis }: { ergebnis: Ergebnis }) {
+  const huelle = useRef<HTMLDivElement>(null);
+  const zeile = useRef<HTMLParagraphElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: je Ergebnis einmal
+  useEffect(() => (huelle.current ?? zeile.current)?.focus(), [ergebnis]);
+  return (
+    <>
+      {ergebnis.angebunden > 0 && (
+        <p ref={zeile} role="status" tabIndex={-1} className="m-0 text-sm">
+          {m.company_mail_connect_ok({ anzahl: ergebnis.angebunden })}
+        </p>
+      )}
+      {ergebnis.fehler.length > 0 && (
+        <Meldung
+          eingebettet
+          huelle={huelle}
+          was={m.company_mail_connect_failed({ anzahl: ergebnis.fehler.length })}
+          verloren={m.company_mail_connect_failed_lost()}
+        >
+          <ul className="m-0 pl-5">
+            {ergebnis.fehler.map((f) => (
+              <li key={f.id} className="[overflow-wrap:anywhere]">
+                {f.adresse}: {f.grund}
+              </li>
+            ))}
+          </ul>
+          <p className="m-0">{m.company_mail_connect_failed_do()}</p>
+        </Meldung>
+      )}
+    </>
+  );
+}
+
+/** Postfächer der Firma mit Häkchen, was archiviert wird, und „n Postfächer anbinden“ */
+export function CompanyMailboxPicker({ postfaecher }: { postfaecher: Eintrag[] }) {
+  const id = useId();
+  const queryClient = useQueryClient();
+  const [suche, setSuche] = useState("");
+  const [auswahl, setAuswahl] = useState<ReadonlySet<string>>(new Set());
+  const [ordner, setOrdner] = useState<readonly CompanyFolder[]>(COMPANY_FOLDERS);
+  const [stand, setStand] = useState(0);
+  const wahl = postfaecher.filter((p) => auswahl.has(p.id) && isSelectable(p));
+  const anbinden = useMutation({
+    mutationFn: () => connectAll(wahl, [...ordner], api.connectCompanyMailbox, setStand),
+    onSuccess: (r) => setAuswahl(new Set(r.fehler.map((f) => f.id))),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+  const laeuft = anbinden.isPending;
+  const gesucht = suche.trim().toLowerCase();
+  const sichtbar = postfaecher.filter((p) => `${p.name} ${p.adresse}`.toLowerCase().includes(gesucht));
+  const freie = sichtbar.filter(isSelectable);
+  const alle = freie.length > 0 && freie.every((p) => auswahl.has(p.id));
+  const umschalten = (ids: string[], an: boolean) => {
+    const neu = new Set(auswahl);
+    for (const x of ids) an ? neu.add(x) : neu.delete(x);
+    setAuswahl(neu);
+  };
+  const bereit = wahl.length > 0 && ordner.length > 0;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 id={`${id}-titel`} className="m-0 font-semibold text-sm">
+        {m.company_mail_choose()}
+      </h3>
+      {postfaecher.length >= SEARCH_FROM && (
+        <input
+          type="search"
+          value={suche}
+          onChange={(e) => setSuche(e.target.value)}
+          aria-label={m.company_mail_search()}
+          placeholder={m.company_mail_search()}
+          className={`${feldKlasse} max-w-xl`}
+        />
+      )}
+      {freie.length > 1 && (
+        <label className={`${haken} font-medium`}>
+          <input
+            type="checkbox"
+            className="size-5 shrink-0"
+            checked={alle}
+            disabled={laeuft}
+            onChange={() =>
+              umschalten(
+                freie.map((p) => p.id),
+                !alle,
+              )
+            }
+          />
+          {m.company_mail_all()}
+        </label>
+      )}
+      {sichtbar.length === 0 && <p className="m-0 text-sm">{m.company_mail_search_none()}</p>}
+      <ul
+        aria-labelledby={`${id}-titel`}
+        className="m-0 flex max-h-96 list-none flex-col divide-y divide-border overflow-y-auto border-border border-y p-0"
+      >
+        {sichtbar.map((p) => (
+          <MailboxRow
+            key={p.id}
+            p={p}
+            an={auswahl.has(p.id)}
+            gesperrt={laeuft}
+            setAn={() => umschalten([p.id], !auswahl.has(p.id))}
+          />
+        ))}
+      </ul>
+      <fieldset disabled={laeuft} className="m-0 flex flex-wrap gap-x-6 border-0 p-0">
+        <legend className="p-0 font-medium text-sm">{m.company_mail_folders()}</legend>
+        {COMPANY_FOLDERS.map((o) => (
+          <label key={o} className={haken}>
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={ordner.includes(o)}
+              onChange={() => setOrdner(COMPANY_FOLDERS.filter((x) => ordner.includes(x) !== (x === o)))}
+            />
+            {o === "posteingang" ? m.company_mail_inbox() : m.company_mail_sent()}
+          </label>
+        ))}
+      </fieldset>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <button
+          type="button"
+          disabled={!bereit && !laeuft}
+          aria-busy={laeuft}
+          aria-describedby={`${id}-stand`}
+          onClick={() => {
+            if (laeuft) return;
+            setStand(0);
+            anbinden.mutate();
+          }}
+          className="inline-flex h-10 pointer-coarse:h-11 items-center justify-center rounded-md bg-primary px-4 font-medium text-onprimary text-sm pointer-coarse:text-base disabled:opacity-50"
+        >
+          {laeuft ? m.company_mail_connecting() : m.company_mail_connect({ anzahl: wahl.length })}
+        </button>
+        <p id={`${id}-stand`} role="status" className="m-0 text-muted text-sm">
+          {laeuft
+            ? m.company_mail_progress({ stand: String(stand), gesamt: String(wahl.length) })
+            : !bereit && m.company_mail_connect_none()}
+        </p>
+      </div>
+      {anbinden.data && !laeuft && <ConnectResult ergebnis={anbinden.data} />}
+    </div>
+  );
+}
+
+/** Neue und verschwundene Postfächer, bis der Inhaber den Hinweis bestätigt */
+export function CompanyMailboxNotice({ postfaecher, bestaetigt }: { postfaecher: Eintrag[]; bestaetigt: () => void }) {
+  const queryClient = useQueryClient();
+  const bestaetigen = useMutation({
+    mutationFn: api.markMailboxesSeen,
+    onSuccess: bestaetigt,
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+  const offen = postfaecher.filter((p) => !p.gesehen);
+  if (offen.length === 0) return null;
+  const weg = offen.filter((p) => p.verschwundenAm);
+  const neu = offen.length - weg.length;
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg bg-subtle p-4 text-sm">
+      {neu > 0 && <p className="m-0">{m.company_mail_new({ anzahl: neu })}</p>}
+      {weg.length > 0 && (
+        <p className="m-0 [overflow-wrap:anywhere]">
+          {m.company_mail_gone({ anzahl: weg.length })} {weg.map((p) => p.adresse).join(", ")}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={() => bestaetigen.mutate(offen.slice(0, 1000).map((p) => p.id))}
+        disabled={bestaetigen.isPending}
+        className={`${knopf} bg-bg`}
+      >
+        {m.company_mail_seen()}
+      </button>
+      {bestaetigen.error && (
+        <p role="alert" className="m-0 text-danger">
+          {bestaetigen.error.message}
+        </p>
+      )}
+    </div>
+  );
+}
