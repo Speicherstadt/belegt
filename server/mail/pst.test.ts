@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PSTMessage } from "pst-extractor";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { emlLesen } from "./eml.ts";
@@ -28,6 +29,27 @@ describe.skipIf(!da)("Outlook-Datendatei (PST)", { timeout: 60_000 }, () => {
     expect([...pstMails(bytes)].map((m) => Buffer.from(m).toString("base64"))).toEqual(
       mails.map((m) => Buffer.from(m).toString("base64")),
     );
+  });
+
+  it("liest die übrigen Mails, wenn sich eine nicht lesen lässt", () => {
+    const bytes = new Uint8Array(readFileSync(BEISPIEL));
+    const all = [...pstMails(bytes)];
+    const calls = vi.spyOn(PSTMessage.prototype, "numberOfAttachments", "get").mockImplementationOnce(() => {
+      throw new Error("beschädigt");
+    });
+    try {
+      const unreadable = vi.fn();
+      expect([...pstMails(bytes, unreadable)]).toHaveLength(all.length - 1);
+      expect(unreadable).toHaveBeenCalledTimes(1);
+    } finally {
+      calls.mockRestore();
+    }
+  });
+
+  it("meldet eine Datei, deren Aufbau sich nicht lesen lässt, statt abzubrechen", () => {
+    const unreadable = vi.fn();
+    expect([...pstMails(new Uint8Array(readFileSync(BEISPIEL)).subarray(0, 2000), unreadable)]).toEqual([]);
+    expect(unreadable).toHaveBeenCalled();
   });
 
   it("übernimmt Anhänge (OST mit PDF)", async () => {
