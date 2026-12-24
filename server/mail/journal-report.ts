@@ -1,7 +1,7 @@
 import PostalMime, { type Email } from "postal-mime";
 import { sha256Von } from "../dokumente/doppelt.ts";
 import type { Delivery, Envelope } from "./deliveries.ts";
-import { emlLesen, kopfVon, type Mail } from "./eml.ts";
+import { emlLesen, kopfVon, type Mail, outOfMemory } from "./eml.ts";
 
 /*
  * Journalberichte von Exchange. Exchange schickt keine Kopie der Mail, sondern einen Bericht: im Textteil je Zeile ein
@@ -92,8 +92,8 @@ const namesReport = (head: Uint8Array) =>
 /** Liest einen Journalbericht; null, wenn die Mail keiner ist. Lässt er sich nicht zerlegen, entscheidet sein Kopf */
 export async function readJournalReport(raw: Uint8Array): Promise<JournalReport | null> {
   const report = await parse(raw).catch((err: unknown) => {
-    // Speicher oder Stapel reichten gerade nicht: kein Urteil über den Bericht, der Absender versucht es noch einmal
-    if (err instanceof RangeError) throw err;
+    // Kein Urteil über den Bericht: Der Absender versucht es noch einmal
+    if (outOfMemory(err)) throw err;
     return null;
   });
   if (!report) return namesReport(kopfVon(raw)) ? UNREADABLE : null;

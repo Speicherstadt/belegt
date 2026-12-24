@@ -172,9 +172,6 @@ async function insertMail(tx: Tx, mail: Mail, groesse: number, quelle: "mail" | 
   return { id, anhaengeVorhanden: vorhanden.filter(Boolean).length };
 }
 
-/** So viel Text passt immer in den Suchindex von Postgres (höchstens 1 MB je Dokument) */
-const SAFE_TEXT_LENGTH = 200_000;
-
 /** Postgres lehnt die Werte selbst ab (Klasse 22: ungültiger Wert, 54: zu groß); ein neuer Versuch ändert daran nichts */
 function valuesRejected(err: unknown): boolean {
   const e = err as { code?: string; cause?: { code?: string } } | null;
@@ -182,7 +179,7 @@ function valuesRejected(err: unknown): boolean {
 }
 
 /**
- * Speichert die Mail mit so vielen Angaben, wie Postgres annimmt: alle, dann mit gekürztem Text, zuletzt keine. Jeder
+ * Speichert die Mail mit so vielen Angaben, wie Postgres annimmt: alle, dann ohne Text, zuletzt keine. Jeder
  * andere Fehler (Datenbank oder Speicher weg) geht an den Aufrufer, damit die Mail später noch einmal kommt.
  */
 async function insertReadable<R extends { id: string; neu: boolean }>(
@@ -190,12 +187,8 @@ async function insertReadable<R extends { id: string; neu: boolean }>(
   mail: Mail,
   roh: Uint8Array,
 ): Promise<R> {
-  const shortened = {
-    ...mail,
-    text: mail.text.slice(0, SAFE_TEXT_LENGTH),
-    ungelesen: [mail.ungelesen, "Text nach dem Anfang"].filter(Boolean).join(", "),
-  };
-  for (const m of [mail, shortened, ohneAngaben(roh, "alle Angaben, Text und Anhänge")]) {
+  const withoutText = { ...mail, text: "", ungelesen: [mail.ungelesen, "Text"].filter(Boolean).join(", ") };
+  for (const m of [mail, withoutText, ohneAngaben(roh, "alle Angaben, Text und Anhänge")]) {
     try {
       const result = await insert(m);
       if (result.neu && m.ungelesen)
@@ -221,8 +214,8 @@ export async function importieren(
     const r = await aufnehmenEinmal(umgebung, { bytes, dateiname, quelle: "upload", akteur });
     ergebnis.pst = r.dokument?.id ?? r.vorhanden?.id ?? undefined;
   }
-  const unlesbar = () => {
-    ergebnis.nichtGelesen = (ergebnis.nichtGelesen ?? 0) + 1;
+  const unlesbar = (anzahl: number) => {
+    ergebnis.nichtGelesen = (ergebnis.nichtGelesen ?? 0) + anzahl;
   };
   const mails = istPst(bytes) ? pstMails(bytes, unlesbar) : istMbox(bytes) ? mboxAufteilen(bytes) : [bytes];
   for (const roh of mails) {
@@ -281,10 +274,8 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
   ];
   // Unterhaltung: alle Mails, die eine Message-ID dieser Kette nennen oder tragen (References, In-Reply-To)
   const kette = [...new Set([m.messageId, ...m.verweise].filter((x): x is string => !!x))];
-  const ids = sql`array[${sql.join(
-    kette.map((k) => sql`${k}`),
-    sql`, `,
-  )}]::text[]`;
+  // Ein Parameter für alle: Postgres nimmt je Abfrage höchstens 65 535, und eine Kette kann länger sein
+  const ids = sql`(select array_agg(id) from json_array_elements_text(${JSON.stringify(kette)}::json) as k(id))::text[]`;
   const unterhaltung = kette.length
     ? await db.execute<{ dokument_id: string; betreff: string; von: string | null; gesendet_am: Date | null }>(sql`
         select dokument_id, betreff, von, gesendet_am from mails

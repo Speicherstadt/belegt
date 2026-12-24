@@ -6,6 +6,32 @@ const hex = (bytes: number) => randomBytes(bytes).toString("hex");
 /** Lauter verschiedene Wörter, mehr als ein Eintrag im Suchindex von Postgres fasst (1 MB) */
 const manyWords = () => Array.from({ length: 150_000 }, () => hex(5)).join(" ");
 
+export const withAttachment = (text: string) =>
+  new Uint8Array(
+    Buffer.from(
+      [
+        ...HEAD,
+        'Content-Type: multipart/mixed; boundary="b"',
+        "",
+        "--b",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        text,
+        "--b",
+        "Content-Type: application/x-test",
+        'Content-Disposition: attachment; filename="plan.txt"',
+        "",
+        "Inhalt",
+        "--b--",
+        "",
+      ].join("\r\n"),
+    ),
+  );
+
+/** Viel Text aus lauter verschiedenen Wörtern, dazu ein Anhang */
+export const longTextWithAttachment = () =>
+  withAttachment(Array.from({ length: 30_000 }, () => hex(5).replace(/^.{5}/, "$&-")).join(" "));
+
 /** Mails, die der Parser an einer seiner Grenzen ablehnt; mit dem Betreff, der sich trotzdem lesen lässt */
 export const UNPARSABLE: [string, () => Uint8Array, string][] = [
   [

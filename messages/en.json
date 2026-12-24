@@ -238,7 +238,7 @@
   "import_mails_busy": "Importing …",
   "import_result": "{neu} new, {doppelt} already there",
   "import_unread": "Not readable in the Outlook file: {anzahl} (mails or folders). They are only in the original file.",
-  "mail_no_text": "No text was read. The whole mail is in the original.",
+  "mail_no_text": "This mail has no readable text. The whole mail is in the original.",
   "mail_title": "Email",
   "mail_from": "From",
   "mail_to": "To",

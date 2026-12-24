@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import nodemailer from "nodemailer";
+import PostalMime from "postal-mime";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
@@ -8,7 +9,7 @@ import { tokenAnlegen } from "../test-zugaenge.ts";
 import { abrufen, anlegen } from "./abruf.ts";
 import { mailAufnehmen } from "./import.ts";
 import { smtpServer } from "./smtp.ts";
-import { UNPARSABLE, UNSTORABLE } from "./test-unreadable-mail.ts";
+import { longTextWithAttachment, UNPARSABLE, UNSTORABLE, withAttachment } from "./test-unreadable-mail.ts";
 
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const ALL = [...UNPARSABLE, ...UNSTORABLE].map(([name, raw]) => [name, raw] as const);
@@ -76,6 +77,64 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
     const first = text.split(" ")[0];
     expect(Buffer.from(raw).toString()).toContain(`\r\n\r\n${first} `);
     expect(await (await t.anfrage(`/api/dokumente?suche=${first}`, {}, owner)).json()).toMatchObject([{ id }]);
+  });
+
+  it("lässt sich mit viel Text einordnen und ordnen", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { id } = await mailAufnehmen(t, longTextWithAttachment(), "mail", "test");
+    // Reserve im Suchindex (höchstens 1 MB) für Titel, Tags, Korrespondent und Felder, die später dazukommen
+    const [index] = await t.sql`
+      select pg_column_size(to_tsvector('german', text)) as size from suchtexte where dokument_id = ${id}`;
+    expect(index!.size).toBeLessThan(800_000);
+    vi.restoreAllMocks();
+    expect(await view(id)).toMatchObject({ von: "anna@example.org", anhaenge: [{ dateiname: "plan.txt" }] });
+    const post = (path: string, body: unknown) =>
+      t.anfrage(
+        path,
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+        owner,
+      );
+    const titel = Array.from({ length: 20 }, (_, i) => `Wort${i}-Teil${i}`).join(" ");
+    const classified = await post(`/api/dokumente/${id}/einordnung`, {
+      art: "frei",
+      entstanden: "2026-01-01",
+      titel,
+      korrespondent: "Neuer Korrespondent",
+    });
+    expect(classified.status).toBe(201);
+    const tag = await (await post("/api/tags", { name: "Neuer Tag" })).json();
+    expect((await post(`/api/dokumente/${id}/ordnung`, { tagsHinzu: [tag.id] })).status).toBe(200);
+  });
+
+  it("behält Kopf und Anhänge, wenn nur der Text nicht in die Datenbank passt", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await t.sql`create function kein_text() returns trigger language plpgsql as
+      $$ begin if new.text <> '' then raise exception 'zu gross' using errcode = '54000'; end if; return new; end $$`;
+    await t.sql`create trigger kein_text before insert on mails for each row execute function kein_text()`;
+    try {
+      const { id } = await mailAufnehmen(t, withAttachment("Kurzer Text"), "mail", "test");
+      expect(await view(id)).toMatchObject({
+        von: "anna@example.org",
+        text: "",
+        anhaenge: [{ dateiname: "plan.txt" }],
+      });
+      expect(log.mock.calls.flat().join()).toContain(id);
+    } finally {
+      await t.sql`drop trigger kein_text on mails`;
+      await t.sql`drop function kein_text()`;
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("zeigt eine Mail mit sehr vielen Verweisen, samt Unterhaltung", async () => {
+    const references = Array.from({ length: 700 }, (_, i) =>
+      Array.from({ length: 100 }, (_, j) => `<${i}.${j}@x>`).join(" "),
+    );
+    const raw = (lines: string) => new TextEncoder().encode(`From: anna@example.org\r\n${lines}\r\n\r\nText`);
+    const first = await mailAufnehmen(t, raw("Message-ID: <5.5@x>\r\nSubject: Erste"), "mail", "test");
+    const { id } = await mailAufnehmen(t, raw(`References: ${references.join("\r\n ")}`), "mail", "test");
+    const { unterhaltung } = await view(id);
+    expect(unterhaltung.map((u: { dokumentId: string }) => u.dokumentId).sort()).toEqual([first.id, id].sort());
   });
 
   it.each(ALL)("SMTP-Journal quittiert eine Mail %s, mit Zustellung", async (_name, make) => {
@@ -148,6 +207,24 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
       log.mockRestore();
     }
     expect(await t.sql`select * from belegt_integrity_problems(100)`).toEqual([]);
+  });
+
+  it("versucht es bei knappem Arbeitsspeicher später erneut, statt ohne Angaben zu archivieren", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const raw = new TextEncoder().encode("Subject: Speicher knapp\r\n\r\nText\r\n");
+    const parse = vi.spyOn(PostalMime, "parse");
+    try {
+      parse.mockRejectedValueOnce(new RangeError("Array buffer allocation failed"));
+      await expect(send(raw)).rejects.toMatchObject({ responseCode: 451 });
+      expect(await view((await send(raw)).response.split(" ").pop()!)).toMatchObject({ text: "Text" });
+      // Zu tief verschachtelt ist auch ein RangeError, ändert sich aber beim nächsten Versuch nicht
+      parse.mockRejectedValueOnce(new RangeError("Maximum call stack size exceeded"));
+      const deep = new TextEncoder().encode("Subject: Tief\r\n\r\nText\r\n");
+      expect(await view((await mailAufnehmen(t, deep, "mail", "test")).id)).toMatchObject({ betreff: "Tief" });
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it("lehnt bei einem vorübergehenden Fehler weiter ab und speichert nichts, der Mailserver versucht es erneut", async () => {
