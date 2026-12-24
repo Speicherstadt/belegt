@@ -27,7 +27,7 @@ ALTER TABLE "quellen" ALTER COLUMN "ciphertext" DROP NOT NULL;--> statement-brea
 ALTER TABLE "quellen" ADD COLUMN "firmenpostfach_id" uuid;--> statement-breakpoint
 ALTER TABLE "firmenpostfaecher" ADD CONSTRAINT "firmenpostfaecher_zugang_id_firmenzugaenge_id_fk" FOREIGN KEY ("zugang_id") REFERENCES "public"."firmenzugaenge"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "quellen" ADD CONSTRAINT "quellen_firmenpostfach_id_firmenpostfaecher_id_fk" FOREIGN KEY ("firmenpostfach_id") REFERENCES "public"."firmenpostfaecher"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "quellen" ADD CONSTRAINT "quellen_geheimnis" CHECK (("quellen"."ciphertext" is null) = ("quellen"."firmenpostfach_id" is not null));--> statement-breakpoint
+ALTER TABLE "quellen" ADD CONSTRAINT "quellen_geheimnis" CHECK (case when "quellen"."ciphertext" is null then "quellen"."firmenpostfach_id" is not null or not "quellen"."aktiv" else "quellen"."firmenpostfach_id" is null end);--> statement-breakpoint
 SELECT set_config('belegt.actor', 'system:migration', true);--> statement-breakpoint
 SELECT belegt_audit_table('firmenzugaenge', 'ciphertext');--> statement-breakpoint
 -- Wer es ist, steht nur in der Tabelle: Die Liste nennt auch Personen, deren Postfach nie archiviert wird

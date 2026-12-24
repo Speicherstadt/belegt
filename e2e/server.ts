@@ -159,8 +159,12 @@ Bun.serve({
   }).fetch,
   maxRequestBodySize: 110 * 1024 * 1024,
 });
-// Das echte SMTP-Journal, damit ein Test den Umschlag einer Mail bestimmen kann (e2e/zustellungen.spec.ts)
-smtpServer({ db, speicher }).listen(Number(process.env.E2E_JOURNAL_PORT ?? 3188), "127.0.0.1");
+// Das echte SMTP-Journal, damit ein Test den Umschlag einer Mail bestimmen kann (e2e/zustellungen.spec.ts); es packt auch
+// Journalberichte von Exchange aus (e2e/journalbericht.spec.ts)
+smtpServer({ db, speicher }, { exchangeReports: true }).listen(
+  Number(process.env.E2E_JOURNAL_PORT ?? 3188),
+  "127.0.0.1",
+);
 /**
  * Statt des Workers: ein Lauf nach dem anderen, jede Sekunde. Mit setInterval stapelten sich Läufe, die länger dauern
  * (Texterkennung, Rastern), und ihre Prozesse, bis der Speicher voll war.

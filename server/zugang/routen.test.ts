@@ -56,6 +56,7 @@ const ROUTEN: Record<string, "offen" | "dokument" | "sicht" | "verboten"> = {
   "GET /api/dokumente/:id/links": "dokument",
   "POST /api/dokumente/:id/links/:link/widerrufen": "dokument",
   "GET /api/dokumente/:id/mail": "dokument",
+  "GET /api/dokumente/:id/enthaltene-mail": "dokument",
   "GET /api/dokumente/:id/vorschlag": "dokument",
   "GET /api/dokumente/:id/weitergaben": "dokument",
 

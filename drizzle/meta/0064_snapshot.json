@@ -1,5 +1,5 @@
 {
-  "id": "f9c76d21-c731-439a-96e4-bfdbaefd0535",
+  "id": "de132689-f607-45b4-bbf2-517a5378056b",
   "prevId": "803510bd-8d8f-4324-92eb-67a5dca21edf",
   "version": "7",
   "dialect": "postgresql",
@@ -800,160 +800,6 @@
           "value": "\"benachrichtigungen\".\"ok\" = (\"benachrichtigungen\".\"fehler\" is null)"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.firmenzugaenge": {
-      "name": "firmenzugaenge",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "anbieter": {
-          "name": "anbieter",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mandant": {
-          "name": "mandant",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ciphertext": {
-          "name": "ciphertext",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "erstellt_am": {
-          "name": "erstellt_am",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "abgeglichen_am": {
-          "name": "abgeglichen_am",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "letzter_fehler": {
-          "name": "letzter_fehler",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "firmenzugaenge_anbieter_unique": {
-          "name": "firmenzugaenge_anbieter_unique",
-          "nullsNotDistinct": false,
-          "columns": ["anbieter"]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "firmenzugaenge_anbieter": {
-          "name": "firmenzugaenge_anbieter",
-          "value": "\"firmenzugaenge\".\"anbieter\" = 'microsoft'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.firmenpostfaecher": {
-      "name": "firmenpostfaecher",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "zugang_id": {
-          "name": "zugang_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "externe_id": {
-          "name": "externe_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "adresse": {
-          "name": "adresse",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "gefunden_am": {
-          "name": "gefunden_am",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "verschwunden_am": {
-          "name": "verschwunden_am",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "gesehen": {
-          "name": "gesehen",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "firmenpostfaecher_zugang_id_firmenzugaenge_id_fk": {
-          "name": "firmenpostfaecher_zugang_id_firmenzugaenge_id_fk",
-          "tableFrom": "firmenpostfaecher",
-          "tableTo": "firmenzugaenge",
-          "columnsFrom": ["zugang_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "firmenpostfaecher_externe_id": {
-          "name": "firmenpostfaecher_externe_id",
-          "nullsNotDistinct": false,
-          "columns": ["zugang_id", "externe_id"]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.dokument_dokumenttypen": {
@@ -3246,6 +3092,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "herkunft": {
+          "name": "herkunft",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'umschlag'"
+        },
         "zugestellt_am": {
           "name": "zugestellt_am",
           "type": "timestamp with time zone",
@@ -3295,6 +3148,10 @@
         "mail_zustellungen_empfaenger": {
           "name": "mail_zustellungen_empfaenger",
           "value": "cardinality(\"mail_zustellungen\".\"umschlag_an\") > 0"
+        },
+        "mail_zustellungen_herkunft": {
+          "name": "mail_zustellungen_herkunft",
+          "value": "\"mail_zustellungen\".\"herkunft\" in ('umschlag', 'journalbericht', 'unlesbarer_bericht')"
         }
       },
       "isRLSEnabled": false
@@ -4399,13 +4256,7 @@
           "name": "ciphertext",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": false
-        },
-        "firmenpostfach_id": {
-          "name": "firmenpostfach_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "letzte_uid": {
           "name": "letzte_uid",
@@ -4525,25 +4376,11 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "quellen_firmenpostfach_id_firmenpostfaecher_id_fk": {
-          "name": "quellen_firmenpostfach_id_firmenpostfaecher_id_fk",
-          "tableFrom": "quellen",
-          "tableTo": "firmenpostfaecher",
-          "columnsFrom": ["firmenpostfach_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "quellen_geheimnis": {
-          "name": "quellen_geheimnis",
-          "value": "(\"quellen\".\"ciphertext\" is null) = (\"quellen\".\"firmenpostfach_id\" is not null)"
-        },
         "quellen_port": {
           "name": "quellen_port",
           "value": "\"quellen\".\"port\" between 1 and 65535"

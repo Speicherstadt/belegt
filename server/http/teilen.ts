@@ -3,6 +3,7 @@ import type { NewSharedLink } from "../../shared/api/documents.ts";
 import { laden } from "../dokumente/dokumente.ts";
 import { abrufFesthalten, einloesenGeteilt, geteilteListen, TAGE, teilen, widerrufen } from "../freigabe/teilen.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
+import { journalReportOf } from "../mail/deliveries.ts";
 import { type App, type AppUmgebung, akteur, dateinameKodiert, Id } from "./gemeinsam.ts";
 
 const Eingabe = z.object({ tage: z.union(TAGE.map((t) => z.literal(t))) });
@@ -36,6 +37,11 @@ export function teilenRouten(app: App, umgebung: AppUmgebung) {
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
+    if (await journalReportOf(umgebung.db, dokument.id))
+      return c.json(
+        { fehler: "Das Original ist ein Journalbericht und nennt auch BCC; ein Link gäbe sie weiter" },
+        409,
+      );
     const link = await teilen(umgebung.db, dokument.id, akteur(c.get("nutzer")), eingabe.data.tage);
     // Den Link gibt es nur in dieser Antwort; gespeichert ist nur sein Hash
     return c.json(

@@ -75,6 +75,7 @@ async function angaben(db: Umgebung["db"], dokumentId: string, basisUrl: string)
     korrespondent: string | null;
     dokumenttyp: string | null;
     geloescht: boolean;
+    bericht: boolean;
   }>(sql`
     select d.id, d.sha256, a.nummer as asn, d.dateiname, e.titel, e.entstanden::text as entstanden, e.art,
            (d.eingegangen_am at time zone 'Europe/Berlin')::date::text as eingang,
@@ -82,7 +83,8 @@ async function angaben(db: Umgebung["db"], dokumentId: string, basisUrl: string)
              where dk.dokument_id = d.id) as korrespondent,
            (select ty.name from dokument_dokumenttypen dd join dokumenttypen ty on ty.id = dd.dokumenttyp_id
              where dd.dokument_id = d.id) as dokumenttyp,
-           exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null) as geloescht
+           exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null) as geloescht,
+           exists (select 1 from mail_zustellungen mz where mz.dokument_id = d.id and mz.herkunft <> 'umschlag') as bericht
       from dokumente d join archivnummern a on a.dokument_id = d.id
       left join lateral (select * from einordnungen x where x.dokument_id = d.id
                           order by x.erstellt_am desc, x.id desc limit 1) e on true
@@ -91,6 +93,7 @@ async function angaben(db: Umgebung["db"], dokumentId: string, basisUrl: string)
   return {
     sha256: z.sha256,
     geloescht: z.geloescht,
+    bericht: z.bericht,
     angaben: {
       id: z.id,
       asn: Number(z.asn),
@@ -169,7 +172,8 @@ async function kopfwertZu(db: Umgebung["db"], schluessel: Buffer, workflowId: st
 
 /**
  * Ein Lauf über die fälligen Weitergaben: senden, Ergebnis festhalten, bei einem vorübergehenden Fehler später wieder
- * (WARTEN_MINUTEN), sonst aufgeben. Gelöschte Dokumente und gelöschte Workflows entfallen.
+ * (WARTEN_MINUTEN), sonst aufgeben. Gelöschte Dokumente, gelöschte Workflows und Journalberichte
+ * entfallen.
  */
 export async function weitergeben(
   { db, speicher }: Umgebung,
@@ -194,6 +198,11 @@ export async function weitergeben(
         stand: "entfallen",
         fehler: !dok || dok.geloescht ? "Dokument gelöscht" : "Workflow gelöscht",
       });
+      continue;
+    }
+    if (dok.bericht) {
+      // Sein Text nennt auch BCC; ein Programm bekommt sie nie (docs/zugaenge.md)
+      await festhalten(db, z.id, { stand: "entfallen", fehler: "Journalbericht mit vertraulichen Empfängern" });
       continue;
     }
     const versuche = z.versuche + 1;

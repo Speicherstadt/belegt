@@ -258,9 +258,11 @@ describe.skipIf(!testDatenbankUrl)("Z3-Export gegen Postgres", () => {
         ["From: anna@example.org", "To: b@example.org", ...headers, `Subject: ${subject}`, "", "Text", ""].join("\r\n"),
       );
     const envelope = { sender: "anna@example.org", recipients: ["b@example.org", "bcc@example.net"] };
-    const withCc = await mailAufnehmen(t, eml("Mit Cc", "Cc: c@example.org, d@example.org"), "mail", "test", envelope);
+    const withCc = await mailAufnehmen(t, eml("Mit Cc", "Cc: c@example.org, d@example.org"), "mail", "test", {
+      envelope,
+    });
     const bounce = { sender: "", recipients: ["b@example.org"] };
-    const without = await mailAufnehmen(t, eml("Ohne Cc"), "mail", "test", bounce);
+    const without = await mailAufnehmen(t, eml("Ohne Cc"), "mail", "test", { envelope: bounce });
     // Eine Mail von vor der Spalte: Cc ist unbekannt, nicht leer
     const old = await mailAufnehmen(t, eml("Bestand"), "mail", "test");
     await t.sql.begin(async (tx) => {
@@ -284,12 +286,12 @@ describe.skipIf(!testDatenbankUrl)("Z3-Export gegen Postgres", () => {
       expect([withCc.id, without.id, old.id].map(cc)).toEqual(["c@example.org, d@example.org", "", "unbekannt"]);
 
       const [header, ...rows] = strFromU8(zip["zustellungen.csv"]!).trim().split("\r\n");
-      expect(header).toBe("Zustellung-ID;Dokument-ID;Zeitpunkt;Umschlagabsender;Umschlagempfänger");
-      const recipients = rows.map((z) => z.split(";")).map(([, id, , from, to]) => [id, from, to]);
+      expect(header).toBe("Zustellung-ID;Dokument-ID;Zeitpunkt;Umschlagabsender;Umschlagempfänger;Herkunft");
+      const recipients = rows.map((z) => z.split(";")).map(([, id, , from, to, origin]) => [id, from, to, origin]);
       expect(recipients).toEqual([
-        [withCc.id, "anna@example.org", "b@example.org"],
-        [withCc.id, "anna@example.org", "bcc@example.net"],
-        [without.id, "<>", "b@example.org"],
+        [withCc.id, "anna@example.org", "b@example.org", "umschlag"],
+        [withCc.id, "anna@example.org", "bcc@example.net", "umschlag"],
+        [without.id, "<>", "b@example.org", "umschlag"],
       ]);
       const deliveryId = rows[0]!.split(";")[0]!;
       const log = strFromU8(zip["protokoll.csv"]!).split("\r\n");

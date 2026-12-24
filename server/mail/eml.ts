@@ -40,6 +40,8 @@ export interface Mail {
   anhaenge: Anhang[];
   /** Was von der Mail nicht gelesen ist und warum, für das Log; nennt nie Inhalt der Mail. null: alles gelesen */
   ungelesen: string | null;
+  /** false: Die Mail lässt sich nicht zerlegen, gelesen ist höchstens ihr Kopf */
+  zerlegt: boolean;
 }
 
 /** Eine Zeile einer Mail hat höchstens 998 Zeichen (RFC 5322, 2.1.1); der Index in Postgres fasst 2704 Bytes */
@@ -182,11 +184,12 @@ async function zerlegen(roh: Uint8Array): Promise<Mail> {
       };
     }),
     ungelesen: ungelesen.join(", ") || null,
+    zerlegt: true,
   };
 }
 
 /** Der Kopf bis zur ersten Leerzeile, höchstens MAX_KOPF */
-function kopfVon(roh: Uint8Array): Uint8Array {
+export function kopfVon(roh: Uint8Array): Uint8Array {
   // latin1 bildet jedes Byte auf genau ein Zeichen ab
   const anfang = Buffer.from(roh.subarray(0, MAX_KOPF)).toString("latin1");
   const leerzeile = /\r?\n\r?\n/.exec(anfang);
@@ -207,10 +210,11 @@ export const ohneAngaben = (roh: Uint8Array, ungelesen: string): Mail => ({
   text: "",
   anhaenge: [],
   ungelesen,
+  zerlegt: false,
 });
 
 /** Zu wenig Arbeitsspeicher; ein RangeError ist aber auch eine zu tiefe Verschachtelung, und die bleibt */
-const outOfMemory = (err: unknown) => err instanceof RangeError && /memory|allocation/i.test(err.message);
+export const outOfMemory = (err: unknown) => err instanceof RangeError && /memory|allocation/i.test(err.message);
 
 /**
  * Liest die Angaben einer Mail. Lässt sie sich nicht zerlegen (postal-mime begrenzt Ebenen, Teile und Kopf), bleiben die
@@ -224,7 +228,8 @@ export async function emlLesen(roh: Uint8Array): Promise<Mail> {
     if (outOfMemory(err)) throw err;
     const grund = `Text und Anhänge (${(err as { code?: string }).code ?? "nicht zerlegbar"})`;
     try {
-      return { ...(await zerlegen(kopfVon(roh))), sha256: sha256(roh), text: "", anhaenge: [], ungelesen: grund };
+      const kopf = await zerlegen(kopfVon(roh));
+      return { ...kopf, sha256: sha256(roh), text: "", anhaenge: [], ungelesen: grund, zerlegt: false };
     } catch (kopfFehler) {
       if (outOfMemory(kopfFehler)) throw kopfFehler;
       return ohneAngaben(roh, `alle Angaben und ${grund}`);
