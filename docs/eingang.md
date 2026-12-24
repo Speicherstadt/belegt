@@ -359,6 +359,8 @@ ihn. Kommt dein Journal von Exchange, setze den Schalter also vor der ersten Mai
   bekommen auch dann den Bericht nicht.
 - Berichte, die schon im Archiv liegen oder über ein Postfach (IMAP, Microsoft 365) und Importe kommen, packt Belegt nicht
   aus. Rufe ein Journalpostfach deshalb nicht als Postfach ab, wenn Mitarbeiter Mails sehen.
+- Nach der [Löschung](fristen.md) gibt Belegt weder den Bericht noch die enthaltene Mail oder ihren Text heraus; Kopf und
+  Zustellungen bleiben als Nachweis.
 - Teilt Exchange die Zustellung einer Mail auf, kommen mehrere Berichte. Jeder ist ein eigenes Dokument; die Unterhaltung
   verbindet sie.
 - Belegt verlangt am Journal eine [Anmeldung](#smtp-journal). Ob Exchange Online sich so anmelden kann, ist nicht geprüft;

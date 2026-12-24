@@ -150,7 +150,7 @@ export function DocumentPage() {
           ordnung={{ tags: d.tags, dokumenttyp: d.dokumenttyp, korrespondent: d.korrespondent, felder: d.felder }}
           geloescht={geloescht}
         />
-        <MailSection dokumentId={d.id} role={ich.data?.role} />
+        <MailSection dokumentId={d.id} role={ich.data?.role} deleted={geloescht} />
         <EInvoice dokumentId={d.id} />
         <DocumentFacts d={d} />
       </>

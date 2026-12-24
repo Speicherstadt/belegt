@@ -223,7 +223,7 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
     von: m.von,
     an: m.an,
     kopie: m.kopie,
-    journalbericht: await journalReportOf(db, mailId),
+    journalbericht: await journalReportOf(db, dokumentId),
     betreff: m.betreff,
     gesendetAm: m.gesendetAm?.toISOString() ?? null,
     text: deletion ? "" : m.text,

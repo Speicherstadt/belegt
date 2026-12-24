@@ -137,6 +137,66 @@ describe.skipIf(!testDatenbankUrl)("Journalberichte gegen Postgres", () => {
     expect(mail.unterhaltung.map((u: { dokumentId: string }) => u.dokumentId).sort()).toEqual([first, id].sort());
   });
 
+  it("nennt nur den Bericht selbst Journalbericht, nicht eine Mail, die in der enthaltenen Mail steckt", async () => {
+    const outer = Buffer.from(
+      [
+        "From: anna@example.org",
+        "To: b@example.org",
+        "Subject: Weiterleitung",
+        "Message-ID: <weiter@example.org>",
+        'Content-Type: multipart/mixed; boundary="innen"',
+        "",
+        "--innen",
+        "Content-Type: message/rfc822",
+        'Content-Disposition: attachment; filename="alt.eml"',
+        "",
+        "From: c@example.org\r\nSubject: Alt\r\n\r\nAlter Text",
+        "--innen--",
+        "",
+      ].join("\r\n"),
+    );
+    const lines = ["Sender: anna@example.org", "Message-ID: <weiter@example.org>", `Bcc: ${BCC}`];
+    const id = await send(exchange, journalReport("Weiterleitung", lines, [outer]));
+    const mail = await get(`/api/dokumente/${id}/mail`);
+    expect(mail.journalbericht).toBe("journalbericht");
+    const attached = mail.anhaenge[0].dokumentId;
+    expect(await get(`/api/dokumente/${attached}/mail`, employee)).toMatchObject({ ausMail: id, journalbericht: null });
+    expect((await t.anfrage(`/api/dokumente/${attached}/datei`, {}, employee)).status).toBe(200);
+  });
+
+  it("gibt den Text der enthaltenen Mail nach der Löschung nirgends mehr heraus, den Kopf schon", async () => {
+    const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
+    const mail = Buffer.from(
+      "From: anna@example.org\r\nTo: b@example.org\r\nSubject: Loeschfall\r\nMessage-ID: <weg@example.org>\r\n\r\nLoeschgeheim\r\n",
+    );
+    const lines = ["Sender: anna@example.org", "Message-ID: <weg@example.org>", `Bcc: ${BCC}`];
+    const id = await send(exchange, journalReport("Loeschfall", lines, [mail]));
+    const readers = [(p: string) => t.anfrage(p, {}, owner), (p: string) => t.anfrage(p, {}, employee), withToken];
+    for (const read of readers)
+      expect(await (await read("/api/dokumente?suche=Loeschgeheim")).json()).toMatchObject([{ id }]);
+    expect((await post(`/api/dokumente/${id}/einordnung`, { art: "frei", entstanden: today })).status).toBe(201);
+    expect((await t.anfrage(`/api/dokumente/${id}/loeschung`, { method: "POST" }, owner)).status).toBe(201);
+
+    for (const read of readers) {
+      const view = await (await read(`/api/dokumente/${id}/mail`)).json();
+      expect(view).toMatchObject({ von: "anna@example.org", betreff: "Loeschfall", text: "" });
+      expect((await read(`/api/dokumente/${id}/enthaltene-mail`)).status).toBe(410);
+      for (const group of ["", "&gruppe=geloescht"])
+        expect(await (await read(`/api/dokumente?suche=Loeschgeheim${group}`)).json()).toEqual([]);
+      expect(await (await read("/api/dokumente?suche=Loeschfall&gruppe=geloescht")).text()).not.toContain("geheim");
+    }
+    const res = await t.anfrage(`/api/export?von=${today}&bis=${today}`, {}, owner);
+    const files = Object.entries(unzipSync(new Uint8Array(await res.arrayBuffer()))).map(
+      ([name, bytes]) => [name, Buffer.from(bytes).toString("utf8")] as const,
+    );
+    expect(files.filter(([, text]) => text.includes("Loeschgeheim")).map(([name]) => name)).toEqual([]);
+    expect(files.find(([name]) => name === "protokoll.csv")![1]).toContain("[mit der Löschung entfernt]");
+    // Die Empfänger aus dem Bericht gehören zum Löschnachweis, sichtbar wie vorher nur für den Inhaber und seine Prüfer
+    const deliveries = await get(`/api/dokumente/${id}/zustellungen`);
+    expect(deliveries).toContainEqual(expect.objectContaining({ herkunft: "journalbericht", umschlagAn: [BCC] }));
+    for (const read of readers.slice(1)) expect((await read(`/api/dokumente/${id}/zustellungen`)).status).toBe(403);
+  });
+
   it("verrät Blindkopien weder Mitarbeitern noch Tokens; sie bekommen statt des Berichts die enthaltene Mail", async () => {
     const id = await send(exchange, report("Vertraulich"));
     for (const read of [(p: string) => t.anfrage(p, {}, employee), withToken]) {

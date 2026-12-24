@@ -11,7 +11,15 @@ import { MailDeliveries } from "./MailDeliveries.tsx";
  * Kopf, Text, Anhänge, Unterhaltung und Zustellungen einer Mail; bei einem Anhang der Verweis auf seine Mail.
  * Zustellungen nennen auch Bcc und stehen Mitarbeitern nicht offen (docs/zugaenge.md)
  */
-export function MailSection({ dokumentId, role }: { dokumentId: string; role: Role | undefined }) {
+export function MailSection({
+  dokumentId,
+  role,
+  deleted,
+}: {
+  dokumentId: string;
+  role: Role | undefined;
+  deleted: boolean;
+}) {
   const mail = useQuery({ queryKey: documentKeys.mail(dokumentId), queryFn: () => api.mail(dokumentId) });
   const d = mail.data;
   if (!d) return null;
@@ -42,7 +50,7 @@ export function MailSection({ dokumentId, role }: { dokumentId: string; role: Ro
         <dt className="text-muted">{m.mail_sent()}</dt>
         <dd className="m-0">{d.gesendetAm ? zeitpunkt(d.gesendetAm) : "–"}</dd>
       </dl>
-      {d.journalbericht && (
+      {d.journalbericht && !deleted && (
         <p className="m-0 text-muted text-sm">
           {d.journalbericht === "journalbericht" ? (
             <>

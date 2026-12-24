@@ -121,7 +121,7 @@ describe.skipIf(!testDatenbankUrl)("Migration: Cc und Zustellungen an Mails aus 
       await a`create database ${a(name)}`;
     });
     sql = postgres(ziel, { max: 1, onnotice: () => {} });
-    await standVor("0063_journalberichte");
+    await standVor("0064_journalberichte");
     const id = await mail(5, []);
     const deliver = (origin?: string) =>
       sql.begin(async (tx) => {
