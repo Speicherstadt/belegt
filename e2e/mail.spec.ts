@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Route, test } from "@playwright/test";
 import { POSTFACH_UNTERBROCHEN, postfachAusfuellen } from "./postfach-zugang.ts";
 
 function rechnungsmail(projekt: string): Buffer {
@@ -162,7 +162,8 @@ test("ein Postfach hinzufügen; ein Abruf gegen einen nicht erreichbaren Server 
 test("ein Gmail-Postfach über OAuth verbinden", async ({ page }) => {
   // Playwright fängt Weiterleitungen nicht ab: Den Start holt der Test selbst, nimmt Cookie und state aus der Antwort
   // von Belegt und schickt den Browser statt zur Anmeldeseite von Google gleich mit einem Code zurück
-  await page.route("**/api/oauth/google/start**", async (route) => {
+  // Nur einmal abfangen: Solange eine Route gilt, lädt der Browser alles ohne Cache, auch die Seite nach der Rückkehr
+  const abfangen = async (route: Route) => {
     const antwort = await route.fetch({ maxRedirects: 0 });
     const ziel = new URL(antwort.headers().location!);
     expect(ziel.origin).toBe("https://accounts.google.com");
@@ -174,7 +175,8 @@ test("ein Gmail-Postfach über OAuth verbinden", async ({ page }) => {
         "set-cookie": antwort.headers()["set-cookie"]!,
       },
     });
-  });
+  };
+  await page.route("**/api/oauth/google/start**", abfangen, { times: 1 });
   await page.goto("/quellen");
   const postfaecher = page.locator("section", { has: page.getByRole("heading", { name: "Postfächer" }) });
   await postfaecher.getByRole("button", { name: "Postfach hinzufügen", exact: true }).click();
@@ -182,7 +184,9 @@ test("ein Gmail-Postfach über OAuth verbinden", async ({ page }) => {
   await postfaecher.getByRole("button", { name: "Ändern" }).click();
   await postfaecher.getByLabel("Ordner").first().fill("Belege");
   await page.getByRole("link", { name: "Mit Google verbinden" }).click();
-  await expect(page).toHaveURL(/\/quellen\?oauth=verbunden$/);
+  // Die Rückkehr lädt die App ganz neu, beim Entwicklungsserver von Vite sind das rund 1600 Module. waitForURL wartet
+  // auf das Laden; toHaveURL gilt schon mit der Adresse, dann müsste die Frist der Meldung für beides reichen
+  await page.waitForURL(/\/quellen\?oauth=verbunden$/);
   const erfolg = page.getByRole("status").filter({ hasText: "Postfach verbunden." });
   await expect(erfolg).toContainText("Erster Abruf läuft, neue Mails erscheinen im Eingang.");
   await expect(erfolg.getByRole("link", { name: "Zum Eingang" })).toHaveAttribute("href", "/eingang");
