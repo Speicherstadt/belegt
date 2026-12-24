@@ -136,6 +136,5 @@ Stand nach den Etappen Scannen, Ordnung, Dokument, Unterwegs, Umzug, Alltag und 
 
 ## Offene Entscheidungen
 
-- [ ] Lizenz: AGPL wie Haben, Kontext und Schreibzeug?
 - [ ] Journal aus Stalwart: wie Stalwart jede ein- und ausgehende Mail als Kopie weitergibt, ist noch nicht geprüft.
 - [ ] Speicher: ab wann S3 mit Object Lock Pflicht wird.
