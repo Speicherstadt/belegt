@@ -96,7 +96,12 @@ export function testPostfaecher() {
         for (const [uid, m] of [...o.mails].sort(([a], [b]) => a - b)) if (uid > seit) yield { uid, roh: m.roh };
       },
       async ordner() {
-        return [...k.ordner.keys()].map((name) => ({ id: name, pfad: name, papierkorb: isTrashFolderName(name) }));
+        return [...k.ordner.keys()].map((name) => ({
+          id: name,
+          pfad: name,
+          papierkorb: isTrashFolderName(name),
+          ...(/^(Sent|Gesendet)/.test(name) ? { gesendet: true as const } : {}),
+        }));
       },
       async schliessen() {},
       ...(zugang.schreiben

@@ -1,15 +1,18 @@
 import type { Ref } from "react";
+import type { MailboxCheckReason } from "../../shared/api/operations.ts";
 import type { ApiFehler } from "../lib/api.ts";
 import { m } from "../paraglide/messages.js";
 import { knopf } from "./MailboxAnlegenTeile.tsx";
 import { Meldung } from "./Meldung.tsx";
 
 /** Woran das Anlegen scheiterte: ein Grund der Prüfung (422), die Eingabe (400), der Server (sonstiger Status) */
-export type Art = NonNullable<ApiFehler["grund"]> | "eingabe" | "gesperrt";
+export type Art = MailboxCheckReason | "eingabe" | "gesperrt";
 
 /** Ohne Status (Netz) gilt „unbekannt“: erneut versuchen hilft dort */
 export function artVon(f: ApiFehler): Art {
-  return f.grund ?? (f.status === 400 ? "eingabe" : f.status ? "gesperrt" : "unbekannt");
+  return (
+    (f.grund as MailboxCheckReason | undefined) ?? (f.status === 400 ? "eingabe" : f.status ? "gesperrt" : "unbekannt")
+  );
 }
 
 /** Das Feld, auf das der Fehler zeigt (`aria-invalid`); bei Zeit, unbekannt und gesperrt gibt es keins */

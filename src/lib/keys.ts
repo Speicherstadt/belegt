@@ -69,6 +69,7 @@ export const mailboxKeys = {
   actions: (id: string) => ["quelle-aktionen", id] as const,
   folders: (id: string) => ["quelle-ordner", id] as const,
   oauthProviders: ["oauth"] as const,
+  company: ["firmenzugang"] as const,
 };
 
 export const paperlessKeys = {

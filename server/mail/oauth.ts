@@ -123,9 +123,13 @@ interface TokenAntwort {
   error_description?: string;
 }
 
+/** Danach gilt eine Anfrage an den Anbieter als gescheitert; der Worker ruft Postfächer nacheinander ab */
+export const OAUTH_ZEIT_MS = 30_000;
+
 async function tokenAnfrage(anbieter: Anbieter, k: AnbieterKonfig, felder: Record<string, string>, abfragen: Abfragen) {
   const res = await abfragen(endpunkte(anbieter, k).token, {
     method: "POST",
+    signal: AbortSignal.timeout(OAUTH_ZEIT_MS),
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
     body: new URLSearchParams({ client_id: k.clientId, client_secret: k.clientSecret, ...felder }).toString(),
   });
@@ -171,4 +175,17 @@ export async function accessToken(
     accessToken: t.access_token!,
     refreshToken: t.refresh_token && t.refresh_token !== refreshToken ? t.refresh_token : null,
   };
+}
+
+/**
+ * Access-Token der App selbst, ohne Anmeldung einer Person (Client Credentials, RFC 6749 4.4): für die Postfächer einer
+ * ganzen Firma (company-access.ts). Ein Refresh-Token gibt es dabei nicht.
+ */
+export async function appToken(
+  anbieter: Anbieter,
+  k: AnbieterKonfig,
+  scope: string,
+  abfragen: Abfragen = fetch,
+): Promise<string> {
+  return (await tokenAnfrage(anbieter, k, { grant_type: "client_credentials", scope }, abfragen)).access_token!;
 }

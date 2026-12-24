@@ -158,11 +158,12 @@ export function QuelleEintrag({
           :{q.port}/{q.ordner}
         </span>
         <span className="text-muted">
+          {!q.aktiv && `${m.mailboxes_inactive()} · `}
           {q.letzterAbruf ? m.mailboxes_last({ wann: zeitpunkt(q.letzterAbruf) }) : m.mailboxes_never()}
         </span>
         {q.letzterFehler && <span className="text-danger">{m.mailboxes_error({ meldung: q.letzterFehler })}</span>}
       </span>
-      {schreiben && (
+      {schreiben && q.aktiv && (
         <button
           type="button"
           onClick={onAbrufen}

@@ -17,7 +17,6 @@ import { sperrenListen } from "../einordnung/einordnung.ts";
 import { ZIP_MAX_BYTES, ZIP_MAX_DOCUMENTS } from "../export/selection.ts";
 import { geteiltZahlen } from "../freigabe/teilen.ts";
 import { klassifikatorStand } from "../lernen/lernen.ts";
-import { listen as quellenListen } from "../mail/abruf.ts";
 import { listen as regelnListen } from "../mail/regeln.ts";
 import { describeMatchingRules } from "../matching/suggestions.ts";
 import { backupState } from "../operations/backup.ts";
@@ -29,7 +28,7 @@ import { listen as zeitstempelListen } from "../zeitstempel/zeitstempel.ts";
 import { listen as tokensListen } from "../zugang/tokens.ts";
 import { rechteBeschreiben } from "./datenbank.ts";
 import { benachrichtigungenBeschreiben } from "./meldungen.ts";
-import { postfachAktion, postfachAktionenAbsatz } from "./postfach.ts";
+import { describeMailboxes } from "./postfach.ts";
 import { sicherungBeschreiben } from "./sicherung.ts";
 import { unveraenderbarkeit } from "./unveraenderbarkeit.ts";
 import { anmeldungBeschreiben, zugaengeBeschreiben } from "./zugaenge.ts";
@@ -139,7 +138,7 @@ export async function verfahrensdoku(
     e,
     zugaenge,
     tokens,
-    quellen,
+    postfaecher,
     regeln,
     sperren,
     z,
@@ -159,7 +158,7 @@ export async function verfahrensdoku(
     einstellungenLaden(db),
     zugaengeBeschreiben(db),
     tokensListen(db),
-    quellenListen(db),
+    describeMailboxes(db, abrufMinuten),
     regelnListen(db),
     sperrenListen(db),
     zahlen(db),
@@ -197,10 +196,7 @@ export async function verfahrensdoku(
         "Jede Datei wird unverändert übernommen. Belegt berechnet beim Eingang den SHA-256 und speichert die Datei unter diesem Wert; den Dateityp erkennt es am Inhalt. Jedes Dokument bekommt dabei eine fortlaufende Archivnummer, die die Datenbank vergibt und versiegelt.",
         `Dieselbe Datei (gleicher SHA-256) nimmt Belegt nur einmal auf: Beim Hochladen und über die Schnittstelle legt es nichts an und nennt das vorhandene Dokument (einem Mitarbeiter, der es nicht sehen darf, nur dass es vorliegt)${eingangsordner ? "; aus dem Eingangsordner entfernt es die Datei und schreibt den Treffer mit Archivnummer ins Log des Workers" : ""}. Dokumente, deren Löschung bestätigt ist, zählen dabei nicht. Abgeleitete Dokumente und Importe können dieselbe Datei ein weiteres Mal enthalten; sie wird dann nicht neu geschrieben.`,
         ...ABSAETZE_MAILS,
-        quellen.length
-          ? `Postfächer werden ${abrufMinuten === 1 ? "jede Minute" : `alle ${abrufMinuten} Minuten`} abgerufen (IMAP oder JMAP). Die Zugangsdaten liegen verschlüsselt (AES-256-GCM).`
-          : "Es ist kein Postfach für den automatischen Abruf eingerichtet.",
-        quellen.length ? postfachAktionenAbsatz(quellen) : "",
+        ...postfaecher.absaetze,
         eingangsordner
           ? "Ein Eingangsordner (etwa das Ziel eines Scanners) wird alle 5 Sekunden überwacht. Belegt nimmt eine Datei erst auf, wenn sie sich zwischen zwei Blicken nicht mehr ändert, und entfernt sie aus dem Ordner erst, nachdem sie im Archiv liegt. Dateien, die sich nicht aufnehmen lassen (größer als 100 MB oder 10 Minuten lang leer), verschiebt es in den Unterordner „fehler“; dort bleiben sie zur Klärung liegen."
           : "",
@@ -215,10 +211,7 @@ export async function verfahrensdoku(
           : "",
       ].filter(Boolean),
       liste: [
-        ...quellen.map(
-          (q) =>
-            `Postfach „${q.name}“: ${q.benutzer} auf ${q.host}, Ordner ${q.ordner}${q.aktiv ? "" : " (deaktiviert)"}; nach dem Abholen: ${postfachAktion(q)}`,
-        ),
+        ...postfaecher.liste,
         ...importe.map(
           (l) =>
             `Import aus Paperless-ngx (${l.art === "api" ? `API „${l.quelle ?? ""}“` : `Export ${l.dateiname ?? ""}`}) vom ${tag(new Date(l.begonnenAm ?? l.erstelltAm))}: ${l.uebernommen}${l.gesamt === null ? "" : ` von ${l.gesamt}`} übernommen, davon ${l.doppelt} schon im Archiv, ${l.fehler} nicht übernommen (Prüfsumme abgeglichen); Stand: ${STATUS[l.status]}`,

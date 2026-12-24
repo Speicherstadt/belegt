@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { MailboxCheckReason } from "../../shared/api/operations.ts";
-import type { Oeffnen, QuelleEingabe, Zugang } from "./abruf.ts";
+import type { Oeffnen, Ordner, QuelleEingabe, Zugang } from "./abruf.ts";
 import { type Abfragen, jmapPruefen } from "./jmap.ts";
 
 /** Wie lange die Prüfung einer neuen Verbindung höchstens dauert, bevor sie mit „zeit“ abbricht */
@@ -120,6 +120,36 @@ export function abrufFehler(err: unknown, geheimnisse: string[]): string {
   return bereinigen({ message: (err as Fehlerform | null)?.message ?? err }, geheimnisse);
 }
 
+/** Führt lauf aus und wirft nach zeitMs mit „zeit“; was dann noch läuft, darf im Stillen scheitern */
+async function mitFrist<T>(lauf: () => Promise<T>, zeitMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const frist = new Promise<never>((_, nein) => {
+    timer = setTimeout(() => nein(Object.assign(new Error("Zeitüberschreitung"), { code: "ETIMEOUT" })), zeitMs);
+  });
+  const l = lauf();
+  try {
+    return await Promise.race([l, frist]);
+  } finally {
+    clearTimeout(timer);
+    l.catch(() => {});
+  }
+}
+
+/**
+ * Meldet sich per IMAP an, öffnet den Ordner und liest die Ordnerliste. Ein nach der Frist noch öffnendes Postfach
+ * schließt sich selbst, sobald es da ist (finally).
+ * shortcut: IMAP hat kein Signal, imapflow läuft bis zu seinem socketTimeout weiter
+ */
+export const imapPruefen = (zugang: Zugang, oeffnen: Oeffnen, zeitMs = PRUEF_ZEIT_MS): Promise<Ordner[]> =>
+  mitFrist(async () => {
+    const postfach = await oeffnen(zugang);
+    try {
+      return (await postfach.ordner?.()) ?? [];
+    } finally {
+      await postfach.schliessen().catch(() => {});
+    }
+  }, zeitMs);
+
 /**
  * Prüft vor dem Speichern, ob die Verbindung steht. IMAP: anmelden und Ordner öffnen, dann die Ordnerliste. JMAP:
  * Sitzung, Ordnerliste, und der Ordner muss darunter sein. Nach zeitMs bricht sie mit „zeit“ ab; eine dann noch
@@ -138,34 +168,16 @@ export async function verbindungPruefen(
     passwort: eingabe.passwort,
     ordner: eingabe.ordner,
   };
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const frist = new Promise<never>((_, nein) => {
-    timer = setTimeout(() => nein(Object.assign(new Error("Zeitüberschreitung"), { code: "ETIMEOUT" })), zeitMs);
-  });
-  const lauf = async () => {
-    if (eingabe.art === "jmap") {
-      // Nach der Frist bricht der Abruf selbst ab. shortcut: IMAP hat kein Signal, imapflow läuft bis zu seinem socketTimeout weiter
-      const signal = AbortSignal.timeout(zeitMs);
-      const mitFrist: Abfragen = (url, init) => (abfragen ?? fetch)(url, { ...init, signal });
-      if (!(await jmapPruefen(zugang, mitFrist))) throw new Error(`JMAP: Ordner ${zugang.ordner} nicht gefunden`);
-      return;
-    }
-    const postfach = await oeffnen(zugang);
-    try {
-      await postfach.ordner?.();
-    } finally {
-      await postfach.schliessen().catch(() => {});
-    }
+  const jmap = async () => {
+    // Nach der Frist bricht der Abruf selbst ab
+    const signal = AbortSignal.timeout(zeitMs);
+    const begrenzt: Abfragen = (url, init) => (abfragen ?? fetch)(url, { ...init, signal });
+    if (!(await jmapPruefen(zugang, begrenzt))) throw new Error(`JMAP: Ordner ${zugang.ordner} nicht gefunden`);
   };
-  const l = lauf();
   try {
-    await Promise.race([l, frist]);
+    await (eingabe.art === "jmap" ? mitFrist(jmap, zeitMs) : imapPruefen(zugang, oeffnen, zeitMs));
     return { ok: true };
   } catch (err) {
-    // Ein nach der Frist noch öffnendes Postfach schließt sich selbst, sobald es da ist: lauf schließt im finally
     return { ok: false, grund: fehlerGrund(err), details: bereinigen(err, [eingabe.passwort]) };
-  } finally {
-    clearTimeout(timer);
-    l.catch(() => {});
   }
 }

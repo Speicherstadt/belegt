@@ -12,8 +12,7 @@ import { inhalteErzeugen } from "./inhalt/inhalt.ts";
 import { ocrVerfuegbar } from "./inhalt/ocr.ts";
 import { klassifikatorLernen } from "./lernen/lernen.ts";
 import { entfernenNachholen } from "./loeschung/loeschung.ts";
-import { alleAbrufen } from "./mail/abruf.ts";
-import { imapOeffnen } from "./mail/imapflow.ts";
+import { mailboxLoops } from "./mail/mailbox-loops.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
 import { createMatchingSuggestions } from "./matching/suggestions.ts";
 import { ordnerEinlesen, type Zustand } from "./ordner/ordner.ts";
@@ -32,7 +31,7 @@ import { workflowsAusfuehren } from "./workflows/ausfuehren.ts";
 import { zeitstempelSetzen } from "./zeitstempel/zeitstempel.ts";
 
 /*
- * Worker als eigener Prozess: ruft die Postfächer alle ABRUF_MINUTEN ab und führt danach fällige Aktionen dort aus, stellt alle 15 Sekunden Webhooks zu, liest
+ * Worker als eigener Prozess: ruft die Postfächer alle ABRUF_MINUTEN ab und führt danach fällige Aktionen dort aus, gleicht die Firmenpostfächer ab, stellt alle 15 Sekunden Webhooks zu, liest
  * Text und E-Rechnungen neuer Dokumente, führt Workflows aus, wertet Zuordnungsregeln aus, lernt aus den Einordnungen, importiert aus Paperless-ngx und, wenn eingerichtet, liest den Eingangsordner
  * und erzeugt Vorschaubilder und durchsuchbare PDFs von Scans; mit MAIL_SMTP_URL verschickt er Benachrichtigungen. Getrennt vom Server, damit ein hängender Abruf oder eine schwere Datei keine Anfrage
  * aufhält. Migrationen wendet der Server an, nicht der Worker.
@@ -47,21 +46,6 @@ const { db, sql } = verbinden(env.DATABASE_URL);
 const warning = zugriffWarnung(await zugriffLesen(sql));
 if (warning) console.warn(`Worker: ${warning}`);
 const { speicher: storage, sperrbar: lockableStorage } = speicherAusEnv(env);
-
-async function pollMailboxesOnce() {
-  const results = await alleAbrufen({ db, speicher: storage }, encryptionKey, imapOeffnen, { oauth: oauthAusEnv(env) });
-  for (const [name, e] of Object.entries(results)) {
-    const existingAttachments = e.anhaengeVorhanden ? `, ${e.anhaengeVorhanden} Anhänge schon im Archiv` : "";
-    console.log(
-      `Abruf ${name}: ${e.neu} neu, ${e.doppelt} doppelt${existingAttachments}${e.fehler ? `, Fehler: ${e.fehler}` : ""}`,
-    );
-    const a = e.aktionen;
-    if (a.ausgefuehrt || a.entfallen || a.fehler)
-      console.log(
-        `Aktionen im Postfach ${name}: ${a.ausgefuehrt} ausgeführt, ${a.entfallen} entfallen, ${a.fehler} Fehler`,
-      );
-  }
-}
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -349,15 +333,8 @@ for (const signal of ["SIGINT", "SIGTERM"] as const)
 const mail = mailAusEnv(env);
 if (!mail) console.log("Benachrichtigungen per Mail aus: MAIL_SMTP_URL fehlt");
 
-async function mailboxPollingLoop() {
-  for (;;) {
-    await pollMailboxesOnce().catch((err) => console.error(`Abruf fehlgeschlagen: ${errorMessage(err)}`));
-    await Bun.sleep(env.ABRUF_MINUTEN * 60_000);
-  }
-}
-
 await Promise.all([
-  mailboxPollingLoop(),
+  ...mailboxLoops({ db, speicher: storage }, encryptionKey, { minuten: env.ABRUF_MINUTEN, oauth: oauthAusEnv(env) }),
   paperlessImportLoop(),
   webhookDeliveryLoop(),
   forwardingLoop(),

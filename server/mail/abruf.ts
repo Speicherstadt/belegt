@@ -8,8 +8,16 @@ import { quellen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { freigeben, herzschlag, sperren, TAKT_MS } from "./abruf-sperre.ts";
 import { type MailboxMessageAddress, queueMailboxAction } from "./actions.ts";
+import {
+  assertCompanyMailbox,
+  CompanyAccessError,
+  companyMailboxToken,
+  loadCompanyApp,
+  NO_COMPANY_ACCESS,
+} from "./company-access.ts";
 import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
+import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
 import { accessToken, type OAuthKonfig } from "./oauth.ts";
 import { abrufFehler } from "./pruefen.ts";
 import { type MailboxActionResult, runMailboxActions } from "./run-actions.ts";
@@ -152,16 +160,33 @@ export async function entfernen(
   }
 }
 
-export async function aktivSetzen(db: Datenbank, id: string, aktiv: boolean, akteur: string) {
-  const [q] = await mitAkteur(db, akteur, (tx) =>
-    tx.update(quellen).set({ aktiv }).where(eq(quellen.id, id)).returning(),
-  );
-  return q ? ohneGeheimnis(q) : null;
+/** „ohne-zugang“: Das Postfach gehörte zu einem entfernten Firmenzugang und lässt sich nicht mehr einschalten */
+export async function aktivSetzen(
+  db: Datenbank,
+  id: string,
+  aktiv: boolean,
+  akteur: string,
+): Promise<QuelleOhneGeheimnis | "ohne-zugang" | null> {
+  return mitAkteur(db, akteur, async (tx) => {
+    const [alt] = await tx.select().from(quellen).where(eq(quellen.id, id)).for("update");
+    if (!alt) return null;
+    if (aktiv && !alt.ciphertext && !alt.firmenpostfachId) return "ohne-zugang";
+    const [q] = await tx.update(quellen).set({ aktiv }).where(eq(quellen.id, id)).returning();
+    return ohneGeheimnis(q!);
+  });
 }
 
 export type AbrufErgebnis = FetchResult;
 
 type QuelleZeile = typeof quellen.$inferSelect;
+
+/** Das gespeicherte Geheimnis hinter einer Quelle: Passwort, Refresh-Token oder das der App eines Firmenzugangs */
+async function geheimnisZu(db: Datenbank, schluessel: Buffer, q: QuelleZeile): Promise<string> {
+  if (q.firmenpostfachId) return (await loadCompanyApp(db, schluessel, q.firmenpostfachId)).app.clientSecret;
+  // Deaktiviertes Postfach einer Firma, deren Zugang entfernt ist
+  if (!q.ciphertext) throw new CompanyAccessError(NO_COMPANY_ACCESS);
+  return decrypt(schluessel, q.ciphertext).toString();
+}
 
 /**
  * Zugang zu einer Quelle mit entschlüsseltem Passwort; bei OAuth mit frischem Access-Token. Microsoft gibt dabei ein
@@ -174,8 +199,12 @@ export async function zugangZu(
   akteur: string,
   { abfragen, oauth }: AbrufOptionen = {},
 ): Promise<Zugang> {
-  const geheimnis = decrypt(schluessel, q.ciphertext).toString();
   const zugang = { host: q.host, port: q.port, tls: q.tls, benutzer: q.benutzer, ordner: q.ordner };
+  if (q.firmenpostfachId) {
+    const token = await companyMailboxToken(await loadCompanyApp(db, schluessel, q.firmenpostfachId), abfragen);
+    return { ...zugang, passwort: "", accessToken: token };
+  }
+  const geheimnis = await geheimnisZu(db, schluessel, q);
   if (!q.oauth) return { ...zugang, passwort: geheimnis };
   const app = oauth?.[q.oauth];
   if (!app) throw new Error(`OAuth für ${q.oauth} ist auf dem Server nicht eingerichtet`);
@@ -195,7 +224,7 @@ export const quellenAkteur = (q: Pick<QuelleZeile, "art" | "name">) => `system:$
 
 /**
  * Holt neue Mails einer Quelle, höchstens einen Abruf je Quelle über alle Prozesse (abruf-sperre.ts): Läuft schon einer,
- * tut dieser Aufruf nichts und meldet laeuft. Die Sperre wird auch nach einem Fehler freigegeben.
+ * tut dieser Aufruf nichts und meldet laeuft. Ein deaktiviertes Postfach ruft er nicht ab (MailboxInactiveError). Die Sperre wird auch nach einem Fehler freigegeben.
  */
 export async function abrufen(
   umgebung: Umgebung,
@@ -237,6 +266,7 @@ async function abrufDurchfuehren(
   inhaber: string,
 ): Promise<AbrufErgebnis> {
   const { db } = umgebung;
+  await assertActive(db, quelleId);
   const [q] = await db.select().from(quellen).where(eq(quellen.id, quelleId));
   if (!q) throw new Error("Quelle nicht gefunden");
   const akteur = quellenAkteur(q);
@@ -259,6 +289,8 @@ async function abrufDurchfuehren(
       throw new Error("Die Sperre des Abrufs ließ sich nicht prüfen");
     });
     if (!gehalten) throw new Error("Ein anderer Abruf hat das Postfach übernommen");
+    await assertActive(db, q.id);
+    if (q.firmenpostfachId) await assertCompanyMailbox(db, q.id);
     const { id, neu, anhaengeVorhanden } = await mailAufnehmen(umgebung, roh, "mail", akteur);
     ergebnis.anhaengeVorhanden += anhaengeVorhanden;
     if (neu) ergebnis.neu++;
@@ -275,7 +307,7 @@ async function abrufDurchfuehren(
   let geheimnisse: string[] = [];
   try {
     // Das gespeicherte Geheimnis (Passwort oder Refresh-Token) gilt auch, wenn schon zugangZu scheitert
-    geheimnisse = [decrypt(schluessel, q.ciphertext).toString()];
+    geheimnisse = [await geheimnisZu(db, schluessel, q)];
     const zugang = await zugangZu(db, schluessel, q, akteur, optionen);
     geheimnisse.push(zugang.passwort, zugang.accessToken ?? "", zugang.refreshToken ?? "");
     if (q.art === "jmap") {
@@ -300,8 +332,9 @@ async function abrufDurchfuehren(
       await mitAkteur(db, akteur, (tx) => tx.update(quellen).set({ letzteUid: seit }).where(unveraendert));
     }
   } catch (err) {
+    if (err instanceof MailboxInactiveError) ergebnis.deaktiviert = true;
     // Nie das Objekt, nie die Rohantwort des Servers: bei erkanntem Grund ein fester Satz
-    ergebnis.fehler = abrufFehler(err, geheimnisse);
+    else ergebnis.fehler = abrufFehler(err, geheimnisse);
   } finally {
     await postfach?.schliessen().catch(() => {});
     await mitAkteur(db, akteur, (tx) =>
@@ -310,7 +343,7 @@ async function abrufDurchfuehren(
         .set({
           letzterAbruf: new Date(),
           letzterFehler: ergebnis.fehler,
-          ...(ergebnis.fehler ? {} : { letzterErfolg: new Date() }),
+          ...(ergebnis.fehler || ergebnis.deaktiviert ? {} : { letzterErfolg: new Date() }),
         })
         .where(unveraendert),
     );
@@ -318,7 +351,10 @@ async function abrufDurchfuehren(
   return ergebnis;
 }
 
-/** Ruft alle aktiven Quellen nacheinander ab; danach die fälligen Aktionen im Postfach */
+/**
+ * Ruft alle aktiven Quellen nacheinander ab; danach die fälligen Aktionen im Postfach. Scheitert eine Quelle ganz (etwa
+ * weil sie inzwischen entfernt ist), kommen die übrigen trotzdem dran; eine inzwischen deaktivierte lässt er aus.
+ */
 export async function alleAbrufen(
   umgebung: Umgebung,
   schluessel: Buffer,
@@ -328,9 +364,14 @@ export async function alleAbrufen(
   const aktive = (await listen(umgebung.db)).filter((q) => q.aktiv);
   const ergebnisse: Record<string, AbrufErgebnis & { aktionen: MailboxActionResult }> = {};
   for (const q of aktive) {
-    const abruf = await abrufen(umgebung, schluessel, q.id, oeffnen, optionen);
-    const aktionen = await runMailboxActions(umgebung, schluessel, q.id, oeffnen, optionen);
-    ergebnisse[q.name] = { ...abruf, aktionen };
+    try {
+      const abruf = await abrufen(umgebung, schluessel, q.id, oeffnen, optionen);
+      const aktionen = await runMailboxActions(umgebung, schluessel, q.id, oeffnen, optionen);
+      ergebnisse[q.name] = { ...abruf, aktionen };
+    } catch (err) {
+      if (err instanceof MailboxInactiveError) continue;
+      console.error(`Abruf der Quelle ${q.id} abgebrochen: ${abrufFehler(err, [])}`);
+    }
   }
   return ergebnisse;
 }

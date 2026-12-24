@@ -7,6 +7,7 @@ import { archiveViewRoutes } from "./http/archive-views.ts";
 import { benachrichtigungenRouten } from "./http/benachrichtigungen.ts";
 import { betriebRouten } from "./http/betrieb.ts";
 import { mitClientIp } from "./http/client-ip.ts";
+import { companyMailboxRoutes } from "./http/company-mailboxes.ts";
 import { dokumenteRouten } from "./http/dokumente.ts";
 import { freigabeRouten } from "./http/freigabe.ts";
 import { fristvorlagenRouten } from "./http/fristvorlagen.ts";
@@ -94,6 +95,7 @@ export function createApp(umgebung?: AppUmgebung) {
     teilenRouten(app, umgebung);
     mailRouten(app, umgebung);
     quellenRouten(app, umgebung);
+    companyMailboxRoutes(app, umgebung);
     pruefungRouten(app, umgebung);
     betriebRouten(app, umgebung);
     benachrichtigungenRouten(app, umgebung);

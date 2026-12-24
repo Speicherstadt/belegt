@@ -1189,7 +1189,7 @@
   "notify_sender": "Sender: {absender}",
   "notify_kinds": "Occasions",
   "notify_backup": "Backup or test restore failed, or no backup for this many days",
-  "notify_mailbox": "Mailbox not fetched for this many days, or an action in the mailbox failed",
+  "notify_mailbox": "Mailbox not fetched for this many days, an action in the mailbox failed, or company mailboxes were added or disappeared",
   "notify_chain": "The daily check of the chain reports findings",
   "notify_deletion": "A deletion request waits for the second person",
   "notify_retention": "Weekly: retention periods ending in the next 30 days",
@@ -1583,6 +1583,11 @@
   "mailboxes_remove_title": "Remove mailbox “{name}”?",
   "mailboxes_remove_follow": "Belegt will no longer fetch anything from this mailbox. Mails already archived stay in the archive. This cannot be undone.",
   "mailboxes_remove_blocked": "{meldung} You can deactivate it instead.",
+  "mailboxes_off": "Deactivate",
+  "mailboxes_off_named": "Deactivate mailbox “{name}”",
+  "mailboxes_on": "Activate",
+  "mailboxes_on_named": "Activate mailbox “{name}”",
+  "mailboxes_inactive": "deactivated, not fetched",
   "webhooks_edit": "Edit",
   "webhooks_edit_named": "Edit webhook “{name}”",
   "webhooks_remove": "Remove",
@@ -1694,5 +1699,119 @@
   "extension_failed": "Not saved: {meldung}",
   "event_extended_until": "Retention extended until {datum}",
   "event_extended_open": "Retention extended until further notice",
-  "event_extension_removed": "Extension of retention removed"
+  "event_extension_removed": "Extension of retention removed",
+  "company_mail_title": "Whole company from Microsoft 365",
+  "company_mail_intro": "Set it up once, then choose the company’s mailboxes without each person signing in. Belegt archives only what you choose.",
+  "company_mail_setup": "Set up company access",
+  "company_mail_change": "Change company access",
+  "company_mail_lede": "This needs an app in Microsoft Entra ID and a permission per mailbox in Exchange Online. Belegt checks the access and only then saves it.",
+  "company_mail_docs": "Guide with a script for Exchange",
+  "company_mail_tenant": "Tenant",
+  "company_mail_tenant_help": "Directory ID or domain, such as company.onmicrosoft.com.",
+  "company_mail_client": "Application ID",
+  "company_mail_client_help": "Shown in Entra ID on the app’s overview, also called “client ID”.",
+  "company_mail_secret": "Client secret",
+  "company_mail_secret_help": "The value, not the ID. Belegt stores it encrypted and never shows it again.",
+  "company_mail_probe": "Mailbox for the check",
+  "company_mail_probe_help": "An address you have already permitted in Exchange. This does not archive it.",
+  "company_mail_submit": "Check and save access",
+  "company_mail_checking": "Belegt signs the app in, reads the list and opens the mailbox.",
+  "company_mail_saved": "Company access saved. Now choose the mailboxes.",
+  "company_mail_err_app_title": "The app could not sign in.",
+  "company_mail_err_app_do": "Check the tenant, the application ID and the value of the client secret; it may also have expired.",
+  "company_mail_err_app_action": "Re-enter client secret",
+  "company_mail_err_verzeichnis_title": "Belegt may not read the list of mailboxes.",
+  "company_mail_err_verzeichnis_do": "Give the app the application permission User.Read.All (Microsoft Graph) with admin consent in Entra ID.",
+  "company_mail_err_postfach_title": "The mailbox cannot be opened.",
+  "company_mail_err_postfach_do": "Check the address, the permission IMAP.AccessAsApp and the permission in Exchange. A new permission can take a while to apply.",
+  "company_mail_err_postfach_action": "Change mailbox",
+  "company_mail_err_input_title": "One entry is not valid.",
+  "company_mail_err_input_do": "Check the marked field.",
+  "company_mail_err_tenant_title": "Mailboxes of another tenant are still connected.",
+  "company_mail_err_tenant_do": "“{mandant}” is entered so far. If it is the same tenant, enter it exactly like that. For another one, remove or deactivate its mailboxes first.",
+  "company_mail_err_tenant_action": "Change tenant",
+  "company_mail_err_other_title": "The access was not saved.",
+  "company_mail_err_other_do": "Try again; the server’s answer is under “Details”.",
+  "company_mail_err_kept": "Nothing was saved, your entries are still there.",
+  "company_mail_state": "Tenant {mandant}, last compared {wann}.",
+  "company_mail_sync_error": "Last comparison failed: {meldung}",
+  "company_mail_sync": "Compare now",
+  "company_mail_syncing": "Comparing …",
+  "company_mail_synced": "The list is up to date.",
+  "company_mail_sync_failed": "Comparison failed: {meldung}",
+  "company_mail_new": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "{anzahl} new mailbox in Microsoft 365. It is archived only once you choose it.",
+        "anzahlPlural=other": "{anzahl} new mailboxes in Microsoft 365. They are archived only once you choose them."
+      }
+    }
+  ],
+  "company_mail_gone": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "{anzahl} mailbox no longer exists there. What is archived stays.",
+        "anzahlPlural=other": "{anzahl} mailboxes no longer exist there. What is archived stays."
+      }
+    }
+  ],
+  "company_mail_seen": "Confirm notice",
+  "company_mail_seen_done": "Notice confirmed.",
+  "company_mail_choose": "Choose mailboxes",
+  "company_mail_search": "Search by name or address",
+  "company_mail_search_none": "No mailbox matches the search.",
+  "company_mail_all": "Select all available",
+  "company_mail_connected": "connected: {ordner}",
+  "company_mail_deactivated": "deactivated: {ordner}",
+  "company_mail_status_new": "new",
+  "company_mail_status_gone": "no longer in Microsoft 365",
+  "company_mail_folders": "What is archived",
+  "company_mail_folders_help": "Only these folders themselves. Belegt does not archive subfolders, including those an Outlook rule moves mail to, or the online archive.",
+  "company_mail_inbox": "Inbox",
+  "company_mail_sent": "Sent",
+  "company_mail_connect": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "Connect {anzahl} mailbox",
+        "anzahlPlural=other": "Connect {anzahl} mailboxes"
+      }
+    }
+  ],
+  "company_mail_connect_none": "Choose at least one mailbox and one folder.",
+  "company_mail_connecting": "Connecting …",
+  "company_mail_progress": "{stand} of {gesamt} checked. Keep this page open until then.",
+  "company_mail_connect_ok": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "{anzahl} mailbox connected. The first fetch runs in the background and can take a while for large mailboxes.",
+        "anzahlPlural=other": "{anzahl} mailboxes connected. The first fetch runs in the background and can take a while for large mailboxes."
+      }
+    }
+  ],
+  "company_mail_connect_failed": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "{anzahl} mailbox not connected.",
+        "anzahlPlural=other": "{anzahl} mailboxes not connected."
+      }
+    }
+  ],
+  "company_mail_connect_failed_lost": "The others are not affected, and what is archived stays archived.",
+  "company_mail_connect_failed_do": "Fix the cause and connect these mailboxes again; they are still selected.",
+  "company_mail_err_mailbox_access": "Exchange does not let the app in; the permission is missing or not yet active.",
+  "company_mail_err_mailbox_folder": "The folder for sent mail is missing.",
+  "company_mail_remove": "Remove company access",
+  "company_mail_remove_title": "Remove company access?",
+  "company_mail_remove_text": "Belegt deletes the app’s secret and the list of mailboxes. Archived mail stays. Remove or deactivate connected mailboxes under “Mailboxes” first.",
+  "company_mail_removed": "Company access removed."
 }

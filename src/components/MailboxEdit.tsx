@@ -4,6 +4,7 @@ import { ApiFehler, api, type Quelle, type QuelleAenderung } from "../lib/api.ts
 import { mailboxKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
+import { MailboxToggle } from "./MailboxToggle.tsx";
 
 const feld = "h-9 rounded-md border border-border bg-bg px-3 font-normal";
 const OAUTH = { microsoft: "Microsoft 365", google: "Google" } as const;
@@ -136,7 +137,7 @@ export function MailboxEditForm({ quelle, fertig, id: formId }: { quelle: Quelle
   );
 }
 
-/** „Entfernen“ und „Ändern“ eines Postfachs (nur der Inhaber), mit Rückfrage vor dem Entfernen */
+/** „Entfernen“, „Ändern“ und „Deaktivieren“ eines Postfachs (nur der Inhaber), mit Rückfrage vor dem Entfernen */
 export function MailboxEdit({
   quelle,
   inhaber,
@@ -194,6 +195,7 @@ export function MailboxEdit({
         >
           {m.mailboxes_edit()}
         </button>
+        <MailboxToggle quelle={quelle} />
       </div>
       {bearbeiten && <MailboxEditForm id={formId} quelle={quelle} fertig={schliessen} />}
       <ConfirmDialog

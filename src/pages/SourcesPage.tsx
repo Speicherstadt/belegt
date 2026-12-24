@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ApiTokens } from "../components/ApiTokens.tsx";
+import { CompanyMailboxes } from "../components/CompanyMailboxes.tsx";
 import { Mailboxes } from "../components/Mailboxes.tsx";
 import { PageHeader } from "../components/PageHeader.tsx";
 import { PaperlessImport } from "../components/PaperlessImport.tsx";
@@ -45,6 +46,7 @@ export function SourcesPage() {
         {bereich === "postfaecher" && (
           <>
             <Mailboxes />
+            {inhaber && <CompanyMailboxes />}
             <Rules />
           </>
         )}
