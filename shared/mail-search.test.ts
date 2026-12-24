@@ -21,6 +21,20 @@ describe("Kürzel für Mails im Suchfeld", () => {
     expect(parseMailSearch('betreff:"Bauplan La').mail.subject).toEqual(["Bauplan La"]);
   });
 
+  it.each(["„Angebot Dach“", "“Angebot Dach”"])(
+    "nimmt den Wert auch in typografischen Anführungszeichen: %s",
+    (value) => {
+      expect(parseMailSearch(`Beton betreff:${value} an:schmidt`)).toEqual({
+        text: "Beton",
+        mail: { ...NONE, subject: ["Angebot Dach"], to: ["schmidt"] },
+      });
+    },
+  );
+
+  it("behält typografische Anführungszeichen innerhalb von geraden", () => {
+    expect(parseMailSearch('betreff:"Angebot „Dach“ neu"').mail.subject).toEqual(["Angebot „Dach“ neu"]);
+  });
+
   it("sammelt mehrfach genannte Kürzel: alle gelten", () => {
     expect(parseMailSearch("an:schmidt an:weber").mail.to).toEqual(["schmidt", "weber"]);
   });

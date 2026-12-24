@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
-import { MAIL_FILTER_MAX, type MailFilter } from "../../shared/mail-search.ts";
+import { MAIL_FILTER_MAX, MAIL_FILTERS_PER_SEARCH, type MailFilter } from "../../shared/mail-search.ts";
 import { containsPattern } from "../db/like.ts";
 
 /*
@@ -37,16 +37,29 @@ export function mailFilterFrom(parameters: Record<string, string[] | undefined>)
   return input.success ? toMailFilter(input.data) : null;
 }
 
-/** Beide Filter zugleich */
-export const combineMailFilters = (a: MailFilter | undefined, b: MailFilter): MailFilter =>
-  a
-    ? {
-        from: [...a.from, ...b.from],
-        to: [...a.to, ...b.to],
-        subject: [...a.subject, ...b.subject],
-        attachment: a.attachment || b.attachment,
-      }
-    : b;
+/** Ohne Wiederholungen; Groß- und Kleinschreibung zählt nicht, wie beim Vergleich */
+const distinct = (values: string[]) => [...new Map(values.map((v) => [v.toLowerCase(), v])).values()];
+
+/** Beide Filter zugleich, gleiche Angaben zusammengefasst; wirft tooManyMailFilters über der Grenze */
+export function combineMailFilters(a: MailFilter | undefined, b: MailFilter): MailFilter {
+  const combined = {
+    from: distinct([...(a?.from ?? []), ...b.from]),
+    to: distinct([...(a?.to ?? []), ...b.to]),
+    subject: distinct([...(a?.subject ?? []), ...b.subject]),
+    attachment: (a?.attachment ?? false) || b.attachment,
+  };
+  const count = combined.from.length + combined.to.length + combined.subject.length + Number(combined.attachment);
+  if (count > MAIL_FILTERS_PER_SEARCH)
+    throw Object.assign(
+      new Error(`Zu viele Angaben zu Mails: höchstens ${MAIL_FILTERS_PER_SEARCH} je Suche, Kürzel und Filter zusammen`),
+      { tooManyMailFilters: true },
+    );
+  return combined;
+}
+
+/** Der Fehler aus combineMailFilters; REST antwortet mit 400, MCP mit einem Werkzeugfehler */
+export const isTooManyMailFilters = (err: unknown): err is Error =>
+  err instanceof Error && "tooManyMailFilters" in err && err.tooManyMailFilters === true;
 
 /** SQL-Bedingungen für das Dokument d; leer ohne Angabe */
 export function mailConditions(f: MailFilter): SQL[] {

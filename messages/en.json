@@ -1305,6 +1305,7 @@
   "filter_mail_legend": "Filter mails by header",
   "filter_mail_attachment": "With attachment",
   "filter_mail_hint": "Also works in the search field: from:mueller to:@example.org subject:\"roof quote\" attachment:yes. “To” includes Cc.",
+  "search_too_many_mail_filters": "At most {anzahl} mail criteria per search (shortcuts and filter combined). Remove some.",
   "filter_tag_remove": "Remove tag {name} from the filter",
   "filter_tags_search": "Search tags",
   "filter_tags_none": "No matching tag.",

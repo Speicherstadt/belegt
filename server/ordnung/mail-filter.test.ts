@@ -138,7 +138,14 @@ describe.skipIf(!testDatenbankUrl)("Mails nach Von, An, Betreff und Anhang filte
   });
 
   it("„mit Anhang“ zählt auch einen, der schon im Archiv lag, eingebettete Bilder nicht", async () => {
-    expect(await list({ mailAttachment: "1" })).toEqual(["april", "maerz", "nurImText", "verweis"]);
+    const attached = ["april", "maerz", "nurImText", "verweis"];
+    expect(await list({ mailAttachment: "1" })).toEqual(attached);
+    // Dasselbe Logo in einer zweiten Mail: Sie verweist nur darauf, eingebettet bleibt es
+    await add("logoVerweis", { from: "logo@example.net", to: "x@example.net", subject: "Logo", inline: "logo.png" });
+    expect(await t.sql`select eingebettet from mail_verweise where mail_dokument_id = ${ids.logoVerweis!}`).toEqual([
+      { eingebettet: true },
+    ]);
+    expect(await list({ mailAttachment: "1" })).toEqual(attached);
   });
 
   it("nimmt % und _ wörtlich, Umlaute ohne Unterschied zwischen groß und klein", async () => {
@@ -165,6 +172,25 @@ describe.skipIf(!testDatenbankUrl)("Mails nach Von, An, Betreff und Anhang filte
   it("lehnt leere und unpassende Werte ab", async () => {
     for (const query of ["mailFrom=", "mailTo=%20", "mailAttachment=ja", `mailSubject=${"x".repeat(501)}`])
       expect((await t.anfrage(`/api/dokumente?${query}`, {}, owner)).status, query).toBe(400);
+  });
+
+  it("fasst gleiche Kürzel zusammen und nimmt höchstens zehn verschiedene, mit dem Filter gezählt", async () => {
+    const shortcuts = (n: number) => Array.from({ length: n }, (_, i) => `an:${i}@nirgends.example`).join(" ");
+    expect(await list({ suche: "von:mueller VON:Mueller ".repeat(1500) })).toEqual(await list({ mailFrom: "mueller" }));
+    expect(await list({ suche: shortcuts(10) })).toEqual([]);
+    const tooMany: Record<string, string>[] = [
+      { suche: shortcuts(11) },
+      { suche: shortcuts(3000) },
+      { suche: `${shortcuts(9)} anhang:ja`, mailFrom: "mueller" },
+    ];
+    for (const query of tooMany) {
+      const res = await t.anfrage(`/api/dokumente?${new URLSearchParams(query)}`, {}, owner);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({
+        fehler: "Zu viele Angaben zu Mails: höchstens 10 je Suche, Kürzel und Filter zusammen",
+        code: "too_many_mail_filters",
+      });
+    }
   });
 
   it("Mitarbeiter und Prüfer finden nur, was sie ohnehin sehen", async () => {
@@ -224,6 +250,7 @@ describe.skipIf(!testDatenbankUrl)("Mails nach Von, An, Betreff und Anhang filte
         }),
       });
       const body = await res.json();
+      if (body.result?.isError) return body.result.content[0].text;
       return body.result?.structuredContent?.ergebnis?.map((d: { id: string }) => d.id).sort() ?? body;
     };
     const expected = [ids.april, ids.maerz].sort();
@@ -232,6 +259,8 @@ describe.skipIf(!testDatenbankUrl)("Mails nach Von, An, Betreff und Anhang filte
     ).toEqual(expected);
     expect(await search({ suche: "von:mueller an:schmidt betreff:bauplan anhang:ja" })).toEqual(expected);
     expect(await search({ mailTo: "geheim.example" })).toEqual([]);
+    const eleven = Array.from({ length: 11 }, (_, i) => `an:${i}`).join(" ");
+    expect(await search({ suche: eleven })).toContain("höchstens 10 je Suche");
     const rest = await t.app.request("/api/dokumente?mailFrom=mueller&mailAttachment=1", { headers });
     expect(rest.headers.get("x-gesamt")).toBe("2");
   });

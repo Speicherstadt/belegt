@@ -91,3 +91,15 @@ test("Mails nach Von, An und Anhang filtern, mit der Tastatur, als Kürzel und a
   await page.getByRole("searchbox", { name: SEARCH }).fill(`von:mueller@${project} an:schmidt anhang:ja`);
   await onlyPlan();
 });
+
+test("zu viele Kürzel: Archiv und Suche oben sagen, wie viele gehen", async ({ page }) => {
+  const viele = Array.from({ length: 11 }, (_, i) => `an:${i}@example.org`).join(" ");
+  const meldung = "Höchstens 10 Angaben zu Mails je Suche (Kürzel und Filter zusammen). Nimm welche weg.";
+  await page.goto("/archiv");
+  await page.getByRole("searchbox", { name: SEARCH }).fill(viele);
+  await expect(page.getByRole("alert")).toHaveText(meldung);
+  await page.goto("/fristen");
+  await page.getByRole("searchbox", { name: "Suche in allen Dokumenten" }).fill(viele);
+  await expect(page.getByRole("list", { name: "Treffer" })).toContainText(meldung);
+  await expect(page.getByText("Nichts gefunden")).toHaveCount(0);
+});

@@ -145,7 +145,8 @@ im Archiv, deutsch oder englisch, gleich in welcher Sprache die Oberfläche ist:
 
 `von:mueller an:schmidt anhang:ja Statik` verlangt alles zugleich, auch zusammen mit dem Zeitraum und den übrigen
 Filtern. Werte mit Leerzeichen stehen in Anführungszeichen; Groß- und Kleinschreibung ist egal. Ein Kürzel, das Belegt
-nicht kennt, bleibt Suchtext.
+nicht kennt, bleibt Suchtext. Je Suche gehen höchstens 10 verschiedene Angaben, Kürzel und Filter zusammengezählt;
+gleiche zählen einmal.
 
 - Die Treffer sind die Mails selbst, nicht ihre Anhänge.
 - Belegt speichert nur die Adressen, nicht die Namen daneben: „Müller“ mit der Adresse `mueller@example.org` findest du

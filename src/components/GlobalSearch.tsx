@@ -6,6 +6,7 @@ import { api } from "../lib/api.ts";
 import { tag as tagText } from "../lib/format.ts";
 import { documentKeys } from "../lib/keys.ts";
 import { useCorrespondents, useDocumentTypes, useTags } from "../lib/queries.ts";
+import { retrySearch, searchErrorText } from "../lib/search-error.ts";
 import { m } from "../paraglide/messages.js";
 
 const HOECHSTENS = 5;
@@ -40,6 +41,7 @@ export function GlobalSearch() {
     queryFn: () => api.dokumente(suche, "alle", "", 1, 25),
     enabled: aktiv,
     staleTime: 10_000,
+    retry: retrySearch,
   });
   const tags = useTags(aktiv);
   const korrespondenten = useCorrespondents(aktiv);
@@ -76,7 +78,7 @@ export function GlobalSearch() {
     korrespondenten: (korrespondenten.data ?? []).filter((k) => passt(k.name, suche)).slice(0, HOECHSTENS),
     typen: (typen.data ?? []).filter((t) => passt(t.name, suche)).slice(0, HOECHSTENS),
   };
-  const nichts = !Object.values(treffer).some((l) => l.length) && !dokumente.isFetching;
+  const nichts = !Object.values(treffer).some((l) => l.length) && !dokumente.isFetching && !dokumente.error;
 
   return (
     <div ref={rahmen} className="relative w-full max-w-md">
@@ -161,6 +163,9 @@ export function GlobalSearch() {
                   </li>
                 ))}
               </Gruppe>
+            )}
+            {dokumente.error && (
+              <li className="px-3 py-2 text-red-700 text-sm dark:text-red-400">{searchErrorText(dokumente.error)}</li>
             )}
             {nichts && <li className="px-3 py-2 text-muted text-sm">{m.global_search_none()}</li>}
             <li className="border-border border-t">

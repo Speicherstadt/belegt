@@ -17,6 +17,12 @@ export interface MailFilter {
 /** Längste Angabe je Feld, wie bei der Suche */
 export const MAIL_FILTER_MAX = 500;
 
+/** So viele verschiedene Angaben je Suche, Kürzel und Filter zusammen: Jede ist eine eigene Bedingung in Postgres */
+export const MAIL_FILTERS_PER_SEARCH = 10;
+
+/** code der Antwort 400, wenn es mehr sind */
+export const TOO_MANY_MAIL_FILTERS = "too_many_mail_filters";
+
 const SHORTCUTS: Record<string, keyof MailFilter> = {
   von: "from",
   from: "from",
@@ -29,17 +35,17 @@ const SHORTCUTS: Record<string, keyof MailFilter> = {
 };
 
 /**
- * Ein Stück der Suche: name:wert (Wert mit Leerzeichen in Anführungszeichen), eine Wortgruppe oder ein Wort. Wortgruppen
+ * Ein Stück der Suche: name:wert (Wert mit Leerzeichen in Anführungszeichen, auch typografischen), eine Wortgruppe oder ein Wort. Wortgruppen
  * sind eigene Stücke, damit „von:“ darin Text bleibt; ein fehlendes zweites Anführungszeichen gilt als am Ende gesetzt
  */
-const PART = /(\p{L}+):(?:"([^"]*)"?|([^\s"]+))\s*|-?"[^"]*"?|\S+/gu;
+const PART = /(\p{L}+):(?:"([^"]*)"?|[„“]([^“”]*)[“”]?|([^\s"]+))\s*|-?"[^"]*"?|\S+/gu;
 
 /** Trennt die Kürzel vom übrigen Suchtext; Unbekanntes und Kürzel ohne brauchbaren Wert bleiben Text */
 export function parseMailSearch(search: string): { text: string; mail: MailFilter } {
   const mail: MailFilter = { from: [], to: [], subject: [], attachment: false };
-  const rest = search.replace(PART, (part: string, name?: string, quoted?: string, word?: string) => {
+  const rest = search.replace(PART, (part: string, name?: string, quoted?: string, curly?: string, word?: string) => {
     const field = SHORTCUTS[name?.toLowerCase() ?? ""];
-    const value = (quoted ?? word ?? "").trim();
+    const value = (quoted ?? curly ?? word ?? "").trim();
     if (!field || !value) return part;
     if (field !== "attachment") mail[field].push(value);
     else if (/^(ja|yes)$/i.test(value)) mail.attachment = true;

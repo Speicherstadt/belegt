@@ -2,6 +2,7 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Content, DocumentDetail } from "../../shared/api/documents.ts";
 import { SORT_ORDERS } from "../../shared/archive-view.ts";
+import { TOO_MANY_MAIL_FILTERS } from "../../shared/mail-search.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
@@ -31,6 +32,7 @@ import {
 import { nachweisZu } from "../nachweis/nachweis.ts";
 import { nachweisPdf } from "../nachweis/nachweis-pdf.ts";
 import { filterAus } from "../ordnung/filter.ts";
+import { isTooManyMailFilters } from "../ordnung/mail-filter.ts";
 import { felderListen } from "../ordnung/ordnung.ts";
 import { ordnungZu } from "../ordnung/zuordnung.ts";
 import { TRENNBLATT_CODE, trennblattPdf } from "../trennen/trennblatt.ts";
@@ -142,7 +144,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       ordnung,
       notizen: !c.get("nutzer").zeitraum,
     };
-    const [eintraege, gesamt] = await Promise.all([
+    const ergebnis = await Promise.all([
       listen(umgebung.db, {
         ...abfrage,
         limit: proSeite,
@@ -150,7 +152,12 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
         sortierung: sortierung.data,
       }),
       anzahl(umgebung.db, abfrage),
-    ]);
+    ]).catch((err) => {
+      if (isTooManyMailFilters(err)) return err;
+      throw err;
+    });
+    if (ergebnis instanceof Error) return c.json({ fehler: ergebnis.message, code: TOO_MANY_MAIL_FILTERS }, 400);
+    const [eintraege, gesamt] = ergebnis;
     c.header("X-Gesamt", String(gesamt));
     return c.json(eintraege);
   });

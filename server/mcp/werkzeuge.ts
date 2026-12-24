@@ -9,7 +9,7 @@ import { fuerDokument, regelVerletzt } from "../loeschung/loeschung.ts";
 import { mailZuDokument } from "../mail/import.ts";
 import { createNote, NoteInput, notesFor } from "../notes/notes.ts";
 import { korrespondentenListen } from "../ordnung/korrespondenten.ts";
-import { MailFilterInput, toMailFilter } from "../ordnung/mail-filter.ts";
+import { isTooManyMailFilters, MailFilterInput, toMailFilter } from "../ordnung/mail-filter.ts";
 import { dokumenttypenListen, felderListen, istKonflikt, tagsListen } from "../ordnung/ordnung.ts";
 import { ordnungZu, sammeln } from "../ordnung/zuordnung.ts";
 import { auditActorFor, MAX_UPLOAD, todayInBerlin } from "../runtime.ts";
@@ -61,7 +61,7 @@ export const WERKZEUGE: Werkzeug[] = [
     name: "dokumente_suchen",
     title: "Dokumente suchen",
     description:
-      "Sucht im Archiv, neueste zuerst. suche geht über den Volltext (deutsch; Wortgruppen in Anführungszeichen, Ausschluss mit Minus) aus Dateiname, Einordnung, Mail, PDF-Text, E-Rechnung, Tags, Dokumenttyp und Textfeldern; „ASN 123“ findet die Archivnummer. mailFrom, mailTo (An und Cc), mailSubject und mailAttachment finden Mails nach ihrem Kopf, nicht deren Anhänge; alle Angaben gelten zusammen. gruppe: offen (noch nicht eingeordnet), pflicht, freiwillig, frei, loeschbar, geloescht. Jeder Treffer mit asn, tags (Namen) und dokumenttyp.",
+      "Sucht im Archiv, neueste zuerst. suche geht über den Volltext (deutsch; Wortgruppen in Anführungszeichen, Ausschluss mit Minus) aus Dateiname, Einordnung, Mail, PDF-Text, E-Rechnung, Tags, Dokumenttyp und Textfeldern; „ASN 123“ findet die Archivnummer. mailFrom, mailTo (An und Cc), mailSubject und mailAttachment finden Mails nach ihrem Kopf, nicht deren Anhänge; alle Angaben gelten zusammen, höchstens 10 je Suche. gruppe: offen (noch nicht eingeordnet), pflicht, freiwillig, frei, loeschbar, geloescht. Jeder Treffer mit asn, tags (Namen) und dokumenttyp.",
     annotations: lesend,
     schreibt: false,
     eingabe: z.object({
@@ -83,6 +83,8 @@ export const WERKZEUGE: Werkzeug[] = [
           heute: todayInBerlin(),
           ordnung: { mail: toMailFilter(e) },
           notizen: true,
+        }).catch((err) => {
+          throw isTooManyMailFilters(err) ? toolError(err.message) : err;
         })
       ).map((d) => ({
         id: d.id,

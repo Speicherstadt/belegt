@@ -1227,6 +1227,7 @@
   "filter_mail_legend": "Mails nach Kopf filtern",
   "filter_mail_attachment": "Mit Anhang",
   "filter_mail_hint": "Geht auch im Suchfeld: von:mueller an:@example.org betreff:\"Angebot Dach\" anhang:ja. „An“ schließt Cc ein.",
+  "search_too_many_mail_filters": "Höchstens {anzahl} Angaben zu Mails je Suche (Kürzel und Filter zusammen). Nimm welche weg.",
   "filter_tag_remove": "Tag {name} aus dem Filter nehmen",
   "filter_tags_search": "Tags durchsuchen",
   "filter_tags_none": "Kein Tag passt.",

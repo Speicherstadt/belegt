@@ -7,6 +7,7 @@ import { api, type Doppelt, type Gruppe } from "../lib/api.ts";
 import { listeMerken } from "../lib/blaettern.ts";
 import { accessKeys, documentKeys, organizationKeys } from "../lib/keys.ts";
 import { filterParameter } from "../lib/ordnung.ts";
+import { retrySearch, searchErrorText } from "../lib/search-error.ts";
 import { m } from "../paraglide/messages.js";
 import { ArchiveFilters } from "./ArchiveFilters.tsx";
 import { CameraButton } from "./CameraButton.tsx";
@@ -68,6 +69,7 @@ export function DocumentList({
     queryKey: documentKeys.list(suche, gruppe, parameter, seite, proSeite, sortierung),
     queryFn: () => api.dokumente(suche, gruppe, parameter, seite, proSeite, sortierung),
     placeholderData: keepPreviousData,
+    retry: retrySearch,
   });
   const liste = { ...abfrageDaten, data: abfrageDaten.data?.eintraege };
   const gesamt = abfrageDaten.data?.gesamt ?? 0;
@@ -246,7 +248,7 @@ export function DocumentList({
       {!feste && <ListOptions ansicht={{ ...ansicht, darstellung }} setAnsicht={setAnsicht} />}
       {liste.error && (
         <p role="alert" className="m-0 text-red-700 text-sm dark:text-red-400">
-          {m.list_failed({ meldung: liste.error.message })}
+          {searchErrorText(liste.error)}
         </p>
       )}
       {mailImport.data && (
