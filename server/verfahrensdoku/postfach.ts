@@ -1,8 +1,10 @@
 import type { CompanyMailboxes } from "../../shared/api/operations.ts";
 import { countLabel } from "../../shared/count.ts";
-import type { QuelleOhneGeheimnis } from "../mail/abruf.ts";
+import type { Datenbank } from "../db/client.ts";
+import { type QuelleOhneGeheimnis, listen as quellenListen } from "../mail/abruf.ts";
+import { loadCompanyMailboxes } from "../mail/company-access.ts";
 
-/* Aktionen im Postfach nach dem Abholen für die Verfahrensdokumentation (server/mail/actions.ts) */
+/* Postfächer in der Verfahrensdokumentation: Abruf, Aktionen nach dem Abholen (server/mail/actions.ts), Firmenzugang */
 
 const tagUndZeit = (d: Date) =>
   new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(d);
@@ -12,7 +14,7 @@ const wieLoeschen = (q: QuelleOhneGeheimnis) =>
   `frühestens ${q.loeschenWarteStunden === 1 ? "1 Stunde" : `${q.loeschenWarteStunden} Stunden`} nach der Archivierung${q.loeschenNachSperre ? " und erst mit Sperre im Bucket" : ""}; ausdrücklich bestätigt von ${q.loeschenBestaetigtVon ?? "?"} am ${q.loeschenBestaetigtAm ? tagUndZeit(q.loeschenBestaetigtAm) : "?"}`;
 
 /** Die Aktion eines Postfachs in Worten; bei Löschen mit Wartezeit, Sperre und Bestätigung */
-export function postfachAktion(q: QuelleOhneGeheimnis): string {
+function postfachAktion(q: QuelleOhneGeheimnis): string {
   if (q.aktion === "gelesen") return "als gelesen markieren";
   if (q.aktion === "markieren") return "markieren (Flagge)";
   if (q.aktion === "verschieben" && q.aktionZielPapierkorb)
@@ -23,7 +25,7 @@ export function postfachAktion(q: QuelleOhneGeheimnis): string {
 }
 
 /** Absatz zur Erfassung: wie Aktionen im Postfach abgesichert sind, nur wenn eine eingestellt ist */
-export function postfachAktionenAbsatz(quellen: QuelleOhneGeheimnis[]): string {
+function postfachAktionenAbsatz(quellen: QuelleOhneGeheimnis[]): string {
   if (quellen.every((q) => q.aktion === "keine"))
     return "Belegt ruft die Postfächer nur lesend ab; es markiert, verschiebt und löscht dort nichts.";
   return [
@@ -41,7 +43,7 @@ export function postfachAktionenAbsatz(quellen: QuelleOhneGeheimnis[]): string {
  * Absatz zur Erfassung, wenn die Firma ihre Postfächer gesammelt anbindet. Die angebundenen stehen mit Adresse in der
  * Liste der Quellen; von den übrigen nennt der Text nur die Zahl, denn das Dokument geht auch an Prüfer
  */
-export function companyMailboxParagraph({ zugang, postfaecher }: CompanyMailboxes): string {
+function companyMailboxParagraph({ zugang, postfaecher }: CompanyMailboxes): string {
   if (!zugang) return "";
   const da = postfaecher.filter((p) => !p.verschwundenAm);
   const angebunden = da.filter((p) => p.ordner.length).length;
@@ -50,4 +52,25 @@ export function companyMailboxParagraph({ zugang, postfaecher }: CompanyMailboxe
     `Die Liste umfasst ${countLabel(da.length, "Postfach", "Postfächer")}; angebunden: ${angebunden} (Liste unten), nicht angebunden und nicht archiviert: ${da.length - angebunden}.`,
     "Belegt gleicht die Liste einmal am Tag ab und meldet neue und verschwundene Postfächer dem Inhaber; archiviert wird ein neues erst, wenn er es auswählt. Verschwindet ein Postfach, endet der Abruf, das Archivierte bleibt.",
   ].join(" ");
+}
+
+/** Absätze und Liste der Postfächer für „2. Erfassung“; ein leerer Absatz entfällt dort */
+export async function describeMailboxes(
+  db: Datenbank,
+  abrufMinuten: number,
+): Promise<{ absaetze: string[]; liste: string[] }> {
+  const [quellen, firma] = await Promise.all([quellenListen(db), loadCompanyMailboxes(db)]);
+  return {
+    absaetze: [
+      quellen.length
+        ? `Postfächer werden ${abrufMinuten === 1 ? "jede Minute" : `alle ${abrufMinuten} Minuten`} abgerufen (IMAP oder JMAP). Die Zugangsdaten liegen verschlüsselt (AES-256-GCM).`
+        : "Es ist kein Postfach für den automatischen Abruf eingerichtet.",
+      quellen.length ? postfachAktionenAbsatz(quellen) : "",
+      companyMailboxParagraph(firma),
+    ],
+    liste: quellen.map(
+      (q) =>
+        `Postfach „${q.name}“: ${q.benutzer} auf ${q.host}, Ordner ${q.ordner}${q.aktiv ? "" : " (deaktiviert)"}; nach dem Abholen: ${postfachAktion(q)}`,
+    ),
+  };
 }
