@@ -435,6 +435,13 @@
       "when": 1797335637458,
       "tag": "0061_verlaengerungen",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798136057179,
+      "tag": "0062_geloeschte_mail_text",
+      "breakpoints": true
     }
   ]
 }
