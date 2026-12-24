@@ -1,8 +1,8 @@
 import { strToU8, zipSync } from "fflate";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ALTE_OFFICE_TYPEN, dateityp } from "../dokumente/dateityp.ts";
-import { OFFICE_TYPEN } from "../dokumente/office.ts";
+import { detectMimeType, LEGACY_OFFICE_MIME_TYPES } from "../documents/mime-type.ts";
+import { OFFICE_MIME_TYPES } from "../documents/office.ts";
 import { testApp } from "../test-app.ts";
 import { cfbDatei } from "../test-cfb.ts";
 import { testDatenbankUrl } from "../test-db.ts";
@@ -40,19 +40,19 @@ function dienst(antwort: (name: string) => Response | Promise<Response>) {
 
 describe("Ansicht als PDF für Office-Dateien", () => {
   it("erkennt alte Word-, Excel- und PowerPoint-Dateien und RTF am Inhalt", () => {
-    expect(dateityp(cfb("WordDocument"))).toBe(ALTE_OFFICE_TYPEN.doc);
-    expect(dateityp(cfb("Workbook"))).toBe(ALTE_OFFICE_TYPEN.xls);
-    expect(dateityp(cfb("PowerPoint Document"))).toBe(ALTE_OFFICE_TYPEN.ppt);
-    expect(dateityp(strToU8("{\\rtf1\\ansi Hallo}"))).toBe(ALTE_OFFICE_TYPEN.rtf);
+    expect(detectMimeType(cfb("WordDocument"))).toBe(LEGACY_OFFICE_MIME_TYPES.doc);
+    expect(detectMimeType(cfb("Workbook"))).toBe(LEGACY_OFFICE_MIME_TYPES.xls);
+    expect(detectMimeType(cfb("PowerPoint Document"))).toBe(LEGACY_OFFICE_MIME_TYPES.ppt);
+    expect(detectMimeType(strToU8("{\\rtf1\\ansi Hallo}"))).toBe(LEGACY_OFFICE_MIME_TYPES.rtf);
     // Eine Compound File ohne bekannten Hauptstream (etwa ein verschlüsseltes Office-Dokument) bleibt unbekannt
-    expect(dateityp(cfb("EncryptedPackage"))).toBe("application/octet-stream");
+    expect(detectMimeType(cfb("EncryptedPackage"))).toBe("application/octet-stream");
   });
 
   it("schickt die Datei mit passender Endung an den Dienst und nimmt nur ein PDF zurück", async () => {
     const pdf = await pdfMit("Ansicht");
     const d = dienst(() => new Response(pdf));
-    expect(await zuPdf(docx(), OFFICE_TYPEN.docx, "http://vorschau:3000", d)).toEqual(new Uint8Array(pdf));
-    await zuPdf(cfb("WordDocument"), ALTE_OFFICE_TYPEN.doc, "http://vorschau:3000/", d);
+    expect(await zuPdf(docx(), OFFICE_MIME_TYPES.docx, "http://vorschau:3000", d)).toEqual(new Uint8Array(pdf));
+    await zuPdf(cfb("WordDocument"), LEGACY_OFFICE_MIME_TYPES.doc, "http://vorschau:3000/", d);
     expect(d.anfragen.map((a) => [a.url, a.name])).toEqual([
       ["http://vorschau:3000/forms/libreoffice/convert", "dokument.docx"],
       ["http://vorschau:3000/forms/libreoffice/convert", "dokument.doc"],
@@ -61,7 +61,7 @@ describe("Ansicht als PDF für Office-Dateien", () => {
     await expect(
       zuPdf(
         docx(),
-        OFFICE_TYPEN.docx,
+        OFFICE_MIME_TYPES.docx,
         "http://v",
         dienst(() => new Response("<html>")),
       ),
@@ -69,7 +69,7 @@ describe("Ansicht als PDF für Office-Dateien", () => {
     await expect(
       zuPdf(
         docx(),
-        OFFICE_TYPEN.docx,
+        OFFICE_MIME_TYPES.docx,
         "http://v",
         dienst(() => new Response("kaputt", { status: 400 })),
       ),
@@ -78,7 +78,7 @@ describe("Ansicht als PDF für Office-Dateien", () => {
     await expect(
       zuPdf(
         docx(),
-        OFFICE_TYPEN.docx,
+        OFFICE_MIME_TYPES.docx,
         "http://v",
         dienst(() => riesig),
       ),
@@ -93,10 +93,12 @@ describe("Ansicht als PDF für Office-Dateien", () => {
         if (url.endsWith("/health")) return new Response("", { status: gesund ? 200 : 503 });
         throw new DOMException("Zeitlimit", "TimeoutError");
       };
-    await expect(zuPdf(docx(), OFFICE_TYPEN.docx, "http://v", { abfragen: zeitlimit(true) })).rejects.toThrow(
+    await expect(zuPdf(docx(), OFFICE_MIME_TYPES.docx, "http://v", { abfragen: zeitlimit(true) })).rejects.toThrow(
       "Nicht umwandelbar (Zeitlimit)",
     );
-    await expect(zuPdf(docx(), OFFICE_TYPEN.docx, "http://v", { abfragen: zeitlimit(false) })).rejects.toMatchObject({
+    await expect(
+      zuPdf(docx(), OFFICE_MIME_TYPES.docx, "http://v", { abfragen: zeitlimit(false) }),
+    ).rejects.toMatchObject({
       nichtErreichbar: true,
     });
   });
@@ -125,7 +127,7 @@ describe.skipIf(!testDatenbankUrl)("Ansichten gegen Postgres", () => {
     const original = docx();
     const neu = await hoch(original, "angebot.docx");
     const alt = await hoch(cfb("WordDocument", "altvertrag"), "altvertrag.doc");
-    expect(alt.mimeType).toBe(ALTE_OFFICE_TYPEN.doc);
+    expect(alt.mimeType).toBe(LEGACY_OFFICE_MIME_TYPES.doc);
     await hoch(await pdfMit("schon ein PDF"), "rechnung.pdf");
 
     const weg = dienst(() => new Response("", { status: 503 }));
@@ -295,9 +297,9 @@ describe.skipIf(!process.env.VORSCHAU_TEST_URL)("Ansicht mit dem echten Vorschau
 
   it("wandelt Word und RTF in ein PDF mit demselben Text", async () => {
     const { lesen } = await import("../inhalt/inhalt.ts");
-    const word = await zuPdf(docxVollstaendig(), OFFICE_TYPEN.docx, url);
+    const word = await zuPdf(docxVollstaendig(), OFFICE_MIME_TYPES.docx, url);
     expect((await lesen(word, "application/pdf")).text).toContain("Wartungsvertrag Kesselanlage");
-    const rtf = await zuPdf(strToU8("{\\rtf1\\ansi Inventur Holzlager}"), ALTE_OFFICE_TYPEN.rtf, url);
+    const rtf = await zuPdf(strToU8("{\\rtf1\\ansi Inventur Holzlager}"), LEGACY_OFFICE_MIME_TYPES.rtf, url);
     expect((await lesen(rtf, "application/pdf")).text).toContain("Inventur Holzlager");
   }, 120_000);
 });

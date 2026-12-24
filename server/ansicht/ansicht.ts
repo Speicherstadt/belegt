@@ -1,8 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 import { ansichten, inhalte } from "../db/schema.ts";
-import { ALTE_OFFICE_TYPEN } from "../dokumente/dateityp.ts";
+import { LEGACY_OFFICE_MIME_TYPES } from "../documents/mime-type.ts";
+import { OFFICE_MIME_TYPES } from "../documents/office.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
-import { OFFICE_TYPEN } from "../dokumente/office.ts";
 import { speicherbar } from "../inhalt/erechnung.ts";
 import { lesenImKind } from "../inhalt/inhalt.ts";
 
@@ -14,12 +14,12 @@ import { lesenImKind } from "../inhalt/inhalt.ts";
 
 /** Typ → Endung, an der LibreOffice im Dienst das Format erkennt */
 const ENDUNG: Record<string, string> = Object.fromEntries(
-  Object.entries({ ...OFFICE_TYPEN, ...ALTE_OFFICE_TYPEN }).map(([endung, typ]) => [typ, endung]),
+  Object.entries({ ...OFFICE_MIME_TYPES, ...LEGACY_OFFICE_MIME_TYPES }).map(([endung, typ]) => [typ, endung]),
 );
 export const MIT_ANSICHT = Object.keys(ENDUNG);
 
 /** Alte Formate liest Belegt selbst nicht; ihr Text für die Suche kommt aus der Ansicht */
-const ALT: string[] = Object.values(ALTE_OFFICE_TYPEN);
+const ALT: string[] = Object.values(LEGACY_OFFICE_MIME_TYPES);
 
 /** Größer wird keine Ansicht gespeichert */
 export const MAX_ANSICHT = 50 * 1024 * 1024;

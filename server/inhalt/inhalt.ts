@@ -3,14 +3,14 @@ import { extractEmbeddedXml } from "@speicherstadt/einvoice/read-pdf";
 import type { PdfReader } from "@speicherstadt/pdf";
 import { eq, sql } from "drizzle-orm";
 import { inhalte } from "../db/schema.ts";
-import { dateityp } from "../dokumente/dateityp.ts";
+import { detectMimeType } from "../documents/mime-type.ts";
+import { OFFICE_MIME_TYPES, officeText } from "../documents/office.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
-import { OFFICE_TYPEN, officeText } from "../dokumente/office.ts";
 import { eingedeutscht, pdfText, voruebergehend } from "../pdf/leser.ts";
 import { type ERechnung, eRechnungLesen, speicherbar } from "./erechnung.ts";
 import { ausfuehren, bildText, ocrVerfuegbar, pdfScanText } from "./ocr.ts";
 
-const OFFICE: string[] = Object.values(OFFICE_TYPEN);
+const OFFICE: string[] = Object.values(OFFICE_MIME_TYPES);
 /** Was der Worker immer liest (ohne Texterkennung); unbekannte Dateien prüft er auf Office oder Text */
 export const LESBAR = ["application/pdf", "application/xml", "text/plain", "application/octet-stream", ...OFFICE];
 
@@ -58,7 +58,7 @@ async function pdfTextLesen(
 
 /** Der Typ, nach dem gelesen wird: Ältere Dokumente stehen als unbekannte Datei da, ihr Typ kommt dann aus dem Inhalt */
 const typVon = (bytes: Uint8Array, gespeichert: string) =>
-  gespeichert === "application/octet-stream" ? dateityp(bytes) : gespeichert;
+  gespeichert === "application/octet-stream" ? detectMimeType(bytes) : gespeichert;
 
 /**
  * Liest Text und E-Rechnung aus einer Datei. Mit ocr gehen Bilder und PDFs ohne Text durch die Texterkennung, sonst

@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { MailImport, MailView } from "../../shared/api/documents.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import { dokumente, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
-import { dateityp } from "../dokumente/dateityp.ts";
+import { detectMimeType } from "../documents/mime-type.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.ts";
 import { emlLesen } from "./eml.ts";
@@ -92,7 +92,7 @@ export async function mailAufnehmen(
         .values({
           sha256: a.sha256,
           groesse: a.groesse,
-          mimeType: dateityp(a.bytes, a.mimeType ?? "application/octet-stream"),
+          mimeType: detectMimeType(a.bytes, a.mimeType ?? "application/octet-stream"),
           dateiname: a.dateiname,
           quelle,
         })

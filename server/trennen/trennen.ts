@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PdfReader } from "@speicherstadt/pdf";
 import { PDFDocument } from "pdf-lib";
-import { dateityp } from "../dokumente/dateityp.ts";
+import { detectMimeType } from "../documents/mime-type.ts";
 import { ausfuehren } from "../inhalt/ocr.ts";
 import type { Teil } from "../ordner/ordner.ts";
 import { arbeitsLeser, bildEndung, breiteFuerLaengste, eingedeutscht, fristPruefen, quelleAus } from "../pdf/leser.ts";
@@ -132,7 +132,7 @@ export async function dateiTeilen(
   dateiname: string,
   { code, zeitlimit }: { code: string; zeitlimit?: number },
 ): Promise<Teil[] | null> {
-  if (dateityp(bytes) !== "application/pdf") return null;
+  if (detectMimeType(bytes) !== "application/pdf") return null;
   const teile = await teilenImKind(bytes, code, zeitlimit);
   return teile?.map((t, i) => ({ bytes: t, dateiname: teilName(dateiname, i + 1) })) ?? null;
 }

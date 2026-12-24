@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PdfReader } from "@speicherstadt/pdf";
 import { PDFDocument } from "pdf-lib";
-import { dateityp } from "../dokumente/dateityp.ts";
+import { detectMimeType } from "../documents/mime-type.ts";
 import { ausfuehren, ocrSprachen, seitenPruefen } from "../inhalt/ocr.ts";
 import { arbeitsLeser, bildEndung, DPI, fristPruefen, MAX_BILDPUNKTE, quelleAus, seiteRastern } from "../pdf/leser.ts";
 import { bildMasse } from "./bildmasse.ts";
@@ -47,7 +47,7 @@ export async function bildAblegen(bytes: Uint8Array, mimeType: string, ordner: s
 
 /** Der Typ, nach dem die Fassung entsteht: Ältere Dokumente stehen als unbekannte Datei da */
 export const fassungsTyp = (bytes: Uint8Array, gespeichert: string) =>
-  gespeichert === "application/octet-stream" ? dateityp(bytes) : gespeichert;
+  gespeichert === "application/octet-stream" ? detectMimeType(bytes) : gespeichert;
 
 /**
  * Rastert die Seiten eines gescannten PDFs mit 300 dpi in den Ordner und nennt die Dateien in der Reihenfolge der

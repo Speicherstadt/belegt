@@ -6,13 +6,13 @@ import type { SortOrder } from "../../shared/archive-view.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { archivnummern, dokumente, dokumentTags, einlieferungen } from "../db/schema.ts";
+import { detectMimeType } from "../documents/mime-type.ts";
 import { type Gruppe, gruppenBedingung } from "../einordnung/einordnung.ts";
 import { noteMatches } from "../notes/notes.ts";
 import { filterBedingung, type OrdnungFilter } from "../ordnung/filter.ts";
 import { tagMitNamen } from "../ordnung/ordnung.ts";
 import { fremdeMail, type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { ausschnittAus } from "./ausschnitt.ts";
-import { dateityp } from "./dateityp.ts";
 
 /** Was ein Modul braucht: Datenbank und Speicher kommen von außen, nie aus globalen Variablen */
 export interface Umgebung {
@@ -60,7 +60,7 @@ export async function zeileAnlegen(tx: Tx, sha256: string, eingang: Omit<Eingang
     .values({
       sha256,
       groesse: eingang.bytes.byteLength,
-      mimeType: dateityp(eingang.bytes),
+      mimeType: detectMimeType(eingang.bytes),
       dateiname: eingang.dateiname,
       quelle: eingang.quelle,
     })

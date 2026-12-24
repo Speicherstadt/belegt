@@ -1,13 +1,13 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import type { Datenbank } from "../db/client.ts";
 import { dokumenttypen, kiVorschlaege, korrespondenten, tags } from "../db/schema.ts";
-import { ALTE_OFFICE_TYPEN } from "../dokumente/dateityp.ts";
+import { LEGACY_OFFICE_MIME_TYPES } from "../documents/mime-type.ts";
 import { inhaltZu, LESBAR, textZu } from "../inhalt/inhalt.ts";
 import { mailZuDokument } from "../mail/import.ts";
 import { type AiConfig, askAi, type FetchFn, ModelSuggestion } from "./ai.ts";
 
 const LEGACY_OFFICE_TYPES = sql`array[${sql.join(
-  Object.values(ALTE_OFFICE_TYPEN).map((m) => sql`${m}`),
+  Object.values(LEGACY_OFFICE_MIME_TYPES).map((m) => sql`${m}`),
   sql`, `,
 )}]::text[]`;
 
