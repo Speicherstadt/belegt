@@ -111,8 +111,11 @@ export async function lesenImKind(
 ): Promise<Gelesen> {
   const mimeType = typVon(bytes, gespeichert);
   if (mimeType !== "application/pdf") {
-    const aus = await ausfuehren("bun", [KIND, mimeType, ocr ? "ocr" : ""], bytes, zeitlimit);
-    return JSON.parse(aus) as Gelesen;
+    // Als Gruppe: Mit ocr startet das Kind Tesseract, das mit ihm enden muss
+    const aus = await ausfuehren("bun", [KIND, mimeType, ocr ? "ocr" : ""], bytes, zeitlimit, { gruppe: true });
+    const gelesen = JSON.parse(aus) as Gelesen | { fehler: string };
+    if ("fehler" in gelesen) throw new Error(gelesen.fehler);
+    return gelesen;
   }
   const frist = Date.now() + zeitlimit;
   const aus = await ausfuehren("bun", [KIND, mimeType, "erechnung"], bytes, zeitlimit);
