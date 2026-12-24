@@ -200,5 +200,7 @@ export const vorschaubildUrl = (id: string) => apiAdresse(`/api/dokumente/${id}/
 export const archivfassungUrl = (id: string) => apiAdresse(`/api/dokumente/${id}/archivfassung`);
 /** Nachweis über das Original als PDF (Hash, Siegel, Zeitstempel, Prüfung, Verlauf) */
 export const nachweisUrl = (id: string) => apiAdresse(`/api/dokumente/${id}/nachweis.pdf`);
+/** Die Mail aus einem Journalbericht von Exchange, Byte für Byte */
+export const containedMailUrl = (id: string) => apiAdresse(`/api/dokumente/${id}/enthaltene-mail`);
 export const dateiUrl = (id: string, ansicht = false) =>
   apiAdresse(`/api/dokumente/${id}/datei${ansicht ? "?ansicht=1" : ""}`);

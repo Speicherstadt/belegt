@@ -29,6 +29,7 @@ export function MailDeliveries({ dokumentId }: { dokumentId: string }) {
           {deliveries.data.map((z) => (
             <li key={z.id}>
               <span className="font-medium">{zeitpunkt(z.zugestelltAm)}</span>
+              {z.herkunft === "journalbericht" && <span className="text-muted"> · {m.mail_delivery_by_report()}</span>}
               <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
                 <dt className="text-muted">{m.mail_from()}</dt>
                 <dd className="m-0 break-words">{z.umschlagVon || m.mail_delivery_no_sender()}</dd>

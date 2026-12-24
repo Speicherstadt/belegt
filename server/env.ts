@@ -21,6 +21,8 @@ const EnvironmentSchema = z.object({
   /** SMTP-Journal (bun server/smtp.ts): Port, erlaubte Empfänger (mit Komma getrennt, leer: alle), TLS-Schlüssel und -Zertifikat */
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(2525),
   SMTP_EMPFAENGER: z.string().optional(),
+  /** exchange: Das Journal kommt von Exchange, seine Journalberichte auspacken (docs/eingang.md#journalberichte) */
+  SMTP_JOURNALBERICHTE: z.enum(["exchange"]).optional(),
   SMTP_TLS_KEY: z.string().min(1).optional(),
   SMTP_TLS_CERT: z.string().min(1).optional(),
   /** IMAP mit OAuth: beim Anbieter registrierte App (docs/eingang.md) */

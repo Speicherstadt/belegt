@@ -58,7 +58,7 @@ export async function listen(db: Datenbank): Promise<Token[]> {
 const LESEN = [
   /^\/api\/ich$/,
   /^\/api\/dokumente$/,
-  /^\/api\/dokumente\/[^/]+(\/(datei|ansicht|archivfassung|inhalt|mail|verlauf|vorschaubild|ableitungen|aehnliche|notizen))?$/,
+  /^\/api\/dokumente\/[^/]+(\/(datei|ansicht|archivfassung|inhalt|mail|enthaltene-mail|verlauf|vorschaubild|ableitungen|aehnliche|notizen))?$/,
   /^\/api\/(tags|dokumenttypen|korrespondenten|felder)$/,
   /^\/api\/fristen\/vorschau$/,
 ];

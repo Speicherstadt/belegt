@@ -12,6 +12,7 @@ import { Forwardings } from "../components/Forwardings.tsx";
 import { MailSection } from "../components/MailSection.tsx";
 import { Notes } from "../components/Notes.tsx";
 import { OpenWith } from "../components/OpenWith.tsx";
+import { OriginalDownload } from "../components/OriginalDownload.tsx";
 import { PageEditor } from "../components/PageEditor.tsx";
 import { EmptyState, PageHeader } from "../components/PageHeader.tsx";
 import { PdfPages } from "../components/PdfPages.tsx";
@@ -74,6 +75,55 @@ function MoreTab({ d, role, geloescht }: { d: Doc; role: Role | undefined; geloe
   );
 }
 
+/** Original, durchsuchbare Fassung und Nachweis herunterladen, „Öffnen mit …“ */
+function Downloads({ d }: { d: Doc }) {
+  return (
+    <div className="flex flex-wrap items-start gap-3">
+      <OriginalDownload d={d} className={knopf} />
+      {d.archivfassung && (
+        <a href={archivfassungUrl(d.id)} download className={knopf}>
+          {m.doc_download_searchable()}
+        </a>
+      )}
+      <a href={nachweisUrl(d.id)} className={knopf} title={m.doc_proof_pdf_hint()}>
+        {m.doc_proof_pdf()}
+      </a>
+      <OpenWith dokumentId={d.id} mimeType={d.mimeType} />
+    </div>
+  );
+}
+
+/** Die Vorschau, beim Scrollen stehend */
+function Preview({ d, geloescht }: { d: Doc; geloescht: boolean }) {
+  const vorschau = geloescht ? null : vorschauVon(d);
+  // Die Seiten scrollen in ihrem Bereich, damit die Vorschau neben den Reitern stehen bleibt
+  const rahmen = "h-[calc(100vh-14rem)] min-h-96 rounded";
+  return (
+    <section
+      aria-label={m.doc_preview()}
+      className="min-w-0 rounded-lg border border-border bg-subtle p-3 lg:sticky lg:top-4"
+    >
+      {vorschau?.art === "seiten" && (
+        <>
+          {vorschau.fassung === "ansicht" && <p className="m-0 mb-3 text-muted text-sm">{m.doc_derived_view()}</p>}
+          {vorschau.fassung === "archivfassung" && (
+            <p className="m-0 mb-3 text-muted text-sm">{m.doc_searchable_view()}</p>
+          )}
+          <PdfPages key={d.id} dokumentId={d.id} fassung={vorschau.fassung} className={rahmen} />
+        </>
+      )}
+      {vorschau?.art === "bild" && (
+        <img
+          src={dateiUrl(d.id, true)}
+          alt={d.dateiname ?? m.unnamed()}
+          className="mx-auto max-h-[calc(100vh-14rem)]"
+        />
+      )}
+      {!vorschau && <p className="m-0 text-muted text-sm">{m.doc_no_preview()}</p>}
+    </section>
+  );
+}
+
 /**
  * Ein Dokument: links die Vorschau, groß und beim Scrollen stehend; rechts Reiter für Einordnung, Notizen, Weiteres und
  * Verlauf. Der Reiter steht in der Adresse. Kommt man aus einer Liste, blättern ← und → (auch als Tasten) darin
@@ -117,9 +167,6 @@ export function DocumentPage() {
   const d = dok.data;
   const geloescht = !!d.loeschung?.bestaetigtAm;
   const offen = !d.einordnung;
-  const vorschau = geloescht ? null : vorschauVon(d);
-  // Die Seiten scrollen in ihrem Bereich, damit die Vorschau neben den Reitern stehen bleibt
-  const rahmen = "h-[calc(100vh-14rem)] min-h-96 rounded";
 
   const inhalt: Record<Reiter, ReactNode> = {
     einordnung: (
@@ -149,7 +196,12 @@ export function DocumentPage() {
           ordnung={{ tags: d.tags, dokumenttyp: d.dokumenttyp, korrespondent: d.korrespondent, felder: d.felder }}
           geloescht={geloescht}
         />
-        <MailSection dokumentId={d.id} role={ich.data?.role} deleted={geloescht} />
+        <MailSection
+          dokumentId={d.id}
+          isMail={d.mimeType === "message/rfc822"}
+          role={ich.data?.role}
+          deleted={geloescht}
+        />
         <EInvoice dokumentId={d.id} />
         <DocumentFacts d={d} />
       </>
@@ -206,45 +258,9 @@ export function DocumentPage() {
       <PageHeader title={d.einordnung?.titel ?? d.dateiname ?? m.unnamed()} intro={m.doc_unchanged()} />
       {/* Der Zustand der Siegel; Mitarbeiter fragen die Prüfung nicht ab (der Server lehnt sie ab) */}
       {ich.data && ich.data.role !== "mitarbeiter" && <SealBadge />}
-      {!geloescht && (
-        <div className="flex flex-wrap items-start gap-3">
-          <a href={dateiUrl(d.id)} className={knopf}>
-            {m.doc_download()}
-          </a>
-          {d.archivfassung && (
-            <a href={archivfassungUrl(d.id)} download className={knopf}>
-              {m.doc_download_searchable()}
-            </a>
-          )}
-          <a href={nachweisUrl(d.id)} className={knopf} title={m.doc_proof_pdf_hint()}>
-            {m.doc_proof_pdf()}
-          </a>
-          <OpenWith dokumentId={d.id} mimeType={d.mimeType} />
-        </div>
-      )}
+      {!geloescht && <Downloads d={d} />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(20rem,2fr)]">
-        <section
-          aria-label={m.doc_preview()}
-          className="min-w-0 rounded-lg border border-border bg-subtle p-3 lg:sticky lg:top-4"
-        >
-          {vorschau?.art === "seiten" && (
-            <>
-              {vorschau.fassung === "ansicht" && <p className="m-0 mb-3 text-muted text-sm">{m.doc_derived_view()}</p>}
-              {vorschau.fassung === "archivfassung" && (
-                <p className="m-0 mb-3 text-muted text-sm">{m.doc_searchable_view()}</p>
-              )}
-              <PdfPages key={d.id} dokumentId={d.id} fassung={vorschau.fassung} className={rahmen} />
-            </>
-          )}
-          {vorschau?.art === "bild" && (
-            <img
-              src={dateiUrl(d.id, true)}
-              alt={d.dateiname ?? m.unnamed()}
-              className="mx-auto max-h-[calc(100vh-14rem)]"
-            />
-          )}
-          {!vorschau && <p className="m-0 text-muted text-sm">{m.doc_no_preview()}</p>}
-        </section>
+        <Preview d={d} geloescht={geloescht} />
         <div className="flex min-w-0 flex-col gap-4">
           <div role="tablist" aria-label={m.doc_tabs_label()} className="flex gap-1 border-border border-b">
             {reiterSichtbar.map((r) => (

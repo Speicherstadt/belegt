@@ -26,7 +26,8 @@ export const canWrite = (role: Role | null | undefined): boolean => role === "in
 
 /**
  * Wer Empfänger aus dem SMTP-Umschlag sehen und danach suchen darf, auch BCC: Inhaber, Steuerberatung und Prüfer mit
- * einer Sitzung. Mitarbeiter nicht, und kein API-Token: Wer die Ausgabe des Programms liest, weiß Belegt nicht
+ * einer Sitzung. Mitarbeiter nicht, und kein API-Token: Wer die Ausgabe des Programms liest, weiß Belegt nicht. Nach
+ * derselben Regel gibt Belegt einen Journalbericht als Original heraus (server/http/original.ts)
  */
 export const canSeeEnvelopes = (user: { role: Role; token?: unknown } | null | undefined): boolean =>
   !!user && !user.token && ["inhaber", "steuerberatung", "pruefer"].includes(user.role);

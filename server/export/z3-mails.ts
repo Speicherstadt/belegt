@@ -23,8 +23,15 @@ export const DELIVERIES: BeschriebeneTabelle = {
   path: "zustellungen.csv",
   name: "Zustellungen",
   beschreibung:
-    "Zustellungen über das SMTP-Journal, eine Zeile je Zustellung und Empfänger des SMTP-Umschlags, auch BCC; Absender „<>“ heißt leer",
-  spalten: textColumns(["Zustellung-ID", "Dokument-ID", "Zeitpunkt", "Umschlagabsender", "Umschlagempfänger"]),
+    "Zustellungen über das SMTP-Journal, eine Zeile je Zustellung und Empfänger des SMTP-Umschlags, auch BCC; Absender „<>“ heißt leer. Herkunft: umschlag (SMTP-Umschlag), journalbericht (Text eines Journalberichts von Exchange), unlesbarer_bericht (Umschlag eines Berichts, den Belegt nicht lesen konnte)",
+  spalten: textColumns([
+    "Zustellung-ID",
+    "Dokument-ID",
+    "Zeitpunkt",
+    "Umschlagabsender",
+    "Umschlagempfänger",
+    "Herkunft",
+  ]),
 };
 
 /** Zeilen für mails.csv */
@@ -63,8 +70,9 @@ export async function deliveryRows(db: Datenbank, ids: string[]): Promise<string
     zugestellt_am: Date;
     umschlag_von: string;
     umschlag_an: string[];
+    herkunft: string;
   }>(sql`
-    select id, dokument_id, zugestellt_am, umschlag_von, umschlag_an from mail_zustellungen
+    select id, dokument_id, zugestellt_am, umschlag_von, umschlag_an, herkunft from mail_zustellungen
      where dokument_id = any(${idArray(ids)}) order by zugestellt_am, id`);
   return [...rows].flatMap((z) =>
     z.umschlag_an.map((recipient) => [
@@ -73,6 +81,7 @@ export async function deliveryRows(db: Datenbank, ids: string[]): Promise<string
       new Date(z.zugestellt_am).toISOString(),
       z.umschlag_von || "<>",
       recipient,
+      z.herkunft,
     ]),
   );
 }
