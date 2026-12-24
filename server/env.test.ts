@@ -61,6 +61,12 @@ describe("readEnv", () => {
     expect(env.PORT).toBe(3000);
   });
 
+  it("packt Journalberichte nur mit dem genauen Wert aus, ein Tippfehler bricht den Start ab", () => {
+    expect(readEnv({ SMTP_JOURNALBERICHTE: "" }).SMTP_JOURNALBERICHTE).toBeUndefined();
+    expect(readEnv({ SMTP_JOURNALBERICHTE: "exchange" }).SMTP_JOURNALBERICHTE).toBe("exchange");
+    expect(() => readEnv({ SMTP_JOURNALBERICHTE: "true" })).toThrow(/SMTP_JOURNALBERICHTE/);
+  });
+
   it("nennt ungültige Werte beim Namen", () => {
     expect(() => readEnv({ PORT: "abc" })).toThrow(/PORT/);
     expect(() => readEnv({ DATABASE_URL: "keine-adresse" })).toThrow(/DATABASE_URL/);

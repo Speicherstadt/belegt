@@ -2,6 +2,7 @@ import type { IssuedLink } from "../../shared/api/documents.ts";
 import { laden } from "../dokumente/dokumente.ts";
 import { einloesen, freigeben, zielAdresse } from "../freigabe/freigabe.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
+import { journalReportOf } from "../mail/deliveries.ts";
 import { type App, type AppUmgebung, akteur, dateinameKodiert, Id } from "./gemeinsam.ts";
 
 /** „Öffnen mit …“: Link anlegen (angemeldet) und die Datei über den Link holen (ohne Anmeldung, nur mit dem Link) */
@@ -16,6 +17,11 @@ export function freigabeRouten(app: App, umgebung: AppUmgebung) {
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
+    if (await journalReportOf(umgebung.db, dokument.id))
+      return c.json(
+        { fehler: "Das Original ist ein Journalbericht und nennt auch BCC; kein Programm bekommt ihn" },
+        409,
+      );
     const { token, gueltigBis } = await freigeben(umgebung.db, dokument.id, akteur(c.get("nutzer")));
     const url = zielAdresse(oeffnenMit.url, {
       url: `${basis}/api/freigabe/${token}`,

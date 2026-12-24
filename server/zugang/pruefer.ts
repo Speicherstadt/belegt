@@ -10,7 +10,7 @@ const ERLAUBT = [
   /^\/api\/ich$/,
   /^\/api\/start$/,
   /^\/api\/dokumente$/,
-  /^\/api\/dokumente\/[^/]+(\/(datei|ansicht|archivfassung|inhalt|mail|zustellungen|verlauf|nachweis|nachweis\.pdf|vorschaubild|ableitungen|aehnliche|seiten|seiten\/\d+|seiten\/\d+\/text|suche))?$/,
+  /^\/api\/dokumente\/[^/]+(\/(datei|ansicht|archivfassung|inhalt|mail|enthaltene-mail|zustellungen|verlauf|nachweis|nachweis\.pdf|vorschaubild|ableitungen|aehnliche|seiten|seiten\/\d+|seiten\/\d+\/text|suche))?$/,
   /^\/api\/(tags|dokumenttypen|korrespondenten|felder)$/,
   /^\/api\/export$/,
   /^\/api\/pruefung$/,

@@ -350,6 +350,50 @@ Kürzel `an:` ([Mails suchen](ordnung.md#mails)). Mitarbeiter und API-Tokens seh
   lässt sich nicht nachträglich ermitteln.
 - Nach der Löschung einer Mail bleiben ihre Zustellungen erhalten, wie der Kopf der Mail.
 
+### Journalberichte von Exchange { #journalberichte }
+
+Exchange schickt ans Journal keine Kopie der Mail, sondern einen Bericht: Im Text stehen Absender und alle Empfänger,
+auch BCC und die Mitglieder aufgelöster Verteiler, die Mail selbst hängt unverändert daran
+([Microsoft zum Journaling](https://learn.microsoft.com/en-us/exchange/security-and-compliance/journaling/journaling),
+[MS-XJRNL](https://learn.microsoft.com/en-us/openspecs/exchange_server_protocols/ms-xjrnl/1972c2c4-edcc-467c-a3ee-199ff0a2342d)).
+Mit `SMTP_JOURNALBERICHTE=exchange` packt Belegt ihn aus:
+
+- Original im Archiv bleibt der Bericht, Byte für Byte. Absender, Empfänger, Cc, Betreff, Text, Anhänge und Unterhaltung
+  kommen aus der enthaltenen Mail; danach suchst du auch.
+- Absender und Empfänger aus dem Bericht werden eine Zustellung mit dem Zusatz „laut Journalbericht“, neben der aus dem
+  SMTP-Umschlag. Für sie gilt dieselbe Sichtbarkeit wie oben. Von einem aufgelösten Verteiler speichert Belegt die
+  Mitglieder; seine Adresse steht im Original.
+- Weil der Bericht BCC nennt, laden Mitarbeiter und API-Tokens statt des Originals die enthaltene Mail herunter. Ein
+  [Link zum Teilen](teilen.md), das [Öffnen mit einer anderen App](schnittstelle.md#öffnen-mit-einer-anderen-app) und die
+  Workflow-Aktion [senden](workflows.md#original-an-adresse-senden) geben einen Bericht nicht heraus.
+
+**Schalte das nur ein, wenn das Journal ausschließlich von Exchange kommt.** Die Kopfzeile, an der ein Bericht zu erkennen
+ist (`X-MS-Journal-Report`), kann jeder in eine Mail schreiben. Von Exchange kommt eine solche Mail wieder in einem Bericht
+an, und Belegt packt nur den äußeren aus. Ein anderer Mailserver reicht sie unverpackt weiter; dann könnte ein Fremder
+Absender und Empfänger erfinden. Ohne den Schalter archiviert Belegt Berichte wie gewöhnliche Mails und schreibt einen
+Hinweis ins Log. **Ihr Text mit allen Empfängern ist dann für jeden zu sehen, der die Mail sieht**, und die Suche findet
+ihn. Kommt dein Journal von Exchange, setze den Schalter also vor der ersten Mail.
+
+**Nur Exchange darf an die Journaladresse schreiben.** Steht ein Mailserver zwischen Exchange und Belegt, stelle ihn so
+ein, dass er an diese Adresse nur Mails von deinem Exchange annimmt. Sonst kann dort jemand einen erfundenen Bericht
+einliefern, und Belegt kann ihn nicht von einem echten unterscheiden. Halte die Adresse außerdem geheim, und gib das
+API-Token des Journals nur diesem Server.
+
+- Fehlt im Bericht etwas, ist eine Empfängerzeile keine Adresse, passt die Message-ID nicht zur enthaltenen Mail oder
+  lässt sich die enthaltene Mail nicht zerlegen, archiviert Belegt ihn als Original ohne Text und Anhänge und schreibt
+  einen Fehler ins Log. Mitarbeiter und Tokens bekommen auch dann den Bericht nicht.
+- Berichte, die schon im Archiv liegen oder über ein Postfach (IMAP, Microsoft 365) und Importe kommen, packt Belegt nicht
+  aus. Das gilt auch, wenn derselbe Bericht mit Schalter noch einmal kommt: Er bleibt eine gewöhnliche Mail mit allen
+  Empfängern im Text, und im Log steht ein Hinweis mit der ID des Dokuments. Rufe ein Journalpostfach deshalb nicht als
+  Postfach ab, wenn Mitarbeiter Mails sehen.
+- Nach der [Löschung](fristen.md) gibt Belegt weder den Bericht noch die enthaltene Mail oder ihren Text heraus; Kopf und
+  Zustellungen bleiben als Nachweis.
+- Teilt Exchange die Zustellung einer Mail auf, kommen mehrere Berichte. Jeder ist ein eigenes Dokument; die Unterhaltung
+  verbindet sie.
+- Belegt verlangt am Journal eine [Anmeldung](#smtp-journal). Ob Exchange Online sich so anmelden kann, ist nicht geprüft;
+  sonst brauchst du einen Mailserver dazwischen, der die Berichte unverändert weitergibt.
+- Geprüft ist das Auspacken mit Berichten, die nach der Beschreibung von Microsoft nachgebaut sind, nicht mit einem echten.
+
 ## Text und E-Rechnungen
 
 Kurz nach dem Eingang liest der Worker jedes PDF und XML: den Text eines PDFs für die Suche und die Kopfdaten einer

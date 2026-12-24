@@ -64,6 +64,9 @@ Verlauf des Dokuments steht jede Änderung mit dem Akteur `workflow:<Name>`.
 
 ## Original an Adresse senden { #original-an-adresse-senden }
 
+Einen [Journalbericht von Exchange](eingang.md#journalberichte) sendet die Aktion nicht, denn er nennt auch Blindkopien (BCC); die
+Weitergabe steht dann als entfallen am Dokument.
+
 Die Aktion schickt das Original an eine andere App, die Dateien über eine Schnittstelle annimmt: als
 `multipart/form-data` per `POST`, die Datei im Feld mit dem gewählten Namen, dazu feste Felder und eine Kopfzeile für
 die Anmeldung.

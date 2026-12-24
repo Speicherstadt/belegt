@@ -2,11 +2,14 @@ import { bodyLimit } from "hono/body-limit";
 import type { MailView, Suggestions } from "../../shared/api/documents.ts";
 import { canSeeEnvelopes } from "../../shared/roles.ts";
 import { aiSuggestionFor } from "../ai/suggestions.ts";
+import { laden } from "../dokumente/dokumente.ts";
 import { inhaltZu } from "../inhalt/inhalt.ts";
 import { gelerntInSicht, gelerntVorschlagZu } from "../lernen/lernen.ts";
 import { gelerntOhneDoppelte } from "../lernen/reihenfolge.ts";
-import { listDeliveries } from "../mail/deliveries.ts";
+import { fuerDokument } from "../loeschung/loeschung.ts";
+import { journalReportOf, listDeliveries } from "../mail/deliveries.ts";
 import { importieren, mailZuDokument } from "../mail/import.ts";
+import { readJournalReport } from "../mail/journal-report.ts";
 import {
   aktivSetzen,
   RegelEingabe,
@@ -19,7 +22,7 @@ import { istKonflikt, vorschlagImSichtbereich } from "../ordnung/ordnung.ts";
 import { importVorschlagZu } from "../paperless/kern.ts";
 import { sichtbareIds, sichtVon } from "../zugang/sicht.ts";
 
-import { type App, type AppUmgebung, akteur, Id, MAX_UPLOAD } from "./gemeinsam.ts";
+import { type App, type AppUmgebung, akteur, dateinameKodiert, Id, MAX_UPLOAD } from "./gemeinsam.ts";
 
 const KEIN_VORSCHLAG: Suggestions = {
   vorschlag: null,
@@ -85,6 +88,31 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
     return c.json(await listDeliveries(umgebung.db, id.data));
   });
 
+  // Die Mail aus einem Journalbericht, Byte für Byte, für alle, die sie sehen; der Bericht selbst nennt auch BCC
+  app.get("/api/dokumente/:id/enthaltene-mail", async (c) => {
+    const id = Id.safeParse(c.req.param("id"));
+    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
+    if (!dokument || !(await journalReportOf(umgebung.db, dokument.id)))
+      return c.json({ fehler: "Kein Journalbericht" }, 404);
+    if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
+      return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
+    const report = await umgebung.speicher.laden(dokument.sha256).catch(() => null);
+    if (!report) return c.json({ fehler: "Die Datei fehlt oder wurde verändert" }, 409);
+    const contained = (await readJournalReport(new Uint8Array(report)))?.contained;
+    if (!contained) return c.json({ fehler: "Der Journalbericht lässt sich nicht lesen" }, 404);
+    return c.body(new Uint8Array(contained), 200, {
+      "Content-Type": "message/rfc822",
+      "Content-Disposition": `attachment; filename*=UTF-8''${dateinameKodiert(dokument.dateiname ?? dokument.sha256)}`,
+      "X-Content-Type-Options": "nosniff",
+    });
+  });
+
+  suggestionRoute(app, umgebung);
+  ruleRoutes(app, umgebung);
+}
+
+/** Alle Vorschläge zu einem Dokument, soweit der Zugang sie sieht */
+function suggestionRoute(app: App, umgebung: AppUmgebung) {
   app.get("/api/dokumente/:id/vorschlag", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json(KEIN_VORSCHLAG);
@@ -124,7 +152,10 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
       import: aus,
     } satisfies Suggestions);
   });
+}
 
+/** Regeln für Vorschläge: Liste, anlegen, ein- und ausschalten */
+function ruleRoutes(app: App, umgebung: AppUmgebung) {
   app.get("/api/regeln", async (c) => c.json(await regelnListen(umgebung.db)));
 
   app.post("/api/regeln", async (c) => {

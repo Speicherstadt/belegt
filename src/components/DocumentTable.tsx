@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { SortOrder } from "../../shared/archive-view.ts";
-import { dateiUrl, type Eintrag } from "../lib/api.ts";
+import type { Eintrag } from "../lib/api.ts";
 import { artLabel } from "../lib/arten.ts";
 import { groesse, tag, zeitpunkt } from "../lib/format.ts";
 import { trefferTeile } from "../lib/treffer.ts";
 import { m } from "../paraglide/messages.js";
+import { OriginalDownload } from "./OriginalDownload.tsx";
 import { PartyChip } from "./PartyChip.tsx";
 import { hatVorschau, PreviewDialog } from "./PreviewDialog.tsx";
 import { TagChip } from "./TagChip.tsx";
@@ -299,10 +300,7 @@ export function DocumentGrid({
               </span>
               {!kompakt && <span className="text-xs">{aufbewahrung(d)}</span>}
             </div>
-            <div
-              hidden={kompakt}
-              className={`grid border-border border-t text-xs ${hatVorschau(d.mimeType) ? "grid-cols-3" : "grid-cols-2"}`}
-            >
+            <div hidden={kompakt} className="grid auto-cols-fr grid-flow-col border-border border-t text-xs">
               <Link
                 to="/dokumente/$id"
                 params={{ id: d.id }}
@@ -323,14 +321,15 @@ export function DocumentGrid({
                   <KartenSymbol art="vorschau" />
                 </button>
               )}
-              <a
-                href={dateiUrl(d.id)}
-                className="flex h-9 items-center justify-center border-border border-l font-medium hover:bg-subtle"
-                aria-label={m.card_download_short()}
-                title={m.card_download_short()}
-              >
-                <KartenSymbol art="laden" />
-              </a>
+              {!kompakt && (
+                <OriginalDownload
+                  d={d}
+                  label={m.card_download_short()}
+                  className="flex h-9 items-center justify-center border-border border-l font-medium hover:bg-subtle"
+                >
+                  <KartenSymbol art="laden" />
+                </OriginalDownload>
+              )}
             </div>
           </li>
         ))}

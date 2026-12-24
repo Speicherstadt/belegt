@@ -42,7 +42,8 @@ import { bildTyp } from "../vorschaubild/raster.ts";
 import { vorschaubildZu } from "../vorschaubild/vorschaubild.ts";
 import { istSichtbereichsFehler, sichtVon } from "../zugang/sicht.ts";
 
-import { ANSICHT, type App, type AppUmgebung, akteur, dateinameKodiert, heute, Id, MAX_UPLOAD } from "./gemeinsam.ts";
+import { type App, type AppUmgebung, akteur, dateinameKodiert, heute, Id, MAX_UPLOAD } from "./gemeinsam.ts";
+import { originalRoute } from "./original.ts";
 
 /** Wie beim Verlauf: Prüfer sehen keine Notizen, Mitarbeiter nur Ableitungen in ihrer Sicht */
 const nachweisSicht = (n: Parameters<typeof sichtVon>[0] & { zeitraum?: unknown }) => ({
@@ -282,22 +283,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
 
   app.get("/api/fristen/uebersicht", async (c) => c.json(await uebersicht(umgebung.db, heute())));
 
-  app.get("/api/dokumente/:id/datei", async (c) => {
-    const id = Id.safeParse(c.req.param("id"));
-    const dokument = id.success ? await laden(umgebung.db, id.data) : null;
-    if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
-    if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
-      return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
-    const bytes = await umgebung.speicher.laden(dokument.sha256).catch(() => null);
-    // Fehlt die Datei oder passt ihr Hash nicht mehr, wird nichts ausgeliefert, was als Original gelten könnte
-    if (!bytes) return c.json({ fehler: "Die Datei fehlt oder wurde verändert" }, 409);
-    return c.body(new Uint8Array(bytes), 200, {
-      "Content-Type": dokument.mimeType,
-      // ?ansicht=1 zeigt Bilder im Browser an, alles andere (auch PDFs) wird immer heruntergeladen
-      "Content-Disposition": `${c.req.query("ansicht") === "1" && ANSICHT.has(dokument.mimeType) ? "inline" : "attachment"}; filename*=UTF-8''${dateinameKodiert(dokument.dateiname ?? dokument.sha256)}`,
-      "X-Content-Type-Options": "nosniff",
-    });
-  });
+  originalRoute(app, umgebung);
 
   /** Die Ansicht als PDF für Office-Dateien, zum Herunterladen; abgeleitet, maßgeblich bleibt die Datei */
   app.get("/api/dokumente/:id/ansicht", async (c) => {
