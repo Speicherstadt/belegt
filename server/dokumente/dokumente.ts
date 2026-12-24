@@ -8,6 +8,7 @@ import type { Datenbank } from "../db/client.ts";
 import { archivnummern, dokumente, dokumentTags, einlieferungen } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import { type Gruppe, gruppenBedingung } from "../einordnung/einordnung.ts";
+import { nichtGeloescht } from "../loeschung/loeschung.ts";
 import { noteMatches } from "../notes/notes.ts";
 import { filterBedingung, type OrdnungFilter } from "../ordnung/filter.ts";
 import { tagMitNamen } from "../ordnung/ordnung.ts";
@@ -103,7 +104,8 @@ export interface ListenAbfrage {
  * Text eines Dokuments wie belegt_suchtext, aber ohne Absender und Betreff der Mail, zu der es als Anhang gehört; für
  * Anhänge, deren Mail die Sicht nicht sieht (Mail und Anhänge nur gemeinsam, server/zugang/sicht.ts)
  */
-const eigenerText = sql`(select concat_ws(' ', d.dateiname, e.titel, e.korrespondent, m.von, m.betreff, m.text,
+const eigenerText = sql`(select concat_ws(' ', d.dateiname, e.titel, e.korrespondent, m.von, m.betreff,
+         case when ${nichtGeloescht} then m.text end,
          i.erechnung ->> 'nummer', i.erechnung ->> 'verkaeufer', i.text,
          (select string_agg(t.name, ' ') from dokument_tags dt join tags t on t.id = dt.tag_id where dt.dokument_id = d.id),
          (select ty.name from dokument_dokumenttypen dd join dokumenttypen ty on ty.id = dd.dokumenttyp_id

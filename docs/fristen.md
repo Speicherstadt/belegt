@@ -100,8 +100,8 @@ endgültigen Schritt fragt Belegt nach (bei „Löschung bestätigen“ mit Häk
 Ob gelöscht werden darf, prüft Postgres bei Antrag und Bestätigung selbst: Einordnung vorhanden, Frist abgelaufen
 (Tag in Deutschland) oder frei, keine Verlängerung, die noch gilt, keine offene Sperre, zwei Personen. Nach der Bestätigung ist die Datei entfernt, außer
 ein anderes Dokument hat denselben Inhalt; der aus ihr gelesene Text und die Kopfdaten einer E-Rechnung sind es
-immer, auch in der Suche. Den Text einer gelöschten Mail zeigt und findet Belegt nicht mehr; er bleibt nur in der
-versiegelten Zeile der Datenbank, die sich nicht ändern lässt. Absender, Empfänger und Betreff gehören zum
+immer, auch in der Suche. Den Text einer gelöschten Mail zeigt und findet Belegt nicht mehr, auch
+nicht im Z3-Export. In der Datenbank bleibt er in Siegel und Audit-Log, die sich nicht ändern lassen. Absender, Empfänger und Betreff gehören zum
 Löschnachweis. Die Zeile mit Hash, Angaben und Verlauf bleibt als Löschnachweis,
 versiegelt; das Dokument lässt sich danach nicht mehr einordnen. Im Archiv zeigt der Filter „Gelöscht“ diese
 Nachweise.
