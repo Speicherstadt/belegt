@@ -1,6 +1,7 @@
 import { type SQL, sql } from "drizzle-orm";
 import type { Datenbank } from "../db/client.ts";
 import { LESBAR } from "../inhalt/inhalt.ts";
+import { nichtGeloescht } from "../loeschung/loeschung.ts";
 
 /*
  * Der Text, gegen den Zuordnungsregeln prüfen und aus dem der Klassifikator lernt: Dateiname, Kopf und Text der Mail
@@ -22,10 +23,10 @@ export const attributeJoins: SQL = sql`
                       where a.anhang_dokument_id = d.id limit 1) pm on true
   left join inhalte i on i.dokument_id = d.id`;
 
-/** Der Text eines Dokuments; null, wenn es das Dokument nicht gibt */
+/** Der Text eines Dokuments; null, wenn es das Dokument nicht gibt oder es gelöscht ist */
 export async function textFor(db: Datenbank, documentId: string): Promise<string | null> {
   const [z] = await db.execute<{ text: string }>(
-    sql`select ${attributeText} as text from dokumente d ${attributeJoins} where d.id = ${documentId}`,
+    sql`select ${attributeText} as text from dokumente d ${attributeJoins} where d.id = ${documentId} and ${nichtGeloescht}`,
   );
   return z ? z.text : null;
 }

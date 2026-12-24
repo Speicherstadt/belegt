@@ -1,7 +1,7 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { MailImport, MailView } from "../../shared/api/documents.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
-import { dokumente, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
+import { dokumente, loeschungen, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.ts";
@@ -42,10 +42,12 @@ async function archivedMail(db: Umgebung["db"] | Tx, sha256: string): Promise<st
   return found?.id ?? null;
 }
 
-/** Legt einen Anhang als eigenes Dokument an; liegt er schon im Archiv, verweist die Mail darauf und es gibt true zurück */
+/**
+ * Legt einen Anhang als eigenes Dokument an; liegt er schon im Archiv, verweist die Mail darauf und es gibt true
+ * zurück. Der Aufrufer hält die Sperre seines Hashs, damit ein gleichzeitiger Upload derselben Datei nicht
+ * dazwischenkommt
+ */
 async function addAttachment(tx: Tx, mailDokumentId: string, a: Anhang, quelle: "mail" | "api"): Promise<boolean> {
-  // Unter der Sperre des Hashs, damit ein gleichzeitiger Upload derselben Datei nicht dazwischenkommt
-  await hashSperren(tx, a.sha256);
   const vorhanden = await vorhandenes(tx, a.sha256);
   if (vorhanden?.id) {
     await tx
@@ -99,6 +101,10 @@ export async function mailAufnehmen(
   for (const a of mail.anhaenge) await speicher.speichern(a.bytes);
 
   return mitAkteur(db, akteur, async (tx) => {
+    // Alle Hashes vor der ersten Zeile, denn die sperrt die Hash-Kette, und in fester Reihenfolge: Sonst warten zwei
+    // Aufnahmen aufeinander, etwa eine Mail und ihre Weiterleitung als Anhang
+    const hashes = new Set([mail.sha256, ...mail.anhaenge.map((a) => a.sha256)]);
+    for (const sha256 of [...hashes].sort()) await hashSperren(tx, sha256);
     const archived = await deliverToArchived(tx);
     if (archived) return archived;
     const [original] = await tx
@@ -155,7 +161,10 @@ export async function importieren(
 
 export type MailAnsicht = MailView;
 
-/** Angaben zur Mail eines Dokuments; für einen Anhang die Mail, aus der er stammt */
+/**
+ * Angaben zur Mail eines Dokuments; für einen Anhang die Mail, aus der er stammt. Nach der bestätigten Löschung bleibt
+ * der Kopf als Löschnachweis, der Text ist leer: Seine Zeile in mails ist versiegelt, herausgeben darf Belegt ihn nicht
+ */
 export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Promise<MailAnsicht | null> {
   const [teil] = await db
     .select({ mail: mailAnhaenge.mailDokumentId })
@@ -164,6 +173,10 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
   const mailId = teil?.mail ?? dokumentId;
   const [m] = await db.select().from(mails).where(eq(mails.dokumentId, mailId));
   if (!m) return null;
+  const [deletion] = await db
+    .select({ id: loeschungen.id })
+    .from(loeschungen)
+    .where(and(eq(loeschungen.dokumentId, mailId), isNotNull(loeschungen.bestaetigtAm)));
   const eigene = await db
     .select({
       dokumentId: dokumente.id,
@@ -208,7 +221,7 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
     kopie: m.kopie,
     betreff: m.betreff,
     gesendetAm: m.gesendetAm?.toISOString() ?? null,
-    text: m.text,
+    text: deletion ? "" : m.text,
     anhaenge,
     unterhaltung: (unterhaltung.length ? [...unterhaltung] : [selbst]).map((u) => ({
       dokumentId: u.dokument_id,

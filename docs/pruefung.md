@@ -69,7 +69,7 @@ Dokumente fehlen, ihr Löschnachweis steht im Protokoll. Steuerberatung und Prü
 | `zustellungen.csv` | je Zustellung über das [SMTP-Journal](eingang.md#umschlag) und Empfänger eine Zeile, mit Zeitpunkt und Absender des Umschlags; auch Empfänger in BCC |
 | `tags.csv` | je Dokument und Tag eine Zeile ([Ordnung](ordnung.md)) |
 | `felder.csv` | je Dokument und eigenem Feld eine Zeile; Betrag in Euro mit zwei Nachkommastellen, Zahl, Datum, Text oder Ja/Nein in eigener Spalte |
-| `protokoll.csv` | Einträge des Audit-Logs im Zeitraum, je mit dem Hash des Vorgängers und dem eigenen |
+| `protokoll.csv` | Einträge des Audit-Logs im Zeitraum, je mit dem Hash des Vorgängers und dem eigenen. Der Text einer gelöschten Mail ist durch einen Hinweis ersetzt. Die Hashes der Einträge rechnet Belegt nach, aus der CSV allein geht das nicht |
 | `index.xml` | Beschreibung der Tabellen nach dem Beschreibungsstandard, mit dem Typ jeder Spalte |
 | `pruefwert.txt` | Nummer und Hash des letzten Eintrags im Audit-Log beim Export |
 | `pruefsummen.sha256` | SHA-256 jeder Datei im ZIP, prüfbar mit `sha256sum -c pruefsummen.sha256` |
