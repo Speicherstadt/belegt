@@ -1,6 +1,7 @@
 import { imapOptions, supportsTargeted } from "@speicherstadt/mail/imap";
 import { ImapFlow } from "imapflow";
 import type { Bearbeiten, Oeffnen } from "./abruf.ts";
+import { imapStore } from "./mailbox-store.ts";
 import { sentFolders } from "./sent-folders.ts";
 import { isTrashFolderName } from "./trash-folders.ts";
 
@@ -81,7 +82,7 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
         ...(gesendet.has(o.path) ? { gesendet: true as const } : {}),
       }));
     },
-    ...(zugang.schreiben ? { bearbeiten } : {}),
+    ...(zugang.schreiben ? { bearbeiten, ablage: imapStore(client) } : {}),
     async schliessen() {
       await client.logout();
     },

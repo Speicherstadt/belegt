@@ -290,3 +290,17 @@ export interface DerivedDocuments {
 
 /** 409 beim Hochladen: das vorhandene Dokument; id und asn null, wenn der Zugang es nicht sehen darf */
 export type ExistingDocument = { id: string; asn: number } | { id: null; asn: null };
+
+/** Ordner, den Belegt fürs Zurücklegen von Mails vorschlägt und bei Bedarf anlegt */
+export const RETURN_FOLDER = "Aus dem Archiv";
+
+/** POST /api/dokumente/:id/zuruecklegen */
+export interface MailReturn {
+  /** vorhanden: Die Mail lag schon im Ordner, Belegt hat keine zweite abgelegt */
+  ergebnis: "abgelegt" | "vorhanden";
+  /** Benutzer des Postfachs */
+  postfach: string;
+  ordner: string;
+  /** Liefert das Postfach die Mail Byte für Byte wie abgelegt? null: ließ sich nicht prüfen */
+  unveraendert: boolean | null;
+}

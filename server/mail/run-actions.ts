@@ -5,6 +5,7 @@ import { dokumente, mails, postfachAktionen, postfachMails, quellen } from "../d
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { type AbrufOptionen, type Oeffnen, type Ordner, quellenAkteur, type Zugang, zugangZu } from "./abruf.ts";
 import { jmapBearbeiten } from "./jmap.ts";
+import { wasReturned } from "./returned-mails.ts";
 
 /*
  * Führt die Aktionen nach dem Abholen aus (Einstellung in actions.ts). Wie bei Paperless-ngx (src/paperless_mail/
@@ -276,6 +277,10 @@ export async function runMailboxActions(
 
   const verified: QueuedMail[] = [];
   for (const e of await loadDueMessages(environment, q, now)) {
+    if (await wasReturned(environment.db, e.dokumentId)) {
+      await record(e, "entfallen", "Die Mail wurde aus dem Archiv in ein Postfach zurückgelegt; keine Aktion mehr");
+      continue;
+    }
     try {
       await verifyArchivedMail(environment, e);
       verified.push(e);

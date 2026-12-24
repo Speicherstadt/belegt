@@ -76,6 +76,7 @@ noch nicht hat, gelten für diese.
 | Zeitraum (Datumsfilter) | `dateRange` | `DateRange`. Die Oberfläche sagt „Period“; der Code sagt „range“, damit es nicht mit der Frist (`RetentionPeriod`) verwechselt wird. |
 | Zugang | `access` | `loadAccess`, `listAccess`, `revokeAccess`. |
 | Zuordnung, Zuordnungsregel | `matching` | `MatchingRule`, `MatchAlgorithm`; „unscharf“ heißt `fuzzy`. Oberfläche: „Matching“. |
+| Zurücklegen (einer Mail ins Postfach) | `returnMail` | `returnedMails`, `MailReturn`; Oberfläche: „Put back into mailbox“. |
 | Zustellung (einer Mail) | `delivery` | `mailDeliveries`, `recordDelivery`; Oberfläche: „Deliveries“. |
 | Zweiter Faktor | `twoFactor` | `loadTwoFactorPolicy`, `resetTwoFactor`. Gespeicherte Anmeldewege wie `zwei_faktor` behalten ihren Wert. |
 

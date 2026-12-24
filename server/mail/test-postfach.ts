@@ -1,4 +1,5 @@
 import type { Oeffnen } from "./abruf.ts";
+import type { ImapStore } from "./mailbox-store.ts";
 import { isTrashFolderName } from "./trash-folders.ts";
 
 /*
@@ -24,6 +25,10 @@ export interface Konto {
   schreibenFehler: number;
   /** Die nächste Aktion schlägt fehl, nachdem der Server sie ausgeführt hat (Verbindung bricht danach ab) */
   abbruchNachAktion: boolean;
+  /** Schreibt eine abgelegte Mail um, wie Exchange es darf */
+  umschreiben?: (roh: Uint8Array) => Uint8Array;
+  /** Lehnt das Ablegen einer Mail ab */
+  ablegenFehler?: Error;
 }
 
 export const mailRoh = (n: number, kennung = "imap") =>
@@ -37,6 +42,40 @@ export const mailRoh = (n: number, kennung = "imap") =>
       `Text ${n}`,
     ].join("\r\n"),
   );
+
+/** Ablegen einer Mail (mailbox-store.ts): sucht nur nach Message-ID oder Größe, wie IMAP SEARCH */
+function testAblage(
+  k: Konto,
+  neuerOrdner: () => Ordner,
+  schreiben: (beschreibung: string, tun: () => void) => Promise<void>,
+): ImapStore {
+  let offen: Ordner | null = null;
+  return {
+    async ensureFolder(name) {
+      if (!k.ordner.has(name)) k.ordner.set(name, neuerOrdner());
+      return name;
+    },
+    async open(pfad) {
+      offen = k.ordner.get(pfad)!;
+      return { uidValidity: offen.uidValidity };
+    },
+    async find({ messageId, size }) {
+      return [...offen!.mails]
+        .filter(([, m]) =>
+          messageId ? Buffer.from(m.roh).toString("latin1").includes(messageId) : m.roh.byteLength === size,
+        )
+        .map(([uid]) => uid);
+    },
+    async append(roh) {
+      if (k.ablegenFehler) throw k.ablegenFehler;
+      const uid = offen!.naechste++;
+      const mail = { roh: k.umschreiben?.(roh) ?? roh, flaggen: new Set(["\\Seen"]) };
+      await schreiben(`ablegen ${uid}`, () => offen!.mails.set(uid, mail));
+      return uid;
+    },
+    load: async (uid) => offen!.mails.get(uid)?.roh ?? null,
+  };
+}
 
 export function testPostfaecher() {
   const konten = new Map<string, Konto>();
@@ -123,6 +162,7 @@ export function testPostfaecher() {
                   o.mails.delete(uid);
                 }),
             },
+            ablage: testAblage(k, neuerOrdner, schreiben),
           }
         : {}),
     };

@@ -283,7 +283,7 @@ export type Ereignis = Event;
 /**
  * Was das Audit-Log zu einem Dokument verzeichnet: seine Zeile, seine Einordnungen und Verlängerungen, Tags, Dokumenttyp, Korrespondent
  * und Feldwerte,
- * Ableitungen in beide Richtungen, Notizen (ohne Text; nicht für Prüfer) und sein Siegel, in der Reihenfolge der Kette
+ * Ableitungen in beide Richtungen, das Zurücklegen einer Mail in ein Postfach, Notizen (ohne Text; nicht für Prüfer) und sein Siegel, in der Reihenfolge der Kette
  */
 export async function verlauf(
   db: Datenbank,
@@ -317,12 +317,17 @@ export async function verlauf(
              when 'feldwerte' then (select f.name from felder f
                                      where f.id::text = coalesce(a.new_value, a.old_value) ->> 'feld_id')
              when 'ableitungen' then a.new_value ->> 'operation'
+             -- In wessen Postfach eine Mail zurückging, sieht nur, wer alles sieht: Es kann das einer Blindkopie sein
+             when 'zurueckgelegte_mails' then case when ${!sicht} then concat_ws(', ', a.new_value ->> 'benutzer',
+                                                                                 a.new_value ->> 'ordner') end
            end as detail
       from audit_log a
      where (a.table_name = 'dokumente' and a.row_id = ${id})
         or (a.table_name in ('einordnungen', 'verlaengerungen') and a.new_value ->> 'dokument_id' = ${id})
         or (a.table_name in ('dokument_tags', 'dokument_dokumenttypen', 'dokument_korrespondenten', 'feldwerte')
             and coalesce(a.new_value, a.old_value) ->> 'dokument_id' = ${id})
+        or (a.table_name = 'zurueckgelegte_mails' and a.new_value ->> 'dokument_id' = ${id}
+            and a.new_value ->> 'ergebnis' = 'abgelegt')
         -- Eine Ableitung nur, wenn die Sicht auch das andere Dokument sieht
         or (a.table_name = 'ableitungen'
             and ((a.new_value ->> 'dokument_id' = ${id} and ${sichtBedingung("(a.new_value ->> 'quelle_id')::uuid", sicht)})

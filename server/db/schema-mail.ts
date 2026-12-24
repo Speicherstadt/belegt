@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, check, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { DeliveryOrigin } from "../../shared/api/documents.ts";
 import { dokumente } from "./schema.ts";
 
@@ -32,5 +32,50 @@ export const mailDeliveries = pgTable(
     check("mail_zustellungen_empfaenger", sql`cardinality(${t.umschlagAn}) > 0`),
     check("mail_zustellungen_herkunft", sql`${t.herkunft} in ('umschlag', 'journalbericht', 'unlesbarer_bericht')`),
     index("mail_zustellungen_dokument").on(t.dokumentId, t.zugestelltAm),
+  ],
+);
+
+/**
+ * Archivierte Mails, die der Inhaber in ein Postfach zurückgelegt hat (server/mail/return-mail.ts): je Versuch eine Zeile,
+ * angelegt, bevor etwas ins Postfach geht. Ab beendet_am fest (Trigger). Daran erkennt der Abruf die Mail wieder, und die
+ * Aktionen nach dem Abholen lassen sie in Ruhe. Host und Benutzer stehen selbst da, damit eine Quelle sich ändern und
+ * entfernen lässt.
+ */
+export const returnedMails = pgTable(
+  "zurueckgelegte_mails",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    dokumentId: uuid("dokument_id")
+      .notNull()
+      .references(() => dokumente.id),
+    host: text("host").notNull(),
+    benutzer: text("benutzer").notNull(),
+    /** Pfad zum Anzeigen */
+    ordner: text("ordner").notNull(),
+    /** Hash der Mail, die ins Postfach geht: das Original oder die Mail aus einem Journalbericht */
+    sha256: text("sha256").notNull(),
+    /** Hash der Mail, wie das Postfach sie danach liefert: Exchange speichert Mails in einem eigenen Format */
+    sha256Postfach: text("sha256_postfach"),
+    uidValidity: bigint("uid_validity", { mode: "number" }),
+    uid: bigint("uid", { mode: "number" }),
+    jmapId: text("jmap_id"),
+    /** vorhanden: Sie lag schon im Ordner, Belegt hat nichts abgelegt */
+    ergebnis: text("ergebnis", { enum: ["laeuft", "abgelegt", "vorhanden", "fehler"] })
+      .notNull()
+      .default("laeuft"),
+    meldung: text("meldung"),
+    begonnenAm: timestamp("begonnen_am", { withTimezone: true }).notNull().defaultNow(),
+    beendetAm: timestamp("beendet_am", { withTimezone: true }),
+  },
+  (t) => [
+    check("zurueckgelegte_mails_ergebnis", sql`${t.ergebnis} in ('laeuft', 'abgelegt', 'vorhanden', 'fehler')`),
+    check("zurueckgelegte_mails_beendet", sql`(${t.ergebnis} = 'laeuft') = (${t.beendetAm} is null)`),
+    // Je Mail höchstens ein Vorgang zugleich: Ein zweiter Klick legte sie sonst doppelt ab
+    uniqueIndex("zurueckgelegte_mails_laeuft").on(t.dokumentId).where(sql`${t.beendetAm} is null`),
+    index("zurueckgelegte_mails_dokument").on(t.dokumentId),
+    index("zurueckgelegte_mails_sha256").on(t.sha256),
+    index("zurueckgelegte_mails_sha256_postfach").on(t.sha256Postfach),
+    index("zurueckgelegte_mails_uid").on(t.uid),
+    index("zurueckgelegte_mails_jmap").on(t.jmapId),
   ],
 );

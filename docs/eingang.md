@@ -312,7 +312,8 @@ als archiviert und bekommt die Aktion auch. Jede Mail bekommt die Aktion einmal:
 Server den Ordner neu nummeriert (UIDVALIDITY), entfällt sie, und der nächste Abruf ordnet die Mail neu zu. Einen
 Fehler (Zielordner fehlt, Verbindung bricht ab) hält Belegt fest und versucht es höchstens fünfmal, nach 15, 30, 60 und
 120 Minuten. Schaltest du die Aktion ab, entfällt, was noch offen war. Jedes Ergebnis steht unter „Protokoll der
-Aktionen“ am Postfach, in einem Protokoll, das sich nicht ändern lässt, und im Audit-Log.
+Aktionen“ am Postfach, in einem Protokoll, das sich nicht ändern lässt, und im Audit-Log. Eine Mail,
+die du aus dem Archiv [zurückgelegt](#zuruecklegen) hast, bekommt keine Aktion mehr.
 
 **Löschen** musst du beim Einstellen ausdrücklich bestätigen; wer und wann, steht am Postfach und in der
 Verfahrensdokumentation. Gelöscht wird frühestens nach einer Wartezeit ab der Archivierung (Vorgabe 24 Stunden, 1 bis
@@ -327,6 +328,34 @@ beim Löschen. Bei JMAP nimmt Löschen eine Mail, die auch in anderen Ordnern li
 Gmail behandelt Löschen über IMAP nach seinen eigenen Einstellungen (oft nur Archivieren); bei IMAP
 ohne UIDPLUS löscht Belegt nicht und verschiebt nur mit MOVE, weil der Server sonst auch andere Mails im Ordner
 entfernen würde, die als gelöscht markiert sind; das Protokoll nennt den Fehler.
+
+### Mail ins Postfach zurücklegen { #zuruecklegen }
+
+Jemand hat eine Mail gelöscht, im Archiv liegt sie noch: Auf ihrer Seite legt der Inhaber sie mit **Ins Postfach
+zurücklegen** in eines der eingerichteten, aktiven Postfächer, auch bei Microsoft 365 (samt Firmenpostfächern) und
+Google. Vorgegeben ist der Ordner „Aus dem Archiv“, den Belegt bei Bedarf anlegt. Belegt verschickt dabei nichts;
+Mitarbeiter, Steuerberatung und API-Tokens können es nicht.
+
+- **Was ankommt:** das Original, Byte für Byte, als gelesen und mit dem Datum der Mail. Vorher prüft Belegt seinen
+  SHA-256; fehlt es oder passt er nicht, geht nichts ins Postfach. Aus einem [Journalbericht](#journalberichte) kommt
+  nur die enthaltene Mail zurück, denn der Bericht nennt auch Blindkopien. Mails aus einer PST sind aus Feldern
+  nachgebaut und kommen so zurück.
+- **Umgeschrieben:** Exchange speichert Mails in einem eigenen Format und kann die Kopie dabei ändern. Belegt liest sie
+  nach dem Ablegen zurück und sagt es dir, wenn sie abweicht.
+- **Nur einmal:** Liegt die Mail schon im Ordner, legt Belegt keine zweite ab, auch wenn der letzte Versuch mittendrin
+  abbrach. Wurde Belegt selbst dabei beendet, geht der nächste Versuch nach zehn Minuten.
+- **Kein zweites Dokument:** Der Abruf erkennt eine zurückgelegte Mail wieder, gleich in welchem Ordner sie liegt, auch
+  die von Exchange umgeschriebene.
+- **Sicher vor Aktionen:** Ein Ordner, aus dem Belegt [nach dem Abholen](#nach-dem-abholen) löscht oder verschiebt, ist
+  als Ziel gesperrt, ebenso ein Papierkorb. Stellst du eine solche Aktion erst später ein oder schiebst du die Mail
+  selbst in den Posteingang, lässt Belegt sie trotzdem in Ruhe: Was einmal zurückgelegt wurde, bekommt keine Aktion
+  mehr, auch keine schon vorgemerkte (im Protokoll als entfallen). Willst du sie dann loswerden, lösche sie im Postfach
+  selbst.
+- **Protokoll:** Person, Mail, Postfach, Ordner, Zeit und Ergebnis stehen im Audit-Log, auch wenn der Mailserver
+  ablehnt; der Verlauf der Mail nennt jedes Ablegen. In wessen Postfach sie ging, sehen Mitarbeiter und Prüfer dort nicht.
+
+Lehnt der Mailserver ab, nennt Belegt den Grund, etwa ein volles Postfach oder fehlende Schreibrechte. Die Rechte aus
+den Anleitungen oben reichen.
 
 ## Regeln
 

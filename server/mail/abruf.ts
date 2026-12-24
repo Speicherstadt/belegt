@@ -17,8 +17,10 @@ import {
 } from "./company-access.ts";
 import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
+import type { ImapStore } from "./mailbox-store.ts";
 import { accessToken, type OAuthKonfig } from "./oauth.ts";
 import { abrufFehler } from "./pruefen.ts";
+import { returnedMail } from "./returned-mails.ts";
 import { type MailboxActionResult, runMailboxActions } from "./run-actions.ts";
 
 /** Ein geöffnetes Postfach; die Umsetzung mit imapflow steht in imapflow.ts, Tests nehmen eine eigene */
@@ -31,6 +33,8 @@ export interface Postfach {
   ordner?(): Promise<Ordner[]>;
   /** Nur mit schreiben geöffnet: Aktionen nach dem Abholen (server/mail/run-actions.ts), je Mail über die UID */
   bearbeiten?: Bearbeiten;
+  /** Nur mit schreiben geöffnet: eine archivierte Mail ablegen (server/mail/return-mail.ts) */
+  ablage?: ImapStore;
 }
 
 /**
@@ -288,11 +292,17 @@ async function abrufDurchfuehren(
     });
     if (!gehalten) throw new Error("Ein anderer Abruf hat das Postfach übernommen");
     if (q.firmenpostfachId) await assertCompanyMailbox(db, q.id);
+    // Aus dem Archiv zurückgelegt: Der Mailserver kann sie umgeschrieben haben, und keine Aktion darf sie wieder wegräumen
+    const returned = await returnedMail(db, q, roh, adresse);
+    if (returned?.archived) {
+      ergebnis.doppelt++;
+      return;
+    }
     const { id, neu, anhaengeVorhanden } = await mailAufnehmen(umgebung, roh, "mail", akteur);
     ergebnis.anhaengeVorhanden += anhaengeVorhanden;
     if (neu) ergebnis.neu++;
     else ergebnis.doppelt++;
-    if (q.aktion === "keine") return;
+    if (q.aktion === "keine" || returned) return;
     // Nach einem Wechsel der Adresse gelten UID und Benutzer nicht mehr: nichts vormerken, was dem alten Postfach gehörte.
     // Die Zeile bleibt bis zum Ende gesperrt (for share), ein gleichzeitiges Ändern (for update) wartet darauf.
     await mitAkteur(db, akteur, async (tx) => {
