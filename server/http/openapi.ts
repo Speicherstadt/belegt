@@ -85,7 +85,8 @@ export const openapi = {
             name: "suche",
             in: "query",
             schema: { type: "string" },
-            description: "Volltext (deutsch); „ASN 123“ oder eine bloße Zahl findet auch die Archivnummer",
+            description:
+              "Volltext (deutsch); „ASN 123“ oder eine bloße Zahl findet auch die Archivnummer; von:, an:, betreff: und anhang:ja (from:, to:, subject:, attachment:yes) wirken wie mailFrom, mailTo, mailSubject und mailAttachment",
           },
           {
             name: "gruppe",

@@ -272,6 +272,8 @@ der Liste, bei Mails Absender,
 Betreff und Text, bei Anhängen dazu Absender und Betreff ihrer Mail, dazu der Text aus PDFs, Office- und Textdateien
 Nummer und Verkäufer einer E-Rechnung, Tags, Dokumenttyp und Textfelder ([Ordnung](ordnung.md)) und Notizen ([Dokument](dokument.md#notizen)). Sie versteht deutsche Wortformen („Rechnungen“ findet „Rechnung“), Wortgruppen in Anführungszeichen
 und Ausschlüsse mit Minus. `ASN 123` oder nur `123` findet das Dokument mit dieser Archivnummer.
+Nach Absender, Empfänger, Betreff und Anhang einer Mail suchst du mit `von:`, `an:`, `betreff:` und `anhang:ja` oder dem
+Filter „Mail“ ([Ordnung](ordnung.md#mails)).
 
 ## Outlook-Datendateien (PST, OST)
 

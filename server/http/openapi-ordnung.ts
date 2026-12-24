@@ -1,3 +1,4 @@
+import { MAIL_FILTER_MAX } from "../../shared/mail-search.ts";
 import { RETENTION_KINDS } from "../../shared/retention.ts";
 
 /*
@@ -141,6 +142,19 @@ export const listenParameter = [
     schema: { type: "string" as const, format: "date" as const },
     description: "Tag der Entstehung oder des Eingangs (Europe/Berlin), Grenze eingeschlossen",
   })),
+  ...(["mailFrom", "mailTo", "mailSubject"] as const).map((name) => ({
+    name,
+    in: "query" as const,
+    schema: { type: "string" as const, minLength: 1, maxLength: MAIL_FILTER_MAX },
+    description:
+      "Nur Mails (nicht ihre Anhänge) mit diesem Text in der Adresse des Absenders (mailFrom), der Empfänger aus An und Cc (mailTo) oder im Betreff (mailSubject)",
+  })),
+  {
+    name: "mailAttachment",
+    in: "query",
+    schema: { type: "string", enum: ["1"] },
+    description: "Nur Mails mit Anhang; eingebettete Bilder zählen nicht",
+  },
 ] as const;
 
 const liste = (summary: string) => ({

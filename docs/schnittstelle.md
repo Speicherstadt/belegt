@@ -47,7 +47,7 @@ schreibenden Werkzeuge gar nicht erst angezeigt (`tools/list`); mit einer Sitzun
 
 | Werkzeug | Eingaben | Schreibt |
 | --- | --- | --- |
-| `dokumente_suchen` | `suche` (bis 500 Zeichen, Volltext wie im Archiv), `gruppe` (`offen`, `pflicht`, `freiwillig`, `frei`, `loeschbar`, `geloescht`), `limit` 1 bis 100 (Vorgabe 20) | nein |
+| `dokumente_suchen` | `suche` (bis 500 Zeichen, Volltext und [Kürzel für Mails](ordnung.md#mails) wie im Archiv), `mailFrom`, `mailTo`, `mailSubject`, `mailAttachment` (`true`), `gruppe` (`offen`, `pflicht`, `freiwillig`, `frei`, `loeschbar`, `geloescht`), `limit` 1 bis 100 (Vorgabe 20) | nein |
 | `dokument_lesen` | `id` | nein |
 | `dokument_text` | `id`, `von` (ab Zeichen, Vorgabe 0), `laenge` 1 bis 50 000 (Vorgabe 20 000): der Text kommt in Stücken | nein |
 | `ordnung_listen` | – | nein |
