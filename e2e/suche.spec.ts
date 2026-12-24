@@ -18,15 +18,20 @@ test("Suche in der Kopfzeile: Vorschläge beim Tippen, Enter führt ins Archiv",
   await expect(page).toHaveURL(/\/archiv\?suche=kopfsuche/);
 });
 
-test("ein Fehler beim Laden der Liste steht sofort da, ohne weitere Anfragen", async ({ page }) => {
-  await page.goto("/archiv");
-  let anfragen = 0;
-  await page.route(/\/api\/dokumente\?.*suche=kaputt/, (route) => {
-    anfragen++;
-    return route.fulfill({ status: 500, contentType: "application/json", body: '{"fehler":"kaputt"}' });
+test.describe("ohne Service Worker", () => {
+  // Was er weiterreicht, fängt page.route nicht ab
+  test.use({ serviceWorkers: "block" });
+
+  test("ein Fehler beim Laden der Liste steht sofort da, ohne weitere Anfragen", async ({ page }) => {
+    await page.goto("/archiv");
+    let anfragen = 0;
+    await page.route(/\/api\/dokumente\?.*suche=kaputt/, (route) => {
+      anfragen++;
+      return route.fulfill({ status: 500, contentType: "application/json", body: '{"fehler":"kaputt"}' });
+    });
+    await page.getByRole("searchbox", { name: /^Volltext/ }).fill("kaputt");
+    // Die Oberfläche wiederholt Abfragen nicht (src/main.tsx); mit Wiederholungen käme die Meldung erst nach 7 Sekunden
+    await expect(page.getByRole("alert")).toBeVisible({ timeout: 5_000 });
+    expect(anfragen).toBe(1);
   });
-  await page.getByRole("searchbox", { name: /^Volltext/ }).fill("kaputt");
-  // Die Oberfläche wiederholt Abfragen nicht (src/main.tsx); mit Wiederholungen käme die Meldung erst nach Sekunden
-  await expect(page.getByRole("alert")).toBeVisible({ timeout: 2_000 });
-  expect(anfragen).toBe(1);
 });
