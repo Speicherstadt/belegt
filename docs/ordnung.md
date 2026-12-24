@@ -131,6 +131,33 @@ Sortiert wird nach Eingang (neueste oder älteste zuerst), Titel, Tag der Entste
 Sortierung, Liste oder Kacheln und die Zahl je Seite stehen in der Adresse des Archivs; so lässt sich jede Ansicht als
 Link weitergeben oder als Lesezeichen ablegen.
 
+### Mails { #mails }
+
+Der Knopf „Mail“ filtert nach dem Kopf einer Mail. Dasselbe geht mit Kürzeln im Suchfeld, oben und
+im Archiv, deutsch oder englisch, gleich in welcher Sprache die Oberfläche ist:
+
+| Filter | Kürzel | trifft |
+| --- | --- | --- |
+| Von | `von:mueller`, `from:mueller` | Adresse des Absenders, ganz, nur die Domain (`von:@example.org`) oder ein Teil |
+| An | `an:schmidt`, `to:schmidt` | ebenso die Adressen aus „An“ und „Cc“ |
+| Betreff | `betreff:"Angebot Dach"`, `subject:"Angebot Dach"` | diese Zeichenfolge im Betreff, ohne andere Wortformen |
+| Mit Anhang | `anhang:ja`, `attachment:yes` | Mails mit Anhang; eingebettete Bilder wie Logos zählen nicht |
+
+`von:mueller an:schmidt anhang:ja Statik` verlangt alles zugleich, auch zusammen mit dem Zeitraum und den übrigen
+Filtern. Werte mit Leerzeichen stehen in Anführungszeichen; Groß- und Kleinschreibung ist egal. Ein Kürzel, das Belegt
+nicht kennt, bleibt Suchtext. Je Suche gehen höchstens 10 verschiedene Angaben, Kürzel und Filter zusammengezählt;
+gleiche zählen einmal.
+
+- Die Treffer sind die Mails selbst, nicht ihre Anhänge.
+- Belegt speichert nur die Adressen, nicht die Namen daneben: „Müller“ mit der Adresse `mueller@example.org` findest du
+  mit `mueller`.
+- „Cc“ kennt Belegt bei Mails, die vor dieser Angabe archiviert wurden, nicht; „An“ findet sie trotzdem.
+- Der Zeitraum richtet sich wie bei jedem Dokument nach dem Tag der Entstehung aus der Einordnung oder dem Eingang im
+  Archiv, nicht nach dem Sendedatum.
+- Für Inhaber, Steuerberatung und Prüfer (in ihrem Zeitraum) trifft „An“ auch Empfänger, die nur im
+  [Umschlag](eingang.md#umschlag) stehen, etwa Blindkopien (BCC). Für Mitarbeiter und API-Tokens nicht, auch nicht über die Zahl
+  der Treffer oder eine gespeicherte Ansicht. Die Suche ohne Kürzel findet diese Empfänger für niemanden.
+
 ## Gespeicherte Ansichten
 
 „Ansicht speichern“ im Archiv legt die aktuelle Suche mit allen Filtern unter einem Namen ab. Sie steht dann in der

@@ -1,12 +1,13 @@
 /*
  * Der Zustand der Archivliste als URL-Suchparameter: Suche, Gruppe, Tags mit Modus, Dokumenttyp, Korrespondent, ein
- * Feldfilter, Zeitraum,
+ * Feldfilter, Zeitraum, Angaben einer Mail,
  * Sortierung, Darstellung und Einträge je Seite. Dieselbe Form steht in einer gespeicherten Ansicht
  * (server/archive-views/), damit eine Ansicht nur ein Link ist und sich teilen lässt. Alles sind einfache Texte, mehrere
  * Tags mit Komma getrennt; Unbekanntes oder Ungültiges fällt auf die Vorgabe zurück, statt die Seite zu brechen.
  */
 
 import { DATE_KINDS, DATE_RANGES, type DateKind, type DateRange } from "./date-range.ts";
+import { MAIL_FILTER_MAX } from "./mail-search.ts";
 
 export const LIST_GROUPS = [
   "alle",
@@ -57,6 +58,11 @@ export interface ArchiveView {
   /** Nur beim eigenen Zeitraum, JJJJ-MM-TT */
   datumVon: string;
   datumBis: string;
+  /** Mails nach Absender, Empfänger (An und Cc), Betreff und Anhang (shared/mail-search.ts) */
+  mailFrom: string;
+  mailTo: string;
+  mailSubject: string;
+  mailAttachment: boolean;
   sortierung: SortOrder;
   /** null: was der Browser sich gemerkt hat */
   darstellung: "liste" | "kacheln" | "kompakt" | null;
@@ -77,6 +83,10 @@ export const EMPTY_VIEW: ArchiveView = {
   zeitraum: "",
   datumVon: "",
   datumBis: "",
+  mailFrom: "",
+  mailTo: "",
+  mailSubject: "",
+  mailAttachment: false,
   sortierung: "neu",
   darstellung: null,
   proSeite: DEFAULT_PAGE_SIZE,
@@ -134,6 +144,10 @@ export function viewFromParams(p: Record<string, string | undefined>): ArchiveVi
     zeitraum: dateRange,
     datumVon: dateRange === "eigen" ? dateOrEmpty(p.datumVon) : "",
     datumBis: dateRange === "eigen" ? dateOrEmpty(p.datumBis) : "",
+    mailFrom: truncate(p.mailFrom, MAIL_FILTER_MAX),
+    mailTo: truncate(p.mailTo, MAIL_FILTER_MAX),
+    mailSubject: truncate(p.mailSubject, MAIL_FILTER_MAX),
+    mailAttachment: p.mailAttachment === "1",
     sortierung: pick(SORT_ORDERS, p.sortierung, "neu"),
     darstellung:
       p.darstellung === "liste" || p.darstellung === "kacheln" || p.darstellung === "kompakt" ? p.darstellung : null,
@@ -169,6 +183,8 @@ export function viewToParams(a: ArchiveView): Record<string, string> {
       if (a.datumBis) p.datumBis = a.datumBis;
     }
   }
+  for (const name of ["mailFrom", "mailTo", "mailSubject"] as const) if (a[name].trim()) p[name] = a[name].trim();
+  if (a.mailAttachment) p.mailAttachment = "1";
   if (a.sortierung !== "neu") p.sortierung = a.sortierung;
   if (a.darstellung) p.darstellung = a.darstellung;
   if (a.proSeite !== DEFAULT_PAGE_SIZE) p.proSeite = String(a.proSeite);

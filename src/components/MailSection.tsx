@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import type { Role } from "../../shared/roles.ts";
+import { canSeeEnvelopes, type Role } from "../../shared/roles.ts";
 import { api } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
 import { documentKeys } from "../lib/keys.ts";
@@ -93,7 +93,7 @@ export function MailSection({
           </ol>
         </div>
       )}
-      {role && role !== "mitarbeiter" && <MailDeliveries dokumentId={dokumentId} />}
+      {role && canSeeEnvelopes({ role }) && <MailDeliveries dokumentId={dokumentId} />}
     </section>
   );
 }

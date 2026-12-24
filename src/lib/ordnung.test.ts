@@ -39,4 +39,11 @@ describe("filterParameter", () => {
       `&entstandenVon=${jahr - 1}-01-01&entstandenBis=${jahr - 1}-12-31`,
     );
   });
+
+  it("nennt die Angaben einer Mail wie die Schnittstelle", () => {
+    const mail = { mailFrom: " mueller ", mailTo: " ", mailSubject: "Dach neu", mailAttachment: true };
+    expect(filterParameter({ ...LEERER_FILTER, ...mail }, [])).toBe(
+      "&mailFrom=mueller&mailSubject=Dach+neu&mailAttachment=1",
+    );
+  });
 });

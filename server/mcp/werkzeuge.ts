@@ -9,6 +9,7 @@ import { fuerDokument, regelVerletzt } from "../loeschung/loeschung.ts";
 import { mailZuDokument } from "../mail/import.ts";
 import { createNote, NoteInput, notesFor } from "../notes/notes.ts";
 import { korrespondentenListen } from "../ordnung/korrespondenten.ts";
+import { isTooManyMailFilters, MailFilterInput, toMailFilter } from "../ordnung/mail-filter.ts";
 import { dokumenttypenListen, felderListen, istKonflikt, tagsListen } from "../ordnung/ordnung.ts";
 import { ordnungZu, sammeln } from "../ordnung/zuordnung.ts";
 import { auditActorFor, MAX_UPLOAD, todayInBerlin } from "../runtime.ts";
@@ -60,17 +61,31 @@ export const WERKZEUGE: Werkzeug[] = [
     name: "dokumente_suchen",
     title: "Dokumente suchen",
     description:
-      "Sucht im Archiv, neueste zuerst. suche geht über den Volltext (deutsch; Wortgruppen in Anführungszeichen, Ausschluss mit Minus) aus Dateiname, Einordnung, Mail, PDF-Text, E-Rechnung, Tags, Dokumenttyp und Textfeldern; „ASN 123“ findet die Archivnummer. gruppe: offen (noch nicht eingeordnet), pflicht, freiwillig, frei, loeschbar, geloescht. Jeder Treffer mit asn, tags (Namen) und dokumenttyp.",
+      "Sucht im Archiv, neueste zuerst. suche geht über den Volltext (deutsch; Wortgruppen in Anführungszeichen, Ausschluss mit Minus) aus Dateiname, Einordnung, Mail, PDF-Text, E-Rechnung, Tags, Dokumenttyp und Textfeldern; „ASN 123“ findet die Archivnummer. mailFrom, mailTo (An und Cc), mailSubject und mailAttachment finden Mails nach ihrem Kopf, nicht deren Anhänge; alle Angaben gelten zusammen, höchstens 10 je Suche. gruppe: offen (noch nicht eingeordnet), pflicht, freiwillig, frei, loeschbar, geloescht. Jeder Treffer mit asn, tags (Namen) und dokumenttyp.",
     annotations: lesend,
     schreibt: false,
     eingabe: z.object({
       suche: z.string().max(500).optional(),
       gruppe: Gruppe.optional(),
       limit: z.number().int().min(1).max(100).default(20),
+      ...MailFilterInput.shape,
     }),
-    ausfuehren: async ({ db }, _n, e: { suche?: string; gruppe?: z.infer<typeof Gruppe>; limit: number }) => ({
+    ausfuehren: async (
+      { db },
+      _n,
+      e: { suche?: string; gruppe?: z.infer<typeof Gruppe>; limit: number } & z.infer<typeof MailFilterInput>,
+    ) => ({
       ergebnis: (
-        await listen(db, { suche: e.suche, gruppe: e.gruppe, limit: e.limit, heute: todayInBerlin(), notizen: true })
+        await listen(db, {
+          suche: e.suche,
+          gruppe: e.gruppe,
+          limit: e.limit,
+          heute: todayInBerlin(),
+          ordnung: { mail: toMailFilter(e) },
+          notizen: true,
+        }).catch((err) => {
+          throw isTooManyMailFilters(err) ? toolError(err.message) : err;
+        })
       ).map((d) => ({
         id: d.id,
         asn: d.asn,

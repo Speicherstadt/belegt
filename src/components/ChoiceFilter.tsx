@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { usePopover } from "../lib/popover.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse } from "./FieldInput.tsx";
 
@@ -26,22 +27,8 @@ export function ChoiceFilter({
   wert: string;
   onChange: (wert: string) => void;
 }) {
-  const [offen, setOffen] = useState(false);
+  const { open: offen, setOpen: setOffen, frame: rahmen } = usePopover();
   const [suche, setSuche] = useState("");
-  const rahmen = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!offen) return;
-    const zu = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !rahmen.current?.contains(e.target as Node))
-        setOffen(false);
-    };
-    document.addEventListener("mousedown", zu);
-    document.addEventListener("keydown", zu);
-    return () => {
-      document.removeEventListener("mousedown", zu);
-      document.removeEventListener("keydown", zu);
-    };
-  }, [offen]);
 
   const waehlen = (neu: string) => {
     onChange(neu);

@@ -2,6 +2,8 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Content, DocumentDetail } from "../../shared/api/documents.ts";
 import { SORT_ORDERS } from "../../shared/archive-view.ts";
+import { TOO_MANY_MAIL_FILTERS } from "../../shared/mail-search.ts";
+import { canSeeEnvelopes } from "../../shared/roles.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
@@ -31,6 +33,7 @@ import {
 import { nachweisZu } from "../nachweis/nachweis.ts";
 import { nachweisPdf } from "../nachweis/nachweis-pdf.ts";
 import { filterAus } from "../ordnung/filter.ts";
+import { isTooManyMailFilters } from "../ordnung/mail-filter.ts";
 import { felderListen } from "../ordnung/ordnung.ts";
 import { ordnungZu } from "../ordnung/zuordnung.ts";
 import { TRENNBLATT_CODE, trennblattPdf } from "../trennen/trennblatt.ts";
@@ -53,6 +56,23 @@ const Seite = z
   .regex(/^\d{1,9}$/)
   .transform(Number)
   .pipe(z.number().int().min(1));
+
+type ListQuery = Parameters<typeof listen>[1];
+
+/** Eine Seite der Liste mit der Trefferzahl; mit zu vielen Angaben zu Mails nur deren Meldung */
+async function listPage(
+  db: AppUmgebung["db"],
+  query: Parameters<typeof anzahl>[1],
+  page: Pick<ListQuery, "limit" | "versatz" | "sortierung">,
+) {
+  try {
+    const [eintraege, gesamt] = await Promise.all([listen(db, { ...query, ...page }), anzahl(db, query)]);
+    return { eintraege, gesamt };
+  } catch (err) {
+    if (isTooManyMailFilters(err)) return { tooMany: err.message };
+    throw err;
+  }
+}
 
 export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
   // Teilen kostet CPU: höchstens zwei Stapel zugleich, vier warten. Ungeteilt aufnehmen wäre keine Ausweichlösung,
@@ -141,16 +161,12 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       sicht: sichtVon(c.get("nutzer")),
       ordnung,
       notizen: !c.get("nutzer").zeitraum,
+      umschlag: canSeeEnvelopes(c.get("nutzer")),
     };
-    const [eintraege, gesamt] = await Promise.all([
-      listen(umgebung.db, {
-        ...abfrage,
-        limit: proSeite,
-        versatz: (seite.data - 1) * proSeite,
-        sortierung: sortierung.data,
-      }),
-      anzahl(umgebung.db, abfrage),
-    ]);
+    const page = { limit: proSeite, versatz: (seite.data - 1) * proSeite, sortierung: sortierung.data };
+    const result = await listPage(umgebung.db, abfrage, page);
+    if ("tooMany" in result) return c.json({ fehler: result.tooMany, code: TOO_MANY_MAIL_FILTERS }, 400);
+    const { eintraege, gesamt } = result;
     c.header("X-Gesamt", String(gesamt));
     return c.json(eintraege);
   });
