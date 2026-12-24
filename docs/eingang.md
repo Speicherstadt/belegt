@@ -328,7 +328,7 @@ nicht.
   darf, kann sie lesen.
 - Mails aus Postfächern und Importen haben keine Zustellung, ebenso Mails, die vor dieser Funktion ankamen. Der Umschlag
   lässt sich nicht nachträglich ermitteln.
-- Nach der Löschung einer Mail bleiben ihre Zustellungen erhalten, wie Kopf und Text der Mail.
+- Nach der Löschung einer Mail bleiben ihre Zustellungen erhalten, wie der Kopf der Mail.
 
 ## Text und E-Rechnungen
 
