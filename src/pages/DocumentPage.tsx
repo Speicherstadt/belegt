@@ -75,6 +75,24 @@ function MoreTab({ d, role, geloescht }: { d: Doc; role: Role | undefined; geloe
   );
 }
 
+/** Original, durchsuchbare Fassung und Nachweis herunterladen, „Öffnen mit …“ */
+function Downloads({ d }: { d: Doc }) {
+  return (
+    <div className="flex flex-wrap items-start gap-3">
+      <OriginalDownload d={d} className={knopf} />
+      {d.archivfassung && (
+        <a href={archivfassungUrl(d.id)} download className={knopf}>
+          {m.doc_download_searchable()}
+        </a>
+      )}
+      <a href={nachweisUrl(d.id)} className={knopf} title={m.doc_proof_pdf_hint()}>
+        {m.doc_proof_pdf()}
+      </a>
+      <OpenWith dokumentId={d.id} mimeType={d.mimeType} />
+    </div>
+  );
+}
+
 /**
  * Ein Dokument: links die Vorschau, groß und beim Scrollen stehend; rechts Reiter für Einordnung, Notizen, Weiteres und
  * Verlauf. Der Reiter steht in der Adresse. Kommt man aus einer Liste, blättern ← und → (auch als Tasten) darin
@@ -212,20 +230,7 @@ export function DocumentPage() {
       <PageHeader title={d.einordnung?.titel ?? d.dateiname ?? m.unnamed()} intro={m.doc_unchanged()} />
       {/* Der Zustand der Siegel; Mitarbeiter fragen die Prüfung nicht ab (der Server lehnt sie ab) */}
       {ich.data && ich.data.role !== "mitarbeiter" && <SealBadge />}
-      {!geloescht && (
-        <div className="flex flex-wrap items-start gap-3">
-          <OriginalDownload d={d} className={knopf} />
-          {d.archivfassung && (
-            <a href={archivfassungUrl(d.id)} download className={knopf}>
-              {m.doc_download_searchable()}
-            </a>
-          )}
-          <a href={nachweisUrl(d.id)} className={knopf} title={m.doc_proof_pdf_hint()}>
-            {m.doc_proof_pdf()}
-          </a>
-          <OpenWith dokumentId={d.id} mimeType={d.mimeType} />
-        </div>
-      )}
+      {!geloescht && <Downloads d={d} />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(20rem,2fr)]">
         <section
           aria-label={m.doc_preview()}
