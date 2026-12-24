@@ -109,7 +109,7 @@ const ABSCHNITT_LOESCHUNG = {
   titel: "5. Löschung",
   absaetze: [
     "Gelöscht wird nur auf Antrag und nur, was eingeordnet ist, dessen Frist abgelaufen ist und das keine Sperre betrifft. Wegen möglicher Ablaufhemmung bestätigt eine zweite Person jede Löschung; nur frei Abgelegtes, das nie anders eingeordnet war, wird sofort gelöscht. Die Datenbank prüft diese Regeln selbst.",
-    "Nach der Löschung bleibt der Nachweis: Hash, Einordnung, Antrag und Bestätigung mit Personen und Zeitpunkten. Nur die Datei wird entfernt.",
+    "Nach der Löschung bleibt der Nachweis: Hash, Einordnung, Antrag und Bestätigung mit Personen und Zeitpunkten, bei Mails auch Absender, Empfänger und Betreff. Die Datei wird entfernt. Den Text einer Mail zeigt, findet und exportiert Belegt danach nicht mehr; in der Datenbank bleibt er versiegelt.",
   ],
 };
 

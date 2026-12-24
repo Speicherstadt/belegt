@@ -91,7 +91,8 @@ const MAILS: BeschriebeneTabelle = {
 const AUDIT_LOG: BeschriebeneTabelle = {
   path: "protokoll.csv",
   name: "Protokoll",
-  beschreibung: "Audit-Log des Zeitraums: jeder Eintrag mit dem Hash seines Vorgängers und seinem eigenen (SHA-256)",
+  beschreibung:
+    "Audit-Log des Zeitraums: jeder Eintrag mit dem Hash seines Vorgängers und seinem eigenen (SHA-256); der Text gelöschter Mails ist ersetzt",
   spalten: [
     { name: "Nr", typ: { art: "zahl", nachkommastellen: 0 } },
     ...["Zeitpunkt", "Akteur", "Tabelle", "Zeile", "Aktion", "Neuer Wert", "Hash Vorgänger", "Hash"].map((name) => ({
@@ -205,6 +206,13 @@ const scopedOrganization = ({ von, bis }: ExportDateRange) => sql`
      and coalesce(new_value, old_value) ->> 'dokument_id' in (
        select d.id::text from dokumente d where belegt_dokument_tag(d.id) between ${von}::date and ${bis}::date))`;
 
+/** Die neue Zeile eines Eintrags; der Text einer gelöschten Mail ist durch einen Hinweis ersetzt */
+const auditValue = sql`
+    case when table_name = 'mails' and exists (select 1 from loeschungen l
+                where l.dokument_id::text = new_value ->> 'dokument_id' and l.bestaetigt_am is not null)
+         then jsonb_set(new_value, '{text}', '"[mit der Löschung entfernt]"')
+         else new_value end`;
+
 async function auditLogCsv(
   { db }: Umgebung,
   { von, bis }: ExportDateRange,
@@ -221,7 +229,7 @@ async function auditLogCsv(
     prev_hash: string;
     row_hash: string;
   }>(sql`
-    select seq, at, actor, table_name, row_id, action, new_value,
+    select seq, at, actor, table_name, row_id, action, ${auditValue} as new_value,
            encode(prev_hash, 'hex') as prev_hash, encode(row_hash, 'hex') as row_hash
       from audit_log
      where (at at time zone 'Europe/Berlin')::date between ${von}::date and ${bis}::date
