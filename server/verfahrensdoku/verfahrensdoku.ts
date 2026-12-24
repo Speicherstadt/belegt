@@ -108,7 +108,7 @@ export interface VerfahrensdokuOptionen {
 
 /** Aufnahme von Mails und ihren Zustellungen, in „2. Erfassung“ */
 const ABSAETZE_MAILS = [
-  "E-Mails werden als Original (.eml) archiviert, jeder Anhang zusätzlich als eigenes Dokument mit Verweis auf seine Mail. Liegt ein Anhang schon als Dokument im Archiv, verweist die Mail auf dieses Dokument, statt ein zweites anzulegen; der Verweis ist versiegelt wie ein Anhang. Eine Mail, deren Inhalt schon archiviert ist, wird nicht doppelt aufgenommen.",
+  "E-Mails werden als Original (.eml) archiviert, jeder Anhang zusätzlich als eigenes Dokument mit Verweis auf seine Mail. Liegt ein Anhang schon als Dokument im Archiv, verweist die Mail auf dieses Dokument, statt ein zweites anzulegen; der Verweis ist versiegelt wie ein Anhang. Eine Mail, deren Inhalt schon archiviert ist, wird nicht doppelt aufgenommen. Mails, die sich nicht zerlegen lassen, werden trotzdem unverändert archiviert, mit den Angaben, die sich lesen lassen.",
   "Schickt der Mailserver Mails über das SMTP-Journal, hält Belegt zu jeder Zustellung Absender und Empfänger aus dem SMTP-Umschlag fest, auch Blindkopien (BCC), die in keiner Kopfzeile stehen. Es bestätigt die Annahme erst, wenn Mail und Zustellung gespeichert sind. Kommt dieselbe Mail mit anderem Umschlag noch einmal, wird die Zustellung am vorhandenen Dokument ergänzt; eine Wiederholung mit gleichem Absender und gleichen Empfängern nicht. Diese Angaben sehen Inhaber, Steuerberatung und Prüfer, Mitarbeiter und API-Tokens nicht. Bei Mails, die Belegt archiviert hat, bevor es Cc und Zustellungen speicherte, gelten sie als unbekannt.",
 ];
 

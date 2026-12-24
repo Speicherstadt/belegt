@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PSTFile, PSTFolder, PSTMessage } from "pst-extractor";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { emlLesen } from "./eml.ts";
-import { istPst, pstMails } from "./pst.ts";
+import { folderItems, istPst, pstMails } from "./pst.ts";
 
 // Die Beispieldatei, die pst-extractor mitbringt (öffentliche Enron-Daten); geprüft wird nur die Struktur
 const BEISPIEL = new URL("../../node_modules/pst-extractor/example/testdata/enron.pst", import.meta.url);
@@ -11,7 +13,26 @@ const MIT_PDF = new URL(
   "../../node_modules/pst-extractor/example/testdata/pstextractortestpdf@outlook.com.ost",
   import.meta.url,
 );
+const WITH_SEARCH_FOLDER = new URL("pstextractortest@outlook.com.ost", MIT_PDF);
 const da = existsSync(BEISPIEL) && existsSync(MIT_PDF);
+
+const read = (path: URL) => new Uint8Array(readFileSync(path));
+const hashes = (mails: Iterable<Uint8Array>) =>
+  [...mails].map((m) => createHash("sha256").update(m).digest("hex")).sort();
+
+function findFolder(folder: PSTFolder, name: string): PSTFolder | undefined {
+  if (folder.displayName === name) return folder;
+  const subfolders = folder.hasSubfolders ? folder.getSubFolders() : [];
+  return subfolders.map((f) => findFolder(f, name)).find(Boolean);
+}
+
+/** Ändert, was die Datei über die Einträge ihrer Ordner sagt */
+function changeTree(change: (tree: ReturnType<PSTFile["getChildDescriptorTree"]>) => typeof tree) {
+  const original = PSTFile.prototype.getChildDescriptorTree;
+  return vi.spyOn(PSTFile.prototype, "getChildDescriptorTree").mockImplementation(function (this: PSTFile) {
+    return change(new Map(original.call(this)));
+  });
+}
 
 describe.skipIf(!da)("Outlook-Datendatei (PST)", { timeout: 60_000 }, () => {
   it("erkennt eine PST und macht aus jeder Mail eine lesbare .eml mit Kopf, Text und Anhängen", async () => {
@@ -28,6 +49,253 @@ describe.skipIf(!da)("Outlook-Datendatei (PST)", { timeout: 60_000 }, () => {
     expect([...pstMails(bytes)].map((m) => Buffer.from(m).toString("base64"))).toEqual(
       mails.map((m) => Buffer.from(m).toString("base64")),
     );
+  });
+
+  it("liest die übrigen Mails, wenn sich eine nicht lesen lässt", () => {
+    const bytes = new Uint8Array(readFileSync(BEISPIEL));
+    const all = [...pstMails(bytes)];
+    const calls = vi.spyOn(PSTMessage.prototype, "numberOfAttachments", "get").mockImplementationOnce(() => {
+      throw new Error("beschädigt");
+    });
+    try {
+      const unreadable = vi.fn();
+      expect([...pstMails(bytes, unreadable)]).toHaveLength(all.length - 1);
+      expect(unreadable).toHaveBeenCalledTimes(1);
+    } finally {
+      calls.mockRestore();
+    }
+  });
+
+  it("meldet bei unversehrten Dateien nichts, auch mit Suchordnern und langem Kalender (OST)", () => {
+    for (const path of [BEISPIEL, MIT_PDF, WITH_SEARCH_FOLDER]) {
+      const unreadable = vi.fn();
+      expect([...pstMails(new Uint8Array(readFileSync(path)), unreadable)].length).toBeGreaterThan(0);
+      expect(unreadable).not.toHaveBeenCalled();
+    }
+  });
+
+  it("liest jeden Eintrag eines langen Ordners genau einmal (OST)", () => {
+    for (const path of [MIT_PDF, WITH_SEARCH_FOLDER]) {
+      const unreadable = vi.fn();
+      const pst = new PSTFile(Buffer.from(read(path)));
+      const folder = findFolder(pst.getRootFolder(), "United States holidays")!;
+      expect(folder.contentCount).toBe(160);
+      const items = [...folderItems(pst, folder, unreadable)];
+      expect(items).toHaveLength(160);
+      expect(unreadable).not.toHaveBeenCalled();
+      expect(new Set(items.map((m) => m.descriptorNodeId.toNumber())).size).toBe(160);
+      expect(new Set(items.map((m) => m.messageClass))).toEqual(new Set(["IPM.Appointment"]));
+      pst.close();
+    }
+  });
+
+  it("ergibt dieselben .eml, ob die Einträge aus der Tabelle des Ordners kommen oder aus dem Verzeichnis", () => {
+    for (const [path, count] of [
+      [BEISPIEL, 71],
+      [MIT_PDF, 2],
+      [WITH_SEARCH_FOLDER, 8],
+    ] as const) {
+      const fromTree = hashes(pstMails(read(path)));
+      expect(fromTree).toHaveLength(count);
+      changeTree(() => new Map());
+      try {
+        expect(hashes(pstMails(read(path)))).toEqual(fromTree);
+      } finally {
+        vi.restoreAllMocks();
+      }
+    }
+  });
+
+  it("übernimmt keinen Eintrag, den der Ordner selbst nicht mitzählt, und meldet ihn", () => {
+    const all = hashes(pstMails(read(BEISPIEL)));
+    // Der größte Ordner bekommt einen Eintrag dazu, wie er nach dem Löschen übrig bleiben kann
+    changeTree((tree) => {
+      const other = [...tree.values()].find((nodes) => nodes.length === 14)![0]!;
+      return new Map([...tree].map(([id, nodes]) => [id, nodes.length === 47 ? [...nodes, other] : nodes]));
+    });
+    try {
+      const unreadable = vi.fn();
+      expect(hashes(pstMails(read(BEISPIEL), unreadable))).toEqual(all);
+      expect(unreadable.mock.calls).toEqual([[1]]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("liest nach der Tabelle, wenn das Verzeichnis andere Einträge nennt", () => {
+    const all = hashes(pstMails(read(BEISPIEL)));
+    // Im größten Ordner steht im Verzeichnis ein fremder Eintrag, einmal bei gleicher Anzahl, einmal bei kleinerer
+    for (const dropped of [1, 2]) {
+      changeTree((tree) => {
+        const other = [...tree.values()].find((nodes) => nodes.length === 14)![0]!;
+        return new Map(
+          [...tree].map(([id, nodes]) => [id, nodes.length === 47 ? [...nodes.slice(dropped), other] : nodes]),
+        );
+      });
+      try {
+        const unreadable = vi.fn();
+        expect(hashes(pstMails(read(BEISPIEL), unreadable))).toEqual(all);
+        expect(unreadable.mock.calls).toEqual([[1]]);
+      } finally {
+        vi.restoreAllMocks();
+      }
+    }
+  });
+
+  it("zählt einen nur teilweise lesbaren Kalender nicht als fehlende Mails (OST)", () => {
+    changeTree(() => new Map());
+    try {
+      const unreadable = vi.fn();
+      expect([...pstMails(read(WITH_SEARCH_FOLDER), unreadable)]).toHaveLength(8);
+      expect(unreadable).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("liest jeden Ordner einmal, auch wenn ihn die Datei mehrfach nennt", () => {
+    const all = hashes(pstMails(read(BEISPIEL)));
+    const list = PSTFolder.prototype.getSubFolders;
+    vi.spyOn(PSTFolder.prototype, "getSubFolders").mockImplementation(function (this: PSTFolder) {
+      const folders = list.call(this);
+      return [...folders, ...folders, this];
+    });
+    try {
+      expect(hashes(pstMails(read(BEISPIEL)))).toEqual(all);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("meldet die Mails eines Ordners, dessen Anzahl nicht stimmt oder nicht lesbar ist", () => {
+    const all = [...pstMails(read(BEISPIEL))];
+    const count = Object.getOwnPropertyDescriptor(PSTFolder.prototype, "contentCount")!.get!;
+    const damaged = [
+      () => 0,
+      () => {
+        throw new Error("beschädigt");
+      },
+    ];
+    for (const value of damaged) {
+      vi.spyOn(PSTFolder.prototype, "contentCount", "get").mockImplementation(function (this: PSTFolder) {
+        return count.call(this) === 47 ? value() : count.call(this);
+      });
+      try {
+        const unreadable = vi.fn();
+        expect([...pstMails(read(BEISPIEL), unreadable)]).toHaveLength(all.length - 47);
+        expect(unreadable).toHaveBeenCalledWith(47);
+      } finally {
+        vi.restoreAllMocks();
+      }
+    }
+  });
+
+  it("zählt fehlende Mails auch, wenn die Art des Ordners nicht lesbar ist", () => {
+    const all = [...pstMails(read(BEISPIEL))];
+    vi.spyOn(PSTFolder.prototype, "containerClass", "get").mockImplementation(() => {
+      throw new Error("beschädigt");
+    });
+    changeTree((tree) => new Map([...tree].map(([id, nodes]) => [id, nodes.length === 47 ? nodes.slice(1) : nodes])));
+    vi.spyOn(PSTFolder.prototype, "getNextChild").mockReturnValue(null);
+    try {
+      const unreadable = vi.fn();
+      expect([...pstMails(read(BEISPIEL), unreadable)]).toHaveLength(all.length - 1);
+      expect(unreadable.mock.calls).toEqual([[1]]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("ergänzt aus dem Verzeichnis, was die Tabelle nicht hergibt, und zählt den Rest", () => {
+    const all = hashes(pstMails(read(BEISPIEL)));
+    // Im größten Ordner fehlt ein Eintrag im Verzeichnis, und die Tabelle endet nach fünf
+    const lost = 1;
+    changeTree(
+      (tree) => new Map([...tree].map(([id, nodes]) => [id, nodes.length === 47 ? nodes.slice(0, -lost) : nodes])),
+    );
+    const next = PSTFolder.prototype.getNextChild;
+    const calls = new Map<PSTFolder, number>();
+    vi.spyOn(PSTFolder.prototype, "getNextChild").mockImplementation(function (this: PSTFolder) {
+      calls.set(this, (calls.get(this) ?? 0) + 1);
+      return calls.get(this)! > 5 ? null : next.call(this);
+    });
+    try {
+      const unreadable = vi.fn();
+      const mails = hashes(pstMails(read(BEISPIEL), unreadable));
+      expect(mails).toHaveLength(all.length - lost);
+      expect(new Set(mails).size).toBe(new Set(all).size - lost);
+      expect(unreadable.mock.calls).toEqual([[lost]]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("findet Unterordner im Verzeichnis, wenn ihre Tabelle nicht lesbar ist, und meldet, was dort fehlt", () => {
+    const all = hashes(pstMails(read(BEISPIEL)));
+    const subfolders = vi.spyOn(PSTFolder.prototype, "getSubFolders").mockImplementation(() => {
+      throw new Error("beschädigt");
+    });
+    try {
+      const unreadable = vi.fn();
+      expect(hashes(pstMails(read(BEISPIEL), unreadable))).toEqual(all);
+      expect(unreadable).not.toHaveBeenCalled();
+      subfolders.mockImplementation(() => []);
+      expect([...pstMails(read(BEISPIEL), unreadable)]).toEqual([]);
+      expect(unreadable).toHaveBeenCalled();
+      unreadable.mockClear();
+      subfolders.mockImplementation(() => {
+        throw new Error("beschädigt");
+      });
+      changeTree(() => new Map());
+      expect([...pstMails(read(BEISPIEL), unreadable)]).toEqual([]);
+      expect(unreadable.mock.calls).toEqual([[1]]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("zählt eine Mail, die sich schon beim Laden nicht lesen lässt", () => {
+    const bytes = new Uint8Array(readFileSync(BEISPIEL));
+    const intact = vi.fn();
+    const all = [...pstMails(bytes, intact)];
+    expect(intact).not.toHaveBeenCalled();
+    const proto = PSTMessage.prototype as unknown as { loadDescriptor(node: { descriptorIdentifier: number }): void };
+    const load = proto.loadDescriptor;
+    const failed: number[] = [];
+    vi.spyOn(proto, "loadDescriptor").mockImplementation(function (this: PSTMessage, node) {
+      load.call(this, node);
+      const mail = this.messageClass.startsWith("IPM.Note");
+      if (mail && !failed.length) failed.push(node.descriptorIdentifier);
+      if (failed.includes(node.descriptorIdentifier)) throw new Error("beschädigt");
+    });
+    try {
+      const unreadable = vi.fn();
+      expect([...pstMails(bytes, unreadable)]).toHaveLength(all.length - 1);
+      expect(unreadable.mock.calls).toEqual([[1]]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("liest die übrigen Einträge, wenn schon die Art eines Eintrags nicht lesbar ist", () => {
+    const bytes = new Uint8Array(readFileSync(BEISPIEL));
+    const all = [...pstMails(bytes)];
+    vi.spyOn(PSTMessage.prototype, "messageClass", "get").mockImplementationOnce(() => {
+      throw new Error("beschädigt");
+    });
+    try {
+      const unreadable = vi.fn();
+      expect([...pstMails(bytes, unreadable)].length).toBeGreaterThanOrEqual(all.length - 1);
+      expect(unreadable.mock.calls).toEqual([[1]]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("meldet eine Datei, deren Aufbau sich nicht lesen lässt, statt abzubrechen", () => {
+    const unreadable = vi.fn();
+    expect([...pstMails(new Uint8Array(readFileSync(BEISPIEL)).subarray(0, 2000), unreadable)]).toEqual([]);
+    expect(unreadable).toHaveBeenCalled();
   });
 
   it("übernimmt Anhänge (OST mit PDF)", async () => {
@@ -64,5 +332,29 @@ describe.skipIf(!da || !testDatenbankUrl)("PST-Import gegen Postgres", { timeout
     const zweit = await (await t.anfrage("/api/mails", { method: "POST", body: form() }, cookie)).json();
     expect(zweit.neu).toEqual([]);
     expect(zweit.doppelt.length).toBe(erst.neu.length + erst.doppelt.length);
+  });
+
+  it("holt beim erneuten Import nach, was beim ersten Mal gefehlt hat, und erkennt die übrigen als doppelt", async () => {
+    const upload = async () => {
+      const f = new FormData();
+      f.append("datei", new File([read(WITH_SEARCH_FOLDER)], "postfach.ost"));
+      return (await t.anfrage("/api/mails", { method: "POST", body: f }, cookie)).json();
+    };
+    // So endete die Liste bisher: Die Tabelle hört nach dem dritten Eintrag auf
+    changeTree(() => new Map());
+    const next = PSTFolder.prototype.getNextChild;
+    const calls = new Map<PSTFolder, number>();
+    vi.spyOn(PSTFolder.prototype, "getNextChild").mockImplementation(function (this: PSTFolder) {
+      calls.set(this, (calls.get(this) ?? 0) + 1);
+      return calls.get(this)! > 3 ? null : next.call(this);
+    });
+    const first = await upload().finally(() => vi.restoreAllMocks());
+    expect(first.nichtGelesen).toBeGreaterThan(0);
+    const second = await upload();
+    expect(second.nichtGelesen ?? 0).toBe(0);
+    expect(second.pst).toBe(first.pst);
+    expect(second.neu.length).toBeGreaterThan(0);
+    expect(second.neu.length + first.neu.length).toBe(8);
+    expect([...second.doppelt].sort()).toEqual([...first.neu].sort());
   });
 });

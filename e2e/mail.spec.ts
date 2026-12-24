@@ -73,6 +73,14 @@ test("Regel anlegen, Mail mit Anhang importieren, Vorschlag übernehmen", async 
   await expect(page.getByRole("status")).toHaveText("0 neu, 1 schon vorhanden");
 });
 
+test("eine Mail ohne Text verweist auf das Original", async ({ page }, info) => {
+  const buffer = Buffer.from(`From: anna@example.org\r\nSubject: Ohne Text ${info.project.name}\r\n\r\n`);
+  const datei = { name: "leer.eml", mimeType: "message/rfc822", buffer };
+  const { neu } = await (await page.request.post("/api/mails", { multipart: { datei } })).json();
+  await page.goto(`/dokumente/${neu[0]}`);
+  await expect(page.getByText("Diese Mail hat keinen lesbaren Text. Die ganze Mail steht im Original.")).toBeVisible();
+});
+
 test("Regel ohne Art: schlägt Tag und zwei Feldwerte vor, die Einordnung bleibt offen", async ({ page }, info) => {
   const projekt = info.project.name;
   const r = page.request;
