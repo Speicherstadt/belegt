@@ -23,7 +23,7 @@ it("trennt einen stockenden Upload, aber nicht, wer auf das Ergebnis wartet", { 
       socket.on("data", (d) => received.push(String(d)));
       socket.on("error", () => {});
       socket.write(
-        `POST / HTTP/1.1\r\nHost: x\r\nContent-Type: multipart/form-data; boundary=g\r\nContent-Length: ${length}\r\n\r\n${body}`,
+        `POST / HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Type: multipart/form-data; boundary=g\r\nContent-Length: ${length}\r\n\r\n${body}`,
       );
       await once(socket, "close");
       return received.join("");

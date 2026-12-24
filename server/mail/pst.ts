@@ -136,14 +136,16 @@ function* tableItems(folder: PSTFolder): Generator<PSTMessage> {
   }
 }
 
-/** Ob der Eintrag laut Datei in einem anderen Ordner liegt; ist das nicht lesbar, gilt er als eigener */
-const isForeign = (pst: PSTFile, folder: PSTFolder, item: PSTMessage) => {
-  const parent = versuchen(
-    () => pst.getDescriptorIndexNode(item.descriptorNodeId).parentDescriptorIndexIdentifier,
-    skip,
-  );
-  return parent !== null && parent !== folder.descriptorNodeId.toNumber();
-};
+/** Ob der Eintrag laut Datei in einem anderen, vorhandenen Ordner liegt; ist das nicht lesbar, gilt er als eigener */
+const isForeign = (pst: PSTFile, folder: PSTFolder, item: PSTMessage) =>
+  versuchen(() => {
+    const own = folder.descriptorNodeId.toNumber();
+    const parent = pst.getDescriptorIndexNode(item.descriptorNodeId).parentDescriptorIndexIdentifier;
+    if (parent === own || folder.getNodeType(parent) !== NORMAL_FOLDER) return false;
+    // Wirft, wenn es den Ordner nicht gibt
+    pst.getDescriptorIndexNode(folder.descriptorNodeId.add(parent - own));
+    return true;
+  }, skip) ?? false;
 
 /**
  * Jeder lesbare Eintrag eines Ordners, einmal; was fehlt, meldet unlesbar. Zuerst gilt die Tabelle des Ordners.

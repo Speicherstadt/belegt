@@ -154,6 +154,26 @@ describe.skipIf(!da)("Outlook-Datendatei (PST)", { timeout: 60_000 }, () => {
     }
   });
 
+  it("meldet nichts als nicht gelesen, wenn der Ordner zu einer Mail falsch oder unbekannt ist", () => {
+    const lookup = PSTFile.prototype.getDescriptorIndexNode;
+    const expected = [...pstMails(read(BEISPIEL))].length;
+    for (const parent of [0, 0x7fffe2]) {
+      const spy = vi.spyOn(PSTFile.prototype, "getDescriptorIndexNode").mockImplementation(function (
+        this: PSTFile,
+        id,
+      ) {
+        const node = lookup.call(this, id);
+        return (id.toNumber() & 31) === 4
+          ? Object.create(node, { parentDescriptorIndexIdentifier: { value: parent } })
+          : node;
+      });
+      const unreadable = vi.fn();
+      expect([...pstMails(read(BEISPIEL), unreadable)]).toHaveLength(expected);
+      expect(unreadable).not.toHaveBeenCalled();
+      spy.mockRestore();
+    }
+  });
+
   it("ergibt dieselben .eml, ob die Einträge aus der Tabelle des Ordners kommen oder aus dem Verzeichnis", () => {
     for (const [path, count] of [
       [BEISPIEL, 71],
