@@ -57,6 +57,23 @@ const Seite = z
   .transform(Number)
   .pipe(z.number().int().min(1));
 
+type ListQuery = Parameters<typeof listen>[1];
+
+/** Eine Seite der Liste mit der Trefferzahl; mit zu vielen Angaben zu Mails nur deren Meldung */
+async function listPage(
+  db: AppUmgebung["db"],
+  query: Parameters<typeof anzahl>[1],
+  page: Pick<ListQuery, "limit" | "versatz" | "sortierung">,
+) {
+  try {
+    const [eintraege, gesamt] = await Promise.all([listen(db, { ...query, ...page }), anzahl(db, query)]);
+    return { eintraege, gesamt };
+  } catch (err) {
+    if (isTooManyMailFilters(err)) return { tooMany: err.message };
+    throw err;
+  }
+}
+
 export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
   // Teilen kostet CPU: höchstens zwei Stapel zugleich, vier warten. Ungeteilt aufnehmen wäre keine Ausweichlösung,
   // denn ein aufgenommener Stapel bleibt als Original; darüber hinaus antwortet der Upload mit 503
@@ -146,20 +163,10 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       notizen: !c.get("nutzer").zeitraum,
       umschlag: canSeeEnvelopes(c.get("nutzer")),
     };
-    const ergebnis = await Promise.all([
-      listen(umgebung.db, {
-        ...abfrage,
-        limit: proSeite,
-        versatz: (seite.data - 1) * proSeite,
-        sortierung: sortierung.data,
-      }),
-      anzahl(umgebung.db, abfrage),
-    ]).catch((err) => {
-      if (isTooManyMailFilters(err)) return err;
-      throw err;
-    });
-    if (ergebnis instanceof Error) return c.json({ fehler: ergebnis.message, code: TOO_MANY_MAIL_FILTERS }, 400);
-    const [eintraege, gesamt] = ergebnis;
+    const page = { limit: proSeite, versatz: (seite.data - 1) * proSeite, sortierung: sortierung.data };
+    const result = await listPage(umgebung.db, abfrage, page);
+    if ("tooMany" in result) return c.json({ fehler: result.tooMany, code: TOO_MANY_MAIL_FILTERS }, 400);
+    const { eintraege, gesamt } = result;
     c.header("X-Gesamt", String(gesamt));
     return c.json(eintraege);
   });
