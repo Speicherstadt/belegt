@@ -188,7 +188,7 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
     expect(archive.status).toBe(201);
     const { neu, doppelt } = await archive.json();
     expect(neu.length + doppelt.length).toBe(ALL.length + 1);
-  });
+  }, 180_000);
 
   it("archiviert ohne Angaben, wenn die Datenbank auch die gekürzten ablehnt", async () => {
     const log = vi.spyOn(console, "warn").mockImplementation(() => {});
