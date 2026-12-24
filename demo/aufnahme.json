@@ -3603,6 +3603,13 @@
     }
    ]
   },
+  "/api/firmenzugang": {
+   "status": 200,
+   "json": {
+    "zugang": null,
+    "postfaecher": []
+   }
+  },
   "/api/fristen/uebersicht": {
    "status": 200,
    "json": {
