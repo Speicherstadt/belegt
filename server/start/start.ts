@@ -6,8 +6,8 @@ import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { quellen, startKacheln } from "../db/schema.ts";
 import { keptUntil } from "../einordnung/retention-extension.ts";
-import { laeufeListen } from "../paperless/laeufe.ts";
-import { sichtBedingung, sichtVon } from "../zugang/sicht.ts";
+import { laeufeListen as listImportRuns } from "../paperless/laeufe.ts";
+import { sichtBedingung as scopeCondition, sichtVon as scopeOf } from "../zugang/sicht.ts";
 
 /*
  * Zahlen für die Startseite (docs/eingang.md#startseite). Gelöschte Dokumente zählen nirgends als aktiv. Der Prüfer
@@ -24,12 +24,12 @@ export async function startCounts(
   db: Datenbank,
   user: Pick<Angemeldet, "id" | "role" | "zeitraum" | "sichtbereich">,
   {
-    heute: today,
-    eingangsordner: inboxFolder = false,
-    datentraeger: disk,
-  }: { heute: string; eingangsordner?: boolean; datentraeger?: { gesamt: number; frei: number } },
+    today,
+    inboxFolder = false,
+    disk,
+  }: { today: string; inboxFolder?: boolean; disk?: { gesamt: number; frei: number } },
 ): Promise<Start> {
-  const scope = sichtVon(user);
+  const scope = scopeOf(user);
   const [counts] = await db.execute<{
     gesamt: string;
     eingang: string;
@@ -43,7 +43,7 @@ export async function startCounts(
         from dokumente d
         left join lateral (select x.id, x.frist_bis from einordnungen x where x.dokument_id = d.id
                             order by x.erstellt_am desc, x.id desc limit 1) e on true
-       where not ${isDeleted} and ${sichtBedingung("d.id", scope)}
+       where not ${isDeleted} and ${scopeCondition("d.id", scope)}
     )
     select count(*) as gesamt,
            count(*) filter (where einordnung is null) as eingang,
@@ -87,7 +87,7 @@ export async function startCounts(
           sql`select max(eingegangen_am) as zuletzt from dokumente where quelle = 'ordner'`,
         )
       : null,
-    laeufeListen(db, { limit: 1 }),
+    listImportRuns(db, { limit: 1 }),
   ]);
   const run = runs[0];
   return {
