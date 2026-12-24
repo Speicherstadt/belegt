@@ -1,9 +1,9 @@
-import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ausfuehren } from "./inhalt/ocr.ts";
+import { isRunning } from "./test-process.ts";
 
 const MIB = 1024 * 1024;
 
@@ -12,16 +12,6 @@ const HUNGRY = `
   const blocks = [];
   for (let i = 0; i < 40; i++) { blocks.push(new Uint8Array(16 * 1024 * 1024).fill(i + 1)); await Bun.sleep(20); }
   await Bun.sleep(60_000);`;
-
-const isRunning = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    // Ein beendetes Kind ohne Elternprozess, der es abholt, steht noch als Zombie da
-    return !existsSync("/proc") || existsSync(`/proc/${pid}/cwd`);
-  } catch {
-    return false;
-  }
-};
 
 describe("Kindprozesse für fremde Dateien", { timeout: 30_000 }, () => {
   let folder: string;

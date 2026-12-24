@@ -20,6 +20,11 @@ let verfuegbar: boolean | undefined;
 export const ocrVerfuegbar = () =>
   (verfuegbar ??= spawnSync("tesseract", ["--version"], { stdio: "ignore", env: childEnv() }).status === 0);
 
+/** Warum ein Programm scheiterte: ein fester Text ohne Inhalt der Datei, den lesen-kind.ts deshalb weitergeben darf */
+const programmFehler = (programm: string, grund: string) =>
+  Object.assign(new Error(`${programm}: ${grund}`), { childProcess: true });
+export const istProgrammFehler = (err: unknown): err is Error => err instanceof Error && "childProcess" in err;
+
 /**
  * Startet ein Programm mit Eingabe auf stdin und gibt stdout zurück, ohne die Umgebung der App (server/child-process.ts).
  * Nach dem Zeitlimit oder über der Speichergrenze wird es beendet. Mit gruppe läuft es in einer eigenen Prozessgruppe,
@@ -61,9 +66,9 @@ export function ausfuehren(
     });
     p.on("close", (code, signal) => {
       aufraeumen();
-      if (abbruch.signal.aborted) fehler(new Error(`${programm}: abgebrochen (${abbruch.signal.reason})`));
+      if (abbruch.signal.aborted) fehler(programmFehler(programm, `abgebrochen (${abbruch.signal.reason})`));
       else if (code === 0) ok(Buffer.concat(aus).toString("utf8"));
-      else fehler(new Error(`${programm}: ${signal ? `abgebrochen (${signal})` : `beendet mit Code ${code}`}`));
+      else fehler(programmFehler(programm, signal ? `abgebrochen (${signal})` : `beendet mit Code ${code}`));
     });
     p.stdin.on("error", () => {});
     p.stdin.end(eingabe ? Buffer.from(eingabe) : undefined);

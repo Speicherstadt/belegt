@@ -4,14 +4,14 @@ import { readFile } from "node:fs/promises";
 /*
  * Prozesse, die fremde Dateien lesen (Office, Bilder, pdf-lib, Tesseract), mit denselben Grenzen wie der
  * Arbeitsprozess von @speicherstadt/pdf (dort worker-process.ts): Sie erben nichts von der App, und wer zu viel
- * Speicher belegt, wird beendet. Ein Fehler in einer Bibliothek kommt so nicht an Datenbank-URL und Schlüssel.
+ * Speicher belegt, wird beendet.
  */
 
-/** Höchstens so viel Arbeitsspeicher je Prozess; gemessen: rund 0,9 GiB für ein Bild mit 50 Millionen Bildpunkten */
-export const MAX_MEMORY_BYTES = 2048 * 1024 * 1024;
+/** Höchstens so viel Arbeitsspeicher je Prozess; gemessen: 2,1 GiB für ein Handyfoto mit 200 Millionen Bildpunkten */
+export const MAX_MEMORY_BYTES = 3072 * 1024 * 1024;
 const MEMORY_CHECK_MS = 100;
 
-/** Mehr sieht ein Kind von der Umgebung nicht: Sprachen, Sprachdaten und Threads der Texterkennung */
+/** Mehr erbt ein Kind von der Umgebung nicht: Sprachen, Sprachdaten und Threads der Texterkennung */
 const PASSED_VARIABLES = ["PATH", "OCR_SPRACHEN", "TESSDATA_PREFIX", "OMP_THREAD_LIMIT"];
 
 export const childEnv = (source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv =>
