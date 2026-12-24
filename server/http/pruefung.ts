@@ -1,6 +1,6 @@
 import type { Audit, ChainState } from "../../shared/api/operations.ts";
 import { dateienPruefen, pruefen } from "../dokumente/dokumente.ts";
-import { z3Export } from "../export/z3.ts";
+import { exportZ3 } from "../export/z3.ts";
 import { bericht } from "../pruefung/bericht.ts";
 import { kettePruefen, letztePruefung } from "../pruefung/kette.ts";
 import {
@@ -49,7 +49,7 @@ export function pruefungRouten(app: App, umgebung: AppUmgebung) {
     const teil = freigabe ? schnitt(zeitraum.data, freigabe) : zeitraum.data;
     if (!teil) return c.json({ fehler: "Der Zeitraum liegt außerhalb der Freigabe" }, 403);
     // Für den Prüfer nur die Einträge des Audit-Logs zu Dokumenten seiner Freigabe
-    const stream = await z3Export(umgebung, teil, { nurFreigabe: !!freigabe });
+    const stream = await exportZ3(umgebung, teil, { onlyPeriodDocuments: !!freigabe });
     return c.body(stream, 200, {
       "Content-Type": "application/zip",
       "Content-Disposition": `attachment; filename="belegt-z3-${teil.von}-${teil.bis}.zip"`,

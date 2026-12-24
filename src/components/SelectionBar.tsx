@@ -20,7 +20,7 @@ import { type Aktion, BulkEdit } from "./BulkEdit.tsx";
 import { leistenKnopf } from "./leiste.ts";
 import { MergePdfs } from "./MergePdfs.tsx";
 
-/** Grenze des Servers für die Summe der Originale (ZIP_MAX_BYTES in server/export/auswahl.ts) */
+/** Grenze des Servers für die Summe der Originale (ZIP_MAX_BYTES in server/export/selection.ts) */
 const ZIP_MAX_BYTES = 2 * 1024 ** 3;
 
 const symbol = "size-4 shrink-0 text-muted";

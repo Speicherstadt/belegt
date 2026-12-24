@@ -18,7 +18,7 @@ import {
 } from "../einordnung/einordnung.ts";
 import { retentionState } from "../einordnung/retention-extension.ts";
 import { pruefungZu } from "../erechnung/pruefung.ts";
-import { auswahlZip, ZIP_MAX_BYTES, ZIP_MAX_DOKUMENTE } from "../export/auswahl.ts";
+import { exportSelectedDocuments, ZIP_MAX_BYTES, ZIP_MAX_DOCUMENTS } from "../export/selection.ts";
 import { inhaltZu } from "../inhalt/inhalt.ts";
 import {
   beantragen,
@@ -155,19 +155,19 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     return c.json(eintraege);
   });
 
-  // Mehrere Dokumente als ZIP (server/export/auswahl.ts); vor /api/dokumente/:id, sonst wäre „zip“ eine ID. GET, damit
+  // Mehrere Dokumente als ZIP (server/export/selection.ts); vor /api/dokumente/:id, sonst wäre „zip“ eine ID. GET, damit
   // der Browser die Datei selbst herunterlädt und jede lesende Rolle sie bekommt
   app.get("/api/dokumente/zip", async (c) => {
     const ids = z
       .array(Id)
       .min(1)
-      .max(ZIP_MAX_DOKUMENTE)
+      .max(ZIP_MAX_DOCUMENTS)
       .safeParse((c.req.query("ids") ?? "").split(",").filter(Boolean));
     if (!ids.success)
-      return c.json({ fehler: `ids: 1 bis ${ZIP_MAX_DOKUMENTE} Dokument-IDs, mit Komma getrennt` }, 400);
-    const zip = await auswahlZip(umgebung, ids.data, sichtVon(c.get("nutzer")));
+      return c.json({ fehler: `ids: 1 bis ${ZIP_MAX_DOCUMENTS} Dokument-IDs, mit Komma getrennt` }, 400);
+    const zip = await exportSelectedDocuments(umgebung, ids.data, sichtVon(c.get("nutzer")));
     if (!zip.ok)
-      return zip.grund === "zu_gross"
+      return zip.reason === "tooLarge"
         ? c.json({ fehler: `Zusammen größer als ${ZIP_MAX_BYTES / 1024 ** 3} GB; bitte weniger wählen` }, 413)
         : c.json({ fehler: "Nicht gefunden" }, 404);
     return c.body(zip.stream, 200, {

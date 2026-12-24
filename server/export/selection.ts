@@ -10,12 +10,12 @@ import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
  */
 
 /** So viele Dokumente höchstens, so viele wie eine Seite der Liste */
-export const ZIP_MAX_DOKUMENTE = 200;
+export const ZIP_MAX_DOCUMENTS = 200;
 /** So viele Bytes höchstens, Summe der Originale; danach lieber den Z3-Export oder mehrere ZIPs */
 export const ZIP_MAX_BYTES = 2 * 1024 ** 3;
 
 /** Endung je Typ, wenn der Dateiname keine hat */
-const ENDUNG: Record<string, string> = {
+const EXTENSION_BY_MIME_TYPE: Record<string, string> = {
   "application/pdf": ".pdf",
   "image/jpeg": ".jpg",
   "image/png": ".png",
@@ -42,47 +42,48 @@ const ENDUNG: Record<string, string> = {
  * „Rechnung‮fdp.exe“ aus wie „Rechnungexe.pdf“), ohne Punkte und Leerzeichen am Rand und höchstens 100 Zeichen lang,
  * gezählt in ganzen Zeichen, damit kein halbes Emoji übrig bleibt
  */
-export function namensteil(text: string): string {
-  const ersetzt = text
+export function sanitizeNamePart(text: string): string {
+  const sanitized = text
     // biome-ignore lint/suspicious/noControlCharactersInRegex: gerade die Steuerzeichen sollen weg
     .replace(/[\u0000-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF/\\:*?"<>|]/g, "_")
     .replace(/\s+/g, " ");
-  return Array.from(ersetzt)
+  return Array.from(sanitized)
     .slice(0, 100)
     .join("")
     .replace(/^[\s.]+|[\s.]+$/g, "");
 }
 
-export interface Benennbar {
+export interface ZipDocumentName {
   asn: number;
   /** Tag des Dokuments (Entstehung, sonst Eingang), JJJJ-MM-TT */
-  tag: string;
-  titel: string | null;
-  dateiname: string | null;
+  date: string;
+  title: string | null;
+  fileName: string | null;
   mimeType: string;
 }
 
 /** „ASN0042-2026-03-14-Rechnung Telekom.pdf“: Archivnummer, Tag, Titel (sonst Dateiname), Endung des Originals */
-export function nameImZip(d: Benennbar): string {
-  const endung = /\.[a-z0-9]{1,8}$/i.exec(d.dateiname ?? "")?.[0]?.toLowerCase() ?? ENDUNG[d.mimeType] ?? "";
-  const ohneEndung = (d.dateiname ?? "").replace(/\.[^.]*$/, "");
-  const titel = namensteil(d.titel ?? "") || namensteil(ohneEndung);
-  return [`ASN${String(d.asn).padStart(4, "0")}`, d.tag, ...(titel ? [titel] : [])].join("-") + endung;
+export function zipDocumentName(d: ZipDocumentName): string {
+  const extension =
+    /\.[a-z0-9]{1,8}$/i.exec(d.fileName ?? "")?.[0]?.toLowerCase() ?? EXTENSION_BY_MIME_TYPE[d.mimeType] ?? "";
+  const baseName = (d.fileName ?? "").replace(/\.[^.]*$/, "");
+  const title = sanitizeNamePart(d.title ?? "") || sanitizeNamePart(baseName);
+  return [`ASN${String(d.asn).padStart(4, "0")}`, d.date, ...(title ? [title] : [])].join("-") + extension;
 }
 
 /** Gleiche Namen (ohne Rücksicht auf Groß- und Kleinschreibung) bekommen „ (2)“, „ (3)“ … vor der Endung */
-export function eindeutig(namen: string[]): string[] {
-  const vergeben = new Set<string>();
-  return namen.map((name) => {
-    const [, stamm, endung] = /^(.*?)(\.[^.]*)?$/.exec(name) ?? [];
-    let kandidat = name;
-    for (let n = 2; vergeben.has(kandidat.toLowerCase()); n++) kandidat = `${stamm} (${n})${endung ?? ""}`;
-    vergeben.add(kandidat.toLowerCase());
-    return kandidat;
+export function uniqueNames(names: string[]): string[] {
+  const used = new Set<string>();
+  return names.map((name) => {
+    const [, stem, extension] = /^(.*?)(\.[^.]*)?$/.exec(name) ?? [];
+    let candidate = name;
+    for (let n = 2; used.has(candidate.toLowerCase()); n++) candidate = `${stem} (${n})${extension ?? ""}`;
+    used.add(candidate.toLowerCase());
+    return candidate;
   });
 }
 
-type Zeile = {
+type ExportRow = {
   id: string;
   sha256: string;
   groesse: string;
@@ -95,25 +96,25 @@ type Zeile = {
   geloescht: boolean;
 };
 
-export type ZipErgebnis =
-  | { ok: true; stream: ReadableStream<Uint8Array>; anzahl: number }
-  | { ok: false; grund: "keine" | "zu_gross" };
+export type ZipResult =
+  | { ok: true; stream: ReadableStream<Uint8Array>; count: number }
+  | { ok: false; reason: "none" | "tooLarge" };
 
 /**
  * Das ZIP zu den IDs in ihrer Reihenfolge. Gelöschte und Originale, die fehlen oder nicht mehr zu ihrem Hash passen,
  * stehen statt der Datei in „nicht-enthalten.txt“, damit niemand ein unvollständiges ZIP für vollständig hält.
  */
-export async function auswahlZip(
-  umgebung: Umgebung,
+export async function exportSelectedDocuments(
+  environment: Umgebung,
   ids: string[],
-  sicht?: Sicht,
+  visibility?: Sicht,
   { maxBytes = ZIP_MAX_BYTES }: { maxBytes?: number } = {},
-): Promise<ZipErgebnis> {
+): Promise<ZipResult> {
   // Postgres liefert UUIDs klein geschrieben; so findet die Reihenfolge jede Zeile wieder
-  const eindeutigeIds = [...new Set(ids.map((id) => id.toLowerCase()))];
-  if (!eindeutigeIds.length) return { ok: false, grund: "keine" };
-  const zeilen = [
-    ...(await umgebung.db.execute<Zeile>(sql`
+  const uniqueIds = [...new Set(ids.map((id) => id.toLowerCase()))];
+  if (!uniqueIds.length) return { ok: false, reason: "none" };
+  const rows = [
+    ...(await environment.db.execute<ExportRow>(sql`
       select d.id, d.sha256, d.groesse, d.mime_type, d.dateiname, d.eingegangen_am, a.nummer as asn,
              belegt_dokument_tag(d.id)::text as tag, e.titel,
              exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null) as geloescht
@@ -122,40 +123,46 @@ export async function auswahlZip(
         left join lateral (select titel from einordnungen x where x.dokument_id = d.id
                             order by x.erstellt_am desc, x.id desc limit 1) e on true
        where d.id = any(${sql`array[${sql.join(
-         eindeutigeIds.map((id) => sql`${id}`),
+         uniqueIds.map((id) => sql`${id}`),
          sql`, `,
        )}]::uuid[]`})
-         and ${sichtBedingung("d.id", sicht)}`)),
+         and ${sichtBedingung("d.id", visibility)}`)),
   ];
-  if (!zeilen.length) return { ok: false, grund: "keine" };
-  const reihenfolge = new Map(eindeutigeIds.map((id, i) => [id, i]));
-  zeilen.sort((a, b) => reihenfolge.get(a.id)! - reihenfolge.get(b.id)!);
-  const vorhanden = zeilen.filter((z) => !z.geloescht);
-  if (vorhanden.reduce((summe, z) => summe + Number(z.groesse), 0) > maxBytes) return { ok: false, grund: "zu_gross" };
-  const namen = eindeutig(
-    zeilen.map((z) =>
-      nameImZip({ asn: Number(z.asn), tag: z.tag, titel: z.titel, dateiname: z.dateiname, mimeType: z.mime_type }),
+  if (!rows.length) return { ok: false, reason: "none" };
+  const positions = new Map(uniqueIds.map((id, i) => [id, i]));
+  rows.sort((a, b) => positions.get(a.id)! - positions.get(b.id)!);
+  const available = rows.filter((z) => !z.geloescht);
+  if (available.reduce((total, z) => total + Number(z.groesse), 0) > maxBytes) return { ok: false, reason: "tooLarge" };
+  const names = uniqueNames(
+    rows.map((z) =>
+      zipDocumentName({
+        asn: Number(z.asn),
+        date: z.tag,
+        title: z.titel,
+        fileName: z.dateiname,
+        mimeType: z.mime_type,
+      }),
     ),
   );
 
-  async function* eintraege() {
-    const fehlend: string[] = [];
-    for (const [i, z] of zeilen.entries()) {
-      const name = namen[i]!;
+  async function* entries() {
+    const missing: string[] = [];
+    for (const [i, z] of rows.entries()) {
+      const name = names[i]!;
       if (z.geloescht) {
-        fehlend.push(`${name}: gelöscht`);
+        missing.push(`${name}: gelöscht`);
         continue;
       }
       // laden prüft den Hash; was nicht passt, geht nicht als Original hinaus
-      const bytes = await umgebung.speicher.laden(z.sha256).catch(() => null);
+      const bytes = await environment.speicher.laden(z.sha256).catch(() => null);
       if (!bytes) {
-        fehlend.push(`${name}: Datei fehlt oder wurde verändert`);
+        missing.push(`${name}: Datei fehlt oder wurde verändert`);
         continue;
       }
       yield { name, input: new Uint8Array(bytes), lastModified: new Date(z.eingegangen_am) };
     }
-    if (fehlend.length)
-      yield { name: "nicht-enthalten.txt", input: `${fehlend.join("\n")}\n`, lastModified: new Date() };
+    if (missing.length)
+      yield { name: "nicht-enthalten.txt", input: `${missing.join("\n")}\n`, lastModified: new Date() };
   }
-  return { ok: true, stream: makeZip(eintraege(), { buffersAreUTF8: true }), anzahl: vorhanden.length };
+  return { ok: true, stream: makeZip(entries(), { buffersAreUTF8: true }), count: available.length };
 }

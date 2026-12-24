@@ -20,7 +20,7 @@ export const TAGS: BeschriebeneTabelle = {
   ],
 };
 
-export const FELDER: BeschriebeneTabelle = {
+export const FIELDS: BeschriebeneTabelle = {
   path: "felder.csv",
   name: "Eigene Felder",
   beschreibung:
@@ -38,26 +38,26 @@ export const FELDER: BeschriebeneTabelle = {
   ],
 };
 
-const idListe = (ids: string[]) =>
+const idArray = (ids: string[]) =>
   sql`array[${sql.join(
     ids.map((id) => sql`${id}`),
     sql`, `,
   )}]::uuid[]`;
 
 /** Zeilen für tags.csv */
-export async function tagZeilen(db: Datenbank, ids: string[]): Promise<(string | number)[][]> {
+export async function tagRows(db: Datenbank, ids: string[]): Promise<(string | number)[][]> {
   if (!ids.length) return [];
-  const zeilen = await db.execute<{ dokument_id: string; asn: string; name: string }>(sql`
+  const rows = await db.execute<{ dokument_id: string; asn: string; name: string }>(sql`
     select dt.dokument_id, a.nummer as asn, t.name from dokument_tags dt
       join tags t on t.id = dt.tag_id join archivnummern a on a.dokument_id = dt.dokument_id
-     where dt.dokument_id = any(${idListe(ids)}) order by a.nummer, lower(t.name)`);
-  return [...zeilen].map((z) => [z.dokument_id, Number(z.asn), z.name]);
+     where dt.dokument_id = any(${idArray(ids)}) order by a.nummer, lower(t.name)`);
+  return [...rows].map((z) => [z.dokument_id, Number(z.asn), z.name]);
 }
 
 /** Zeilen für felder.csv */
-export async function feldZeilen(db: Datenbank, ids: string[]): Promise<(string | number | null)[][]> {
+export async function fieldRows(db: Datenbank, ids: string[]): Promise<(string | number | null)[][]> {
   if (!ids.length) return [];
-  const zeilen = await db.execute<{
+  const rows = await db.execute<{
     dokument_id: string;
     asn: string;
     name: string;
@@ -70,8 +70,8 @@ export async function feldZeilen(db: Datenbank, ids: string[]): Promise<(string 
     select fw.dokument_id, a.nummer as asn, f.name, f.typ, fw.wert_text, fw.wert_zahl, fw.wert_datum::text as wert_datum,
            fw.wert_bool
       from feldwerte fw join felder f on f.id = fw.feld_id join archivnummern a on a.dokument_id = fw.dokument_id
-     where fw.dokument_id = any(${idListe(ids)}) order by a.nummer, lower(f.name)`);
-  return [...zeilen].map((z) => [
+     where fw.dokument_id = any(${idArray(ids)}) order by a.nummer, lower(f.name)`);
+  return [...rows].map((z) => [
     z.dokument_id,
     Number(z.asn),
     z.name,
@@ -85,7 +85,7 @@ export async function feldZeilen(db: Datenbank, ids: string[]): Promise<(string 
 }
 
 /** Tabellen der Ordnung, deren Einträge im Protokoll über dokument_id zu einem Dokument gehören */
-export const ORDNUNG_IM_PROTOKOLL = [
+export const ORGANIZATION_AUDIT_TABLES = [
   "dokument_tags",
   "dokument_dokumenttypen",
   "dokument_korrespondenten",
