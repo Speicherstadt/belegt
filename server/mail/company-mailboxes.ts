@@ -1,10 +1,11 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { COMPANY_FOLDERS, type CompanyFolder } from "../../shared/api/operations.ts";
+import { COMPANY_FOLDERS, type CompanyFolder, type CompanyFolderChoice } from "../../shared/api/operations.ts";
 import { decrypt } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { companyAccess, companyMailboxes, quellen } from "../db/schema.ts";
+import type { Ordner } from "./abruf.ts";
 import {
   type CheckOptions,
   COMPANY_MAIL_SERVER,
@@ -68,56 +69,74 @@ export const markMailboxesSeen = (db: Datenbank, ids: string[], akteur: string) 
     await dropForgottenMailboxes(tx);
   });
 
-export const ConnectInput = z.object({ ordner: z.array(z.enum(COMPANY_FOLDERS)).min(1).max(COMPANY_FOLDERS.length) });
+export const ConnectInput = z.object({
+  ordner: z.union([z.literal("alle"), z.array(z.enum(COMPANY_FOLDERS)).min(1).max(COMPANY_FOLDERS.length)]),
+});
 
 const FOLDER_LABEL: Record<CompanyFolder, string> = { posteingang: "Posteingang", gesendet: "Gesendet" };
 
+/** Pfad des Ordners und der Name der Quelle hinter der Adresse; null: Der Ordner für Gesendetes fehlt */
+function chosenFolders(wahl: CompanyFolderChoice, ordner: Ordner[]): Map<string, string> | null {
+  // Der Posteingang steht für das ganze Postfach: Ihn öffnet der Abruf zuerst (all-folders.ts)
+  if (wahl === "alle") return new Map([["INBOX", "alle Ordner"]]);
+  const gesendet = wahl.includes("gesendet") ? ordner.filter((o) => o.gesendet) : [];
+  if (wahl.includes("gesendet") && !gesendet.length) return null;
+  return new Map([
+    ...(wahl.includes("posteingang") ? [["INBOX", FOLDER_LABEL.posteingang] as const] : []),
+    ...gesendet.map(
+      (o) => [o.id, gesendet.length > 1 ? `${FOLDER_LABEL.gesendet}, ${o.pfad}` : FOLDER_LABEL.gesendet] as const,
+    ),
+  ]);
+}
+
 /**
- * Bindet Ordner eines Postfachs an: je Ordner eine Quelle, die der Worker wie jede andere abruft. Vorher öffnet Belegt
- * das Postfach und sucht die Ordner für Gesendetes (sent-folders.ts, auch mehrere); scheitert das, legt es nichts an.
- * Schon Angebundenes bleibt, wie es ist.
+ * Bindet ein Postfach an: mit allen Ordnern als eine Quelle, sonst je Ordner eine; der Worker ruft sie wie jede andere
+ * ab. Vorher öffnet Belegt das Postfach und sucht die Ordner für Gesendetes (sent-folders.ts, auch mehrere); scheitert
+ * das, legt es nichts an. Schon Angebundenes bleibt, wie es ist.
  */
 export async function connectCompanyMailbox(
   db: Datenbank,
   schluessel: Buffer,
   id: string,
-  wahl: CompanyFolder[],
+  wahl: CompanyFolderChoice,
   akteur: string,
   { oeffnen, abfragen, zeitMs }: CheckOptions,
-): Promise<{ ordner: string[] } | { fehler: string; grund: Grund; details: string } | null> {
+): Promise<{ ordner: "alle" | string[] } | { fehler: string; grund: Grund; details: string } | null> {
   const [p] = await db.select().from(companyMailboxes).where(eq(companyMailboxes.id, id));
   if (!p) return null;
   const geheimnisse: string[] = [];
-  // Je Ordner der Name der Quelle hinter der Adresse
-  const pfade = new Map<string, string>();
-  try {
+  const alleOrdner = wahl === "alle";
+  const pfade = await (async () => {
     const firma = await loadCompanyApp(db, schluessel, id);
     geheimnisse.push(firma.app.clientSecret);
     const token = await companyMailboxToken(firma, abfragen);
     geheimnisse.push(token);
     const ordner = await imapPruefen(companyMailboxLogin(p.adresse, token), oeffnen, zeitMs);
-    if (wahl.includes("posteingang")) pfade.set("INBOX", FOLDER_LABEL.posteingang);
-    if (wahl.includes("gesendet")) {
-      const gesendet = ordner.filter((o) => o.gesendet);
-      if (!gesendet.length)
-        return { fehler: "Im Postfach fehlt der Ordner für gesendete Mails", grund: "ordner", details: "" };
-      for (const o of gesendet)
-        pfade.set(o.id, gesendet.length > 1 ? `${FOLDER_LABEL.gesendet}, ${o.pfad}` : FOLDER_LABEL.gesendet);
-    }
-  } catch (err) {
-    if (err instanceof CompanyAccessError) return { fehler: err.message, grund: "unbekannt", details: "" };
+    return (
+      chosenFolders(wahl, ordner) ?? {
+        fehler: "Im Postfach fehlt der Ordner für gesendete Mails",
+        grund: "ordner" as const,
+        details: "",
+      }
+    );
+  })().catch((err: unknown) => {
+    if (err instanceof CompanyAccessError) return { fehler: err.message, grund: "unbekannt" as const, details: "" };
     const grund = fehlerGrund(err);
     return { fehler: GRUND_MELDUNG[grund], grund, details: bereinigen(err, geheimnisse) };
-  }
+  });
+  if ("fehler" in pfade) return pfade;
   return mitAkteur(db, akteur, async (tx) => {
     // Zwei Klicks zugleich nacheinander; die Zeile gibt es nicht mehr, wenn der Zugang inzwischen entfernt ist
     const [da] = await tx.select().from(companyMailboxes).where(eq(companyMailboxes.id, id)).for("update");
     if (!da) return null;
     const angebunden = await tx
-      .select({ ordner: quellen.ordner })
+      .select({ ordner: quellen.ordner, alleOrdner: quellen.alleOrdner })
       .from(quellen)
       .where(eq(quellen.firmenpostfachId, id));
-    const neue = [...pfade].filter(([pfad]) => !angebunden.some((q) => q.ordner === pfad));
+    // „Alle Ordner“ umfasst jeden einzelnen; umgekehrt kommt es zu einzelnen dazu und lässt deren Ordner aus
+    const neue = [...pfade].filter(
+      ([pfad]) => !angebunden.some((q) => q.alleOrdner || (!alleOrdner && q.ordner === pfad)),
+    );
     if (neue.length)
       await tx.insert(quellen).values(
         neue.map(([ordner, label]) => ({
@@ -125,12 +144,13 @@ export async function connectCompanyMailbox(
           ...COMPANY_MAIL_SERVER,
           benutzer: da.adresse,
           ordner,
+          alleOrdner,
           art: "imap" as const,
           oauth: "microsoft" as const,
           firmenpostfachId: id,
         })),
       );
     if (!da.gesehen) await tx.update(companyMailboxes).set({ gesehen: true }).where(eq(companyMailboxes.id, id));
-    return { ordner: [...pfade.keys()] };
+    return { ordner: alleOrdner ? "alle" : [...pfade.keys()] };
   });
 }

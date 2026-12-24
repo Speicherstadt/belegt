@@ -1,4 +1,5 @@
 import type { Oeffnen } from "./abruf.ts";
+import { mailFolders } from "./mail-folders.ts";
 import { isTrashFolderName } from "./trash-folders.ts";
 
 /*
@@ -24,6 +25,8 @@ export interface Konto {
   schreibenFehler: number;
   /** Die nächste Aktion schlägt fehl, nachdem der Server sie ausgeführt hat (Verbindung bricht danach ab) */
   abbruchNachAktion: boolean;
+  /** Dieser Ordner lässt sich nicht öffnen, mit diesem Fehler */
+  ordnerFehler: Map<string, Error>;
 }
 
 export const mailRoh = (n: number, kennung = "imap") =>
@@ -49,6 +52,7 @@ export function testPostfaecher() {
         aufrufe: [],
         schreibenFehler: 0,
         abbruchNachAktion: false,
+        ordnerFehler: new Map(),
       };
       konten.set(benutzer, k);
     }
@@ -75,8 +79,14 @@ export function testPostfaecher() {
       k.schreibenFehler--;
       throw new Error("Verbindung abgebrochen");
     }
-    const o = k.ordner.get(zugang.ordner);
-    if (!o) throw new Error(`Ordner ${zugang.ordner} gibt es nicht`);
+    const holen = (pfad: string) => {
+      const fehler = k.ordnerFehler.get(pfad);
+      if (fehler) throw fehler;
+      const ordner = k.ordner.get(pfad);
+      if (!ordner) throw Object.assign(new Error("Command failed"), { serverResponseCode: "NONEXISTENT" });
+      return ordner;
+    };
+    let o = holen(zugang.ordner);
     const mail = (uid: number) => {
       const m = o.mails.get(uid);
       if (!m) throw new Error(`UID ${uid} gibt es nicht`);
@@ -102,6 +112,20 @@ export function testPostfaecher() {
           papierkorb: isTrashFolderName(name),
           ...(/^(Sent|Gesendet)/.test(name) ? { gesendet: true as const } : {}),
         }));
+      },
+      alleOrdner: {
+        async auflisten() {
+          return mailFolders(
+            [...k.ordner.keys()].map((path) => {
+              const parent = path.split("/");
+              return { path, name: parent.pop()!, parent, flags: new Set<string>() };
+            }),
+          );
+        },
+        async oeffnen(pfad) {
+          o = holen(pfad);
+          return { uidValidity: o.uidValidity };
+        },
       },
       async schliessen() {},
       ...(zugang.schreiben

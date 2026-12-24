@@ -1,0 +1,185 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { testDatenbankUrl } from "../test-db.ts";
+import { alleAbrufen } from "./abruf.ts";
+import { companyTest } from "./test-company.ts";
+
+const ANNA = "anna@firma.example";
+
+/* Ein Postfach der Firma mit allen Ordnern (all-folders.ts), gegen Postgres und ein nachgebautes Microsoft */
+describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
+  const c = companyTest();
+  const { senden, einrichten, postfach, verbinden, abrufen, anzahl } = c;
+  let nummer = 0;
+
+  const anlegen = (...pfade: string[]) => {
+    for (const p of pfade) c.ms.postfach(ANNA, { gesendet: p });
+  };
+  const einliefern = (ordner: string, roh = c.ms.mailRoh(++nummer)) => c.ms.einliefern(ANNA, roh, ordner);
+  const konto = () => c.ms.postfach(ANNA, { gesendet: "" }).ordner;
+  const quelle = async (alle = true) => (await c.t.sql`select * from quellen where alle_ordner = ${alle}`)[0]!;
+  const ergebnis = async () => Object.values(await abrufen()).map((r) => [r.neu, r.doppelt, r.fehler]);
+  const ordner = async () => {
+    const res = await senden("GET", `/api/quellen/${(await quelle()).id}/abgerufene-ordner`);
+    return ((await res.json()) as { ordner: { ordner: string; stand: string; fehler: string | null }[] }).ordner;
+  };
+
+  beforeEach(async () => {
+    await einrichten();
+  });
+
+  it("archiviert Unterordner und eigene Ordner als eine Quelle und nimmt aus, was keine Mails fürs Archiv hat", async () => {
+    anlegen(
+      "INBOX/Rechnungen",
+      "Kunden/Muster",
+      "Entwürfe",
+      "Gelöschte Elemente",
+      "Gelöschte Elemente/Alt",
+      "Kalender",
+    );
+    for (const p of konto().keys()) einliefern(p);
+    const res = await verbinden(ANNA, "alle");
+    expect([res.status, await res.json()]).toEqual([201, { ordner: "alle" }]);
+    expect(await postfach(ANNA)).toMatchObject({ ordner: [], alleOrdner: true });
+    expect(await ergebnis()).toEqual([[4, 0, null]]);
+    expect(await anzahl("quellen")).toBe(1);
+    expect((await quelle()).name).toBe("anna@firma.example (alle Ordner)");
+    expect((await ordner()).map((o) => [o.ordner, o.stand])).toEqual([
+      ["INBOX", "abgerufen"],
+      ["Entwürfe", "ausgenommen"],
+      ["Gelöschte Elemente", "ausgenommen"],
+      ["Gelöschte Elemente/Alt", "ausgenommen"],
+      ["Gesendete Elemente", "abgerufen"],
+      ["INBOX/Rechnungen", "abgerufen"],
+      ["Kalender", "ausgenommen"],
+      ["Kunden/Muster", "abgerufen"],
+    ]);
+    // Ein zweiter Abruf holt nichts noch einmal, ein neuer Ordner kommt von selbst dazu
+    expect(await ergebnis()).toEqual([[0, 0, null]]);
+    anlegen("Kunden/Neu");
+    einliefern("Kunden/Neu");
+    expect(await ergebnis()).toEqual([[1, 0, null]]);
+  });
+
+  it("macht aus verschobenen Mails keine Dublette; umbenannte und gelöschte Ordner sind kein Fehler", async () => {
+    anlegen("Projekt", "Weg");
+    const roh = c.ms.mailRoh(++nummer);
+    const uid = einliefern("INBOX", roh);
+    einliefern("Projekt");
+    einliefern("Weg");
+    await verbinden(ANNA, "alle");
+    expect(await ergebnis()).toEqual([[3, 0, null]]);
+    konto().get("INBOX")!.mails.delete(uid);
+    einliefern("Projekt", roh);
+    expect(await ergebnis()).toEqual([[0, 1, null]]);
+    konto().set("Projekt neu", konto().get("Projekt")!);
+    konto().delete("Projekt");
+    konto().delete("Weg");
+    expect(await ergebnis()).toEqual([[0, 2, null]]);
+    expect(await ergebnis()).toEqual([[0, 0, null]]);
+    expect(await anzahl("mails")).toBe(3);
+    expect((await ordner()).map((o) => o.ordner)).toEqual(["INBOX", "Gesendete Elemente", "Projekt neu"]);
+  });
+
+  it("holt bei einem Fehler in einem Ordner die übrigen und nennt ihn nur dem Inhaber", async () => {
+    anlegen("Arztbriefe", "Zuletzt");
+    einliefern("Arztbriefe");
+    einliefern("Zuletzt");
+    await verbinden(ANNA, "alle");
+    const { ordnerFehler } = c.ms.postfach(ANNA, { gesendet: "" });
+    ordnerFehler.set("Arztbriefe", Object.assign(new Error("Command failed"), { responseText: "Arztbriefe kaputt" }));
+    expect(await ergebnis()).toEqual([[1, 0, "1 von 4 Ordnern nicht abgerufen. Command failed"]]);
+    expect((await ordner()).filter((o) => o.fehler)).toEqual([
+      { ordner: "Arztbriefe", stand: "abgerufen", fehler: "Command failed" },
+    ]);
+    expect((await quelle()).letzter_erfolg).toBeNull();
+    ordnerFehler.clear();
+    expect(await ergebnis()).toEqual([[1, 0, null]]);
+    expect((await ordner()).filter((o) => o.fehler)).toEqual([]);
+    expect(JSON.stringify(await c.t.sql`select * from audit_log`)).not.toContain("Arztbriefe");
+  });
+
+  it("übergeht einen Ordner, der während des Abrufs verschwindet, und behält den Stand bei unvollständiger Liste", async () => {
+    anlegen("Kurz");
+    einliefern("INBOX");
+    await verbinden(ANNA, "alle");
+    const mitListe = (aendern: (liste: { pfad: string; ausgenommen: boolean }[]) => typeof liste) =>
+      alleAbrufen(
+        c.t,
+        c.t.schluessel,
+        async (z) => {
+          const p = await c.ms.oeffnen(z);
+          return {
+            ...p,
+            alleOrdner: { ...p.alleOrdner!, auflisten: async () => aendern(await p.alleOrdner!.auflisten()) },
+          };
+        },
+        { abfragen: c.ms.abfragen },
+      );
+    const [r] = Object.values(
+      await mitListe((l) => {
+        konto().delete("Kurz");
+        return l;
+      }),
+    );
+    expect([r!.neu, r!.fehler]).toEqual([1, null]);
+    const [leer] = Object.values(await mitListe(() => []));
+    expect(leer!.fehler).toBe("Die Ordnerliste ist unvollständig");
+    expect(await ergebnis()).toEqual([[0, 0, null]]);
+  });
+
+  it("lässt einzeln angebundene Ordner ihrer Quelle, bis die deaktiviert ist", async () => {
+    anlegen("Kunden");
+    await verbinden(ANNA, ["posteingang"]);
+    einliefern("INBOX");
+    einliefern("Kunden");
+    await verbinden(ANNA, "alle");
+    expect((await ergebnis()).map((r) => r[0])).toEqual([1, 1]);
+    expect((await ordner())[0]).toMatchObject({ ordner: "INBOX", stand: "eigene_quelle" });
+    await senden("POST", `/api/quellen/${(await quelle(false)).id}/deaktivieren`);
+    einliefern("INBOX");
+    expect(await ergebnis()).toEqual([[1, 1, null]]);
+    // „Alle Ordner“ umfasst jeden: weder ein zweites Mal noch einzeln dazu
+    await Promise.all([verbinden(ANNA, "alle"), verbinden(ANNA, "alle"), verbinden(ANNA)]);
+    expect(await anzahl("quellen")).toBe(2);
+  });
+
+  it("verschiebt nach dem Abholen aus jedem Ordner, aber nicht endlos im Zielordner", async () => {
+    anlegen("Kunden", "Archiviert");
+    einliefern("Kunden");
+    einliefern("INBOX");
+    await verbinden(ANNA, "alle");
+    const { id } = await quelle();
+    const res = await senden("POST", `/api/quellen/${id}/aktion`, {
+      aktion: "verschieben",
+      ziel: "Archiviert",
+      warteStunden: 24,
+      nachSperre: false,
+      loeschenBestaetigt: false,
+    });
+    expect(res.status).toBe(200);
+    for (const _ of [1, 2, 3]) await abrufen();
+    expect(c.ms.postfach(ANNA, { gesendet: "" }).aufrufe).toHaveLength(2);
+    expect([...konto().get("Archiviert")!.mails.keys()]).toEqual([1, 2]);
+    expect(await anzahl("mails")).toBe(2);
+  });
+
+  it("lässt den Ordner einer solchen Quelle nicht ändern und die Ordnerliste nur den Inhaber sehen", async () => {
+    await verbinden(ANNA, "alle");
+    const { id } = await quelle();
+    const res = await senden("PATCH", `/api/quellen/${id}`, { ordner: "Kunden" });
+    expect([res.status, (await res.json()).fehler]).toEqual([400, expect.stringContaining("mit allen Ordnern")]);
+    expect((await senden("PATCH", `/api/quellen/${id}`, { name: "Anna" })).status).toBe(200);
+    expect((await c.t.anfrage(`/api/quellen/${id}/abgerufene-ordner`, {})).status).toBe(401);
+    expect((await senden("GET", "/api/quellen/x/abgerufene-ordner")).status).toBe(404);
+  });
+
+  it("nennt in der Verfahrensdokumentation „alle Ordner“ und keine Namen von Ordnern", async () => {
+    anlegen("Privat");
+    await verbinden(ANNA, "alle");
+    await abrufen();
+    const doku = await (await senden("GET", "/api/verfahrensdoku")).text();
+    expect(doku).toContain("auf outlook.office365.com, alle Ordner; nach dem Abholen");
+    expect(doku).toContain("angebunden: 1 (Liste unten)");
+    expect(doku).not.toContain("Privat");
+  });
+});

@@ -89,7 +89,7 @@ export function companyMailboxRoutes(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
     const eingabe = ConnectInput.safeParse(await c.req.json().catch(() => null));
-    if (!eingabe.success) return c.json({ fehler: "Mindestens ein Ordner: posteingang oder gesendet" }, 400);
+    if (!eingabe.success) return c.json({ fehler: "Ordner: „alle“ oder eine Liste aus posteingang und gesendet" }, 400);
     const r = await connectCompanyMailbox(db, schluessel, id.data, eingabe.data.ordner, akteur(c.get("nutzer")), {
       oeffnen,
       abfragen,

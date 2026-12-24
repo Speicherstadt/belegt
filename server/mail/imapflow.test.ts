@@ -11,6 +11,7 @@ const client = {
   optionen: [] as Record<string, unknown>[],
   /** Der Ordner lässt sich nicht öffnen (etwa NONEXISTENT) */
   oeffnenFehler: false,
+  geoeffnet: [] as unknown[],
 };
 
 vi.mock("imapflow", () => ({
@@ -24,7 +25,8 @@ vi.mock("imapflow", () => ({
       connect: async () => {},
       logout: async () => {},
       close: () => client.aufrufe.push("close"),
-      mailboxOpen: async () => {
+      mailboxOpen: async (pfad: string, { readOnly }: { readOnly: boolean }) => {
+        client.geoeffnet.push([pfad, readOnly]);
         if (client.oeffnenFehler) throw new Error("Command failed");
         return { uidValidity: 7n };
       },
@@ -64,6 +66,16 @@ describe("imapflow: Löschen und Verschieben nur über die UID", () => {
   beforeEach(() => {
     client.aufrufe = [];
     client.optionen = [];
+  });
+
+  it("nennt für „alle Ordner“ die ohne Papierkorb und öffnet sie nur lesend", async () => {
+    const { alleOrdner } = await imapOeffnen({ ...zugang, schreiben: false });
+    expect((await alleOrdner!.auflisten()).filter((o) => !o.ausgenommen).map((o) => o.pfad)).toEqual([
+      "INBOX",
+      "Archiv",
+    ]);
+    expect(await alleOrdner!.oeffnen("Archiv")).toEqual({ uidValidity: 7 });
+    expect(client.geoeffnet.at(-1)).toEqual(["Archiv", true]);
   });
 
   it("gibt TLS, STARTTLS-Pflicht und OAuth-Token korrekt an ImapFlow weiter", async () => {

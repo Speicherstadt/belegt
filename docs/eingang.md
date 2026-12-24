@@ -184,7 +184,7 @@ vor der Anmeldung ab. Server, Port, Benutzer oder das Abschalten von TLS eines P
 einem neuen Passwort, damit das gespeicherte nicht an einen anderen Server oder (bei JMAP) unverschlüsselt geht. Ändert sich Server, Port, Benutzer oder Ordner,
 beginnt der Abruf von vorn; bei einem anderen Server, Port oder Benutzer entfallen zudem die noch vorgemerkten Aktionen
 (im Protokoll als entfallen), weil ihre UIDs zum alten Postfach gehörten. Bei einem Postfach
-über Microsoft oder Google gehen nur Name und Ordner; Passwort, Server, Port, TLS und Benutzer bleiben. Entfernen geht,
+über Microsoft oder Google gehen nur Name und Ordner (mit allen Ordnern nur der Name); Passwort, Server, Port, TLS und Benutzer bleiben. Entfernen geht,
 solange keine [Aktion nach dem Abholen](#nach-dem-abholen) vorgemerkt oder protokolliert wurde; danach nur Deaktivieren,
 weil das Protokoll der Aktionen unveränderbar ist.
 
@@ -214,12 +214,23 @@ wie ein Passwort; vor jedem Abruf holt Belegt damit ein Access-Token.
 
 Mit Microsoft 365 bindest du alle Postfächer einer Firma auf einmal an, ohne dass sich jede Person anmeldet: Unter
 Quellen, **Ganze Firma aus Microsoft 365**, hinterlegt der Inhaber einmal den Zugang einer App, sieht danach die Liste
-der Postfächer und wählt aus, welche Belegt archiviert, je Posteingang und Gesendet (Vorgabe: beide). Jeder Ordner steht dann
-unter Postfächer wie jedes andere und wird genauso abgerufen, nur lesend. Google Workspace geht so noch nicht.
+der Postfächer und wählt aus, welche Belegt archiviert, mit allen Ordnern (Vorgabe) oder nur Posteingang und Gesendet.
+Sie stehen dann unter Postfächer und werden wie jedes andere abgerufen, nur lesend. Google Workspace geht so noch nicht.
 
-- **Nicht archiviert:** Unterordner und andere Ordner, auch solche, in die eine Regel in Outlook Mails verschiebt, und das
-  Online-Archiv. Mails, die eine Regel sofort aus dem Posteingang verschiebt, kommen so nicht ins Archiv; das
-  [SMTP-Journal](#smtp-journal) erfasst neue Mails unabhängig vom Ordner.
+- **Alle Ordner:** auch Unterordner, selbst angelegte und solche, in die eine Regel in Outlook Mails verschiebt. Belegt
+  liest die Ordnerliste bei jedem Abruf neu, ein neuer Ordner kommt also ohne Klick dazu. Das Postfach bleibt ein
+  Eintrag; „Welche Ordner?“ zeigt dem Inhaber, was abgerufen wird, was nicht, und Fehler einzelner Ordner. Ein Fehler in
+  einem Ordner hält die übrigen nicht auf.
+- **Ausgenommen:** Entwürfe, Papierkorb, Spam, Postausgang, Kalender, Kontakte, Aufgaben und Notizen, je mit
+  Unterordnern. Exchange kennzeichnet sie nicht, Belegt erkennt sie am Namen auf der obersten Ebene, in den verbreiteten
+  Sprachen. Kennt es einen Namen nicht, ruft es den Ordner ab. Heißt ein selbst angelegter Ordner ganz oben genauso, etwa
+  „Notizen“, fehlt er: Schau nach dem ersten Abruf unter „Welche Ordner?“ nach.
+- **Verschoben, umbenannt, gelöscht:** Eine verschobene Mail kommt nicht doppelt ins Archiv. Einen umbenannten Ordner holt
+  Belegt noch einmal ab und erkennt seine Mails als vorhanden. Ein gelöschter fällt weg, Archiviertes bleibt. Löscht jemand
+  eine Mail, bevor Belegt sie abgeholt hat, fehlt sie; das [SMTP-Journal](#smtp-journal) erfasst neue Mails unabhängig davon.
+- **Nur Posteingang und Gesendet:** Jeder Ordner wird ein eigener Eintrag, ohne Unterordner; was eine Regel in Outlook
+  verschiebt, fehlt. Später lassen sich alle Ordner dazunehmen: Die einzelnen bleiben, solange sie aktiv sind, bei ihrem Eintrag.
+- **Online-Archiv:** archiviert Belegt nicht.
 - **Gesendet:** Exchange kennzeichnet den Ordner nicht, Belegt erkennt ihn am Namen, etwa „Gesendete Elemente“ oder „Sent
   Items“. Hat ein Postfach mehrere, etwa zusätzlich „Sent“ von einem anderen Mailprogramm, bindet Belegt alle an.
 - **Neu und verschwunden:** Einmal am Tag gleicht Belegt die Liste ab, auch während ein langer Abruf läuft, sofort mit „Jetzt abgleichen“. Neue und

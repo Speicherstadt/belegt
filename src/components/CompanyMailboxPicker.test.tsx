@@ -10,6 +10,7 @@ const postfach = (mehr: Partial<CompanyMailboxList["postfaecher"][number]> = {})
   verschwundenAm: null,
   gesehen: true,
   ordner: [],
+  alleOrdner: false,
   ...mehr,
 });
 
@@ -34,11 +35,15 @@ describe("Firmenpostfächer anbinden", () => {
   });
 
   it("lässt nur wählen, was es noch gibt und was nicht schon ganz angebunden ist", () => {
-    expect(isSelectable(postfach())).toBe(true);
-    expect(isSelectable(postfach({ ordner: ["INBOX"] }))).toBe(true);
-    expect(isSelectable(postfach({ ordner: ["INBOX", "Sent"] }))).toBe(false);
+    expect(isSelectable(postfach(), false)).toBe(true);
+    expect(isSelectable(postfach({ ordner: ["INBOX"] }), false)).toBe(true);
+    expect(isSelectable(postfach({ ordner: ["INBOX", "Sent"] }), false)).toBe(false);
+    // Zu einzelnen Ordnern lassen sich alle dazunehmen, umgekehrt fehlt nichts
+    expect(isSelectable(postfach({ ordner: ["INBOX", "Sent"] }), true)).toBe(true);
+    expect(isSelectable(postfach({ alleOrdner: true }), true)).toBe(false);
+    expect(isSelectable(postfach({ alleOrdner: true }), false)).toBe(false);
     // Mehrere Ordner für Gesendetes: Der Posteingang fehlt noch
-    expect(isSelectable(postfach({ ordner: ["Gesendete Elemente", "Sent"] }))).toBe(true);
-    expect(isSelectable(postfach({ verschwundenAm: "2026-01-02T00:00:00Z" }))).toBe(false);
+    expect(isSelectable(postfach({ ordner: ["Gesendete Elemente", "Sent"] }), false)).toBe(true);
+    expect(isSelectable(postfach({ verschwundenAm: "2026-01-02T00:00:00Z" }), false)).toBe(false);
   });
 });

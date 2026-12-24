@@ -1,6 +1,7 @@
 import { specialUse } from "imapflow/lib/special-use.js";
 
-type ListedFolder = { path: string; name: string; parent: string[]; flags: Set<string> };
+/** Ein Ordner aus der Liste von imapflow; parent sind die Namen der Ordner darüber */
+export type ListedFolder = { path: string; name: string; parent: string[]; flags: Set<string> };
 
 /**
  * Die Ordner für Gesendetes. Kennzeichnet der Server sie (SPECIAL-USE, RFC 6154), gelten nur die. Exchange tut das nicht;

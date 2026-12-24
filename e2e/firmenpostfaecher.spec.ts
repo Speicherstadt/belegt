@@ -46,9 +46,8 @@ test("Firmenzugang einrichten, Postfächer auswählen, neues Postfach nur als Hi
   await karte.getByRole("button", { name: "Zugang prüfen und speichern" }).click();
   await expect(karte.getByRole("status").filter({ hasText: "Firmenzugang gespeichert." })).toBeFocused();
 
-  // Vorgabe: beide Ordner, kein Postfach
-  await expect(karte.getByLabel("Posteingang")).toBeChecked();
-  await expect(karte.getByLabel("Gesendet")).toBeChecked();
+  // Vorgabe: alle Ordner, kein Postfach
+  await expect(karte.getByLabel("Alle Ordner, auch Unterordner und künftige")).toBeChecked();
   await expect(karte.getByRole("button", { name: "0 Postfächer anbinden" })).toBeDisabled();
   await karte.getByLabel("Alle freien auswählen").check();
   await karte.getByLabel("Bernd Birke").uncheck();
@@ -61,11 +60,40 @@ test("Firmenzugang einrichten, Postfächer auswählen, neues Postfach nur als Hi
   await expect(karte.getByRole("alert")).toContainText("gesperrt@firma.example: Exchange lässt die App nicht hinein");
   await expect(karte.getByRole("alert")).toBeFocused();
   await expect(karte.getByLabel("Gesine Gesperrt")).toBeChecked();
-  await expect(karte.getByRole("listitem").filter({ hasText: "Anna Ahorn" })).toContainText(
+  await expect(karte.getByRole("listitem").filter({ hasText: "Anna Ahorn" })).toContainText("angebunden: alle Ordner");
+  await axeHellUndDunkel(page, "Angebunden");
+
+  // Ein Postfach ist eine Zeile, die Ordner stehen nach dem Abruf darunter
+  const anna = page
+    .getByRole("listitem")
+    .filter({ hasText: "anna@firma.example (alle Ordner) · IMAP (Microsoft 365)" });
+  await expect(anna).toHaveCount(1);
+  await anna.getByRole("button", { name: "Jetzt abrufen" }).click();
+  await expect(page.getByText("0 neu, 0 schon vorhanden")).toBeVisible();
+  await anna.getByText("Welche Ordner?").click();
+  await expect(anna.getByRole("listitem")).toHaveText(["INBOX", "Gesendete Elemente", "Kunden", "Entwürfe"]);
+  await expect(anna.getByText("Ausgenommen")).toBeVisible();
+  await axeHellUndDunkel(page, "Ordner");
+  await anna
+    .getByRole("button", { name: /ändern$/ })
+    .first()
+    .click();
+  await expect(anna.getByLabel("Name")).toBeVisible();
+  await expect(anna.getByLabel("Ordner", { exact: true })).toHaveCount(0);
+  await anna.getByRole("button", { name: "Abbrechen" }).click();
+
+  // Nur einzelne Ordner: je Ordner eine Zeile
+  await karte.getByLabel("Gesine Gesperrt").uncheck();
+  await karte.getByLabel("Bernd Birke").check();
+  await karte.getByLabel("Nur Posteingang und Gesendet, ohne Unterordner").check();
+  await expect(karte.getByLabel("Posteingang", { exact: true })).toBeChecked();
+  await expect(karte.getByLabel("Gesendet", { exact: true })).toBeChecked();
+  await axeHellUndDunkel(page, "Einzelne Ordner");
+  await karte.getByRole("button", { name: "1 Postfach anbinden" }).click();
+  await expect(karte.getByRole("listitem").filter({ hasText: "Bernd Birke" })).toContainText(
     "angebunden: INBOX, Gesendete Elemente",
   );
-  await axeHellUndDunkel(page, "Angebunden");
-  await expect(page.getByText(/^anna@firma\.example \(Posteingang\) · IMAP \(Microsoft 365\)/)).toBeVisible();
+  await expect(page.getByText(/^bernd@firma\.example \(Posteingang\) · IMAP \(Microsoft 365\)/)).toBeVisible();
 
   // Der Abgleich findet Clara: ein Hinweis, keine Quelle
   await karte.getByRole("button", { name: "Jetzt abgleichen" }).click();
@@ -110,6 +138,6 @@ test("Firmenzugang einrichten, Postfächer auswählen, neues Postfach nur als Hi
   await expect(karte.getByRole("status").filter({ hasText: "Firmenzugang entfernt." })).toBeFocused();
   await expect(karte.getByRole("button", { name: "Firmenzugang einrichten" })).toBeVisible();
   // Die Quellen bleiben, einschalten lassen sie sich ohne den Zugang nicht
-  await page.getByRole("button", { name: "Postfach „anna@firma.example (Posteingang)“ aktivieren" }).click();
+  await page.getByRole("button", { name: "Postfach „anna@firma.example (alle Ordner)“ aktivieren" }).click();
   await expect(page.getByRole("alert")).toContainText("Der Firmenzugang zu diesem Postfach ist entfernt.");
 });
