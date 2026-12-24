@@ -217,6 +217,8 @@ export interface MailImport {
   anhaengeVorhanden: number;
   /** Bei einer Outlook-Datei (PST, OST) das Dokument der Datei selbst */
   pst?: string;
+  /** Mails oder Ordner der Outlook-Datei, die sich nicht lesen ließen; sie stehen nur in der Datei selbst */
+  nichtGelesen?: number;
 }
 
 export interface Note {

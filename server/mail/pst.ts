@@ -20,7 +20,9 @@ const kopfwert = (t: string) =>
   /^[\x20-\x7e]*$/.test(t) ? t : `=?UTF-8?B?${Buffer.from(t.replace(/[\r\n]+/g, " ")).toString("base64")}?=`;
 
 /** Dateiname nach RFC 2231 */
-const dateiname = (n: string) => `filename*=UTF-8''${encodeURIComponent(n.replace(/[\r\n"]/g, "_"))}`;
+// Über Buffer, weil encodeURIComponent bei einem halben Surrogatpaar wirft
+const dateiname = (n: string) =>
+  `filename*=UTF-8''${encodeURIComponent(Buffer.from(n.replace(/[\r\n"]/g, "_")).toString())}`;
 
 const datum = (d: Date | null) => (d ? d.toUTCString().replace("GMT", "+0000") : null);
 
@@ -95,24 +97,43 @@ export function emlAusPst(m: PSTMessage): Uint8Array {
   return Buffer.from(`${[...kopf, "MIME-Version: 1.0"].join("\r\n")}\r\n${koerper}\r\n`);
 }
 
-function* ordnerDurchgehen(ordner: PSTFolder): Generator<PSTMessage> {
-  if (ordner.hasSubfolders) for (const u of ordner.getSubFolders()) yield* ordnerDurchgehen(u);
-  if (ordner.contentCount > 0) {
-    for (let m: PSTMessage | null = ordner.getNextChild(); m; m = ordner.getNextChild()) {
-      // Nur Mails, keine Termine, Kontakte oder Aufgaben
-      if (m.messageClass?.startsWith("IPM.Note")) yield m;
-    }
+/** Meldet eine Mail oder einen Ordner, den Belegt nicht lesen konnte */
+type Unlesbar = (err: unknown) => void;
+
+function versuchen<T>(lesen: () => T, unlesbar: Unlesbar): T | null {
+  try {
+    return lesen();
+  } catch (err) {
+    unlesbar(err);
+    return null;
+  }
+}
+
+function* ordnerDurchgehen(ordner: PSTFolder, unlesbar: Unlesbar): Generator<PSTMessage> {
+  const unterordner = versuchen(() => (ordner.hasSubfolders ? ordner.getSubFolders() : []), unlesbar);
+  for (const u of unterordner ?? []) yield* ordnerDurchgehen(u, unlesbar);
+  // Lässt sich die Liste eines Ordners nicht weiter lesen, geht es mit dem nächsten Ordner weiter
+  const naechste = () => versuchen(() => (ordner.contentCount > 0 ? ordner.getNextChild() : null), unlesbar);
+  for (let m: PSTMessage | null = naechste(); m; m = naechste()) {
+    // Nur Mails, keine Termine, Kontakte oder Aufgaben
+    if (m.messageClass?.startsWith("IPM.Note")) yield m;
   }
 }
 
 export const istPst = (b: Uint8Array) =>
   b.length > 4 && b[0] === 0x21 && b[1] === 0x42 && b[2] === 0x44 && b[3] === 0x4e;
 
-/** Jede Mail der PST als .eml */
-export function* pstMails(bytes: Uint8Array): Generator<Uint8Array> {
-  const pst = new PSTFile(Buffer.from(bytes));
+/** Jede Mail der PST als .eml; was sich nicht lesen lässt, meldet unlesbar, die übrigen Mails kommen trotzdem */
+export function* pstMails(bytes: Uint8Array, unlesbar: Unlesbar = () => {}): Generator<Uint8Array> {
+  const pst = versuchen(() => new PSTFile(Buffer.from(bytes)), unlesbar);
+  if (!pst) return;
   try {
-    for (const m of ordnerDurchgehen(pst.getRootFolder())) yield emlAusPst(m);
+    const wurzel = versuchen(() => pst.getRootFolder(), unlesbar);
+    if (!wurzel) return;
+    for (const m of ordnerDurchgehen(wurzel, unlesbar)) {
+      const eml = versuchen(() => emlAusPst(m), unlesbar);
+      if (eml) yield eml;
+    }
   } finally {
     pst.close();
   }

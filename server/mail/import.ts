@@ -6,7 +6,7 @@ import { detectMimeType } from "../documents/mime-type.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.ts";
 import { type Envelope, journalReportOf, recordDelivery } from "./deliveries.ts";
-import { type Anhang, emlLesen } from "./eml.ts";
+import { type Anhang, emlLesen, type Mail, ohneAngaben } from "./eml.ts";
 import { readJournaled } from "./journal-report.ts";
 import { mboxAufteilen } from "./mbox.ts";
 import { istPst, pstMails } from "./pst.ts";
@@ -76,8 +76,10 @@ async function addAttachment(tx: Tx, mailDokumentId: string, a: Anhang, quelle: 
  * liegen vorher schon unter ihrem Hash. Eine Mail mit denselben Rohdaten kommt nicht doppelt, auch nicht gleichzeitig
  * (etwa bei wiederholtem Import desselben Archivs); eine Zustellung mit neuem Umschlag kommt an das vorhandene Dokument.
  * Liegt ein Anhang schon als Dokument im Archiv (server/dokumente/doppelt.ts), wird er kein zweites: Die Mail verweist
- * in mail_verweise auf das vorhandene. Gelöschte Dokumente zählen dabei nicht. Bei einem Journalbericht von Exchange
- * ist der Bericht das Original, Angaben und Anhänge sind die der enthaltenen Mail (journal-report.ts).
+ * in mail_verweise auf das vorhandene. Gelöschte Dokumente zählen dabei nicht. Lässt sich eine Mail nicht zerlegen oder
+ * passen ihre Angaben nicht in die Datenbank, kommt sie trotzdem ins Archiv, mit den Angaben, die sich speichern lassen.
+ * Bei einem Journalbericht von Exchange ist der Bericht das Original, Angaben und Anhänge sind die der enthaltenen Mail
+ * (journal-report.ts).
  */
 export async function mailAufnehmen(
   { db, speicher }: Umgebung,
@@ -104,41 +106,85 @@ export async function mailAufnehmen(
   await speicher.speichern(roh);
   for (const a of mail.anhaenge) await speicher.speichern(a.bytes);
 
-  return mitAkteur(db, akteur, async (tx) => {
-    // Alle Hashes vor der ersten Zeile, denn die sperrt die Hash-Kette, und in fester Reihenfolge: Sonst warten zwei
-    // Aufnahmen aufeinander, etwa eine Mail und ihre Weiterleitung als Anhang
-    const hashes = new Set([mail.sha256, ...mail.anhaenge.map((a) => a.sha256)]);
-    for (const sha256 of [...hashes].sort()) await hashSperren(tx, sha256);
-    const archived = await deliverToArchived(tx);
-    if (archived) return archived;
-    const [original] = await tx
-      .insert(dokumente)
-      .values({
-        sha256: mail.sha256,
-        groesse: roh.byteLength,
-        mimeType: "message/rfc822",
-        dateiname: emlName(mail.betreff),
-        quelle,
-      })
-      .returning({ id: dokumente.id });
-    const id = original!.id;
-    await tx.insert(mails).values({
-      dokumentId: id,
-      messageId: mail.messageId,
-      antwortAuf: mail.antwortAuf,
-      verweise: mail.verweise,
-      von: mail.von?.adresse ?? null,
-      an: mail.an.map((p) => p.adresse),
-      kopie: mail.kopie.map((p) => p.adresse),
-      betreff: mail.betreff,
-      gesendetAm: mail.datum ? new Date(mail.datum) : null,
-      text: mail.text,
+  const insert = (m: Mail) =>
+    mitAkteur(db, akteur, async (tx) => {
+      // Alle Hashes vor der ersten Zeile, denn die sperrt die Hash-Kette, und in fester Reihenfolge: Sonst warten zwei
+      // Aufnahmen aufeinander, etwa eine Mail und ihre Weiterleitung als Anhang
+      const hashes = new Set([m.sha256, ...m.anhaenge.map((a) => a.sha256)]);
+      for (const sha256 of [...hashes].sort()) await hashSperren(tx, sha256);
+      const archived = await deliverToArchived(tx);
+      if (archived) return archived;
+      const added = await insertMail(tx, m, roh.byteLength, quelle);
+      for (const d of deliveries) await recordDelivery(tx, added.id, d);
+      return { ...added, neu: true };
     });
-    for (const d of deliveries) await recordDelivery(tx, id, d);
-    let anhaengeVorhanden = 0;
-    for (const a of mail.anhaenge) if (await addAttachment(tx, id, a, quelle)) anhaengeVorhanden++;
-    return { id, neu: true, anhaengeVorhanden };
+  return insertReadable(insert, mail, roh);
+}
+
+/** Legt das Dokument der Mail, ihre Angaben und ihre Anhänge an */
+async function insertMail(tx: Tx, mail: Mail, groesse: number, quelle: "mail" | "api") {
+  const [original] = await tx
+    .insert(dokumente)
+    .values({
+      sha256: mail.sha256,
+      groesse,
+      mimeType: "message/rfc822",
+      dateiname: emlName(mail.betreff),
+      quelle,
+    })
+    .returning({ id: dokumente.id });
+  const id = original!.id;
+  await tx.insert(mails).values({
+    dokumentId: id,
+    messageId: mail.messageId,
+    antwortAuf: mail.antwortAuf,
+    verweise: mail.verweise,
+    von: mail.von?.adresse ?? null,
+    an: mail.an.map((p) => p.adresse),
+    kopie: mail.kopie.map((p) => p.adresse),
+    betreff: mail.betreff,
+    gesendetAm: mail.datum ? new Date(mail.datum) : null,
+    text: mail.text,
   });
+  const vorhanden: boolean[] = [];
+  for (const a of mail.anhaenge) vorhanden.push(await addAttachment(tx, id, a, quelle));
+  return { id, anhaengeVorhanden: vorhanden.filter(Boolean).length };
+}
+
+/** So viel Text passt immer in den Suchindex von Postgres (höchstens 1 MB je Dokument) */
+const SAFE_TEXT_LENGTH = 200_000;
+
+/** Postgres lehnt die Werte selbst ab (Klasse 22: ungültiger Wert, 54: zu groß); ein neuer Versuch ändert daran nichts */
+function valuesRejected(err: unknown): boolean {
+  const e = err as { code?: string; cause?: { code?: string } } | null;
+  return /^(22|54)[0-9A-Z]{3}$/.test(String(e?.cause?.code ?? e?.code));
+}
+
+/**
+ * Speichert die Mail mit so vielen Angaben, wie Postgres annimmt: alle, dann mit gekürztem Text, zuletzt keine. Jeder
+ * andere Fehler (Datenbank oder Speicher weg) geht an den Aufrufer, damit die Mail später noch einmal kommt.
+ */
+async function insertReadable<R extends { id: string; neu: boolean }>(
+  insert: (mail: Mail) => Promise<R>,
+  mail: Mail,
+  roh: Uint8Array,
+): Promise<R> {
+  const shortened = {
+    ...mail,
+    text: mail.text.slice(0, SAFE_TEXT_LENGTH),
+    ungelesen: [mail.ungelesen, "Text nach dem Anfang"].filter(Boolean).join(", "),
+  };
+  for (const m of [mail, shortened, ohneAngaben(roh, "alle Angaben, Text und Anhänge")]) {
+    try {
+      const result = await insert(m);
+      if (result.neu && m.ungelesen)
+        console.warn(`Mail ${result.id} archiviert, das Original ist vollständig. Nicht gelesen: ${m.ungelesen}`);
+      return result;
+    } catch (err) {
+      if (!valuesRejected(err)) throw err;
+    }
+  }
+  throw new Error("Die Mail ließ sich auch ohne ihre Angaben nicht speichern");
 }
 
 /** Eine .eml oder ein MBOX-Archiv: jede Mail für sich, in ihrer Reihenfolge */
@@ -154,12 +200,19 @@ export async function importieren(
     const r = await aufnehmenEinmal(umgebung, { bytes, dateiname, quelle: "upload", akteur });
     ergebnis.pst = r.dokument?.id ?? r.vorhanden?.id ?? undefined;
   }
-  const mails = istPst(bytes) ? pstMails(bytes) : istMbox(bytes) ? mboxAufteilen(bytes) : [bytes];
+  const unlesbar = () => {
+    ergebnis.nichtGelesen = (ergebnis.nichtGelesen ?? 0) + 1;
+  };
+  const mails = istPst(bytes) ? pstMails(bytes, unlesbar) : istMbox(bytes) ? mboxAufteilen(bytes) : [bytes];
   for (const roh of mails) {
     const { id, neu, anhaengeVorhanden } = await mailAufnehmen(umgebung, roh, "mail", akteur);
     (neu ? ergebnis.neu : ergebnis.doppelt).push(id);
     ergebnis.anhaengeVorhanden += anhaengeVorhanden;
   }
+  if (ergebnis.nichtGelesen)
+    console.warn(
+      `PST ${ergebnis.pst}: ${ergebnis.nichtGelesen} Mails oder Ordner nicht lesbar, sie stehen im Original`,
+    );
   return ergebnis;
 }
 

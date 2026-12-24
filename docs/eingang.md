@@ -162,6 +162,11 @@ denselben Rohdaten nimmt Belegt nicht zweimal auf, ein wiederholter Import desse
 Seite einer Mail stehen Kopf, Text, Anhänge und die Unterhaltung. Hat Belegt eine Mail archiviert, bevor es Cc
 gespeichert hat, steht dort „nicht erfasst“; im Original ist Cc enthalten.
 
+Maßgeblich ist immer das Original. Mails, die sich nicht zerlegen lassen, werden trotzdem archiviert, Byte für Byte: Auf
+ihrer Seite stehen dann nur die Angaben, die sich lesen ließen, etwa Absender und Betreff ohne Text und Anhänge. Dasselbe
+gilt für Angaben, die nicht in die Datenbank passen, etwa eine überlange Message-ID; von sehr viel Text bleibt der Anfang
+durchsuchbar. Im Log steht dazu ein Hinweis mit der ID des Dokuments.
+
 ## Postfächer { #postfaecher }
 
 Unter Quellen › Postfächer legst du über „Postfach hinzufügen“ ein Postfach an: entweder mit deinem Konto bei Google oder Microsoft 365 (Ordner vorgewählt INBOX, mit „Ändern“ wählbar) oder mit Zugangsdaten (Name, Server, Benutzer, Passwort, Ordner; Art, Port und TLS stehen unter „Erweitert“). Der Worker
@@ -279,7 +284,8 @@ und Ausschlüsse mit Minus. `ASN 123` oder nur `123` findet das Dokument mit die
 ins Archiv; sie ist das Original. Outlook speichert Mails darin nicht als MIME, sondern als Felder; Belegt baut aus jeder
 Mail eine .eml mit den Kopfzeilen, wie sie beim Empfang ankamen (sonst aus Absender, Empfängern, Betreff und Datum),
 mit Text, HTML und Anhängen, und nimmt sie wie jede andere Mail auf. Termine, Kontakte und Aufgaben übernimmt Belegt
-nicht. Dieselbe Datei ein zweites Mal ergibt dieselben .eml, also keine doppelten Mails. Größer als 100 MB darf die
+nicht. Lässt sich eine Mail oder ein Ordner darin nicht lesen, kommen die übrigen Mails trotzdem ins Archiv, und das
+Ergebnis nennt die Anzahl. Dieselbe Datei ein zweites Mal ergibt dieselben .eml, also keine doppelten Mails. Größer als 100 MB darf die
 Datei nicht sein; eine größere teilst du in Outlook auf.
 
 ## Vorschläge eines Sprachmodells
@@ -305,8 +311,8 @@ Der Mailserver meldet sich mit AUTH an: Benutzername beliebig, Passwort ein API-
 Protokoll steht dann `token:<Name>`, und ein widerrufenes Token wird abgelehnt. `SMTP_EMPFAENGER` beschränkt die
 angenommenen Empfänger (mit Komma getrennt). Mit `SMTP_TLS_KEY` und `SMTP_TLS_CERT` bietet Belegt STARTTLS an; ohne
 geht die Anmeldung im Klartext, das nur in einem eigenen, geschützten Netz. Eine Mail, die schon im Archiv liegt, nimmt
-Belegt an, legt sie aber nicht doppelt ab. Klappt die Aufnahme nicht, antwortet es mit 451, und der Mailserver versucht
-es später noch einmal.
+Belegt an, legt sie aber nicht doppelt ab. Sind Datenbank oder Speicher gerade nicht erreichbar, antwortet es mit 451, und
+der Mailserver versucht es später noch einmal.
 
 ### Umschlag und Zustellungen { #umschlag }
 

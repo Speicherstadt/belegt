@@ -67,6 +67,7 @@ export function MailSection({
       {d.text && (
         <p className="m-0 max-h-80 overflow-auto whitespace-pre-wrap rounded-md bg-subtle p-3 text-sm">{d.text}</p>
       )}
+      {!d.text && !deleted && <p className="m-0 text-muted text-sm">{m.mail_no_text()}</p>}
       {d.anhaenge.length > 0 && (
         <div className="flex flex-col gap-1">
           <h3 className="m-0 font-medium text-sm">{m.mail_attachments()}</h3>

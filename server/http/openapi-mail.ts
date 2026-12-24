@@ -84,6 +84,12 @@ export const mailPaths = {
                 type: "integer",
                 description: "Anhänge neuer Mails, die schon als Dokument im Archiv lagen; die Mail verweist darauf",
               },
+              pst: { ...uuid, description: "Bei einer Outlook-Datei das Dokument der Datei selbst" },
+              nichtGelesen: {
+                type: "integer",
+                description:
+                  "Mails oder Ordner einer Outlook-Datei, die sich nicht lesen ließen; fehlt, wenn alles gelesen ist",
+              },
             },
           }),
         },
