@@ -110,6 +110,7 @@ export const WERKZEUGE: Werkzeug[] = [
         mail: mail && {
           von: mail.von,
           an: mail.an,
+          kopie: mail.kopie,
           betreff: mail.betreff,
           gesendetAm: mail.gesendetAm,
           anhaenge: mail.anhaenge,

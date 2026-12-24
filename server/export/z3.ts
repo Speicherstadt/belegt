@@ -5,12 +5,14 @@ import { sql } from "drizzle-orm";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { loadSettings } from "../settings/settings.ts";
 import { listen as zeitstempelListen, token as zeitstempelToken } from "../zeitstempel/zeitstempel.ts";
+import { DELIVERIES, deliveryRows, MAILS, mailRows } from "./z3-mails.ts";
 import { FIELDS, fieldRows, ORGANIZATION_AUDIT_TABLES, TAGS, tagRows } from "./z3-organization.ts";
 
 /**
- * Datenträgerüberlassung (Z3, GoBD Rz. 167): ein ZIP mit den Originalen und je einer CSV für Dokumente, Mails, Tags,
- * eigene Felder und Audit-Log, beschrieben in einer index.xml nach dem Beschreibungsstandard. Ein Dokument gehört zum Zeitraum, wenn
- * seine neueste Einordnung in ihn fällt, sonst sein Eingang. Gelöschte fehlen; ihr Nachweis steht im Audit-Log.
+ * Datenträgerüberlassung (Z3, GoBD Rz. 167): ein ZIP mit den Originalen und je einer CSV für Dokumente, Mails,
+ * Zustellungen, Tags, eigene Felder und Audit-Log, beschrieben in einer index.xml nach dem Beschreibungsstandard. Ein
+ * Dokument gehört zum Zeitraum, wenn seine neueste Einordnung in ihn fällt, sonst sein Eingang. Gelöschte fehlen; ihr
+ * Nachweis steht im Audit-Log.
  */
 
 export interface ExportDateRange {
@@ -78,16 +80,6 @@ const DOCUMENTS: BeschriebeneTabelle = {
   ],
 };
 
-const MAILS: BeschriebeneTabelle = {
-  path: "mails.csv",
-  name: "Mails",
-  beschreibung: "Kopf der archivierten Mails; das Original steht als .eml unter dem Pfad des Dokuments",
-  spalten: ["Dokument-ID", "Message-ID", "Antwort auf", "Von", "An", "Betreff", "Gesendet"].map((name) => ({
-    name,
-    typ: { art: "text" as const },
-  })),
-};
-
 const AUDIT_LOG: BeschriebeneTabelle = {
   path: "protokoll.csv",
   name: "Protokoll",
@@ -143,42 +135,10 @@ async function loadDocumentsInRange({ db }: Umgebung, { von, bis }: ExportDateRa
   ];
 }
 
-async function mailsCsv({ db }: Umgebung, ids: string[]): Promise<string> {
-  const rows = ids.length
-    ? await db.execute<{
-        dokument_id: string;
-        message_id: string | null;
-        antwort_auf: string | null;
-        von: string | null;
-        an: string[];
-        betreff: string;
-        gesendet_am: Date | null;
-      }>(sql`
-    select dokument_id, message_id, antwort_auf, von, an, betreff, gesendet_am from mails
-     where dokument_id = any(array[${sql.join(
-       ids.map((id) => sql`${id}`),
-       sql`, `,
-     )}]::uuid[])
-     order by gesendet_am nulls last, dokument_id`)
-    : [];
-  return csv(
-    MAILS.spalten.map((s) => s.name),
-    [...rows].map((m) => [
-      m.dokument_id,
-      m.message_id,
-      m.antwort_auf,
-      m.von,
-      m.an.join(", "),
-      m.betreff,
-      m.gesendet_am ? new Date(m.gesendet_am).toISOString() : null,
-    ]),
-  );
-}
-
 /**
  * Die Zeilen, deren Einträge im Audit-Log zu Dokumenten des Zeitraums gehören: die Dokumente selbst (auch gelöschte,
- * damit ihr Löschnachweis bleibt), ihre Archivnummern, Einordnungen, Löschungen, Mails und Anhänge zwischen zwei
- * solchen Dokumenten.
+ * damit ihr Löschnachweis bleibt), ihre Archivnummern, Einordnungen, Löschungen, Mails, Zustellungen und Anhänge
+ * zwischen zwei solchen Dokumenten.
  * Tags, Dokumenttyp und Feldwerte kommen über ihre dokument_id dazu (scopedOrganization), auch entfernte.
  */
 const scopedDocumentRows = ({ von, bis }: ExportDateRange) => sql`
@@ -188,6 +148,7 @@ const scopedDocumentRows = ({ von, bis }: ExportDateRange) => sql`
     union all select x.id::text from einordnungen x where x.dokument_id in (select id from dok)
     union all select x.id::text from loeschungen x where x.dokument_id in (select id from dok)
     union all select x.id::text from mails x where x.dokument_id in (select id from dok)
+    union all select x.id::text from mail_zustellungen x where x.dokument_id in (select id from dok)
     union all select x.id::text from mail_anhaenge x
                where x.mail_dokument_id in (select id from dok) and x.anhang_dokument_id in (select id from dok)
     union all select x.id::text from mail_verweise x
@@ -235,7 +196,8 @@ async function auditLogCsv(
      where (at at time zone 'Europe/Berlin')::date between ${von}::date and ${bis}::date
        ${
          onlyPeriodDocuments
-           ? sql`and ((table_name in ('dokumente', 'archivnummern', 'einordnungen', 'loeschungen', 'mails', 'mail_anhaenge', 'mail_verweise')
+           ? sql`and ((table_name in ('dokumente', 'archivnummern', 'einordnungen', 'loeschungen', 'mails', 'mail_zustellungen',
+                                       'mail_anhaenge', 'mail_verweise')
                        and row_id in (${scopedDocumentRows({ von, bis })}))
                    or (table_name = 'seals' and new_value ->> 'row_id' in (${scopedDocumentRows({ von, bis })}))
                    or (table_name = 'korrespondenten' and row_id in (${scopedCorrespondents({ von, bis })}))
@@ -310,10 +272,8 @@ export async function exportZ3(
         ]),
       ),
     },
-    {
-      name: MAILS.path,
-      content: await mailsCsv(environment, ids),
-    },
+    { name: MAILS.path, content: csv(columnNames(MAILS), await mailRows(environment.db, ids)) },
+    { name: DELIVERIES.path, content: csv(columnNames(DELIVERIES), await deliveryRows(environment.db, ids)) },
     { name: TAGS.path, content: csv(columnNames(TAGS), await tagRows(environment.db, ids)) },
     { name: FIELDS.path, content: csv(columnNames(FIELDS), await fieldRows(environment.db, ids)) },
     { name: AUDIT_LOG.path, content: await auditLogCsv(environment, dateRange, onlyPeriodDocuments) },
@@ -326,7 +286,7 @@ export async function exportZ3(
           kommentar: `Zeitraum ${dateRange.von} bis ${dateRange.bis}`,
         },
         medium: `Belegt ${dateRange.von} bis ${dateRange.bis}`,
-        tabellen: [DOCUMENTS, MAILS, TAGS, FIELDS, AUDIT_LOG],
+        tabellen: [DOCUMENTS, MAILS, DELIVERIES, TAGS, FIELDS, AUDIT_LOG],
       }),
     },
     { name: "pruefwert.txt", content: await auditCheckValue(environment) },

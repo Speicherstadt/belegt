@@ -18,6 +18,7 @@ import { erechnungenPruefen } from "../server/erechnung/pruefung.ts";
 import { inhalteErzeugen } from "../server/inhalt/inhalt.ts";
 import type { Oeffnen } from "../server/mail/abruf.ts";
 import { imapOeffnen } from "../server/mail/imapflow.ts";
+import { smtpServer } from "../server/mail/smtp.ts";
 import { testPostfaecher } from "../server/mail/test-postfach.ts";
 import { createMatchingSuggestions } from "../server/matching/suggestions.ts";
 import { naechsterImport } from "../server/paperless/ausfuehren.ts";
@@ -133,6 +134,8 @@ Bun.serve({
   }).fetch,
   maxRequestBodySize: 110 * 1024 * 1024,
 });
+// Das echte SMTP-Journal, damit ein Test den Umschlag einer Mail bestimmen kann (e2e/zustellungen.spec.ts)
+smtpServer({ db, speicher }).listen(Number(process.env.E2E_JOURNAL_PORT ?? 3188), "127.0.0.1");
 /**
  * Statt des Workers: ein Lauf nach dem anderen, jede Sekunde. Mit setInterval stapelten sich Läufe, die länger dauern
  * (Texterkennung, Rastern), und ihre Prozesse, bis der Speicher voll war.

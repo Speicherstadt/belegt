@@ -442,6 +442,13 @@
       "when": 1798136057179,
       "tag": "0062_geloeschte_mail_text",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798139835708,
+      "tag": "0063_mail_zustellungen",
+      "breakpoints": true
     }
   ]
 }

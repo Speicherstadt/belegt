@@ -18,6 +18,7 @@ import type {
   IssuedLink,
   LearnedSuggestion,
   ListedDeletion,
+  MailDelivery,
   MailImport,
   MailView,
   NewSharedLink,
@@ -135,6 +136,15 @@ export const dokumenteApi = {
       return await aufruf<MailAnsicht>(`/api/dokumente/${id}/mail`);
     } catch (err) {
       if (err instanceof ApiFehler && err.status === 404) return null;
+      throw err;
+    }
+  },
+  /** Leer auch bei 404: Die aufgenommenen Antworten der Demo kennen den Aufruf nicht (src/demo/antworten.ts) */
+  zustellungen: async (id: string): Promise<Serialized<MailDelivery>[]> => {
+    try {
+      return await aufruf<Serialized<MailDelivery>[]>(`/api/dokumente/${id}/zustellungen`);
+    } catch (err) {
+      if (err instanceof ApiFehler && err.status === 404) return [];
       throw err;
     }
   },

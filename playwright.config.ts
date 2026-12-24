@@ -71,7 +71,7 @@ export default defineConfig({
       env: {
         E2E_SERVER_PORT: String(SERVER_PORT),
         E2E_APP_URL: `http://localhost:${APP_PORT}`,
-        ...(DOKU ? { E2E_PAPERLESS_PORT: "3196", E2E_SMTP_PORT: "3197" } : {}),
+        ...(DOKU ? { E2E_PAPERLESS_PORT: "3196", E2E_SMTP_PORT: "3197", E2E_JOURNAL_PORT: "3198" } : {}),
       },
       reuseExistingServer: false,
     },

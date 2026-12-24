@@ -1,6 +1,7 @@
 import { RETENTION_KINDS } from "../../shared/retention.ts";
 import { VERSION } from "./gemeinsam.ts";
 import { fristenPfade } from "./openapi-fristen.ts";
+import { mailPaths } from "./openapi-mail.ts";
 import { feldwert, listenParameter, ordnungPfade, ordnungsFelder } from "./openapi-ordnung.ts";
 import { paperlessPfade } from "./openapi-paperless.ts";
 
@@ -388,13 +389,6 @@ export const openapi = {
         responses: { "201": { description: "Einordnung" }, "400": fehler, "409": fehler },
       },
     },
-    "/api/dokumente/{id}/mail": {
-      get: {
-        summary: "Mail zum Dokument",
-        parameters: [idParam],
-        responses: { "200": { description: "Mail" }, "404": fehler },
-      },
-    },
     "/api/dokumente/{id}/inhalt": {
       get: {
         summary:
@@ -410,40 +404,8 @@ export const openapi = {
         responses: { "200": { description: "Verlauf" }, "404": fehler },
       },
     },
-    "/api/mails": {
-      post: {
-        summary: "Mails aufnehmen, .eml oder MBOX (Recht schreiben)",
-        requestBody: {
-          required: true,
-          content: {
-            "multipart/form-data": {
-              schema: {
-                type: "object",
-                required: ["datei"],
-                properties: { datei: { type: "string", format: "binary" } },
-              },
-            },
-          },
-        },
-        responses: {
-          "201": {
-            description: "Neu und doppelt (Dokument-IDs)",
-            content: json({
-              type: "object",
-              properties: {
-                neu: { type: "array", items: uuid },
-                doppelt: { type: "array", items: uuid },
-                anhaengeVorhanden: {
-                  type: "integer",
-                  description: "Anhänge neuer Mails, die schon als Dokument im Archiv lagen; die Mail verweist darauf",
-                },
-              },
-            }),
-          },
-        },
-      },
-    },
     ...fristenPfade,
+    ...mailPaths,
     ...ordnungPfade,
     ...paperlessPfade,
   },

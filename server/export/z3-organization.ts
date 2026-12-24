@@ -38,7 +38,7 @@ export const FIELDS: BeschriebeneTabelle = {
   ],
 };
 
-const idArray = (ids: string[]) =>
+export const idArray = (ids: string[]) =>
   sql`array[${sql.join(
     ids.map((id) => sql`${id}`),
     sql`, `,

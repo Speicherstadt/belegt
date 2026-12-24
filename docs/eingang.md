@@ -150,7 +150,7 @@ nimmt Belegt ihn unverändert auf.
 
 ## Mails
 
-Eine Mail wird als Original (`.eml`) aufbewahrt. Daraus liest Belegt Absender, Empfänger, Betreff, Datum, den Text
+Eine Mail wird als Original (`.eml`) aufbewahrt. Daraus liest Belegt Absender, Empfänger, Cc, Betreff, Datum, den Text
 und die Anhänge; Anhänge bekommen ihren eigenen SHA-256. Antworten hängen über `In-Reply-To` und `References` an
 ihrer Unterhaltung.
 
@@ -159,7 +159,8 @@ Thunderbird oder Google Takeout); Belegt teilt ein Archiv in einzelne Mails. Jed
 (`message/rfc822`), jeder Anhang ein eigenes Dokument mit Verweis auf seine Mail; beides ist versiegelt. Liegt ein Anhang
 schon im Archiv, verweist die Mail auf das vorhandene Dokument ([Doppelte Dateien](#doppelte-dateien)). Eine Mail mit
 denselben Rohdaten nimmt Belegt nicht zweimal auf, ein wiederholter Import desselben Archivs ist also harmlos. Auf der
-Seite einer Mail stehen Kopf, Text, Anhänge und die Unterhaltung.
+Seite einer Mail stehen Kopf, Text, Anhänge und die Unterhaltung. Hat Belegt eine Mail archiviert, bevor es Cc
+gespeichert hat, steht dort „nicht erfasst“; im Original ist Cc enthalten.
 
 ## Postfächer { #postfaecher }
 
@@ -306,6 +307,28 @@ angenommenen Empfänger (mit Komma getrennt). Mit `SMTP_TLS_KEY` und `SMTP_TLS_C
 geht die Anmeldung im Klartext, das nur in einem eigenen, geschützten Netz. Eine Mail, die schon im Archiv liegt, nimmt
 Belegt an, legt sie aber nicht doppelt ab. Klappt die Aufnahme nicht, antwortet es mit 451, und der Mailserver versucht
 es später noch einmal.
+
+### Umschlag und Zustellungen { #umschlag }
+
+Die Kopfzeilen einer Mail nennen nicht jeden Empfänger: Blindkopien (BCC) stehen in der Regel nur im SMTP-Umschlag, den die
+Mailserver untereinander austauschen. Zu jeder Zustellung über das Journal speichert Belegt darum Absender und Empfänger
+dieses Umschlags mit Zeitpunkt, versiegelt wie die Mail. Kommt dieselbe Mail mit anderem Umschlag noch einmal, bleibt sie
+ein Dokument und bekommt eine weitere Zustellung; eine Wiederholung mit gleichem Absender und gleichen Empfängern legt
+nichts Neues an. Belegt bestätigt eine Mail erst, wenn auch ihre Zustellung gespeichert ist.
+
+Die Zustellungen stehen auf der Seite der Mail und im [Z3-Export](pruefung.md), aber nur für Inhaber, Steuerberatung und
+Prüfer. Mitarbeiter und API-Tokens bekommen sie nicht ([Zugänge](zugaenge.md#mitarbeiter)), und die Suche findet sie
+nicht.
+
+- Belegt speichert, was dein Mailserver im Umschlag schickt. Leitet er jede Mail an eine feste Archivadresse weiter,
+  steht dort nur diese Adresse. Für BCC muss er die Kopie mit den ursprünglichen Empfängern im Umschlag schicken.
+- `SMTP_EMPFAENGER` muss dann alle diese Empfänger enthalten oder leer sein: Was nicht in der Liste steht, lehnt Belegt
+  ab, und es fehlt in der Zustellung.
+- Schreibt ein Mailprogramm eine Zeile `Bcc:` in die Mail selbst, steht sie im Original, und jeder, der die Datei öffnen
+  darf, kann sie lesen.
+- Mails aus Postfächern und Importen haben keine Zustellung, ebenso Mails, die vor dieser Funktion ankamen. Der Umschlag
+  lässt sich nicht nachträglich ermitteln.
+- Nach der Löschung einer Mail bleiben ihre Zustellungen erhalten, wie der Kopf der Mail.
 
 ## Text und E-Rechnungen
 

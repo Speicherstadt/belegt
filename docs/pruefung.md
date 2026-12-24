@@ -52,7 +52,8 @@ Eingang) im Zeitraum liegt. Mail und Anhänge sieht er nur gemeinsam: die Mail n
 Belegt auf diesen Zeitraum zu, im Protokoll stehen nur die Einträge zu diesen Dokumenten. Eine Mail im Zeitraum geht dabei
 vollständig als Original mit allen Anhängen in den Export, auch wenn ein Anhang einem anderen Tag zugeordnet ist: Sie ist
 ein Geschäftsbrief, und das Original wird unverändert übergeben. Fristen, Sperren, Löschungen,
-Regeln, Postfächer und Notizen sieht er nicht. Den Zeitraum ändern geht nicht; für einen anderen lädst du neu ein und entziehst den alten Zugang.
+Regeln, Postfächer und Notizen sieht er nicht. An einer Mail aus dem SMTP-Journal sieht er auch die
+[Empfänger des Umschlags](eingang.md#umschlag) samt BCC. Den Zeitraum ändern geht nicht; für einen anderen lädst du neu ein und entziehst den alten Zugang.
 
 ## Datenträger für die Betriebsprüfung (Z3)
 
@@ -64,7 +65,8 @@ Dokumente fehlen, ihr Löschnachweis steht im Protokoll. Steuerberatung und Prü
 | --- | --- |
 | `dokumente/<ID>/<Dateiname>` | die Originale, Byte für Byte; abgeleitete Fassungen (Ansicht, durchsuchbares PDF, Vorschaubild) nicht, sie sind keine Unterlagen |
 | `dokumente.csv` | je Dokument Typ, Größe, SHA-256, Eingang, Quelle, Einordnung, Frist, Pfad im ZIP, Archivnummer, Dokumenttyp, Tags und Korrespondent zweimal: „Korrespondent“ wie in der versiegelten Einordnung festgehalten, „Korrespondent (Liste)“ mit dem heutigen Namen ([Ordnung](ordnung.md#korrespondenten)) |
-| `mails.csv` | Kopf der Mails (Message-ID, Antwort auf, Von, An, Betreff, Gesendet) |
+| `mails.csv` | Kopf der Mails (Message-ID, Antwort auf, Von, An, Betreff, Gesendet, Cc); Cc „unbekannt“ heißt: archiviert, bevor Belegt es gespeichert hat |
+| `zustellungen.csv` | je Zustellung über das [SMTP-Journal](eingang.md#umschlag) und Empfänger eine Zeile, mit Zeitpunkt und Absender des Umschlags; auch Empfänger in BCC |
 | `tags.csv` | je Dokument und Tag eine Zeile ([Ordnung](ordnung.md)) |
 | `felder.csv` | je Dokument und eigenem Feld eine Zeile; Betrag in Euro mit zwei Nachkommastellen, Zahl, Datum, Text oder Ja/Nein in eigener Spalte |
 | `protokoll.csv` | Einträge des Audit-Logs im Zeitraum, je mit dem Hash des Vorgängers und dem eigenen. Der Text einer gelöschten Mail ist durch einen Hinweis ersetzt. Die Hashes der Einträge rechnet Belegt nach, aus der CSV allein geht das nicht |

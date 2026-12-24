@@ -30,6 +30,7 @@ export const documentKeys = {
   derivations: (id: string) => ["ableitungen", id] as const,
   pages: (id: string) => ["seiten", id] as const,
   mail: (id: string) => ["mail", id] as const,
+  deliveries: (id: string) => ["zustellungen", id] as const,
   notes: (id: string) => ["notizen", id] as const,
   links: (id: string) => ["links", id] as const,
   forwardings: (id: string) => ["weitergaben", id] as const,

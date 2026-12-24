@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mailAufnehmen } from "../mail/import.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
+import { zugangAnlegen } from "../test-zugaenge.ts";
 import { csv } from "./z3.ts";
 
 // Ohne ignoreBOM würde der Decoder das BOM still entfernen, das die Tabellen tragen sollen
@@ -111,6 +113,7 @@ describe.skipIf(!testDatenbankUrl)("Z3-Export gegen Postgres", () => {
         "mails.csv",
         "protokoll.csv",
         "tags.csv",
+        "zustellungen.csv",
         "pruefsummen.sha256",
         "pruefwert.txt",
         "zeitstempel.csv",
@@ -148,7 +151,7 @@ describe.skipIf(!testDatenbankUrl)("Z3-Export gegen Postgres", () => {
 
     const index = strFromU8(zip["index.xml"]!);
     expect(index).toContain('<!DOCTYPE DataSet SYSTEM "gdpdu-01-03-2019.dtd">');
-    for (const csvFile of ["dokumente.csv", "mails.csv", "tags.csv", "felder.csv", "protokoll.csv"])
+    for (const csvFile of ["dokumente.csv", "mails.csv", "zustellungen.csv", "tags.csv", "felder.csv", "protokoll.csv"])
       expect(index).toContain(`<URL>${csvFile}</URL>`);
     // Der Betrag ist eine Zahl mit zwei Nachkommastellen, das Datum ein Datum, die ASN ganzzahlig
     expect(index).toMatch(/<Name>Betrag EUR<\/Name>\s*<Numeric><Accuracy>2<\/Accuracy><\/Numeric>/);
@@ -247,6 +250,53 @@ describe.skipIf(!testDatenbankUrl)("Z3-Export gegen Postgres", () => {
     expect(mails).toContain(
       `${createdIds[0]};<juni@example.org>;;rechnung@example.org;anna@example.org;Rechnung Juni;`,
     );
+  });
+
+  it("nennt Cc und je Zustellung die Empfänger des Umschlags, auch dem Prüfer, mit Eintrag und Siegel im Protokoll", async () => {
+    const eml = (subject: string, ...headers: string[]) =>
+      new TextEncoder().encode(
+        ["From: anna@example.org", "To: b@example.org", ...headers, `Subject: ${subject}`, "", "Text", ""].join("\r\n"),
+      );
+    const envelope = { sender: "anna@example.org", recipients: ["b@example.org", "bcc@example.net"] };
+    const withCc = await mailAufnehmen(t, eml("Mit Cc", "Cc: c@example.org, d@example.org"), "mail", "test", envelope);
+    const bounce = { sender: "", recipients: ["b@example.org"] };
+    const without = await mailAufnehmen(t, eml("Ohne Cc"), "mail", "test", bounce);
+    // Eine Mail von vor der Spalte: Cc ist unbekannt, nicht leer
+    const old = await mailAufnehmen(t, eml("Bestand"), "mail", "test");
+    await t.sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update mails set kopie = null where dokument_id = ${old.id}`;
+    });
+    const auditor = await zugangAnlegen(t, owner, "auditor@example.org", {
+      rolle: "pruefer",
+      zeitraum: { von: today, bis: today },
+    });
+
+    for (const cookie of [owner, taxAdvisor, auditor]) {
+      const zip = await downloadExport(cookie, today, today);
+      const mails = strFromU8(zip["mails.csv"]!).split("\r\n");
+      expect(mails[0]).toMatch(/;Gesendet;Cc$/);
+      const cc = (id: string) =>
+        mails
+          .find((z) => z.startsWith(id))!
+          .split(";")
+          .at(-1);
+      expect([withCc.id, without.id, old.id].map(cc)).toEqual(["c@example.org, d@example.org", "", "unbekannt"]);
+
+      const [header, ...rows] = strFromU8(zip["zustellungen.csv"]!).trim().split("\r\n");
+      expect(header).toBe("Zustellung-ID;Dokument-ID;Zeitpunkt;Umschlagabsender;Umschlagempfänger");
+      const recipients = rows.map((z) => z.split(";")).map(([, id, , from, to]) => [id, from, to]);
+      expect(recipients).toEqual([
+        [withCc.id, "anna@example.org", "b@example.org"],
+        [withCc.id, "anna@example.org", "bcc@example.net"],
+        [without.id, "<>", "b@example.org"],
+      ]);
+      const deliveryId = rows[0]!.split(";")[0]!;
+      const log = strFromU8(zip["protokoll.csv"]!).split("\r\n");
+      const tables = log.filter((z) => z.includes(deliveryId)).map((z) => z.split(";")[3]);
+      expect(tables).toEqual(["mail_zustellungen", "seals"]);
+      expect(strFromU8(zip["index.xml"]!)).toContain("<URL>zustellungen.csv</URL>");
+    }
   });
 
   it("lässt auch die Steuerberatung exportieren und lehnt einen ungültigen Zeitraum ab", async () => {
