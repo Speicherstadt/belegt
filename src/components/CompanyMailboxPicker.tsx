@@ -13,9 +13,15 @@ const haken = "flex min-h-10 pointer-coarse:min-h-11 items-center gap-2 text-sm"
 /** Ab so vielen Postfächern gibt es ein Suchfeld */
 const SEARCH_FROM = 10;
 
-/** Auswählbar: noch da, und von der Wahl fehlt etwas; für Gesendetes kann es mehrere Ordner geben */
-export const isSelectable = (p: Eintrag, alles: boolean) =>
-  !p.verschwundenAm && !p.alleOrdner && (alles || !(p.ordner.includes("INBOX") && p.ordner.some((o) => o !== "INBOX")));
+/**
+ * Auswählbar, solange es noch da ist und nicht schon alle Ordner angebunden sind: Auch ein Postfach mit Posteingang und
+ * Gesendetem kann einen neuen Ordner für Gesendetes haben
+ */
+export const isSelectable = (p: Eintrag) => !p.verschwundenAm && !p.alleOrdner;
+
+/** Frei: Von der Wahl fehlt sicher etwas; nur diese nimmt „Alle freien auswählen“ */
+export const isFree = (p: Eintrag, alles: boolean) =>
+  isSelectable(p) && (alles || !(p.ordner.includes("INBOX") && p.ordner.some((o) => o !== "INBOX")));
 
 function reasonOf(err: unknown): string {
   if (!(err instanceof ApiFehler)) return String(err);
@@ -56,10 +62,14 @@ function MailboxRow({
   gesperrt: boolean;
   setAn: () => void;
 }) {
+  const aktive = p.ordner.filter((o) => !p.deaktiviert.includes(o));
   const stand = [
-    p.alleOrdner
-      ? m.company_mail_connected({ ordner: m.mailboxes_all_folders() })
-      : p.ordner.length > 0 && m.company_mail_connected({ ordner: p.ordner.join(", ") }),
+    p.alleOrdner &&
+      (p.alleOrdner === "aktiv" ? m.company_mail_connected : m.company_mail_deactivated)({
+        ordner: m.mailboxes_all_folders(),
+      }),
+    aktive.length > 0 && m.company_mail_connected({ ordner: aktive.join(", ") }),
+    p.deaktiviert.length > 0 && m.company_mail_deactivated({ ordner: p.deaktiviert.join(", ") }),
     p.verschwundenAm ? m.company_mail_status_gone() : !p.gesehen && m.company_mail_status_new(),
   ].filter(Boolean);
   const text = (
@@ -181,7 +191,7 @@ export function CompanyMailboxPicker({ postfaecher }: { postfaecher: Eintrag[] }
   const [ordner, setOrdner] = useState<readonly CompanyFolder[]>(COMPANY_FOLDERS);
   const [alles, setAlles] = useState(true);
   const [stand, setStand] = useState(0);
-  const wahl = postfaecher.filter((p) => auswahl.has(p.id) && isSelectable(p, alles));
+  const wahl = postfaecher.filter((p) => auswahl.has(p.id) && isSelectable(p));
   const anbinden = useMutation({
     mutationFn: () => connectAll(wahl, alles ? "alle" : [...ordner], api.connectCompanyMailbox, setStand),
     onSuccess: (r) => setAuswahl(new Set(r.fehler.map((f) => f.id))),
@@ -190,7 +200,7 @@ export function CompanyMailboxPicker({ postfaecher }: { postfaecher: Eintrag[] }
   const laeuft = anbinden.isPending;
   const gesucht = suche.trim().toLowerCase();
   const sichtbar = postfaecher.filter((p) => `${p.name} ${p.adresse}`.toLowerCase().includes(gesucht));
-  const freie = sichtbar.filter((p) => isSelectable(p, alles));
+  const freie = sichtbar.filter((p) => isFree(p, alles));
   const alle = freie.length > 0 && freie.every((p) => auswahl.has(p.id));
   const umschalten = (ids: string[], an: boolean) => {
     const neu = new Set(auswahl);
@@ -240,7 +250,7 @@ export function CompanyMailboxPicker({ postfaecher }: { postfaecher: Eintrag[] }
           <MailboxRow
             key={p.id}
             p={p}
-            waehlbar={isSelectable(p, alles)}
+            waehlbar={isSelectable(p)}
             an={auswahl.has(p.id)}
             gesperrt={laeuft}
             setAn={() => umschalten([p.id], !auswahl.has(p.id))}

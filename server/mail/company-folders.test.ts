@@ -39,7 +39,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
     for (const p of konto().keys()) einliefern(p);
     const res = await verbinden(ANNA, "alle");
     expect([res.status, await res.json()]).toEqual([201, { ordner: "alle" }]);
-    expect(await postfach(ANNA)).toMatchObject({ ordner: [], alleOrdner: true });
+    expect(await postfach(ANNA)).toMatchObject({ ordner: [], alleOrdner: "aktiv", deaktiviert: [] });
     expect(await ergebnis()).toEqual([[4, 0, null]]);
     expect(await anzahl("quellen")).toBe(1);
     expect((await quelle()).name).toBe("anna@firma.example (alle Ordner)");
@@ -141,6 +141,31 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
     // „Alle Ordner“ umfasst jeden: weder ein zweites Mal noch einzeln dazu
     await Promise.all([verbinden(ANNA, "alle"), verbinden(ANNA, "alle"), verbinden(ANNA)]);
     expect(await anzahl("quellen")).toBe(2);
+  });
+
+  it("hört auf, sobald es deaktiviert ist, auch zwischen zwei Ordnern, und sagt es in der Liste", async () => {
+    anlegen("Kunden");
+    for (const o of ["INBOX", "Kunden"]) einliefern(o);
+    await verbinden(ANNA, "alle");
+    const { id } = await quelle();
+    const lauf = await alleAbrufen(
+      c.t,
+      c.t.schluessel,
+      async (z) => {
+        const p = await c.ms.oeffnen(z);
+        const oeffnen = async (pfad: string) => {
+          if (pfad === "Kunden") await senden("POST", `/api/quellen/${id}/deaktivieren`);
+          return p.alleOrdner!.oeffnen(pfad);
+        };
+        return { ...p, alleOrdner: { ...p.alleOrdner!, oeffnen } };
+      },
+      { abfragen: c.ms.abfragen },
+    );
+    expect(Object.values(lauf)[0]).toMatchObject({ neu: 1, fehler: null, deaktiviert: true });
+    expect((await postfach(ANNA)).alleOrdner).toBe("deaktiviert");
+    expect((await ordner()).every((o) => !o.fehler)).toBe(true);
+    await senden("POST", `/api/quellen/${id}/aktivieren`);
+    expect(await ergebnis()).toEqual([[1, 0, null]]);
   });
 
   it("verschiebt nach dem Abholen aus jedem Ordner, aber nicht endlos im Zielordner", async () => {

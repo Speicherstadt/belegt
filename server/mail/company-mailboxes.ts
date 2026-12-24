@@ -89,6 +89,11 @@ function chosenFolders(wahl: CompanyFolderChoice, ordner: Ordner[]): Map<string,
   ]);
 }
 
+const freeName = (name: string, vergeben: ReadonlySet<string>, n = 1): string => {
+  const kandidat = n === 1 ? name : `${name} ${n}`;
+  return vergeben.has(kandidat) ? freeName(name, vergeben, n + 1) : kandidat;
+};
+
 /**
  * Bindet ein Postfach an: mit allen Ordnern als eine Quelle, sonst je Ordner eine; der Worker ruft sie wie jede andere
  * ab. Vorher öffnet Belegt das Postfach und sucht die Ordner für Gesendetes (sent-folders.ts, auch mehrere); scheitert
@@ -137,10 +142,16 @@ export async function connectCompanyMailbox(
     const neue = [...pfade].filter(
       ([pfad]) => !angebunden.some((q) => q.alleOrdner || (!alleOrdner && q.ordner === pfad)),
     );
+    // Eine deaktivierte Quelle aus einem entfernten Zugang behält ihren Namen; die neue bekommt dann eine Nummer
+    const namen = new Set(
+      (await tx.select({ name: quellen.name }).from(quellen).where(eq(quellen.benutzer, da.adresse))).map(
+        (q) => q.name,
+      ),
+    );
     if (neue.length)
       await tx.insert(quellen).values(
         neue.map(([ordner, label]) => ({
-          name: `${da.adresse} (${label})`,
+          name: freeName(`${da.adresse} (${label})`, namen),
           ...COMPANY_MAIL_SERVER,
           benutzer: da.adresse,
           ordner,

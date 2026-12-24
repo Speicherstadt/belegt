@@ -132,6 +132,10 @@ test("Firmenzugang einrichten, Postfächer auswählen, neues Postfach nur als Hi
     await expect(deaktivieren).toHaveCount(uebrig);
   }
   await expect(page.getByText("deaktiviert, kein Abruf")).toHaveCount(4);
+  const eintraege = page.getByRole("listitem").filter({ hasText: "@outlook.office365.com" });
+  await expect(eintraege).toHaveCount(4);
+  await expect(eintraege.getByRole("button", { name: "Jetzt abrufen" })).toHaveCount(0);
+  await expect(karte.getByRole("listitem").filter({ hasText: "Anna Ahorn" })).toContainText("deaktiviert: alle Ordner");
   await axeHellUndDunkel(page, "Deaktiviert");
   await karte.getByRole("button", { name: "Firmenzugang entfernen" }).click();
   await dialog.getByRole("button", { name: "Firmenzugang entfernen" }).click();

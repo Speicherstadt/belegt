@@ -1774,6 +1774,7 @@
   "company_mail_search_none": "No mailbox matches the search.",
   "company_mail_all": "Select all available",
   "company_mail_connected": "connected: {ordner}",
+  "company_mail_deactivated": "deactivated: {ordner}",
   "company_mail_status_new": "new",
   "company_mail_status_gone": "no longer in Microsoft 365",
   "company_mail_folders": "What is archived",

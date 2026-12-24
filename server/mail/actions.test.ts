@@ -236,6 +236,34 @@ describe.skipIf(!testDatenbankUrl)("Aktionen im Postfach über IMAP", () => {
     expect(await entries(id)).toMatchObject([{ status: "erledigt" }, { status: "erledigt" }]);
   });
 
+  it("hört auf, sobald das Postfach deaktiviert ist, beim Abruf wie bei den Aktionen", async () => {
+    const user = "aus@example.org";
+    const id = await source(user);
+    await configure(id, { aktion: "gelesen" });
+    for (const n of [1, 2]) p.einliefern(user, mailRoh(n, "aus"));
+    await pollMailbox(id);
+    const schalten = (wie: string) => request(`/api/quellen/${id}/${wie}`, { method: "POST" });
+    await runMailboxActions({ db: t.db, speicher: t.speicher }, t.schluessel, id, async (z) => {
+      const box = await p.oeffnen(z);
+      const flagge = async (uid: number, f: "\\Seen" | "\\Flagged") => {
+        await box.bearbeiten!.flagge(uid, f);
+        await schalten("deaktivieren");
+      };
+      return { ...box, bearbeiten: { ...box.bearbeiten!, flagge } };
+    });
+    expect(p.konto(user).aufrufe).toEqual(["flagge 1 \\Seen"]);
+    p.einliefern(user, mailRoh(3, "aus"));
+    const abruf = await request(`/api/quellen/${id}/abrufen`, { method: "POST" });
+    expect([abruf.status, await abruf.json()]).toEqual([
+      409,
+      { fehler: "Dieses Postfach ist deaktiviert. Aktiviere es zuerst." },
+    ]);
+    // Wieder an: weiter, wo es war
+    await schalten("aktivieren");
+    expect(await pollMailbox(id)).toMatchObject({ neu: 1, doppelt: 0 });
+    expect(await runActions(id)).toEqual({ ausgefuehrt: 2, entfallen: 0, fehler: 0 });
+  });
+
   it("lässt Offenes entfallen, wenn die Aktion abgeschaltet wird", async () => {
     const user = "abgeschaltet@example.org";
     const id = await source(user);

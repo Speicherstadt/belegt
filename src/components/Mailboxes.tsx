@@ -164,7 +164,7 @@ export function QuelleEintrag({
         </span>
         {q.letzterFehler && <span className="text-danger">{m.mailboxes_error({ meldung: q.letzterFehler })}</span>}
       </span>
-      {schreiben && (
+      {schreiben && q.aktiv && (
         <button
           type="button"
           onClick={onAbrufen}

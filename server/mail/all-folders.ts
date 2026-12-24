@@ -6,6 +6,7 @@ import type { Postfach } from "./abruf.ts";
 import { CompanyAccessError } from "./company-access.ts";
 import { type FolderSteps, fetchFolder } from "./fetch-folder.ts";
 import type { MailFolder } from "./mail-folders.ts";
+import { MailboxInactiveError } from "./mailbox-active.ts";
 import { abrufFehler, fehlerGrund } from "./pruefen.ts";
 
 /*
@@ -83,7 +84,8 @@ export async function fetchAllFolders(
       await fetchFolder(postfach.neue, pfad, uidValidity, stand, { aufnehmen, speichern: (s) => setzen(pfad, s) });
       if (stand.fehler) await setzen(pfad, { fehler: null });
     } catch (err) {
-      if (err instanceof CompanyAccessError) throw err;
+      // Verschwunden oder deaktiviert: Dann ist der ganze Abruf zu Ende
+      if (err instanceof CompanyAccessError || err instanceof MailboxInactiveError) throw err;
       fehler.set(pfad, err);
     }
   }

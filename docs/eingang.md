@@ -186,7 +186,8 @@ beginnt der Abruf von vorn; bei einem anderen Server, Port oder Benutzer entfall
 (im Protokoll als entfallen), weil ihre UIDs zum alten Postfach gehörten. Bei einem Postfach
 über Microsoft oder Google gehen nur Name und Ordner (mit allen Ordnern nur der Name); Passwort, Server, Port, TLS und Benutzer bleiben. Entfernen geht,
 solange keine [Aktion nach dem Abholen](#nach-dem-abholen) vorgemerkt oder protokolliert wurde; danach nur Deaktivieren,
-weil das Protokoll der Aktionen unveränderbar ist.
+weil das Protokoll der Aktionen unveränderbar ist. Deaktivieren wirkt sofort: Ein laufender Abruf und laufende Aktionen
+enden vor der nächsten Mail. Nach dem Aktivieren geht es dort weiter.
 
 Mit der Art **JMAP** (etwa bei Stalwart) holt Belegt die Sitzung unter `https://<Server>:<Port>/.well-known/jmap` und
 meldet sich mit Benutzer und Passwort an. Zeigt die Sitzung für API oder Download auf einen anderen Host oder Port,
@@ -232,7 +233,8 @@ Sie stehen dann unter Postfächer und werden wie jedes andere abgerufen, nur les
   verschiebt, fehlt. Später lassen sich alle Ordner dazunehmen: Die einzelnen bleiben, solange sie aktiv sind, bei ihrem Eintrag.
 - **Online-Archiv:** archiviert Belegt nicht.
 - **Gesendet:** Exchange kennzeichnet den Ordner nicht, Belegt erkennt ihn am Namen, etwa „Gesendete Elemente“ oder „Sent
-  Items“. Hat ein Postfach mehrere, etwa zusätzlich „Sent“ von einem anderen Mailprogramm, bindet Belegt alle an.
+  Items“. Hat ein Postfach mehrere, etwa zusätzlich „Sent“ von einem anderen Mailprogramm, bindet Belegt alle an. Kommt
+  später einer dazu, kommt er bei „alle Ordner“ von selbst mit, sonst wähl das Postfach noch einmal aus; schon Angebundenes bleibt.
 - **Neu und verschwunden:** Einmal am Tag gleicht Belegt die Liste ab, auch während ein langer Abruf läuft, sofort mit „Jetzt abgleichen“. Neue und
   verschwundene Postfächer meldet es auf der Seite und per [Benachrichtigung](betrieb.md#benachrichtigungen). Archiviert
   wird ein neues erst, wenn du es auswählst. Ein verschwundenes ruft Belegt nicht mehr ab, ein laufender
@@ -306,7 +308,8 @@ Postfach zum Prüfen ein. Belegt meldet die App an, liest die Liste, öffnet das
 Entfernen lässt sich der Zugang, wenn alle Postfächer daraus entfernt oder deaktiviert sind; ebenso der Wechsel zu einem
 anderen Mandanten. Belegt löscht dabei das Geheimnis. Deaktivieren statt Entfernen brauchst du, wenn es zu einem Postfach
 schon ein Protokoll der [Aktionen](#nach-dem-abholen) gibt: Es bleibt mit seinem Protokoll in der Liste, lässt sich ohne
-den Zugang aber nicht wieder einschalten. Richtest du ihn neu ein, bindest du das Postfach neu an.
+den Zugang aber nicht wieder einschalten. Richtest du ihn neu ein, bindest du das Postfach neu an; der neue Eintrag
+bekommt eine Nummer hinter dem Namen.
 
 ### Nach dem Abholen
 
@@ -319,7 +322,8 @@ Wahl dem Ordner selbst, auch wenn es den Namen mehrfach gibt); einen, den es nic
 Die Aktion läuft im Worker nach dem Abruf, und nur für eine Mail, die nachweislich im Archiv liegt: Die Aufnahme ist in
 der Datenbank festgeschrieben, die Mail ist im Archiv nicht gelöscht, und vor der Aktion liest Belegt das Original aus
 dem Speicher und vergleicht seinen SHA-256. Scheitert das, bleibt die Mail im Postfach unberührt. Eine Mail, die schon vorher im Archiv lag (doppelt), gilt
-als archiviert und bekommt die Aktion auch. Jede Mail bekommt die Aktion einmal: Ist sie inzwischen weg oder hat der
+als archiviert und bekommt die Aktion auch. Bei einem Postfach mit allen Ordnern
+gilt die Aktion in jedem abgerufenen Ordner, auch in künftigen, außer im Zielordner selbst. Jede Mail bekommt die Aktion einmal: Ist sie inzwischen weg oder hat der
 Server den Ordner neu nummeriert (UIDVALIDITY), entfällt sie, und der nächste Abruf ordnet die Mail neu zu. Einen
 Fehler (Zielordner fehlt, Verbindung bricht ab) hält Belegt fest und versucht es höchstens fünfmal, nach 15, 30, 60 und
 120 Minuten. Schaltest du die Aktion ab, entfällt, was noch offen war. Jedes Ergebnis steht unter „Protokoll der

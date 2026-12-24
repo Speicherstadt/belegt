@@ -10,6 +10,8 @@ import {
 } from "../mail/abruf.ts";
 import { listMailboxFolders, loadMailboxActionLog, MailboxActionInput, setMailboxAction } from "../mail/actions.ts";
 import { listFetchedFolders } from "../mail/all-folders.ts";
+import { CompanyAccessError, NO_COMPANY_ACCESS } from "../mail/company-access.ts";
+import { MailboxInactiveError } from "../mail/mailbox-active.ts";
 import { fehlerGrund, GRUND_MELDUNG, verbindungPruefen } from "../mail/pruefen.ts";
 import { QuelleAenderung, aendern as quelleAendern } from "../mail/quelle-aendern.ts";
 import { type App, type AppUmgebung, akteur, Id, nurInhaber } from "./gemeinsam.ts";
@@ -22,6 +24,10 @@ export function ersterAbruf(umgebung: AppUmgebung, quelleId: string) {
     abfragen: umgebung.abfragen,
   }).catch(() => console.error(`Erster Abruf der Quelle ${quelleId}: ${GRUND_MELDUNG.unbekannt}`));
 }
+
+/** Warum die Ordnerliste nicht kommt; der Text des Servers bleibt draußen, der eigene Satz zum Firmenzugang nicht */
+const foldersError = (err: unknown) =>
+  err instanceof CompanyAccessError ? err.message : GRUND_MELDUNG[fehlerGrund(err)];
 
 export function quellenRouten(app: App, umgebung: AppUmgebung) {
   verwaltungRouten(app, umgebung);
@@ -109,12 +115,17 @@ function abrufRouten(app: App, umgebung: AppUmgebung) {
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
     if (!umgebung.schluessel || !umgebung.oeffnen)
       return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
-    return c.json(
-      await abrufen(umgebung, umgebung.schluessel, id.data, umgebung.oeffnen, {
-        oauth: umgebung.oauth,
-        abfragen: umgebung.abfragen,
-      }),
-    );
+    try {
+      return c.json(
+        await abrufen(umgebung, umgebung.schluessel, id.data, umgebung.oeffnen, {
+          oauth: umgebung.oauth,
+          abfragen: umgebung.abfragen,
+        }),
+      );
+    } catch (err) {
+      if (err instanceof MailboxInactiveError) return c.json({ fehler: err.message }, 409);
+      throw err;
+    }
   });
 
   // Was ein Postfach mit allen Ordnern umfasst; Namen von Ordnern können privat sein, daher nur für den Inhaber
@@ -139,7 +150,7 @@ function abrufRouten(app: App, umgebung: AppUmgebung) {
       });
       return ordner ? c.json({ ordner } satisfies MailboxFolders) : c.json({ fehler: "Nicht gefunden" }, 404);
     } catch (err) {
-      return c.json({ fehler: GRUND_MELDUNG[fehlerGrund(err)] }, 502);
+      return c.json({ fehler: foldersError(err) }, 502);
     }
   });
 }
@@ -170,7 +181,7 @@ function aktionRouten(app: App, umgebung: AppUmgebung) {
           abfragen: umgebung.abfragen,
         });
       } catch (err) {
-        return c.json({ fehler: GRUND_MELDUNG[fehlerGrund(err)] }, 502);
+        return c.json({ fehler: foldersError(err) }, 502);
       }
       if (!ordner) return c.json({ fehler: "Nicht gefunden" }, 404);
       ziel = ordner.find((o) => o.id === eingabe.data.ziel) ?? null;
@@ -207,11 +218,7 @@ function aktionRouten(app: App, umgebung: AppUmgebung) {
     const q = id.success
       ? await quelleSchalten(umgebung.db, id.data, c.req.param("schalter") === "aktivieren", akteur(c.get("nutzer")))
       : null;
-    if (q === "ohne-zugang")
-      return c.json(
-        { fehler: "Der Firmenzugang zu diesem Postfach ist entfernt. Richte ihn neu ein und binde es dort wieder an." },
-        409,
-      );
+    if (q === "ohne-zugang") return c.json({ fehler: NO_COMPANY_ACCESS }, 409);
     return q ? c.json(q) : c.json({ fehler: "Nicht gefunden" }, 404);
   });
 }

@@ -1,6 +1,6 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { CompanyAccessCheckReason, CompanyMailboxes } from "../../shared/api/operations.ts";
+import type { CompanyAccessCheckReason, CompanyMailbox, CompanyMailboxes } from "../../shared/api/operations.ts";
 import { decrypt, encrypt } from "../crypto.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
@@ -50,7 +50,8 @@ type AccessRow = typeof companyAccess.$inferSelect;
 
 /** Ein Zustand des Firmenzugangs, den der Inhaber beheben kann; die Meldung geht so an ihn */
 export class CompanyAccessError extends Error {}
-export const NO_COMPANY_ACCESS = "Der Zugang der Firma ist nicht mehr eingerichtet";
+export const NO_COMPANY_ACCESS =
+  "Der Firmenzugang zu diesem Postfach ist entfernt. Richte ihn neu ein und binde es dort wieder an.";
 
 export function companyApp(schluessel: Buffer, z: AccessRow): AnbieterKonfig {
   try {
@@ -254,8 +255,14 @@ export async function loadCompanyMailboxes(db: Datenbank): Promise<CompanyMailbo
         string[]
       >`array(select q.ordner from quellen q where q.firmenpostfach_id = firmenpostfaecher.id and not q.alle_ordner
                                    order by q.erstellt_am, q.ordner <> 'INBOX', q.ordner)`,
-      alleOrdner: sql<boolean>`exists (select 1 from quellen q where q.firmenpostfach_id = firmenpostfaecher.id
-                                        and q.alle_ordner)`,
+      deaktiviert: sql<string[]>`array(select q.ordner from quellen q
+                                        where q.firmenpostfach_id = firmenpostfaecher.id
+                                          and not q.aktiv and not q.alle_ordner
+                                        order by q.erstellt_am, q.ordner <> 'INBOX', q.ordner)`,
+      alleOrdner: sql<CompanyMailbox["alleOrdner"]>`(select case when q.aktiv then 'aktiv' else 'deaktiviert' end
+                                                      from quellen q
+                                                      where q.firmenpostfach_id = firmenpostfaecher.id
+                                                        and q.alle_ordner)`,
     })
     .from(companyMailboxes)
     .orderBy(sql`lower(${companyMailboxes.name})`, companyMailboxes.adresse);

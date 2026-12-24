@@ -41,7 +41,7 @@ vi.mock("imapflow", () => ({
       messageFlagsAdd: async () => true,
       list: async () => [
         { path: "INBOX", name: "INBOX", parent: [], flags: new Set() },
-        { path: "Ablage", name: "Ablage", specialUse: "\\Trash", parent: [], flags: new Set() },
+        { path: "Ablage", name: "Ablage", specialUse: "\\Trash", parent: [], flags: new Set(["\\Trash"]) },
         { path: "[Gmail]/Papierkorb", name: "Papierkorb", parent: [], flags: new Set() },
         { path: "Gelöschte Elemente", name: "Gelöschte Elemente", parent: [], flags: new Set() },
         { path: "Archiv", name: "Archiv", specialUse: "\\Archive", parent: [], flags: new Set() },

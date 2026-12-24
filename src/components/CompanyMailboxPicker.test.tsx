@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiFehler, type CompanyMailboxList } from "../lib/api.ts";
-import { connectAll, isSelectable } from "./CompanyMailboxPicker.tsx";
+import { connectAll, isFree, isSelectable } from "./CompanyMailboxPicker.tsx";
 
 const postfach = (mehr: Partial<CompanyMailboxList["postfaecher"][number]> = {}) => ({
   id: "a",
@@ -10,7 +10,8 @@ const postfach = (mehr: Partial<CompanyMailboxList["postfaecher"][number]> = {})
   verschwundenAm: null,
   gesehen: true,
   ordner: [],
-  alleOrdner: false,
+  alleOrdner: null,
+  deaktiviert: [],
   ...mehr,
 });
 
@@ -34,16 +35,19 @@ describe("Firmenpostfächer anbinden", () => {
     expect(stand).toEqual([1, 2, 3]);
   });
 
-  it("lässt nur wählen, was es noch gibt und was nicht schon ganz angebunden ist", () => {
-    expect(isSelectable(postfach(), false)).toBe(true);
-    expect(isSelectable(postfach({ ordner: ["INBOX"] }), false)).toBe(true);
-    expect(isSelectable(postfach({ ordner: ["INBOX", "Sent"] }), false)).toBe(false);
-    // Zu einzelnen Ordnern lassen sich alle dazunehmen, umgekehrt fehlt nichts
-    expect(isSelectable(postfach({ ordner: ["INBOX", "Sent"] }), true)).toBe(true);
-    expect(isSelectable(postfach({ alleOrdner: true }), true)).toBe(false);
-    expect(isSelectable(postfach({ alleOrdner: true }), false)).toBe(false);
+  it("nimmt mit „alle freien“ nur, was es noch gibt und was nicht schon ganz angebunden ist", () => {
+    expect(isFree(postfach(), false)).toBe(true);
+    expect(isFree(postfach({ ordner: ["INBOX"] }), false)).toBe(true);
+    expect(isFree(postfach({ ordner: ["INBOX", "Sent"] }), false)).toBe(false);
     // Mehrere Ordner für Gesendetes: Der Posteingang fehlt noch
-    expect(isSelectable(postfach({ ordner: ["Gesendete Elemente", "Sent"] }), false)).toBe(true);
-    expect(isSelectable(postfach({ verschwundenAm: "2026-01-02T00:00:00Z" }), false)).toBe(false);
+    expect(isFree(postfach({ ordner: ["Gesendete Elemente", "Sent"] }), false)).toBe(true);
+    expect(isFree(postfach({ verschwundenAm: "2026-01-02T00:00:00Z" }), false)).toBe(false);
+    // Einzeln wählbar bleibt es: Ein zweiter Ordner für Gesendetes kann später dazukommen
+    expect(isSelectable(postfach({ ordner: ["INBOX", "Sent"] }))).toBe(true);
+    expect(isSelectable(postfach({ verschwundenAm: "2026-01-02T00:00:00Z" }))).toBe(false);
+    // Zu einzelnen Ordnern lassen sich alle dazunehmen; sind alle angebunden, fehlt nichts
+    expect(isFree(postfach({ ordner: ["INBOX", "Sent"] }), true)).toBe(true);
+    for (const alleOrdner of ["aktiv", "deaktiviert"] as const)
+      expect(isSelectable(postfach({ alleOrdner }))).toBe(false);
   });
 });
