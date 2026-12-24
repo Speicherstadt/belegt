@@ -4,7 +4,7 @@
  * 2), an der JMAP-Rolle trash (RFC 8621, 2: Rollen aus dem IANA-Register von RFC 8457) und an gängigen Namen für
  * Server, die beides nicht melden.
  */
-const NAMEN = new Set([
+const TRASH_NAMES = new Set([
   "trash",
   "papierkorb",
   "deleted items",
@@ -15,4 +15,4 @@ const NAMEN = new Set([
 ]);
 
 /** Ist der Ordner mit diesem Namen (letzter Teil des Pfads) ein Papierkorb? */
-export const papierkorbName = (name: string) => NAMEN.has(name.trim().toLowerCase());
+export const isTrashFolderName = (name: string) => TRASH_NAMES.has(name.trim().toLowerCase());

@@ -8,7 +8,7 @@ import {
   listen as quellenListen,
   aktivSetzen as quelleSchalten,
 } from "../mail/abruf.ts";
-import { AktionEingabe, aktionEinstellen, ordnerListen, protokoll } from "../mail/aktionen.ts";
+import { listMailboxFolders, loadMailboxActionLog, MailboxActionInput, setMailboxAction } from "../mail/actions.ts";
 import { fehlerGrund, GRUND_MELDUNG, verbindungPruefen } from "../mail/pruefen.ts";
 import { QuelleAenderung, aendern as quelleAendern } from "../mail/quelle-aendern.ts";
 import { type App, type AppUmgebung, akteur, Id, nurInhaber } from "./gemeinsam.ts";
@@ -124,7 +124,7 @@ function abrufRouten(app: App, umgebung: AppUmgebung) {
     if (!umgebung.schluessel || !umgebung.oeffnen)
       return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
     try {
-      const ordner = await ordnerListen(umgebung, umgebung.schluessel, id.data, umgebung.oeffnen, {
+      const ordner = await listMailboxFolders(umgebung, umgebung.schluessel, id.data, umgebung.oeffnen, {
         oauth: umgebung.oauth,
         abfragen: umgebung.abfragen,
       });
@@ -141,7 +141,7 @@ function aktionRouten(app: App, umgebung: AppUmgebung) {
     if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
-    const eingabe = AktionEingabe.safeParse(await c.req.json().catch(() => null));
+    const eingabe = MailboxActionInput.safeParse(await c.req.json().catch(() => null));
     if (!eingabe.success)
       return c.json(
         {
@@ -156,7 +156,7 @@ function aktionRouten(app: App, umgebung: AppUmgebung) {
         return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
       let ordner: Ordner[] | null;
       try {
-        ordner = await ordnerListen(umgebung, umgebung.schluessel, id.data, umgebung.oeffnen, {
+        ordner = await listMailboxFolders(umgebung, umgebung.schluessel, id.data, umgebung.oeffnen, {
           oauth: umgebung.oauth,
           abfragen: umgebung.abfragen,
         });
@@ -178,7 +178,7 @@ function aktionRouten(app: App, umgebung: AppUmgebung) {
     // Ohne S3 mit Object Lock gibt es keine Sperre, auf die das Löschen warten könnte; es würde nie gelöscht
     if ((eingabe.data.aktion === "loeschen" || ziel?.papierkorb) && eingabe.data.nachSperre && !umgebung.objektsperre)
       return c.json({ fehler: "„Erst nach Sperre“ geht nur mit S3 und Object Lock" }, 400);
-    const q = await aktionEinstellen(umgebung.db, id.data, eingabe.data, akteur(c.get("nutzer")), ziel);
+    const q = await setMailboxAction(umgebung.db, id.data, eingabe.data, akteur(c.get("nutzer")), ziel);
     if (!q) return c.json({ fehler: "Nicht gefunden" }, 404);
     return c.json((await quellenListen(umgebung.db)).find((x) => x.id === q.id));
   });
@@ -188,7 +188,7 @@ function aktionRouten(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
     return c.json({
-      ...(await protokoll(umgebung.db, id.data)),
+      ...(await loadMailboxActionLog(umgebung.db, id.data)),
       objektsperre: umgebung.objektsperre ?? false,
     } satisfies MailboxActionLog);
   });

@@ -3,7 +3,7 @@ import { entschluesseln } from "../crypto.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { abrufen, type Oeffnen } from "./abruf.ts";
-import { aktionenAusfuehren } from "./aktionen-ausfuehren.ts";
+import { runMailboxActions } from "./run-actions.ts";
 import { mailRoh, testPostfaecher } from "./test-postfach.ts";
 
 /* Postfächer ändern und entfernen (PATCH und DELETE /api/quellen/:id), gegen Postgres */
@@ -171,7 +171,7 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
     expect(await status()).toEqual([{ status: "entfallen" }]);
     const [pro] = await t.sql`select ergebnis, aktion from postfach_aktionen where quelle_id = ${id}`;
     expect(pro).toMatchObject({ ergebnis: "entfallen", aktion: "gelesen" });
-    const ergebnis = await aktionenAusfuehren({ db: t.db, speicher: t.speicher }, t.schluessel, id, p.oeffnen);
+    const ergebnis = await runMailboxActions({ db: t.db, speicher: t.speicher }, t.schluessel, id, p.oeffnen);
     expect(ergebnis).toEqual({ ausgefuehrt: 0, entfallen: 0, fehler: 0 });
     expect(p.konto(benutzer).aufrufe).toEqual([]);
     expect(p.konto("anderer@example.org").aufrufe).toEqual([]);

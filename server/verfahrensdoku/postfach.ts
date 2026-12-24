@@ -1,6 +1,6 @@
 import type { QuelleOhneGeheimnis } from "../mail/abruf.ts";
 
-/* Aktionen im Postfach nach dem Abholen für die Verfahrensdokumentation (server/mail/aktionen.ts) */
+/* Aktionen im Postfach nach dem Abholen für die Verfahrensdokumentation (server/mail/actions.ts) */
 
 const tagUndZeit = (d: Date) =>
   new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(d);

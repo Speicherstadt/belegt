@@ -251,7 +251,7 @@ export const quellen = pgTable(
     jmapStand: text("jmap_stand"),
     /** IMAP mit OAuth: microsoft oder google; ciphertext hält dann das Refresh-Token statt eines Passworts */
     oauth: text("oauth", { enum: ["microsoft", "google"] }),
-    /** Aktion im Postfach, nachdem eine Mail archiviert ist (server/mail/aktionen.ts); keine ist die Vorgabe */
+    /** Aktion im Postfach, nachdem eine Mail archiviert ist (server/mail/actions.ts); keine ist die Vorgabe */
     aktion: text("aktion", { enum: ["keine", "gelesen", "markieren", "verschieben", "loeschen"] })
       .notNull()
       .default("keine"),
@@ -259,7 +259,7 @@ export const quellen = pgTable(
     aktionZiel: text("aktion_ziel"),
     /** Pfad des Zielordners zum Anzeigen, bei JMAP aus den Namen der Eltern */
     aktionZielPfad: text("aktion_ziel_pfad"),
-    /** Der Zielordner ist ein Papierkorb (server/mail/papierkorb.ts): Verschieben gilt wie Löschen */
+    /** Der Zielordner ist ein Papierkorb (server/mail/trash-folders.ts): Verschieben gilt wie Löschen */
     aktionZielPapierkorb: boolean("aktion_ziel_papierkorb").notNull().default(false),
     /** Löschen frühestens so viele Stunden nach der Archivierung, damit eine Sicherung dazwischen liegt */
     loeschenWarteStunden: integer("loeschen_warte_stunden").notNull().default(24),

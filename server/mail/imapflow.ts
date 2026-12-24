@@ -1,7 +1,7 @@
 import { imapOptions, supportsTargeted } from "@speicherstadt/mail/imap";
 import { ImapFlow } from "imapflow";
 import type { Bearbeiten, Oeffnen } from "./abruf.ts";
-import { papierkorbName } from "./papierkorb.ts";
+import { isTrashFolderName } from "./trash-folders.ts";
 
 /**
  * Öffnet ein Postfach mit imapflow und @speicherstadt/mail (TLS oder verpflichtendes STARTTLS, nie Anmeldung im
@@ -74,7 +74,7 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
       return (await client.list()).map((o) => ({
         id: o.path,
         pfad: o.path,
-        papierkorb: o.specialUse === "\\Trash" || papierkorbName(o.name),
+        papierkorb: o.specialUse === "\\Trash" || isTrashFolderName(o.name),
       }));
     },
     ...(zugang.schreiben ? { bearbeiten } : {}),

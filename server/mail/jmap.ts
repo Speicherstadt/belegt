@@ -1,5 +1,5 @@
 import type { Ordner, Zugang } from "./abruf.ts";
-import { papierkorbName } from "./papierkorb.ts";
+import { isTrashFolderName } from "./trash-folders.ts";
 
 /**
  * Abruf über JMAP (RFC 8620, RFC 8621), etwa von Stalwart. Beim ersten Abruf alle Mails des Ordners, danach nur, was
@@ -174,7 +174,7 @@ const ordnerVon =
   (m: Mailbox): Ordner => ({
     id: m.id,
     pfad: pfadVon(liste, m),
-    papierkorb: m.role === "trash" || papierkorbName(m.name),
+    papierkorb: m.role === "trash" || isTrashFolderName(m.name),
   });
 
 /** Alle Ordner des Kontos mit Mailbox-ID und Pfad */

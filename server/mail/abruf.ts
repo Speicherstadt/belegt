@@ -7,12 +7,12 @@ import type { Datenbank } from "../db/client.ts";
 import { quellen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { freigeben, herzschlag, sperren, TAKT_MS } from "./abruf-sperre.ts";
-import { type Adresse, vormerken } from "./aktionen.ts";
-import { type AktionenErgebnis, aktionenAusfuehren } from "./aktionen-ausfuehren.ts";
+import { type MailboxMessageAddress, queueMailboxAction } from "./actions.ts";
 import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
 import { accessToken, type OAuthKonfig } from "./oauth.ts";
 import { abrufFehler } from "./pruefen.ts";
+import { type MailboxActionResult, runMailboxActions } from "./run-actions.ts";
 
 /** Ein geöffnetes Postfach; die Umsetzung mit imapflow steht in imapflow.ts, Tests nehmen eine eigene */
 export interface Postfach {
@@ -22,13 +22,13 @@ export interface Postfach {
   schliessen(): Promise<void>;
   /** Alle Ordner des Kontos, für die Wahl des Zielordners */
   ordner?(): Promise<Ordner[]>;
-  /** Nur mit schreiben geöffnet: Aktionen nach dem Abholen (server/mail/aktionen-ausfuehren.ts), je Mail über die UID */
+  /** Nur mit schreiben geöffnet: Aktionen nach dem Abholen (server/mail/run-actions.ts), je Mail über die UID */
   bearbeiten?: Bearbeiten;
 }
 
 /**
  * Ein Ordner des Kontos: id ist bei IMAP der volle Pfad, bei JMAP die Mailbox-ID; pfad zum Anzeigen; papierkorb, wenn
- * Verschieben dorthin wie Löschen gilt (papierkorb.ts)
+ * Verschieben dorthin wie Löschen gilt (trash-folders.ts)
  */
 export type Ordner = MailboxFolder;
 
@@ -226,7 +226,7 @@ export async function abrufen(
 /**
  * Holt neue Mails einer Quelle: jede für sich aufgenommen, letzte_uid nach jeder Mail fortgeschrieben, damit ein Abbruch
  * nichts doppelt holt und nichts auslässt. Ein Fehler steht in letzter_fehler; das Passwort steht nirgends im Klartext.
- * Ist eine Aktion eingestellt, kommt jede Mail erst nach ihrer Aufnahme in die Warteschlange (vormerken).
+ * Ist eine Aktion eingestellt, kommt jede Mail erst nach ihrer Aufnahme in die Warteschlange (queueMailboxAction).
  */
 async function abrufDurchfuehren(
   umgebung: Umgebung,
@@ -252,7 +252,7 @@ async function abrufDurchfuehren(
     eq(quellen.ordner, q.ordner),
   );
   // Erst nach der Aufnahme (Transaktion festgeschrieben) vorgemerkt; scheitert die Aufnahme, gibt es keine Aktion
-  const aufnehmen = async (roh: Uint8Array, adresse: Adresse) => {
+  const aufnehmen = async (roh: Uint8Array, adresse: MailboxMessageAddress) => {
     // Hat ein anderer Abruf die Sperre übernommen, nimmt dieser nichts mehr auf
     // Ein Datenbankfehler hier trägt die Anweisung samt Parametern: nur ein fester Satz geht ins Ergebnis und ins Audit-Log
     const gehalten = await herzschlag(db, q.id, inhaber).catch(() => {
@@ -268,7 +268,7 @@ async function abrufDurchfuehren(
     // Die Zeile bleibt bis zum Ende gesperrt (for share), ein gleichzeitiges Ändern (for update) wartet darauf.
     await mitAkteur(db, akteur, async (tx) => {
       const [dort] = await tx.select({ id: quellen.id }).from(quellen).where(unveraendert).for("share");
-      if (dort) await vormerken(tx, { quelleId: q.id, dokumentId: id, roh, ...adresse });
+      if (dort) await queueMailboxAction(tx, { sourceId: q.id, documentId: id, raw: roh, ...adresse });
     });
   };
   let postfach: Postfach | null = null;
@@ -282,7 +282,7 @@ async function abrufDurchfuehren(
       const stand = await jmapHolen(
         zugang,
         q.jmapStand,
-        (roh, jmapId) => aufnehmen(roh, { ordner: q.ordner, jmapId }),
+        (roh, jmapId) => aufnehmen(roh, { folder: q.ordner, jmapId }),
         optionen.abfragen,
       );
       await mitAkteur(db, akteur, (tx) => tx.update(quellen).set({ jmapStand: stand }).where(unveraendert));
@@ -295,7 +295,7 @@ async function abrufDurchfuehren(
       await mitAkteur(db, akteur, (tx) => tx.update(quellen).set({ letzteUid: 0, uidValidity }).where(unveraendert));
     }
     for await (const nachricht of postfach.neue(seit)) {
-      await aufnehmen(nachricht.roh, { ordner: q.ordner, uidValidity, uid: nachricht.uid });
+      await aufnehmen(nachricht.roh, { folder: q.ordner, uidValidity, uid: nachricht.uid });
       seit = Math.max(seit, nachricht.uid);
       await mitAkteur(db, akteur, (tx) => tx.update(quellen).set({ letzteUid: seit }).where(unveraendert));
     }
@@ -326,10 +326,10 @@ export async function alleAbrufen(
   optionen: AbrufOptionen = {},
 ) {
   const aktive = (await listen(umgebung.db)).filter((q) => q.aktiv);
-  const ergebnisse: Record<string, AbrufErgebnis & { aktionen: AktionenErgebnis }> = {};
+  const ergebnisse: Record<string, AbrufErgebnis & { aktionen: MailboxActionResult }> = {};
   for (const q of aktive) {
     const abruf = await abrufen(umgebung, schluessel, q.id, oeffnen, optionen);
-    const aktionen = await aktionenAusfuehren(umgebung, schluessel, q.id, oeffnen, optionen);
+    const aktionen = await runMailboxActions(umgebung, schluessel, q.id, oeffnen, optionen);
     ergebnisse[q.name] = { ...abruf, aktionen };
   }
   return ergebnisse;
