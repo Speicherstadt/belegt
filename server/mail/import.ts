@@ -5,8 +5,9 @@ import { dokumente, loeschungen, mailAnhaenge, mails, mailVerweise } from "../db
 import { detectMimeType } from "../documents/mime-type.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.ts";
-import { type Envelope, recordDelivery } from "./deliveries.ts";
+import { type Delivery, type Envelope, journalReportOf, recordDelivery } from "./deliveries.ts";
 import { type Anhang, emlLesen, type Mail, ohneAngaben } from "./eml.ts";
+import { readJournaled } from "./journal-report.ts";
 import { mboxAufteilen } from "./mbox.ts";
 import { istPst, pstMails } from "./pst.ts";
 
@@ -77,20 +78,24 @@ async function addAttachment(tx: Tx, mailDokumentId: string, a: Anhang, quelle: 
  * Liegt ein Anhang schon als Dokument im Archiv (server/dokumente/doppelt.ts), wird er kein zweites: Die Mail verweist
  * in mail_verweise auf das vorhandene. Gelöschte Dokumente zählen dabei nicht. Lässt sich eine Mail nicht zerlegen oder
  * passen ihre Angaben nicht in die Datenbank, kommt sie trotzdem ins Archiv, mit den Angaben, die sich speichern lassen.
+ * Bei einem Journalbericht von Exchange ist der Bericht das Original, Angaben und Anhänge sind die der enthaltenen Mail
+ * (journal-report.ts).
  */
 export async function mailAufnehmen(
   { db, speicher }: Umgebung,
   roh: Uint8Array,
   quelle: "mail" | "api",
   akteur: string,
-  envelope?: Envelope,
+  journal?: { envelope: Envelope; exchangeReports?: boolean },
 ): Promise<{ id: string; neu: boolean; anhaengeVorhanden: number }> {
-  const mail = await emlLesen(roh);
+  const { mail, deliveries } = journal
+    ? await readJournaled(roh, journal.envelope, journal.exchangeReports ?? false)
+    : { mail: await emlLesen(roh), deliveries: [] };
   /** Unter der Sperre des Hashs: die Mail, wenn sie schon im Archiv liegt, mit der neuen Zustellung */
   const deliverToArchived = async (tx: Tx) => {
     await hashSperren(tx, mail.sha256);
     const id = await archivedMail(tx, mail.sha256);
-    if (id && envelope) await recordDelivery(tx, id, envelope);
+    if (id) await redeliver(tx, id, deliveries);
     return id && { id, neu: false, anhaengeVorhanden: 0 };
   };
   if (await archivedMail(db, mail.sha256)) {
@@ -110,10 +115,31 @@ export async function mailAufnehmen(
       const archived = await deliverToArchived(tx);
       if (archived) return archived;
       const added = await insertMail(tx, m, roh.byteLength, quelle);
-      if (envelope) await recordDelivery(tx, added.id, envelope);
+      for (const d of deliveries) await recordDelivery(tx, added.id, d);
       return { ...added, neu: true };
     });
   return insertReadable(insert, mail, roh);
+}
+
+/**
+ * Eine Mail, die schon im Archiv liegt, kommt noch einmal. Was ihr Dokument ist, steht seit der ersten Aufnahme fest,
+ * denn seine Angaben sind versiegelt: Ein Bericht, der damals als gewöhnliche Mail kam (ohne SMTP_JOURNALBERICHTE),
+ * bleibt eine, mit seinem Text. Dazu kommt dann nur der SMTP-Umschlag, sonst wäre das Dokument halb Bericht, halb Mail
+ */
+async function redeliver(tx: Tx, id: string, deliveries: Delivery[]): Promise<void> {
+  const [smtp] = deliveries;
+  if (!smtp) return;
+  const known = (await journalReportOf(tx, id)) ?? "umschlag";
+  const incoming = deliveries.at(-1)!.origin;
+  if (known === incoming) {
+    for (const d of deliveries) await recordDelivery(tx, id, d);
+    return;
+  }
+  await recordDelivery(tx, id, { ...smtp, origin: known === "unlesbarer_bericht" ? known : "umschlag" });
+  if (known === "umschlag")
+    console.warn(
+      `SMTP-Journal: Der Journalbericht ${id} liegt schon als gewöhnliche Mail im Archiv und bleibt es, mit den Empfängern in seinem Text (docs/eingang.md#journalberichte)`,
+    );
 }
 
 /** Legt das Dokument der Mail, ihre Angaben und ihre Anhänge an */
@@ -262,6 +288,7 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
     von: m.von,
     an: m.an,
     kopie: m.kopie,
+    journalbericht: await journalReportOf(db, dokumentId),
     betreff: m.betreff,
     gesendetAm: m.gesendetAm?.toISOString() ?? null,
     text: deletion ? "" : m.text,

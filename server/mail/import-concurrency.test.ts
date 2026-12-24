@@ -59,8 +59,8 @@ describe.skipIf(!testDatenbankUrl)("Mail und gleichzeitig ihr Anhang", () => {
   it("nimmt eine Mail und eine zweite, die sie als .eml anhängt, ohne Deadlock auf", async () => {
     const inner = bytes("From: a@example.org", "To: b@example.org", "Subject: Innen", "", "Text", "");
     const outer = mailWith("WG Mail", "message/rfc822", inner);
-    const errors = await overlapping(mailAufnehmen(t, outer, "mail", "test", envelope), () =>
-      mailAufnehmen(t, inner, "mail", "test", envelope),
+    const errors = await overlapping(mailAufnehmen(t, outer, "mail", "test", { envelope }), () =>
+      mailAufnehmen(t, inner, "mail", "test", { envelope }),
     );
     expect(errors).toEqual([]);
   });
@@ -69,7 +69,7 @@ describe.skipIf(!testDatenbankUrl)("Mail und gleichzeitig ihr Anhang", () => {
     const file = bytes("%PDF-1.7", "% Rechnung", "");
     const outer = mailWith("WG Rechnung", "application/pdf", file, file);
     const upload = () => aufnehmenEinmal(t, { bytes: file, dateiname: "r.pdf", quelle: "upload", akteur: "test" });
-    expect(await overlapping(mailAufnehmen(t, outer, "mail", "test", envelope), upload)).toEqual([]);
+    expect(await overlapping(mailAufnehmen(t, outer, "mail", "test", { envelope }), upload)).toEqual([]);
     const { vorhanden } = await upload();
     expect(vorhanden).toBeDefined();
     const [n] = await t.sql`select count(*)::int as n from dokumente

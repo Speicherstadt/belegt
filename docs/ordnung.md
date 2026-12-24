@@ -155,8 +155,8 @@ gleiche zählen einmal.
 - Der Zeitraum richtet sich wie bei jedem Dokument nach dem Tag der Entstehung aus der Einordnung oder dem Eingang im
   Archiv, nicht nach dem Sendedatum.
 - Für Inhaber, Steuerberatung und Prüfer (in ihrem Zeitraum) trifft „An“ auch Empfänger, die nur im
-  [Umschlag](eingang.md#umschlag) stehen, etwa Blindkopien (BCC). Für Mitarbeiter und API-Tokens nicht, auch nicht über die Zahl
-  der Treffer oder eine gespeicherte Ansicht. Die Suche ohne Kürzel findet diese Empfänger für niemanden.
+  [Umschlag](eingang.md#umschlag) oder in einem [Journalbericht](eingang.md#journalberichte) stehen, etwa Blindkopien (BCC).
+  Für Mitarbeiter und API-Tokens nicht, auch nicht über die Zahl der Treffer oder eine gespeicherte Ansicht. Die Suche ohne Kürzel findet diese Empfänger für niemanden.
 
 ## Gespeicherte Ansichten
 

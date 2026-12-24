@@ -180,6 +180,11 @@ export interface MailView {
   an: string[];
   /** „Cc“; null heißt unbekannt (archiviert, bevor Belegt es gespeichert hat), eine leere Liste keine */
   kopie: string[] | null;
+  /**
+   * Gesetzt, wenn das Original ein Journalbericht von Exchange ist: Die Angaben kommen dann aus der enthaltenen Mail,
+   * und den Bericht selbst bekommen Mitarbeiter und Tokens nicht, denn er nennt BCC. Beim unlesbaren fehlt der Text
+   */
+  journalbericht: Exclude<DeliveryOrigin, "umschlag"> | null;
   betreff: string;
   gesendetAm: string | null;
   text: string;
@@ -196,6 +201,9 @@ export interface MailView {
   /** Ist das Dokument ein Anhang, die Mail, zu der es gehört */
   ausMail: string | null;
 }
+
+/** Woher eine Zustellung ihre Angaben hat (server/db/schema-mail.ts) */
+export type DeliveryOrigin = "umschlag" | "journalbericht" | "unlesbarer_bericht";
 
 /** GET /api/dokumente/:id/zustellungen: Umschlag einer Zustellung über das SMTP-Journal, auch mit BCC */
 export type MailDelivery = typeof mailDeliveries.$inferSelect;

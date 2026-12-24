@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { canSeeEnvelopes, type Role } from "../../shared/roles.ts";
-import { api } from "../lib/api.ts";
+import { api, containedMailUrl } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
 import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
@@ -15,14 +15,22 @@ export function MailSection({
   dokumentId,
   role,
   deleted,
+  isMail,
 }: {
   dokumentId: string;
+  /** Das Dokument ist selbst eine Mail; bei anderen gibt es meist keine, und ein Fehler hier sagt nichts */
+  isMail: boolean;
   role: Role | undefined;
   deleted: boolean;
 }) {
   const mail = useQuery({ queryKey: documentKeys.mail(dokumentId), queryFn: () => api.mail(dokumentId) });
   const d = mail.data;
-  if (!d) return null;
+  if (!d)
+    return mail.isError && isMail ? (
+      <p role="alert" className="m-0 text-red-700 dark:text-red-400 text-sm">
+        {m.mail_load_failed()}
+      </p>
+    ) : null;
   if (d.ausMail) {
     return (
       <p className="m-0 text-sm">
@@ -50,10 +58,28 @@ export function MailSection({
         <dt className="text-muted">{m.mail_sent()}</dt>
         <dd className="m-0">{d.gesendetAm ? zeitpunkt(d.gesendetAm) : "–"}</dd>
       </dl>
+      {d.journalbericht && !deleted && (
+        <p className="m-0 text-muted text-sm">
+          {d.journalbericht === "journalbericht" ? (
+            <>
+              {m.mail_report_hint()}{" "}
+              <a href={containedMailUrl(dokumentId)} download className="text-fg underline underline-offset-2">
+                {m.mail_report_contained()}
+              </a>
+            </>
+          ) : role === "mitarbeiter" ? (
+            m.mail_report_unreadable_employee()
+          ) : (
+            m.mail_report_unreadable()
+          )}
+        </p>
+      )}
       {d.text && (
         <p className="m-0 max-h-80 overflow-auto whitespace-pre-wrap rounded-md bg-subtle p-3 text-sm">{d.text}</p>
       )}
-      {!d.text && !deleted && <p className="m-0 text-muted text-sm">{m.mail_no_text()}</p>}
+      {!d.text && d.journalbericht !== "unlesbarer_bericht" && !deleted && (
+        <p className="m-0 text-muted text-sm">{m.mail_no_text()}</p>
+      )}
       {d.anhaenge.length > 0 && (
         <div className="flex flex-col gap-1">
           <h3 className="m-0 font-medium text-sm">{m.mail_attachments()}</h3>

@@ -74,6 +74,7 @@ describe.skipIf(!testDatenbankUrl)("Zustellungen im SMTP-Journal gegen Postgres"
         dokumentId: id,
         umschlagVon: "anna@example.org",
         umschlagAn: [BCC, "kollege@example.org", "kunde@example.com"],
+        herkunft: "umschlag",
         zugestelltAm: expect.stringMatching(/^\d{4}-.*Z$/),
       },
     ]);

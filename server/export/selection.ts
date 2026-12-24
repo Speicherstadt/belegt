@@ -94,6 +94,7 @@ type ExportRow = {
   tag: string;
   titel: string | null;
   geloescht: boolean;
+  bericht: boolean;
 };
 
 export type ZipResult =
@@ -117,7 +118,8 @@ export async function exportSelectedDocuments(
     ...(await environment.db.execute<ExportRow>(sql`
       select d.id, d.sha256, d.groesse, d.mime_type, d.dateiname, d.eingegangen_am, a.nummer as asn,
              belegt_dokument_tag(d.id)::text as tag, e.titel,
-             exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null) as geloescht
+             exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null) as geloescht,
+             exists (select 1 from mail_zustellungen z where z.dokument_id = d.id and z.herkunft <> 'umschlag') as bericht
         from dokumente d
         join archivnummern a on a.dokument_id = d.id
         left join lateral (select titel from einordnungen x where x.dokument_id = d.id
@@ -151,6 +153,11 @@ export async function exportSelectedDocuments(
       const name = names[i]!;
       if (z.geloescht) {
         missing.push(`${name}: gelöscht`);
+        continue;
+      }
+      // Ein Journalbericht nennt auch BCC, die ein Mitarbeiter nicht sieht (server/mail/deliveries.ts)
+      if (z.bericht && visibility?.bereich) {
+        missing.push(`${name}: Journalbericht des Mailservers, enthält vertrauliche Empfänger`);
         continue;
       }
       // laden prüft den Hash; was nicht passt, geht nicht als Original hinaus

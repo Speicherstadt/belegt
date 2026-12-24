@@ -12,6 +12,7 @@ import { Forwardings } from "../components/Forwardings.tsx";
 import { MailSection } from "../components/MailSection.tsx";
 import { Notes } from "../components/Notes.tsx";
 import { OpenWith } from "../components/OpenWith.tsx";
+import { OriginalDownload } from "../components/OriginalDownload.tsx";
 import { PageEditor } from "../components/PageEditor.tsx";
 import { EmptyState, PageHeader } from "../components/PageHeader.tsx";
 import { PdfPages } from "../components/PdfPages.tsx";
@@ -149,7 +150,12 @@ export function DocumentPage() {
           ordnung={{ tags: d.tags, dokumenttyp: d.dokumenttyp, korrespondent: d.korrespondent, felder: d.felder }}
           geloescht={geloescht}
         />
-        <MailSection dokumentId={d.id} role={ich.data?.role} deleted={geloescht} />
+        <MailSection
+          dokumentId={d.id}
+          isMail={d.mimeType === "message/rfc822"}
+          role={ich.data?.role}
+          deleted={geloescht}
+        />
         <EInvoice dokumentId={d.id} />
         <DocumentFacts d={d} />
       </>
@@ -208,9 +214,7 @@ export function DocumentPage() {
       {ich.data && ich.data.role !== "mitarbeiter" && <SealBadge />}
       {!geloescht && (
         <div className="flex flex-wrap items-start gap-3">
-          <a href={dateiUrl(d.id)} className={knopf}>
-            {m.doc_download()}
-          </a>
+          <OriginalDownload d={d} className={knopf} />
           {d.archivfassung && (
             <a href={archivfassungUrl(d.id)} download className={knopf}>
               {m.doc_download_searchable()}

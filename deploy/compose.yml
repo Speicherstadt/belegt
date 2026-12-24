@@ -143,6 +143,7 @@ services:
     environment:
       <<: *umgebung
       SMTP_EMPFAENGER: ${SMTP_EMPFAENGER:-}
+      SMTP_JOURNALBERICHTE: ${SMTP_JOURNALBERICHTE:-}
     ports:
       - "${SMTP_PORT:-2525}:2525"
     volumes:
