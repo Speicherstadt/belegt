@@ -1,4 +1,4 @@
-import { MAX_UPLOAD } from "../grundlagen.ts";
+import { MAX_UPLOAD } from "../runtime.ts";
 import type { PaperlessFeld } from "./abbildung.ts";
 import type { PaperlessDokument } from "./kern.ts";
 import { jsonLesen, optionenAus, waehrungAus } from "./manifest.ts";

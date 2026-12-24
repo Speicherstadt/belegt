@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { entschluesseln } from "../crypto.ts";
+import { decrypt } from "../crypto.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { abrufen, type Oeffnen } from "./abruf.ts";
@@ -82,13 +82,13 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
   it("verschlüsselt ein neues Passwort neu und nennt es nirgends im Klartext", async () => {
     const id = await quelle("mit-passwort@example.org");
     const vorher = await zeile(id);
-    expect(entschluesseln(t.schluessel, vorher.ciphertext).toString()).toBe("altes-passwort-1");
+    expect(decrypt(t.schluessel, vorher.ciphertext).toString()).toBe("altes-passwort-1");
     const res = await senden("PATCH", `/api/quellen/${id}`, { passwort: "neues-passwort-2" });
     expect(res.status).toBe(200);
     expect(JSON.stringify(await res.json())).not.toMatch(/neues-passwort-2|ciphertext/);
     const nachher = await zeile(id);
     expect(nachher.ciphertext.equals(vorher.ciphertext)).toBe(false);
-    expect(entschluesseln(t.schluessel, nachher.ciphertext).toString()).toBe("neues-passwort-2");
+    expect(decrypt(t.schluessel, nachher.ciphertext).toString()).toBe("neues-passwort-2");
     const audit =
       await t.sql`select old_value, new_value from audit_log where table_name = 'quellen' and row_id = ${id}`;
     expect(JSON.stringify(audit)).not.toMatch(/neues-passwort-2|altes-passwort-1|ciphertext/);

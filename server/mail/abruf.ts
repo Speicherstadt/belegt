@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { FetchResult, MailboxFolder, MailSource } from "../../shared/api/operations.ts";
-import { entschluesseln, verschluesseln } from "../crypto.ts";
+import { decrypt, encrypt } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { quellen } from "../db/schema.ts";
@@ -91,7 +91,7 @@ export async function anlegen(
   const [neu] = await mitAkteur(db, akteur, (tx) =>
     tx
       .insert(quellen)
-      .values({ ...rest, ciphertext: verschluesseln(schluessel, Buffer.from(passwort)) })
+      .values({ ...rest, ciphertext: encrypt(schluessel, Buffer.from(passwort)) })
       .returning(),
   );
   return ohneGeheimnis(neu!);
@@ -123,7 +123,7 @@ export async function oauthAnlegen(
         ordner: e.ordner,
         art: "imap",
         oauth: e.oauth,
-        ciphertext: verschluesseln(schluessel, Buffer.from(e.refreshToken)),
+        ciphertext: encrypt(schluessel, Buffer.from(e.refreshToken)),
       })
       .returning(),
   );
@@ -174,7 +174,7 @@ export async function zugangZu(
   akteur: string,
   { abfragen, oauth }: AbrufOptionen = {},
 ): Promise<Zugang> {
-  const geheimnis = entschluesseln(schluessel, q.ciphertext).toString();
+  const geheimnis = decrypt(schluessel, q.ciphertext).toString();
   const zugang = { host: q.host, port: q.port, tls: q.tls, benutzer: q.benutzer, ordner: q.ordner };
   if (!q.oauth) return { ...zugang, passwort: geheimnis };
   const app = oauth?.[q.oauth];
@@ -184,7 +184,7 @@ export async function zugangZu(
     await mitAkteur(db, akteur, (tx) =>
       tx
         .update(quellen)
-        .set({ ciphertext: verschluesseln(schluessel, Buffer.from(t.refreshToken!)) })
+        .set({ ciphertext: encrypt(schluessel, Buffer.from(t.refreshToken!)) })
         .where(eq(quellen.id, q.id)),
     );
   return { ...zugang, passwort: "", accessToken: t.accessToken, refreshToken: t.refreshToken ?? undefined };
@@ -275,7 +275,7 @@ async function abrufDurchfuehren(
   let geheimnisse: string[] = [];
   try {
     // Das gespeicherte Geheimnis (Passwort oder Refresh-Token) gilt auch, wenn schon zugangZu scheitert
-    geheimnisse = [entschluesseln(schluessel, q.ciphertext).toString()];
+    geheimnisse = [decrypt(schluessel, q.ciphertext).toString()];
     const zugang = await zugangZu(db, schluessel, q, akteur, optionen);
     geheimnisse.push(zugang.passwort, zugang.accessToken ?? "", zugang.refreshToken ?? "");
     if (q.art === "jmap") {

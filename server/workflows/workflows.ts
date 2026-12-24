@@ -2,7 +2,7 @@ import { asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Workflow as SharedWorkflow, WorkflowAction, WorkflowRun } from "../../shared/api/workflows.ts";
 import { WORKFLOW_SOURCES, WORKFLOW_TRIGGERS, type WorkflowConditions } from "../../shared/workflows.ts";
-import { verschluesseln } from "../crypto.ts";
+import { encrypt } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { workflowGeheimnisse, workflows } from "../db/schema.ts";
@@ -208,7 +208,7 @@ export async function workflowAnlegen(
       await tx.insert(workflowGeheimnisse).values({
         workflowId: zeilen[0]!.id,
         position: g.position,
-        ciphertext: verschluesseln(schluessel!, Buffer.from(g.wert)),
+        ciphertext: encrypt(schluessel!, Buffer.from(g.wert)),
       });
     return zeilen;
   });

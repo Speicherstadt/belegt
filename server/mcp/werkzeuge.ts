@@ -4,7 +4,6 @@ import type { Angemeldet } from "../auth.ts";
 import { laden, listen, type Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal } from "../dokumente/doppelt.ts";
 import { aktuelle, EinordnungEingabe, einordnen, Gruppe } from "../einordnung/einordnung.ts";
-import { akteur, heute, MAX_UPLOAD } from "../grundlagen.ts";
 import { inhaltZu, textZu } from "../inhalt/inhalt.ts";
 import { fuerDokument, regelVerletzt } from "../loeschung/loeschung.ts";
 import { mailZuDokument } from "../mail/import.ts";
@@ -12,6 +11,7 @@ import { createNote, NoteInput, notesFor } from "../notes/notes.ts";
 import { korrespondentenListen } from "../ordnung/korrespondenten.ts";
 import { dokumenttypenListen, felderListen, istKonflikt, tagsListen } from "../ordnung/ordnung.ts";
 import { ordnungZu, sammeln } from "../ordnung/zuordnung.ts";
+import { auditActorFor, MAX_UPLOAD, todayInBerlin } from "../runtime.ts";
 
 /**
  * Werkzeuge für KI-Assistenten (MCP). Sie rufen dieselben Module wie die HTTP-Schnittstelle und haben dieselben
@@ -70,7 +70,7 @@ export const WERKZEUGE: Werkzeug[] = [
     }),
     ausfuehren: async ({ db }, _n, e: { suche?: string; gruppe?: z.infer<typeof Gruppe>; limit: number }) => ({
       ergebnis: (
-        await listen(db, { suche: e.suche, gruppe: e.gruppe, limit: e.limit, heute: heute(), notizen: true })
+        await listen(db, { suche: e.suche, gruppe: e.gruppe, limit: e.limit, heute: todayInBerlin(), notizen: true })
       ).map((d) => ({
         id: d.id,
         asn: d.asn,
@@ -170,7 +170,7 @@ export const WERKZEUGE: Werkzeug[] = [
     ausfuehren: async (umgebung, nutzer, e: { id: string; text: string }) => {
       const d = await dokumentOderFehler(umgebung, e.id);
       try {
-        return await createNote(umgebung.db, d.id, e.text, akteur(nutzer));
+        return await createNote(umgebung.db, d.id, e.text, auditActorFor(nutzer));
       } catch (err) {
         const meldung = regelVerletzt(err);
         if (meldung) throw toolError(meldung);
@@ -196,7 +196,7 @@ export const WERKZEUGE: Werkzeug[] = [
         bytes,
         dateiname: e.dateiname,
         quelle: "api",
-        akteur: akteur(nutzer),
+        akteur: auditActorFor(nutzer),
       });
       if (r.vorhanden)
         throw toolError(
@@ -217,7 +217,7 @@ export const WERKZEUGE: Werkzeug[] = [
       const { id, ...eingabe } = e;
       const d = await dokumentOderFehler(umgebung, id);
       try {
-        return await einordnen(umgebung.db, d.id, eingabe, akteur(nutzer));
+        return await einordnen(umgebung.db, d.id, eingabe, auditActorFor(nutzer));
       } catch (err) {
         const meldung = regelVerletzt(err);
         if (meldung) throw toolError(meldung);
@@ -270,7 +270,7 @@ export const WERKZEUGE: Werkzeug[] = [
         throw toolError("Keine Änderung: tagsHinzu, tagsWeg, dokumenttyp, korrespondent oder felder angeben");
       const d = await dokumentOderFehler(umgebung, id);
       try {
-        const r = await sammeln(umgebung.db, [d.id], aenderung, akteur(nutzer));
+        const r = await sammeln(umgebung.db, [d.id], aenderung, auditActorFor(nutzer));
         const ergebnis = r.ergebnisse[0];
         if (!r.ok) throw toolError(ergebnis?.ok === false ? ergebnis.fehler : "Nicht möglich");
       } catch (err) {

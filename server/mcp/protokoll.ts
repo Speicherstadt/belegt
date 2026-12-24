@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpEndpoint, runTool } from "@speicherstadt/mcp";
 import type { Angemeldet } from "../auth.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
-import { MAX_UPLOAD, VERSION } from "../grundlagen.ts";
+import { MAX_UPLOAD, VERSION } from "../runtime.ts";
 import { WERKZEUGE } from "./werkzeuge.ts";
 
 /**

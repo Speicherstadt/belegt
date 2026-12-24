@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { entschluesseln } from "../crypto.ts";
+import { decrypt } from "../crypto.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { abrufen, type Zugang } from "./abruf.ts";
@@ -90,7 +90,7 @@ describe.skipIf(!testDatenbankUrl)("OAuth gegen Postgres", () => {
       benutzer: "anna@gmail.example",
       art: "imap",
     });
-    expect(entschluesseln(t.schluessel, q!.ciphertext).toString()).toBe("refresh-1");
+    expect(decrypt(t.schluessel, q!.ciphertext).toString()).toBe("refresh-1");
     // Der erste Abruf lief mit dem Access-Token des Kontos
     expect(zuletzt.zugang).toMatchObject({
       benutzer: "anna@gmail.example",
@@ -122,7 +122,7 @@ describe.skipIf(!testDatenbankUrl)("OAuth gegen Postgres", () => {
     });
     expect(anfragen.at(-1)!.felder.get("refresh_token")).toBe("refresh-m1");
     const [neu] = await t.sql`select ciphertext from quellen where id = ${q!.id}`;
-    expect(entschluesseln(t.schluessel, neu!.ciphertext).toString()).toBe("refresh-m2");
+    expect(decrypt(t.schluessel, neu!.ciphertext).toString()).toBe("refresh-m2");
 
     // Das Access-Token steht auch in der XOAUTH2-Zeile nie in letzter_fehler oder im Audit-Log
     const token = "access-für-anna@firma.example";

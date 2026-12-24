@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { entschluesseln } from "../crypto.ts";
+import { decrypt } from "../crypto.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import type { Oeffnen, Zugang } from "./abruf.ts";
@@ -79,7 +79,7 @@ describe.skipIf(!testDatenbankUrl)("IMAP-Abruf gegen Postgres", () => {
     expect(JSON.stringify(await (await anfrage("/api/quellen")).json())).not.toContain("geheim-123");
     const [zeile] = await t.sql`select ciphertext from quellen where id = ${quelle}`;
     expect(Buffer.from(zeile!.ciphertext).includes(Buffer.from("geheim-123"))).toBe(false);
-    expect(entschluesseln(t.schluessel, zeile!.ciphertext).toString()).toBe("geheim-123");
+    expect(decrypt(t.schluessel, zeile!.ciphertext).toString()).toBe("geheim-123");
     expect(JSON.stringify(await t.sql`select new_value from audit_log where table_name = 'quellen'`)).not.toContain(
       "ciphertext",
     );

@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Webhook as SharedWebhook } from "../../shared/api/operations.ts";
 import { WEBHOOK_EVENTS } from "../../shared/webhook-events.ts";
-import { entschluesseln, verschluesseln } from "../crypto.ts";
+import { decrypt, encrypt } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { webhooks, webhookZustellungen } from "../db/schema.ts";
@@ -43,7 +43,7 @@ export async function anlegen(
       .values({
         ...eingabe,
         arten: [...new Set(eingabe.arten)],
-        ciphertext: verschluesseln(schluessel, Buffer.from(geheimnis)),
+        ciphertext: encrypt(schluessel, Buffer.from(geheimnis)),
       })
       .returning(),
   );
@@ -122,7 +122,7 @@ export async function zustellen(
   for (const w of aktive) {
     let geheimnis: string;
     try {
-      geheimnis = entschluesseln(schluessel, w.ciphertext).toString();
+      geheimnis = decrypt(schluessel, w.ciphertext).toString();
     } catch {
       // Etwa nach einem Wechsel von BELEGT_SCHLUESSEL; die übrigen Webhooks laufen weiter
       const fehler = "Geheimnis lässt sich nicht entschlüsseln (BELEGT_SCHLUESSEL geändert?)";

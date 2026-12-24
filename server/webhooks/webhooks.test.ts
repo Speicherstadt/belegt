@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { entschluesseln, verschluesseln } from "../crypto.ts";
+import { decrypt, encrypt } from "../crypto.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { signatur, zustellen } from "./webhooks.ts";
@@ -120,7 +120,7 @@ describe.skipIf(!testDatenbankUrl)("Webhooks gegen Postgres", () => {
     const [kaputt] = await t.sql<{ id: string }[]>`
       insert into webhooks (name, url, arten, ciphertext)
       values ('fremder-schluessel', 'https://empfang.example/fremd', ${["dokument.aufgenommen"]},
-              ${verschluesseln(randomBytes(32), Buffer.from("whsec_x"))})
+              ${encrypt(randomBytes(32), Buffer.from("whsec_x"))})
       returning id`;
     const { id } = await webhook("heil", ["dokument.aufgenommen"]);
     try {
@@ -190,7 +190,7 @@ describe.skipIf(!testDatenbankUrl)("Webhooks gegen Postgres", () => {
     });
     expect(JSON.stringify(w)).not.toMatch(/ciphertext|geheimnis|whsec_/);
     expect((await chiffrat(id)).equals(vorher)).toBe(true);
-    expect(entschluesseln(t.schluessel, await chiffrat(id)).toString()).toBe(geheimnis);
+    expect(decrypt(t.schluessel, await chiffrat(id)).toString()).toBe(geheimnis);
     // Auch nur ein Feld lässt sich ändern
     expect((await anfrageMit("PATCH", `/api/webhooks/${id}`, { name: "nur-name" })).status).toBe(200);
     const [e] = await t.sql`select actor, old_value, new_value from audit_log

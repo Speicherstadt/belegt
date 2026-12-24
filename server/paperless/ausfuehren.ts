@@ -1,10 +1,10 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { countLabel } from "../../shared/count.ts";
-import { entschluesseln } from "../crypto.ts";
+import { decrypt } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import { importe, paperlessQuellen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
-import { MAX_UPLOAD } from "../grundlagen.ts";
+import { MAX_UPLOAD } from "../runtime.ts";
 import { type Abfragen, paperlessApi } from "./api.ts";
 import {
   AKTEUR,
@@ -53,7 +53,7 @@ async function apiLauf(umgebung: Umgebung, lauf: typeof importe.$inferSelect, o:
   if (!q) throw new Error("Quelle fehlt");
   const api = paperlessApi({
     url: q.url,
-    token: entschluesseln(o.schluessel, q.ciphertext).toString(),
+    token: decrypt(o.schluessel, q.ciphertext).toString(),
     abfragen: o.abfragen,
   });
   const { felder, namen, anzahl } = await api.bestand();

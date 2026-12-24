@@ -3,7 +3,7 @@ import { ansichtenErzeugen } from "./ansicht/ansicht.ts";
 import { archivfassungenErzeugen } from "./archivfassung/archivfassung.ts";
 import { benachrichtigen } from "./benachrichtigungen/benachrichtigen.ts";
 import { mailAusEnv, type Versender } from "./benachrichtigungen/versand.ts";
-import { schluesselAus } from "./crypto.ts";
+import { parseEncryptionKey } from "./crypto.ts";
 import { verbinden } from "./db/client.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
 import { readEnv } from "./env.ts";
@@ -39,19 +39,19 @@ import { zeitstempelSetzen } from "./zeitstempel/zeitstempel.ts";
 const env = readEnv();
 if (!env.DATABASE_URL) throw new Error("DATABASE_URL fehlt");
 if (!env.BELEGT_SCHLUESSEL) throw new Error("BELEGT_SCHLUESSEL fehlt");
-const schluessel = schluesselAus(env.BELEGT_SCHLUESSEL);
+const encryptionKey = parseEncryptionKey(env.BELEGT_SCHLUESSEL);
 const { db, sql } = verbinden(env.DATABASE_URL);
 // Mehr Rechte als nötig: Warnung im Log, Betrieb wie bisher (docs/betrieb.md, „Getrennte Datenbankrollen“)
-const warnung = zugriffWarnung(await zugriffLesen(sql));
-if (warnung) console.warn(`Worker: ${warnung}`);
-const { speicher, sperrbar } = speicherAusEnv(env);
+const warning = zugriffWarnung(await zugriffLesen(sql));
+if (warning) console.warn(`Worker: ${warning}`);
+const { speicher: storage, sperrbar: lockableStorage } = speicherAusEnv(env);
 
-async function runde() {
-  const ergebnisse = await alleAbrufen({ db, speicher }, schluessel, imapOeffnen, { oauth: oauthAusEnv(env) });
-  for (const [name, e] of Object.entries(ergebnisse)) {
-    const vorhanden = e.anhaengeVorhanden ? `, ${e.anhaengeVorhanden} Anhänge schon im Archiv` : "";
+async function pollMailboxesOnce() {
+  const results = await alleAbrufen({ db, speicher: storage }, encryptionKey, imapOeffnen, { oauth: oauthAusEnv(env) });
+  for (const [name, e] of Object.entries(results)) {
+    const existingAttachments = e.anhaengeVorhanden ? `, ${e.anhaengeVorhanden} Anhänge schon im Archiv` : "";
     console.log(
-      `Abruf ${name}: ${e.neu} neu, ${e.doppelt} doppelt${vorhanden}${e.fehler ? `, Fehler: ${e.fehler}` : ""}`,
+      `Abruf ${name}: ${e.neu} neu, ${e.doppelt} doppelt${existingAttachments}${e.fehler ? `, Fehler: ${e.fehler}` : ""}`,
     );
     const a = e.aktionen;
     if (a.ausgefuehrt || a.entfallen || a.fehler)
@@ -61,15 +61,15 @@ async function runde() {
   }
 }
 
-const meldung = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-async function webhooks() {
+async function webhookDeliveryLoop() {
   for (;;) {
-    const ergebnisse = await zustellen(db, schluessel).catch((err) => {
-      console.error(`Webhooks fehlgeschlagen: ${meldung(err)}`);
+    const results = await zustellen(db, encryptionKey).catch((err) => {
+      console.error(`Webhooks fehlgeschlagen: ${errorMessage(err)}`);
       return {};
     });
-    for (const [name, e] of Object.entries(ergebnisse)) {
+    for (const [name, e] of Object.entries(results)) {
       if (e.zugestellt || e.fehler)
         console.log(`Webhook ${name}: ${e.zugestellt} zugestellt${e.fehler ? `, Fehler: ${e.fehler}` : ""}`);
     }
@@ -78,10 +78,13 @@ async function webhooks() {
 }
 
 /** Originale an Adressen senden (Workflow-Aktion), alle 15 Sekunden; bei vollem Stapel gleich weiter */
-async function weitergaben() {
+async function forwardingLoop() {
   for (;;) {
-    const r = await weitergeben({ db, speicher }, { schluessel, basisUrl: env.BETTER_AUTH_URL }).catch((err) => {
-      console.error(`Weitergaben fehlgeschlagen: ${meldung(err)}`);
+    const r = await weitergeben(
+      { db, speicher: storage },
+      { schluessel: encryptionKey, basisUrl: env.BETTER_AUTH_URL },
+    ).catch((err) => {
+      console.error(`Weitergaben fehlgeschlagen: ${errorMessage(err)}`);
       return { gesendet: 0, fehler: 0 };
     });
     // Nur Zahlen: Adressen und Kopfzeilen gehören nicht ins Log
@@ -91,10 +94,10 @@ async function weitergaben() {
 }
 
 /** Liest Text und E-Rechnungen neuer Dokumente; bei vollem Stapel gleich weiter */
-async function inhalte() {
+async function contentProcessingLoop() {
   for (;;) {
-    const r = await inhalteErzeugen({ db, speicher }).catch((err) => {
-      console.error(`Inhalte fehlgeschlagen: ${meldung(err)}`);
+    const r = await inhalteErzeugen({ db, speicher: storage }).catch((err) => {
+      console.error(`Inhalte fehlgeschlagen: ${errorMessage(err)}`);
       return { gelesen: 0, fehler: 0 };
     });
     if (r.gelesen || r.fehler) console.log(`Inhalte: ${r.gelesen} gelesen, ${r.fehler} nicht lesbar`);
@@ -103,10 +106,10 @@ async function inhalte() {
 }
 
 /** Workflows für neue und eingeordnete Dokumente, alle 5 Sekunden; bei vollem Stapel gleich weiter */
-async function workflows() {
+async function workflowLoop() {
   for (;;) {
     const r = await workflowsAusfuehren(db).catch((err) => {
-      console.error(`Workflows fehlgeschlagen: ${meldung(err)}`);
+      console.error(`Workflows fehlgeschlagen: ${errorMessage(err)}`);
       return { ausgefuehrt: 0, fehler: 0, wartet: 0 };
     });
     if (r.ausgefuehrt || r.fehler) console.log(`Workflows: ${r.ausgefuehrt} ausgeführt, ${r.fehler} fehlgeschlagen`);
@@ -115,10 +118,10 @@ async function workflows() {
 }
 
 /** Zuordnungsregeln für Dokumente im Eingang, sobald ihr Text gelesen ist, alle 10 Sekunden */
-async function zuordnungen() {
+async function matchingLoop() {
   for (;;) {
     const r = await createMatchingSuggestions(db).catch((err) => {
-      console.error(`Zuordnungsregeln fehlgeschlagen: ${meldung(err)}`);
+      console.error(`Zuordnungsregeln fehlgeschlagen: ${errorMessage(err)}`);
       return { ausgewertet: 0, treffer: 0 };
     });
     if (r.ausgewertet) console.log(`Zuordnungsregeln: ${r.ausgewertet} ausgewertet, ${r.treffer} mit Vorschlag`);
@@ -127,20 +130,20 @@ async function zuordnungen() {
 }
 
 /** Lernt aus den Einordnungen neu, wenn sich etwas getan hat (oder eine Löschung das Modell entfernt hat), alle 10 Minuten */
-async function lernen() {
+async function learningLoop() {
   for (;;) {
     await klassifikatorLernen(db).then(
       (r) => r.gelernt && console.log(`Gelernte Vorschläge: aus ${r.beispiele} Dokumenten gelernt`),
-      (err) => console.error(`Lernen fehlgeschlagen: ${meldung(err)}`),
+      (err) => console.error(`Lernen fehlgeschlagen: ${errorMessage(err)}`),
     );
     await Bun.sleep(600_000);
   }
 }
 
 /** Mit S3: Sperren im Bucket bis zum Fristende verlängern, jede Minute */
-async function objektsperren(speicher: SperrbarerSpeicher) {
+async function objectLockLoop(storage: SperrbarerSpeicher) {
   for (;;) {
-    const r = await sperrenAbgleichen(db, speicher).catch((err) => ({ gesetzt: 0, fehler: meldung(err) }));
+    const r = await sperrenAbgleichen(db, storage).catch((err) => ({ gesetzt: 0, fehler: errorMessage(err) }));
     if (r.gesetzt || r.fehler)
       console.log(`Sperren im Bucket: ${r.gesetzt} verlängert${r.fehler ? `, Fehler: ${r.fehler}` : ""}`);
     await Bun.sleep(60_000);
@@ -148,9 +151,9 @@ async function objektsperren(speicher: SperrbarerSpeicher) {
 }
 
 /** Dateien gelöschter Dokumente, die der Speicher noch nicht entfernen durfte (S3: gesperrt), stündlich wieder */
-async function entfernungen() {
+async function fileRemovalLoop() {
   for (;;) {
-    const r = await entfernenNachholen(db, speicher).catch((err) => ({ entfernt: 0, fehler: meldung(err) }));
+    const r = await entfernenNachholen(db, storage).catch((err) => ({ entfernt: 0, fehler: errorMessage(err) }));
     if (r.entfernt || r.fehler)
       console.log(`Gelöschte Dateien: ${r.entfernt} entfernt${r.fehler ? `, noch nicht: ${r.fehler}` : ""}`);
     await Bun.sleep(3_600_000);
@@ -158,11 +161,11 @@ async function entfernungen() {
 }
 
 /** Mit TSA_URL: einmal am Tag ein Zeitstempel über den Kopf der Kette, wenn etwas dazukam */
-async function zeitstempel(dienst: string) {
+async function timestampLoop(serviceUrl: string) {
   for (;;) {
-    await zeitstempelSetzen(db, dienst, { abstandStunden: 24 }).then(
+    await zeitstempelSetzen(db, serviceUrl, { abstandStunden: 24 }).then(
       (z) => z && console.log(`Zeitstempel über Eintrag ${z.seq}: ${z.zeit.toISOString()}`),
-      (err) => console.error(`Zeitstempel fehlgeschlagen: ${meldung(err)}`),
+      (err) => console.error(`Zeitstempel fehlgeschlagen: ${errorMessage(err)}`),
     );
     await Bun.sleep(3_600_000);
   }
@@ -172,12 +175,12 @@ async function zeitstempel(dienst: string) {
  * Mit KI_URL und KI_MODELL: Vorschläge zur Einordnung für den Eingang, alle 30 Sekunden; mit VORSCHAU_URL warten alte
  * Office-Formate auf ihren Text aus der Ansicht
  */
-async function kiVorschlaege(konfig: { url: string; modell: string }) {
+async function aiSuggestionLoop(config: { url: string; modell: string }) {
   for (;;) {
-    const r = await createAiSuggestions(db, konfig, { vorschau: Boolean(env.VORSCHAU_URL) }).catch((err) => ({
+    const r = await createAiSuggestions(db, config, { vorschau: Boolean(env.VORSCHAU_URL) }).catch((err) => ({
       erzeugt: 0,
       fehler: 1,
-      meldung: meldung(err),
+      meldung: errorMessage(err),
     }));
     if (r.erzeugt || r.fehler) console.log(`KI-Vorschläge: ${r.erzeugt} erzeugt, ${r.fehler} fehlgeschlagen`);
     if (r.erzeugt + r.fehler < 5) await Bun.sleep(30_000);
@@ -185,12 +188,12 @@ async function kiVorschlaege(konfig: { url: string; modell: string }) {
 }
 
 /** Mit VORSCHAU_URL: Ansichten als PDF für Office-Dateien, alle 30 Sekunden */
-async function ansichten(url: string) {
+async function previewLoop(url: string) {
   for (;;) {
-    const r = await ansichtenErzeugen({ db, speicher }, url).catch((err) => ({
+    const r = await ansichtenErzeugen({ db, speicher: storage }, url).catch((err) => ({
       erzeugt: 0,
       fehler: 0,
-      meldung: meldung(err),
+      meldung: errorMessage(err),
     }));
     if (r.erzeugt || r.fehler) console.log(`Ansichten: ${r.erzeugt} erzeugt, ${r.fehler} nicht umwandelbar`);
     if ("meldung" in r) console.error(`Ansichten: ${r.meldung}`);
@@ -199,12 +202,12 @@ async function ansichten(url: string) {
 }
 
 /** Mit VALIDATOR_URL: E-Rechnungen mit dem Validator der KoSIT prüfen, alle 30 Sekunden; bei vollem Stapel gleich weiter */
-async function erechnungen(url: string) {
+async function invoiceValidationLoop(url: string) {
   for (;;) {
-    const r = await erechnungenPruefen({ db, speicher }, url).catch((err) => ({
+    const r = await erechnungenPruefen({ db, speicher: storage }, url).catch((err) => ({
       geprueft: 0,
       ungueltig: 0,
-      meldung: meldung(err),
+      meldung: errorMessage(err),
     }));
     if (r.geprueft) console.log(`E-Rechnungen: ${r.geprueft} geprüft, davon ${r.ungueltig} ungültig`);
     if (r.meldung) console.error(`E-Rechnungen: ${r.meldung}, später noch einmal`);
@@ -213,12 +216,12 @@ async function erechnungen(url: string) {
 }
 
 /** Vorschaubilder der ersten Seite, alle 15 Sekunden; bei vollem Stapel gleich weiter */
-async function vorschaubilder() {
+async function thumbnailLoop() {
   for (;;) {
-    const r = await vorschaubilderErzeugen({ db, speicher }).catch((err) => ({
+    const r = await vorschaubilderErzeugen({ db, speicher: storage }).catch((err) => ({
       erzeugt: 0,
       fehler: 0,
-      meldung: meldung(err),
+      meldung: errorMessage(err),
     }));
     if (r.erzeugt || r.fehler) console.log(`Vorschaubilder: ${r.erzeugt} erzeugt, ${r.fehler} nicht möglich`);
     if ("meldung" in r) console.error(`Vorschaubilder: ${r.meldung}`);
@@ -227,12 +230,12 @@ async function vorschaubilder() {
 }
 
 /** Mit Tesseract und ARCHIVFASSUNG: durchsuchbare PDFs von Scans, alle 30 Sekunden; bei vollem Stapel gleich weiter */
-async function archivfassungen() {
+async function archiveCopyLoop() {
   for (;;) {
-    const r = await archivfassungenErzeugen({ db, speicher }).catch((err) => ({
+    const r = await archivfassungenErzeugen({ db, speicher: storage }).catch((err) => ({
       erzeugt: 0,
       fehler: 0,
-      meldung: meldung(err),
+      meldung: errorMessage(err),
     }));
     if (r.erzeugt || r.fehler) console.log(`Archivfassungen: ${r.erzeugt} erzeugt, ${r.fehler} nicht möglich`);
     if ("meldung" in r) console.error(`Archivfassungen: ${r.meldung}`);
@@ -244,48 +247,51 @@ async function archivfassungen() {
  * Mit EINGANG_ORDNER: alle 5 Sekunden ein Blick in den Ordner; aufgenommen wird, was zwei Blicke lang gleich bleibt.
  * PDFs mit Trennblättern werden vorher geteilt; scheitert das, kommt der Stapel unverändert ins Archiv.
  */
-async function eingangsordner(ordner: string) {
-  let zustand: Zustand = new Map();
-  let letzterFehler = "";
+async function inboxFolderLoop(folder: string) {
+  let state: Zustand = new Map();
+  let lastError = "";
   // Ein unlesbarer Unterordner steht einmal im Log, nicht alle 5 Sekunden
-  let letzteUebersprungen = "";
-  const teilen = (bytes: Uint8Array, name: string) =>
+  let lastSkipped = "";
+  const splitScan = (bytes: Uint8Array, name: string) =>
     dateiTeilen(bytes, name, { code: env.TRENNBLATT_CODE }).catch((err) => {
-      console.error(`Eingangsordner: ${name} nicht geteilt, unverändert aufgenommen: ${meldung(err)}`);
+      console.error(`Eingangsordner: ${name} nicht geteilt, unverändert aufgenommen: ${errorMessage(err)}`);
       return null;
     });
   for (;;) {
     try {
       const r = await ordnerEinlesen(
-        { db, speicher },
-        { ordner, zustand, teilen, ordnerTags: env.EINGANG_ORDNER_TAGS },
+        { db, speicher: storage },
+        { ordner: folder, zustand: state, teilen: splitScan, ordnerTags: env.EINGANG_ORDNER_TAGS },
       );
-      zustand = r.zustand;
-      letzterFehler = "";
-      const { neu, doppelt, fehler, spaeter } = r.ergebnis;
-      if (neu || doppelt) console.log(`Eingangsordner: ${neu} aufgenommen, ${doppelt} schon im Archiv`);
+      state = r.zustand;
+      lastError = "";
+      const { neu: created, doppelt: duplicates, fehler: errors, spaeter: retryLater } = r.ergebnis;
+      if (created || duplicates) console.log(`Eingangsordner: ${created} aufgenommen, ${duplicates} schon im Archiv`);
       for (const t of r.ergebnis.treffer)
         console.log(`Eingangsordner: ${t.datei} liegt schon als ASN ${t.asn} im Archiv, nicht neu aufgenommen`);
-      for (const f of fehler) console.error(`Eingangsordner: ${f.datei} nach fehler/ verschoben: ${f.meldung}`);
-      for (const f of spaeter) console.error(`Eingangsordner: ${f.datei} später noch einmal: ${f.meldung}`);
-      const uebersprungen = r.ergebnis.uebersprungen.map((u) => `${u.ordner} (${u.meldung})`).join(", ");
-      if (uebersprungen && uebersprungen !== letzteUebersprungen)
-        console.error(`Eingangsordner: Unterordner übersprungen, nicht lesbar: ${uebersprungen}`);
-      letzteUebersprungen = uebersprungen;
+      for (const f of errors) console.error(`Eingangsordner: ${f.datei} nach fehler/ verschoben: ${f.meldung}`);
+      for (const f of retryLater) console.error(`Eingangsordner: ${f.datei} später noch einmal: ${f.meldung}`);
+      const skipped = r.ergebnis.uebersprungen.map((u) => `${u.ordner} (${u.meldung})`).join(", ");
+      if (skipped && skipped !== lastSkipped)
+        console.error(`Eingangsordner: Unterordner übersprungen, nicht lesbar: ${skipped}`);
+      lastSkipped = skipped;
     } catch (err) {
       // Fehlt der Ordner etwa, steht das einmal im Log, nicht alle 5 Sekunden
-      if (meldung(err) !== letzterFehler) console.error(`Eingangsordner: ${meldung(err)}`);
-      letzterFehler = meldung(err);
+      if (errorMessage(err) !== lastError) console.error(`Eingangsordner: ${errorMessage(err)}`);
+      lastError = errorMessage(err);
     }
     await Bun.sleep(5_000);
   }
 }
 
 /** Importe aus Paperless-ngx (API und Export), einer nach dem anderen; alle 10 Sekunden ein Blick, ob einer wartet */
-async function paperless() {
+async function paperlessImportLoop() {
   for (;;) {
-    const r = await naechsterImport({ db, speicher }, { schluessel, importOrdner: env.IMPORT_ORDNER }).catch((err) => {
-      console.error(`Import aus Paperless-ngx fehlgeschlagen: ${meldung(err)}`);
+    const r = await naechsterImport(
+      { db, speicher: storage },
+      { schluessel: encryptionKey, importOrdner: env.IMPORT_ORDNER },
+    ).catch((err) => {
+      console.error(`Import aus Paperless-ngx fehlgeschlagen: ${errorMessage(err)}`);
       return null;
     });
     if (r) console.log(`Import aus Paperless-ngx ${r.id}: ${r.status}${r.meldung ? `, ${r.meldung}` : ""}`);
@@ -297,16 +303,16 @@ async function paperless() {
  * Prüfung von Kette, Kopf und Siegeln einmal am Tag, gespeichert für Startseite und Benachrichtigungen
  * (server/pruefung/kette.ts); ob sie fällig ist, steht in der Datenbank und übersteht einen Neustart
  */
-async function kettenpruefung() {
+async function chainCheckLoop() {
   for (;;) {
     await kettePruefen(db, "system:worker", { faelligAm: new Date() })
-      .then((lauf) => {
-        if (lauf)
+      .then((run) => {
+        if (run)
           console.log(
-            `Prüfung der Kette: ${lauf.ok ? "keine Befunde" : `${lauf.befunde} Befunde`}, ${lauf.eintraege} Einträge`,
+            `Prüfung der Kette: ${run.ok ? "keine Befunde" : `${run.befunde} Befunde`}, ${run.eintraege} Einträge`,
           );
       })
-      .catch((err) => console.error(`Prüfung der Kette fehlgeschlagen: ${meldung(err)}`));
+      .catch((err) => console.error(`Prüfung der Kette fehlgeschlagen: ${errorMessage(err)}`));
     await Bun.sleep(3_600_000);
   }
 }
@@ -315,14 +321,14 @@ async function kettenpruefung() {
  * Mit MAIL_SMTP_URL: Benachrichtigungen alle 15 Minuten; die Kette aus ihrem letzten Lauf. Ins Log kommen nur Zahlen,
  * nie Adresse oder Passwort des SMTP-Servers.
  */
-async function benachrichtigungen(versender: Versender) {
+async function notificationLoop(sendMail: Versender) {
   for (;;) {
-    const jetzt = new Date();
+    const now = new Date();
     const r = await benachrichtigen(
-      { db, versender, basisUrl: env.BETTER_AUTH_URL },
-      { jetzt, heute: new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(jetzt) },
+      { db, versender: sendMail, basisUrl: env.BETTER_AUTH_URL },
+      { jetzt: now, heute: new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(now) },
     ).catch((err) => {
-      console.error(`Benachrichtigungen fehlgeschlagen: ${meldung(err)}`);
+      console.error(`Benachrichtigungen fehlgeschlagen: ${errorMessage(err)}`);
       return null;
     });
     if (r && (r.gesendet || r.fehler))
@@ -341,31 +347,31 @@ for (const signal of ["SIGINT", "SIGTERM"] as const)
 const mail = mailAusEnv(env);
 if (!mail) console.log("Benachrichtigungen per Mail aus: MAIL_SMTP_URL fehlt");
 
-async function postfaecher() {
+async function mailboxPollingLoop() {
   for (;;) {
-    await runde().catch((err) => console.error(`Abruf fehlgeschlagen: ${meldung(err)}`));
+    await pollMailboxesOnce().catch((err) => console.error(`Abruf fehlgeschlagen: ${errorMessage(err)}`));
     await Bun.sleep(env.ABRUF_MINUTEN * 60_000);
   }
 }
 
 await Promise.all([
-  postfaecher(),
-  paperless(),
-  webhooks(),
-  weitergaben(),
-  inhalte(),
-  workflows(),
-  zuordnungen(),
-  lernen(),
-  entfernungen(),
-  kettenpruefung(),
-  vorschaubilder(),
-  ...(env.ARCHIVFASSUNG && ocrVerfuegbar() ? [archivfassungen()] : []),
-  ...(sperrbar ? [objektsperren(sperrbar)] : []),
-  ...(env.EINGANG_ORDNER ? [eingangsordner(env.EINGANG_ORDNER)] : []),
-  ...(env.TSA_URL ? [zeitstempel(env.TSA_URL)] : []),
-  ...(mail ? [benachrichtigungen(mail.versender)] : []),
-  ...(env.VORSCHAU_URL ? [ansichten(env.VORSCHAU_URL)] : []),
-  ...(env.VALIDATOR_URL ? [erechnungen(env.VALIDATOR_URL)] : []),
-  ...(env.KI_URL && env.KI_MODELL ? [kiVorschlaege({ url: env.KI_URL, modell: env.KI_MODELL })] : []),
+  mailboxPollingLoop(),
+  paperlessImportLoop(),
+  webhookDeliveryLoop(),
+  forwardingLoop(),
+  contentProcessingLoop(),
+  workflowLoop(),
+  matchingLoop(),
+  learningLoop(),
+  fileRemovalLoop(),
+  chainCheckLoop(),
+  thumbnailLoop(),
+  ...(env.ARCHIVFASSUNG && ocrVerfuegbar() ? [archiveCopyLoop()] : []),
+  ...(lockableStorage ? [objectLockLoop(lockableStorage)] : []),
+  ...(env.EINGANG_ORDNER ? [inboxFolderLoop(env.EINGANG_ORDNER)] : []),
+  ...(env.TSA_URL ? [timestampLoop(env.TSA_URL)] : []),
+  ...(mail ? [notificationLoop(mail.versender)] : []),
+  ...(env.VORSCHAU_URL ? [previewLoop(env.VORSCHAU_URL)] : []),
+  ...(env.VALIDATOR_URL ? [invoiceValidationLoop(env.VALIDATOR_URL)] : []),
+  ...(env.KI_URL && env.KI_MODELL ? [aiSuggestionLoop({ url: env.KI_URL, modell: env.KI_MODELL })] : []),
 ]);

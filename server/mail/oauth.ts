@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { entschluesseln, verschluesseln } from "../crypto.ts";
+import { decrypt, encrypt } from "../crypto.ts";
 import type { Env } from "../env.ts";
 
 /**
@@ -97,7 +97,7 @@ export function starten(
     code_challenge_method: "S256",
     ...e.extra,
   }).toString();
-  return { url: url.toString(), cookie: b64url(verschluesseln(schluessel, Buffer.from(JSON.stringify(vorgang)))) };
+  return { url: url.toString(), cookie: b64url(encrypt(schluessel, Buffer.from(JSON.stringify(vorgang)))) };
 }
 
 /** Der Vorgang aus dem Cookie, wenn er echt, nicht abgelaufen und zu diesem state ist */
@@ -108,7 +108,7 @@ export function vorgangLesen(
 ): Vorgang | null {
   if (!cookie || !state) return null;
   try {
-    const v = JSON.parse(entschluesseln(schluessel, Buffer.from(cookie, "base64url")).toString()) as Vorgang;
+    const v = JSON.parse(decrypt(schluessel, Buffer.from(cookie, "base64url")).toString()) as Vorgang;
     return v.state === state && v.bis > Date.now() && ANBIETER.includes(v.anbieter) ? v : null;
   } catch {
     return null;

@@ -1,4 +1,4 @@
-import paket from "../package.json" with { type: "json" };
+import packageJson from "../package.json" with { type: "json" };
 import type { Angemeldet } from "./auth.ts";
 
 /*
@@ -10,10 +10,10 @@ import type { Angemeldet } from "./auth.ts";
 /** Größte Datei je Upload */
 export const MAX_UPLOAD = 100 * 1024 * 1024;
 
-export const VERSION = paket.version;
+export const VERSION = packageJson.version;
 
 /** Heutiger Tag in Deutschland, für Fristen (JJJJ-MM-TT) */
-export const heute = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
+export const todayInBerlin = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
 
 /** Akteur im Audit-Log: wer angemeldet ist, mit Adresse, damit das Protokoll ohne die Tabelle user lesbar bleibt */
-export const akteur = (n: Angemeldet) => (n.token ? `token:${n.token.name}` : `nutzer:${n.email}`);
+export const auditActorFor = (n: Angemeldet) => (n.token ? `token:${n.token.name}` : `nutzer:${n.email}`);

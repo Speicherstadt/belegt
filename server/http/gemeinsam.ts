@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import { z } from "zod";
 import { PERMISSIONS } from "../../shared/roles.ts";
 
-export { akteur, heute, MAX_UPLOAD, VERSION } from "../grundlagen.ts";
+export { auditActorFor as akteur, MAX_UPLOAD, todayInBerlin as heute, VERSION } from "../runtime.ts";
 
 import type { PdfReader } from "@speicherstadt/pdf";
 import type { Angemeldet, Auth } from "../auth.ts";

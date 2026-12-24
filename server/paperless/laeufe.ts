@@ -4,7 +4,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { ImportError, ImportRun, PaperlessSource } from "../../shared/api/paperless.ts";
 import { RETENTION_KINDS } from "../../shared/retention.ts";
-import { verschluesseln } from "../crypto.ts";
+import { encrypt } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { importe, importZuordnungen, paperlessQuellen } from "../db/schema.ts";
@@ -52,7 +52,7 @@ export async function quelleAnlegen(
   const [neu] = await mitAkteur(db, akteur, (tx) =>
     tx
       .insert(paperlessQuellen)
-      .values({ name: e.name, url: e.url, ciphertext: verschluesseln(schluessel, Buffer.from(e.token)) })
+      .values({ name: e.name, url: e.url, ciphertext: encrypt(schluessel, Buffer.from(e.token)) })
       .returning(),
   );
   return ohneGeheimnis(neu!);

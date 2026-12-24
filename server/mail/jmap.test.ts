@@ -199,7 +199,7 @@ describe.skipIf(!testDatenbankUrl)("JMAP-Abruf gegen Postgres", () => {
   });
 
   it("hält einen Fehler fest, etwa ein falsches Passwort", async () => {
-    await t.sql`update quellen set ciphertext = ${(await import("../crypto.ts")).verschluesseln(t.schluessel, Buffer.from("falsch"))} where id = ${quelle}`;
+    await t.sql`update quellen set ciphertext = ${(await import("../crypto.ts")).encrypt(t.schluessel, Buffer.from("falsch"))} where id = ${quelle}`;
     expect(await holen()).toEqual({ neu: 0, doppelt: 0, anhaengeVorhanden: 0, fehler: GRUND_MELDUNG.anmeldung });
     const [q] = await t.sql`select letzter_fehler from quellen where id = ${quelle}`;
     expect(q!.letzter_fehler).toBe(GRUND_MELDUNG.anmeldung);

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { proxysLesen } from "./http/client-ip.ts";
 
 /** Einstellungen aus der Umgebung; fehlt etwas Nötiges, startet der Server nicht. */
-const Schema = z.object({
+const EnvironmentSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   /** Postgres; nur der Server braucht sie, Tests nutzen TEST_DATABASE_URL */
   DATABASE_URL: z.string().url().optional(),
@@ -116,15 +116,15 @@ const Schema = z.object({
     .optional(),
 });
 
-export type Env = z.infer<typeof Schema>;
+export type Env = z.infer<typeof EnvironmentSchema>;
 
 export function readEnv(source: Record<string, string | undefined> = process.env): Env {
   // Compose übergibt eine fehlende Variable als leeren Text; sie gilt als nicht gesetzt
-  const gesetzt = Object.fromEntries(Object.entries(source).filter(([, wert]) => wert !== ""));
-  const parsed = Schema.safeParse(gesetzt);
+  const nonEmpty = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ""));
+  const parsed = EnvironmentSchema.safeParse(nonEmpty);
   if (!parsed.success) {
-    const fehler = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-    throw new Error(`Ungültige Einstellungen: ${fehler}`);
+    const errors = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    throw new Error(`Ungültige Einstellungen: ${errors}`);
   }
   return parsed.data;
 }

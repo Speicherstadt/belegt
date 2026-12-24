@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Forwarding } from "../../shared/api/workflows.ts";
-import { entschluesseln } from "../crypto.ts";
+import { decrypt } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import { weitergaben, workflowGeheimnisse, workflows } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
@@ -164,7 +164,7 @@ async function kopfwertZu(db: Umgebung["db"], schluessel: Buffer, workflowId: st
     .select({ ciphertext: workflowGeheimnisse.ciphertext })
     .from(workflowGeheimnisse)
     .where(and(eq(workflowGeheimnisse.workflowId, workflowId), eq(workflowGeheimnisse.position, position)));
-  return g ? entschluesseln(schluessel, g.ciphertext).toString() : null;
+  return g ? decrypt(schluessel, g.ciphertext).toString() : null;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { verschluesseln } from "../crypto.ts";
+import { encrypt } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { postfachAktionen, postfachMails, quellen } from "../db/schema.ts";
@@ -58,7 +58,7 @@ export async function aendern(
       .update(quellen)
       .set({
         ...felder,
-        ...(passwort === undefined ? {} : { ciphertext: verschluesseln(schluessel, Buffer.from(passwort)) }),
+        ...(passwort === undefined ? {} : { ciphertext: encrypt(schluessel, Buffer.from(passwort)) }),
         ...(andereAdresse ? { letzteUid: 0, uidValidity: null, jmapStand: null, letzterFehler: null } : {}),
       })
       .where(eq(quellen.id, id))
