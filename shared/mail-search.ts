@@ -35,10 +35,11 @@ const SHORTCUTS: Record<string, keyof MailFilter> = {
 };
 
 /**
- * Ein Stück der Suche: name:wert (Wert mit Leerzeichen in Anführungszeichen, auch typografischen), eine Wortgruppe oder ein Wort. Wortgruppen
- * sind eigene Stücke, damit „von:“ darin Text bleibt; ein fehlendes zweites Anführungszeichen gilt als am Ende gesetzt
+ * Ein Stück der Suche: name:wert (Wert mit Leerzeichen in Anführungszeichen), eine Wortgruppe oder ein Wort. Wortgruppen
+ * sind eigene Stücke, damit „von:“ darin Text bleibt. Anführungszeichen gerade oder typografisch; ein fehlendes zweites
+ * gilt als am Ende gesetzt
  */
-const PART = /(\p{L}+):(?:"([^"]*)"?|[„“]([^“”]*)[“”]?|([^\s"]+))\s*|-?"[^"]*"?|\S+/gu;
+const PART = /(\p{L}+):(?:"([^"]*)"?|[„“]([^“”]*)[“”]?|([^\s"]+))\s*|-?(?:"[^"]*"?|[„“][^“”]*[“”]?)|\S+/gu;
 
 /** Trennt die Kürzel vom übrigen Suchtext; Unbekanntes und Kürzel ohne brauchbaren Wert bleiben Text */
 export function parseMailSearch(search: string): { text: string; mail: MailFilter } {
