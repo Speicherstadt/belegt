@@ -36,7 +36,7 @@ export async function bearbeitenImKind(pdfs: Uint8Array[], auftrag: Auftrag, zei
     const aus = JSON.parse(
       await ausfuehren("bun", [KIND, JSON.stringify(auftrag), ordner, String(pdfs.length)], undefined, zeitlimit).catch(
         () => {
-          throw ableitungsFehler(422, "Das PDF lässt sich nicht bearbeiten (Zeitlimit)");
+          throw ableitungsFehler(422, "Das PDF lässt sich nicht bearbeiten (Zeit- oder Speichergrenze)");
         },
       ),
     ) as { anzahl: number } | { fehler: string; ungueltig: boolean };
