@@ -41,7 +41,13 @@ export async function applyDirectory(
   { ersteListe, jetzt }: { ersteListe: boolean; jetzt: Date },
 ) {
   // Zwei Abgleiche zugleich (Worker und Knopf) nacheinander
-  await tx.select({ id: companyAccess.id }).from(companyAccess).where(eq(companyAccess.id, accessId)).for("update");
+  const [zugang] = await tx
+    .select({ id: companyAccess.id })
+    .from(companyAccess)
+    .where(eq(companyAccess.id, accessId))
+    .for("update");
+  // Inzwischen entfernt, während die Liste kam
+  if (!zugang) return;
   const bekannte = await tx.select().from(companyMailboxes).where(eq(companyMailboxes.zugangId, accessId));
   const nachId = new Map(bekannte.map((p) => [p.externeId, p]));
   const neue = liste.filter((p) => !nachId.has(p.externeId));
@@ -59,7 +65,15 @@ export async function applyDirectory(
     await tx.update(companyMailboxes).set(felder).where(eq(companyMailboxes.id, alt.id));
     // Dasselbe Postfach unter neuer Adresse: Der Stand des Abrufs (UID) gilt weiter
     if (alt.adresse !== p.adresse)
-      await tx.update(quellen).set({ benutzer: p.adresse }).where(eq(quellen.firmenpostfachId, alt.id));
+      await tx
+        .update(quellen)
+        .set({
+          benutzer: p.adresse,
+          // „anna@firma.de (Posteingang)“ folgt mit; einen selbst gewählten Namen lässt Belegt
+          name: sql`case when starts_with(${quellen.name}, ${alt.adresse})
+                         then ${p.adresse} || substr(${quellen.name}, length(${alt.adresse}) + 1) else ${quellen.name} end`,
+        })
+        .where(eq(quellen.firmenpostfachId, alt.id));
   }
   const da = new Set(liste.map((p) => p.externeId));
   const weg = bekannte.filter((p) => !p.verschwundenAm && !da.has(p.externeId)).map((p) => p.id);

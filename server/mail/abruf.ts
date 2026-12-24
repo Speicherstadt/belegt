@@ -8,7 +8,13 @@ import { quellen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { freigeben, herzschlag, sperren, TAKT_MS } from "./abruf-sperre.ts";
 import { type MailboxMessageAddress, queueMailboxAction } from "./actions.ts";
-import { companyMailboxToken, loadCompanyApp } from "./company-access.ts";
+import {
+  assertCompanyMailbox,
+  CompanyAccessError,
+  companyMailboxToken,
+  loadCompanyApp,
+  NO_COMPANY_ACCESS,
+} from "./company-access.ts";
 import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
 import { accessToken, type OAuthKonfig } from "./oauth.ts";
@@ -153,11 +159,20 @@ export async function entfernen(
   }
 }
 
-export async function aktivSetzen(db: Datenbank, id: string, aktiv: boolean, akteur: string) {
-  const [q] = await mitAkteur(db, akteur, (tx) =>
-    tx.update(quellen).set({ aktiv }).where(eq(quellen.id, id)).returning(),
-  );
-  return q ? ohneGeheimnis(q) : null;
+/** „ohne-zugang“: Das Postfach gehörte zu einem entfernten Firmenzugang und lässt sich nicht mehr einschalten */
+export async function aktivSetzen(
+  db: Datenbank,
+  id: string,
+  aktiv: boolean,
+  akteur: string,
+): Promise<QuelleOhneGeheimnis | "ohne-zugang" | null> {
+  return mitAkteur(db, akteur, async (tx) => {
+    const [alt] = await tx.select().from(quellen).where(eq(quellen.id, id)).for("update");
+    if (!alt) return null;
+    if (aktiv && !alt.ciphertext && !alt.firmenpostfachId) return "ohne-zugang";
+    const [q] = await tx.update(quellen).set({ aktiv }).where(eq(quellen.id, id)).returning();
+    return ohneGeheimnis(q!);
+  });
 }
 
 export type AbrufErgebnis = FetchResult;
@@ -167,7 +182,9 @@ type QuelleZeile = typeof quellen.$inferSelect;
 /** Das gespeicherte Geheimnis hinter einer Quelle: Passwort, Refresh-Token oder das der App eines Firmenzugangs */
 async function geheimnisZu(db: Datenbank, schluessel: Buffer, q: QuelleZeile): Promise<string> {
   if (q.firmenpostfachId) return (await loadCompanyApp(db, schluessel, q.firmenpostfachId)).app.clientSecret;
-  return decrypt(schluessel, q.ciphertext!).toString();
+  // Deaktiviertes Postfach einer Firma, deren Zugang entfernt ist
+  if (!q.ciphertext) throw new CompanyAccessError(NO_COMPANY_ACCESS);
+  return decrypt(schluessel, q.ciphertext).toString();
 }
 
 /**
@@ -270,6 +287,7 @@ async function abrufDurchfuehren(
       throw new Error("Die Sperre des Abrufs ließ sich nicht prüfen");
     });
     if (!gehalten) throw new Error("Ein anderer Abruf hat das Postfach übernommen");
+    if (q.firmenpostfachId) await assertCompanyMailbox(db, q.id);
     const { id, neu, anhaengeVorhanden } = await mailAufnehmen(umgebung, roh, "mail", akteur);
     ergebnis.anhaengeVorhanden += anhaengeVorhanden;
     if (neu) ergebnis.neu++;

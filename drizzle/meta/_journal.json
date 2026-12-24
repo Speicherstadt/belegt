@@ -456,6 +456,13 @@
       "when": 1798146256751,
       "tag": "0064_firmenpostfaecher",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1798152914481,
+      "tag": "0065_firmenzugang_entfernen",
+      "breakpoints": true
     }
   ]
 }

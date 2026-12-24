@@ -13,8 +13,9 @@ const haken = "flex min-h-10 pointer-coarse:min-h-11 items-center gap-2 text-sm"
 /** Ab so vielen Postfächern gibt es ein Suchfeld */
 const SEARCH_FROM = 10;
 
-/** Auswählbar: noch da und noch nicht mit beiden Ordnern angebunden */
-export const isSelectable = (p: Eintrag) => !p.verschwundenAm && p.ordner.length < COMPANY_FOLDERS.length;
+/** Auswählbar: noch da, und Posteingang oder Gesendetes fehlt noch; für Gesendetes kann es mehrere Ordner geben */
+export const isSelectable = (p: Eintrag) =>
+  !p.verschwundenAm && !(p.ordner.includes("INBOX") && p.ordner.some((o) => o !== "INBOX"));
 
 function reasonOf(err: unknown): string {
   if (!(err instanceof ApiFehler)) return String(err);
@@ -190,6 +191,7 @@ export function CompanyMailboxPicker({ postfaecher }: { postfaecher: Eintrag[] }
             {o === "posteingang" ? m.company_mail_inbox() : m.company_mail_sent()}
           </label>
         ))}
+        <p className="m-0 basis-full text-muted text-sm">{m.company_mail_folders_help()}</p>
       </fieldset>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <button

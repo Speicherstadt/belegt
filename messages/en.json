@@ -1576,6 +1576,11 @@
   "mailboxes_remove_title": "Remove mailbox “{name}”?",
   "mailboxes_remove_follow": "Belegt will no longer fetch anything from this mailbox. Mails already archived stay in the archive. This cannot be undone.",
   "mailboxes_remove_blocked": "{meldung} You can deactivate it instead.",
+  "mailboxes_off": "Deactivate",
+  "mailboxes_off_named": "Deactivate mailbox “{name}”",
+  "mailboxes_on": "Activate",
+  "mailboxes_on_named": "Activate mailbox “{name}”",
+  "mailboxes_inactive": "deactivated, not fetched",
   "webhooks_edit": "Edit",
   "webhooks_edit_named": "Edit webhook “{name}”",
   "webhooks_remove": "Remove",
@@ -1715,6 +1720,9 @@
   "company_mail_err_postfach_action": "Change mailbox",
   "company_mail_err_input_title": "One entry is not valid.",
   "company_mail_err_input_do": "Check the marked field.",
+  "company_mail_err_tenant_title": "Mailboxes of another tenant are still connected.",
+  "company_mail_err_tenant_do": "“{mandant}” is entered so far. If it is the same tenant, enter it exactly like that. For another one, remove or deactivate its mailboxes first.",
+  "company_mail_err_tenant_action": "Change tenant",
   "company_mail_err_other_title": "The access was not saved.",
   "company_mail_err_other_do": "Try again; the server’s answer is under “Details”.",
   "company_mail_err_kept": "Nothing was saved, your entries are still there.",
@@ -1754,6 +1762,7 @@
   "company_mail_status_new": "new",
   "company_mail_status_gone": "no longer in Microsoft 365",
   "company_mail_folders": "What is archived",
+  "company_mail_folders_help": "Only these folders themselves. Belegt does not archive subfolders, including those an Outlook rule moves mail to, or the online archive.",
   "company_mail_inbox": "Inbox",
   "company_mail_sent": "Sent",
   "company_mail_connect": [
@@ -1795,6 +1804,6 @@
   "company_mail_err_mailbox_folder": "The folder for sent mail is missing.",
   "company_mail_remove": "Remove company access",
   "company_mail_remove_title": "Remove company access?",
-  "company_mail_remove_text": "Belegt deletes the app’s secret and the list of mailboxes. Archived mail stays. Remove connected mailboxes in the list above first.",
+  "company_mail_remove_text": "Belegt deletes the app’s secret and the list of mailboxes. Archived mail stays. Remove or deactivate connected mailboxes under “Mailboxes” first.",
   "company_mail_removed": "Company access removed."
 }

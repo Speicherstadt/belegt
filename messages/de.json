@@ -1498,6 +1498,11 @@
   "mailboxes_remove_title": "Postfach „{name}“ entfernen?",
   "mailboxes_remove_follow": "Belegt holt aus diesem Postfach nichts mehr ab. Bereits archivierte Mails bleiben im Archiv. Das lässt sich nicht rückgängig machen.",
   "mailboxes_remove_blocked": "{meldung} Stattdessen lässt es sich deaktivieren.",
+  "mailboxes_off": "Deaktivieren",
+  "mailboxes_off_named": "Postfach „{name}“ deaktivieren",
+  "mailboxes_on": "Aktivieren",
+  "mailboxes_on_named": "Postfach „{name}“ aktivieren",
+  "mailboxes_inactive": "deaktiviert, kein Abruf",
   "webhooks_edit": "Ändern",
   "webhooks_edit_named": "Webhook „{name}“ ändern",
   "webhooks_remove": "Entfernen",
@@ -1637,6 +1642,9 @@
   "company_mail_err_postfach_action": "Postfach ändern",
   "company_mail_err_input_title": "Eine Angabe passt nicht.",
   "company_mail_err_input_do": "Prüfe das markierte Feld.",
+  "company_mail_err_tenant_title": "Es sind noch Postfächer eines anderen Mandanten angebunden.",
+  "company_mail_err_tenant_do": "Bisher ist „{mandant}“ eingetragen. Ist es derselbe, trag ihn genau so ein. Für einen anderen entferne oder deaktiviere zuerst die Postfächer daraus.",
+  "company_mail_err_tenant_action": "Mandant ändern",
   "company_mail_err_other_title": "Der Zugang ist nicht gespeichert.",
   "company_mail_err_other_do": "Versuche es noch einmal; was der Server sagt, steht unter „Details“.",
   "company_mail_err_kept": "Gespeichert ist nichts, deine Eingaben stehen noch da.",
@@ -1676,6 +1684,7 @@
   "company_mail_status_new": "neu",
   "company_mail_status_gone": "nicht mehr in Microsoft 365",
   "company_mail_folders": "Was archiviert wird",
+  "company_mail_folders_help": "Nur diese Ordner selbst. Unterordner, auch solche, in die eine Outlook-Regel Mails verschiebt, und das Online-Archiv archiviert Belegt nicht.",
   "company_mail_inbox": "Posteingang",
   "company_mail_sent": "Gesendet",
   "company_mail_connect": [
@@ -1717,6 +1726,6 @@
   "company_mail_err_mailbox_folder": "Der Ordner für gesendete Mails fehlt.",
   "company_mail_remove": "Firmenzugang entfernen",
   "company_mail_remove_title": "Firmenzugang entfernen?",
-  "company_mail_remove_text": "Belegt löscht das Geheimnis der App und die Liste der Postfächer. Archivierte Mails bleiben. Angebundene Postfächer entfernst du vorher in der Liste oben.",
+  "company_mail_remove_text": "Belegt löscht das Geheimnis der App und die Liste der Postfächer. Archivierte Mails bleiben. Angebundene Postfächer entfernst oder deaktivierst du vorher unter „Postfächer“.",
   "company_mail_removed": "Firmenzugang entfernt."
 }

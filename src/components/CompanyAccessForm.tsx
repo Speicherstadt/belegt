@@ -8,8 +8,8 @@ const COMPANY_MAIL_DOCS = "https://belegt.store/eingang.html#firmenpostfaecher";
 
 type Problem = { titel: string; tun: string; feld: string | null; knopf: string };
 
-/** Je Grund der Prüfung (422), der Eingabe (400) oder eines sonstigen Fehlers: was ist, was hilft, welches Feld */
-function problemOf(f: ApiFehler): Problem {
+/** Je Grund der Prüfung (422), der Eingabe (400), eines anderen Mandanten (409) oder eines sonstigen Fehlers: was ist, was hilft, welches Feld */
+function problemOf(f: ApiFehler, mandant: string): Problem {
   const andere = {
     titel: m.company_mail_err_other_title(),
     tun: m.company_mail_err_other_do(),
@@ -22,6 +22,13 @@ function problemOf(f: ApiFehler): Problem {
       tun: m.company_mail_err_input_do(),
       feld: f.feld ?? null,
       knopf: m.mailboxes_err_eingabe_action(),
+    };
+  if (f.status === 409)
+    return {
+      titel: m.company_mail_err_tenant_title(),
+      tun: m.company_mail_err_tenant_do({ mandant }),
+      feld: "mandant",
+      knopf: m.company_mail_err_tenant_action(),
     };
   const faelle: Record<string, Problem> = {
     app: {
@@ -65,7 +72,7 @@ export function CompanyAccessForm({
   const meldung = useRef<HTMLDivElement>(null);
   const formular = useRef<HTMLFormElement>(null);
   const [bereinigt, setBereinigt] = useState<ApiFehler | null>(null);
-  const problem = fehler && problemOf(fehler);
+  const problem = fehler && problemOf(fehler, vorhanden?.mandant ?? "");
   const ungueltig = fehler && fehler !== bereinigt ? problem!.feld : null;
   const feld = { prefix, ungueltig, meldungId, geaendert: () => setBereinigt(fehler) };
   useEffect(() => titel.current?.focus(), []);

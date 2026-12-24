@@ -7,6 +7,8 @@ import type { Datenbank } from "../db/client.ts";
 import { companyAccess, companyMailboxes, quellen } from "../db/schema.ts";
 import {
   type CheckOptions,
+  COMPANY_MAIL_SERVER,
+  CompanyAccessError,
   companyApp,
   companyMailboxLogin,
   companyMailboxToken,
@@ -72,7 +74,8 @@ const FOLDER_LABEL: Record<CompanyFolder, string> = { posteingang: "Posteingang"
 
 /**
  * Bindet Ordner eines Postfachs an: je Ordner eine Quelle, die der Worker wie jede andere abruft. Vorher öffnet Belegt
- * das Postfach und sucht den Ordner für Gesendetes; scheitert das, legt es nichts an. Schon Angebundenes bleibt, wie es ist.
+ * das Postfach und sucht die Ordner für Gesendetes (sent-folders.ts, auch mehrere); scheitert das, legt es nichts an.
+ * Schon Angebundenes bleibt, wie es ist.
  */
 export async function connectCompanyMailbox(
   db: Datenbank,
@@ -84,21 +87,25 @@ export async function connectCompanyMailbox(
 ): Promise<{ ordner: string[] } | { fehler: string; grund: Grund; details: string } | null> {
   const [p] = await db.select().from(companyMailboxes).where(eq(companyMailboxes.id, id));
   if (!p) return null;
-  const firma = await loadCompanyApp(db, schluessel, id);
-  const geheimnisse = [firma.app.clientSecret];
-  const pfade = new Map<string, CompanyFolder>();
+  const geheimnisse: string[] = [];
+  // Je Ordner der Name der Quelle hinter der Adresse
+  const pfade = new Map<string, string>();
   try {
+    const firma = await loadCompanyApp(db, schluessel, id);
+    geheimnisse.push(firma.app.clientSecret);
     const token = await companyMailboxToken(firma, abfragen);
     geheimnisse.push(token);
-    const ordner = await imapPruefen(companyMailboxLogin(firma.app, p.adresse, token), oeffnen, zeitMs);
-    if (wahl.includes("posteingang")) pfade.set("INBOX", "posteingang");
+    const ordner = await imapPruefen(companyMailboxLogin(p.adresse, token), oeffnen, zeitMs);
+    if (wahl.includes("posteingang")) pfade.set("INBOX", FOLDER_LABEL.posteingang);
     if (wahl.includes("gesendet")) {
-      const gesendet = ordner.find((o) => o.gesendet);
-      if (!gesendet)
+      const gesendet = ordner.filter((o) => o.gesendet);
+      if (!gesendet.length)
         return { fehler: "Im Postfach fehlt der Ordner für gesendete Mails", grund: "ordner", details: "" };
-      pfade.set(gesendet.id, "gesendet");
+      for (const o of gesendet)
+        pfade.set(o.id, gesendet.length > 1 ? `${FOLDER_LABEL.gesendet}, ${o.pfad}` : FOLDER_LABEL.gesendet);
     }
   } catch (err) {
+    if (err instanceof CompanyAccessError) return { fehler: err.message, grund: "unbekannt", details: "" };
     const grund = fehlerGrund(err);
     return { fehler: GRUND_MELDUNG[grund], grund, details: bereinigen(err, geheimnisse) };
   }
@@ -111,14 +118,11 @@ export async function connectCompanyMailbox(
       .from(quellen)
       .where(eq(quellen.firmenpostfachId, id));
     const neue = [...pfade].filter(([pfad]) => !angebunden.some((q) => q.ordner === pfad));
-    const { host, port, tls } = companyMailboxLogin(firma.app, da.adresse, "");
     if (neue.length)
       await tx.insert(quellen).values(
-        neue.map(([ordner, art]) => ({
-          name: `${da.adresse} (${FOLDER_LABEL[art]})`,
-          host,
-          port,
-          tls,
+        neue.map(([ordner, label]) => ({
+          name: `${da.adresse} (${label})`,
+          ...COMPANY_MAIL_SERVER,
           benutzer: da.adresse,
           ordner,
           art: "imap" as const,

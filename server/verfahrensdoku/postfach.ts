@@ -50,6 +50,7 @@ function companyMailboxParagraph({ zugang, postfaecher }: CompanyMailboxes): str
   return [
     `Die Postfächer der Firma in Microsoft 365 (Mandant ${zugang.mandant}) ruft Belegt mit einem Zugang der Anwendung ab, ohne Anmeldung der einzelnen Personen; ihr Geheimnis liegt verschlüsselt (AES-256-GCM). In welche Postfächer die Anwendung darf, legt die Administration in Exchange Online je Postfach fest.`,
     `Die Liste umfasst ${countLabel(da.length, "Postfach", "Postfächer")}; angebunden: ${angebunden} (Liste unten), nicht angebunden und nicht archiviert: ${da.length - angebunden}.`,
+    "Archiviert werden nur die genannten Ordner selbst, nicht ihre Unterordner, nicht andere Ordner, in die eine Regel in Outlook Mails verschiebt, und nicht das Online-Archiv.",
     "Belegt gleicht die Liste einmal am Tag ab und meldet neue und verschwundene Postfächer dem Inhaber; archiviert wird ein neues erst, wenn er es auswählt. Verschwindet ein Postfach, endet der Abruf, das Archivierte bleibt.",
   ].join(" ");
 }

@@ -217,10 +217,21 @@ Quellen, **Ganze Firma aus Microsoft 365**, hinterlegt der Inhaber einmal den Zu
 der Postfächer und wählt aus, welche Belegt archiviert, je Posteingang und Gesendet (Vorgabe: beide). Jeder Ordner steht dann
 unter Postfächer wie jedes andere und wird genauso abgerufen, nur lesend. Google Workspace geht so noch nicht.
 
-- **Neu und verschwunden:** Einmal am Tag gleicht Belegt die Liste ab, sofort mit „Jetzt abgleichen“. Neue und
+- **Nicht archiviert:** Unterordner und andere Ordner, auch solche, in die eine Regel in Outlook Mails verschiebt, und das
+  Online-Archiv. Mails, die eine Regel sofort aus dem Posteingang verschiebt, kommen so nicht ins Archiv; das
+  [SMTP-Journal](#smtp-journal) erfasst neue Mails unabhängig vom Ordner.
+- **Gesendet:** Exchange kennzeichnet den Ordner nicht, Belegt erkennt ihn am Namen, etwa „Gesendete Elemente“ oder „Sent
+  Items“. Hat ein Postfach mehrere, etwa zusätzlich „Sent“ von einem anderen Mailprogramm, bindet Belegt alle an.
+- **Neu und verschwunden:** Einmal am Tag gleicht Belegt die Liste ab, auch während ein langer Abruf läuft, sofort mit „Jetzt abgleichen“. Neue und
   verschwundene Postfächer meldet es auf der Seite und per [Benachrichtigung](betrieb.md#benachrichtigungen). Archiviert
-  wird ein neues erst, wenn du es auswählst. Ein verschwundenes ruft Belegt nicht mehr ab, denn seine Adresse kann neu
-  vergeben sein; Archiviertes bleibt.
+  wird ein neues erst, wenn du es auswählst. Ein verschwundenes ruft Belegt nicht mehr ab, ein laufender
+  Abruf endet mit der nächsten Mail; Archiviertes bleibt.
+- **Neue Adresse:** Belegt erkennt ein Postfach an seiner Kennung bei Microsoft. Bekommt es eine andere Adresse, geht der
+  Abruf mit ihr weiter, und der Name unter Postfächer folgt.
+- **Neu vergebene Adresse:** Bekommt eine andere Person die Adresse eines gelöschten Kontos, steht sie als neues Postfach
+  in der Liste, das du eigens auswählst. Das merkt Belegt erst beim nächsten Abgleich, bis dahin kann es unter der
+  alten Anbindung Mails der neuen Person abholen, wenn die App ihr Postfach öffnen darf. Klick deshalb nach dem
+  Löschen eines Kontos auf „Jetzt abgleichen“, bevor du die Adresse neu vergibst.
 - **Fehler:** Kommt Belegt in ein Postfach nicht hinein, steht der Fehler dort, die übrigen laufen weiter.
 - **Interne Mails:** Liefert Exchange Kopie und Original mit gleichen Rohdaten, liegt die Mail einmal im Archiv. Weichen
   die Köpfe ab, sind es zwei Dokumente.
@@ -281,7 +292,10 @@ Postfach; beim Anbinden sagt Belegt, wenn es nicht hineinkommt.
 
 In Belegt trägst du dann Mandant (Verzeichnis-ID oder Domain), Anwendungs-ID, Clientschlüssel und ein freigegebenes
 Postfach zum Prüfen ein. Belegt meldet die App an, liest die Liste, öffnet das Postfach und speichert erst dann.
-Entfernen lässt sich der Zugang, wenn kein Postfach daraus mehr angebunden ist.
+Entfernen lässt sich der Zugang, wenn alle Postfächer daraus entfernt oder deaktiviert sind; ebenso der Wechsel zu einem
+anderen Mandanten. Belegt löscht dabei das Geheimnis. Deaktivieren statt Entfernen brauchst du, wenn es zu einem Postfach
+schon ein Protokoll der [Aktionen](#nach-dem-abholen) gibt: Es bleibt mit seinem Protokoll in der Liste, lässt sich ohne
+den Zugang aber nicht wieder einschalten. Richtest du ihn neu ein, bindest du das Postfach neu an.
 
 ### Nach dem Abholen
 

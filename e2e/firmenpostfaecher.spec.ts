@@ -78,11 +78,38 @@ test("Firmenzugang einrichten, Postfächer auswählen, neues Postfach nur als Hi
   await expect(karte.getByText("1 neues Postfach in Microsoft 365.")).toHaveCount(0);
   await expect(karte.getByRole("status").filter({ hasText: "Hinweis bestätigt." })).toBeFocused();
 
-  // Entfernen geht erst, wenn nichts mehr angebunden ist
+  // Ein anderer Mandant geht nicht unter angebundenen Postfächern; die Meldung nennt den eingetragenen
+  await karte.getByRole("button", { name: "Firmenzugang ändern" }).click();
+  await karte.getByLabel("Mandant").fill("andere.example");
+  await karte.getByLabel("Geheimer Clientschlüssel").fill(TEST_APP.geheimnis);
+  await karte.getByLabel("Postfach zum Prüfen").fill("anna@firma.example");
+  await karte.getByRole("button", { name: "Zugang prüfen und speichern" }).click();
+  await expect(meldung).toContainText(`Bisher ist „${TEST_APP.mandant}“ eingetragen.`);
+  await axeHellUndDunkel(page, "Anderer Mandant");
+  await meldung.getByRole("button", { name: "Mandant ändern" }).click();
+  await expect(karte.getByLabel("Mandant")).toBeFocused();
+  await karte.getByRole("button", { name: "Abbrechen" }).click();
+
+  // Entfernen geht erst, wenn alles daraus entfernt oder deaktiviert ist
   await karte.getByRole("button", { name: "Firmenzugang entfernen" }).click();
   const dialog = page.getByRole("dialog", { name: "Firmenzugang entfernen?" });
   await dialog.getByRole("button", { name: "Firmenzugang entfernen" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Es sind noch Postfächer aus diesem Zugang angebunden.");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
+  const deaktivieren = page.getByRole("button", { name: /^Postfach „.*@firma\.example \(.*“ deaktivieren$/ });
+  await expect(deaktivieren).toHaveCount(4);
+  for (const uebrig of [3, 2, 1, 0]) {
+    await deaktivieren.first().click();
+    await expect(deaktivieren).toHaveCount(uebrig);
+  }
+  await expect(page.getByText("deaktiviert, kein Abruf")).toHaveCount(4);
+  await axeHellUndDunkel(page, "Deaktiviert");
+  await karte.getByRole("button", { name: "Firmenzugang entfernen" }).click();
+  await dialog.getByRole("button", { name: "Firmenzugang entfernen" }).click();
+  await expect(karte.getByRole("status").filter({ hasText: "Firmenzugang entfernt." })).toBeFocused();
+  await expect(karte.getByRole("button", { name: "Firmenzugang einrichten" })).toBeVisible();
+  // Die Quellen bleiben, einschalten lassen sie sich ohne den Zugang nicht
+  await page.getByRole("button", { name: "Postfach „anna@firma.example (Posteingang)“ aktivieren" }).click();
+  await expect(page.getByRole("alert")).toContainText("Der Firmenzugang zu diesem Postfach ist entfernt.");
 });

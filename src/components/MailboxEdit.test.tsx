@@ -159,6 +159,14 @@ describe("Postfach entfernen: Rückfrage", () => {
   });
 });
 
+describe("Postfach deaktivieren", () => {
+  it("bietet je nach Stand Deaktivieren oder Aktivieren an, mit Namen und nur dem Inhaber", () => {
+    expect(zeigen()).toMatch(/aria-label="Postfach „Postfach“ deaktivieren"[^>]*>Deaktivieren</);
+    expect(zeigen({ ...quelle, aktiv: false })).toMatch(/aria-label="Postfach „Postfach“ aktivieren"[^>]*>Aktivieren</);
+    expect(zeigen(quelle, false)).not.toContain("eaktivieren");
+  });
+});
+
 describe("Postfach: Aufrufe", () => {
   afterEach(() => vi.unstubAllGlobals());
   const stub = (res: Response) => {

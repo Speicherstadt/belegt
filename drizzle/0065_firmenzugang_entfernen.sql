@@ -1,0 +1,2 @@
+ALTER TABLE "quellen" DROP CONSTRAINT "quellen_geheimnis";--> statement-breakpoint
+ALTER TABLE "quellen" ADD CONSTRAINT "quellen_geheimnis" CHECK (case when "quellen"."ciphertext" is null then "quellen"."firmenpostfach_id" is not null or not "quellen"."aktiv" else "quellen"."firmenpostfach_id" is null end);

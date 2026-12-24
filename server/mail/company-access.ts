@@ -1,14 +1,14 @@
-import { count, eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { CompanyAccessCheckReason, CompanyMailboxes } from "../../shared/api/operations.ts";
 import { decrypt, encrypt } from "../crypto.ts";
-import { mitAkteur } from "../db/akteur.ts";
+import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { companyAccess, companyMailboxes, quellen } from "../db/schema.ts";
 import type { Oeffnen, Zugang } from "./abruf.ts";
 import { applyDirectory } from "./company-sync.ts";
 import { type DirectoryMailbox, GRAPH_SCOPE, listMicrosoftMailboxes } from "./microsoft-directory.ts";
-import { type Abfragen, type AnbieterKonfig, appToken, endpunkte } from "./oauth.ts";
+import { type Abfragen, type AnbieterKonfig, appToken } from "./oauth.ts";
 import { bereinigen, fehlerGrund, GRUND_MELDUNG, imapPruefen } from "./pruefen.ts";
 
 /*
@@ -20,20 +20,19 @@ import { bereinigen, fehlerGrund, GRUND_MELDUNG, imapPruefen } from "./pruefen.t
 
 const IMAP_SCOPE = "https://outlook.office365.com/.default";
 
+const TENANT = /^([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|[a-z0-9-]+(\.[a-z0-9-]+)+)$/;
+
 export const CompanyAccessInput = z.object({
-  /** ID oder Domain eines Mandanten; „common“ gibt es ohne Anmeldung einer Person nicht */
-  mandant: z.union(
-    [
-      z.guid(),
-      z
-        .string()
-        .trim()
-        .toLowerCase()
-        .max(253)
-        .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/),
-    ],
-    { message: "ID oder Domain des Mandanten, etwa firma.onmicrosoft.com" },
-  ),
+  /**
+   * ID oder Domain eines Mandanten; „common“ gibt es ohne Anmeldung einer Person nicht. Immer klein, damit dieselbe ID in
+   * anderer Schreibweise nicht als anderer Mandant gilt
+   */
+  mandant: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(253)
+    .regex(TENANT, { message: "ID oder Domain des Mandanten, etwa firma.onmicrosoft.com" }),
   clientId: z.guid({ message: "Die Anwendungs-ID ist eine Kennung wie 00000000-0000-0000-0000-000000000000" }),
   geheimnis: z.string().trim().min(1).max(1000),
   /** Daran prüft Belegt vor dem Speichern, ob die App Postfächer öffnen darf */
@@ -49,11 +48,23 @@ export interface CompanyApp {
 
 type AccessRow = typeof companyAccess.$inferSelect;
 
-export const companyApp = (schluessel: Buffer, z: AccessRow): AnbieterKonfig => ({
-  clientId: z.clientId,
-  clientSecret: decrypt(schluessel, z.ciphertext).toString(),
-  tenant: z.mandant,
-});
+/** Ein Zustand des Firmenzugangs, den der Inhaber beheben kann; die Meldung geht so an ihn */
+export class CompanyAccessError extends Error {}
+export const NO_COMPANY_ACCESS = "Der Zugang der Firma ist nicht mehr eingerichtet";
+
+export function companyApp(schluessel: Buffer, z: AccessRow): AnbieterKonfig {
+  try {
+    return {
+      clientId: z.clientId,
+      clientSecret: decrypt(schluessel, z.ciphertext).toString(),
+      tenant: z.mandant,
+    };
+  } catch {
+    throw new CompanyAccessError(
+      "Das Geheimnis der App lässt sich nicht entschlüsseln, vermutlich hat sich BELEGT_SCHLUESSEL geändert. Gib es unter „Firmenzugang ändern“ neu ein.",
+    );
+  }
+}
 
 export async function loadCompanyApp(db: Datenbank, schluessel: Buffer, mailboxId: string): Promise<CompanyApp> {
   const [z] = await db
@@ -61,20 +72,35 @@ export async function loadCompanyApp(db: Datenbank, schluessel: Buffer, mailboxI
     .from(companyMailboxes)
     .innerJoin(companyAccess, eq(companyAccess.id, companyMailboxes.zugangId))
     .where(eq(companyMailboxes.id, mailboxId));
-  if (!z) throw new Error("Der Zugang der Firma ist nicht mehr eingerichtet");
+  if (!z) throw new CompanyAccessError(NO_COMPANY_ACCESS);
   return { app: companyApp(schluessel, z.zugang), verschwunden: z.verschwundenAm !== null };
+}
+
+const MAILBOX_GONE = "Das Postfach gibt es bei Microsoft 365 nicht mehr";
+
+/**
+ * Wirft, wenn das Postfach einer Quelle inzwischen verschwunden oder ihr Zugang entfernt ist: Ein Abruf kann Stunden
+ * laufen, seine Verbindung überlebt beides
+ */
+export async function assertCompanyMailbox(db: Datenbank, quelleId: string) {
+  const [p] = await db
+    .select({ verschwundenAm: companyMailboxes.verschwundenAm })
+    .from(quellen)
+    .innerJoin(companyMailboxes, eq(companyMailboxes.id, quellen.firmenpostfachId))
+    .where(eq(quellen.id, quelleId));
+  if (!p) throw new CompanyAccessError(NO_COMPANY_ACCESS);
+  if (p.verschwundenAm) throw new CompanyAccessError(MAILBOX_GONE);
 }
 
 /** Access-Token für den Abruf. Ein verschwundenes Postfach holt Belegt nicht mehr: Seine Adresse kann neu vergeben sein */
 export async function companyMailboxToken({ app, verschwunden }: CompanyApp, abfragen?: Abfragen): Promise<string> {
-  if (verschwunden) throw new Error("Das Postfach gibt es bei Microsoft 365 nicht mehr");
+  if (verschwunden) throw new CompanyAccessError(MAILBOX_GONE);
   return appToken("microsoft", app, IMAP_SCOPE, abfragen);
 }
 
-export const companyMailboxLogin = (app: AnbieterKonfig, adresse: string, accessToken: string): Zugang => ({
-  host: endpunkte("microsoft", app).host,
-  port: 993,
-  tls: true,
+export const COMPANY_MAIL_SERVER = { host: "outlook.office365.com", port: 993, tls: true };
+export const companyMailboxLogin = (adresse: string, accessToken: string): Zugang => ({
+  ...COMPANY_MAIL_SERVER,
   benutzer: adresse,
   passwort: "",
   ordner: "INBOX",
@@ -124,17 +150,51 @@ async function checkAccess(
   if ("fehler" in liste) return liste;
   const imap = await attempt("app", () => appToken("microsoft", app, IMAP_SCOPE, abfragen));
   if ("fehler" in imap) return imap;
-  const auf = await attempt(
-    "postfach",
-    () => imapPruefen(companyMailboxLogin(app, postfach, imap.wert), oeffnen, zeitMs),
-    [imap.wert],
-  );
+  const auf = await attempt("postfach", () => imapPruefen(companyMailboxLogin(postfach, imap.wert), oeffnen, zeitMs), [
+    imap.wert,
+  ]);
   return "fehler" in auf ? auf : liste.wert;
 }
 
+/** Noch aktive Postfächer hängen am Zugang; belegt ist der Mandant, wie er eingetragen ist */
+export type InUse = { belegt: string };
+
+const lockAccess = (tx: Tx) =>
+  tx.select().from(companyAccess).where(eq(companyAccess.anbieter, "microsoft")).for("update");
+
+/** Auch ein Postfach, das im selben Moment angebunden wird, hält den Zugang (Fremdschlüssel); die Transaktion ist dann zurück */
+async function unlessConnected<T>(db: Datenbank, tun: () => Promise<T>): Promise<T | InUse> {
+  try {
+    return await tun();
+  } catch (err) {
+    const e = err as { code?: string; cause?: { code?: string } };
+    if ((e.code ?? e.cause?.code) !== "23503") throw err;
+    const [z] = await db.select({ mandant: companyAccess.mandant }).from(companyAccess);
+    return { belegt: z?.mandant ?? "" };
+  }
+}
+
 /**
- * Richtet den Zugang ein oder erneuert ihn (neues Geheimnis, andere App). Erst prüfen, dann speichern. „belegt“: Ein
- * anderer Mandant geht nicht, solange Postfächer des bisherigen angebunden sind; ihre Quellen zeigten sonst ins Leere.
+ * Löscht Zugang, Geheimnis und Liste. Deaktivierte Quellen daraus bleiben ohne Zugang stehen, denn an ihnen hängt das
+ * Protokoll der Aktionen. Die Zeile des Zugangs zuerst sperren, wie der Abgleich (company-sync.ts), sonst Deadlock
+ */
+async function deleteAccess(tx: Tx, z: AccessRow): Promise<InUse | null> {
+  const angebunden = await tx
+    .select({ id: quellen.id, aktiv: quellen.aktiv })
+    .from(quellen)
+    .innerJoin(companyMailboxes, eq(companyMailboxes.id, quellen.firmenpostfachId))
+    .where(eq(companyMailboxes.zugangId, z.id))
+    .for("update", { of: quellen });
+  if (angebunden.some((q) => q.aktiv)) return { belegt: z.mandant };
+  const ids = angebunden.map((q) => q.id);
+  if (ids.length) await tx.update(quellen).set({ firmenpostfachId: null }).where(inArray(quellen.id, ids));
+  await tx.delete(companyAccess).where(eq(companyAccess.id, z.id));
+  return null;
+}
+
+/**
+ * Richtet den Zugang ein oder erneuert ihn (neues Geheimnis, andere App). Erst prüfen, dann speichern. InUse: Ein
+ * anderer Mandant geht nicht, solange Postfächer des bisherigen abgerufen werden.
  */
 export async function saveCompanyAccess(
   db: Datenbank,
@@ -142,43 +202,40 @@ export async function saveCompanyAccess(
   eingabe: AccessInput,
   akteur: string,
   optionen: CheckOptions,
-): Promise<"ok" | "belegt" | CheckFailure> {
+): Promise<"ok" | InUse | CheckFailure> {
   const { mandant, clientId, geheimnis, postfach } = eingabe;
   const liste = await checkAccess({ clientId, clientSecret: geheimnis, tenant: mandant }, postfach, optionen);
   if ("fehler" in liste) return liste;
   const felder = { mandant, clientId, ciphertext: encrypt(schluessel, Buffer.from(geheimnis)) };
-  return mitAkteur(db, akteur, async (tx) => {
-    const [alt] = await tx.select().from(companyAccess).where(eq(companyAccess.anbieter, "microsoft")).for("update");
-    if (alt?.mandant === mandant) {
-      await tx.update(companyAccess).set(felder).where(eq(companyAccess.id, alt.id));
-      await applyDirectory(tx, alt.id, liste, { ersteListe: false, jetzt: new Date() });
-      return "ok";
-    }
-    if (alt) {
-      const [n] = await tx.select({ n: count() }).from(quellen).where(sql`${quellen.firmenpostfachId} is not null`);
-      if (n!.n) return "belegt";
-      await tx.delete(companyAccess).where(eq(companyAccess.id, alt.id));
-    }
-    const [neu] = await tx
-      .insert(companyAccess)
-      .values({ anbieter: "microsoft", ...felder })
-      .returning();
-    await applyDirectory(tx, neu!.id, liste, { ersteListe: true, jetzt: new Date() });
-    return "ok";
-  });
+  return unlessConnected(db, () =>
+    mitAkteur(db, akteur, async (tx) => {
+      const [alt] = await lockAccess(tx);
+      if (alt?.mandant === mandant) {
+        await tx.update(companyAccess).set(felder).where(eq(companyAccess.id, alt.id));
+        await applyDirectory(tx, alt.id, liste, { ersteListe: false, jetzt: new Date() });
+        return "ok" as const;
+      }
+      const belegt = alt && (await deleteAccess(tx, alt));
+      if (belegt) return belegt;
+      const [neu] = await tx
+        .insert(companyAccess)
+        .values({ anbieter: "microsoft", ...felder })
+        .returning();
+      await applyDirectory(tx, neu!.id, liste, { ersteListe: true, jetzt: new Date() });
+      return "ok" as const;
+    }),
+  );
 }
 
-/** Entfernt Zugang, Geheimnis und Liste; „belegt“, solange noch ein Postfach daraus angebunden ist (Fremdschlüssel) */
-export async function removeCompanyAccess(db: Datenbank, akteur: string): Promise<"entfernt" | "unbekannt" | "belegt"> {
-  try {
-    const weg = await mitAkteur(db, akteur, (tx) => tx.delete(companyAccess).returning({ id: companyAccess.id }));
-    return weg.length ? "entfernt" : "unbekannt";
-  } catch (err) {
-    const e = err as { code?: string; cause?: { code?: string } };
-    if ((e.code ?? e.cause?.code) === "23503") return "belegt";
-    throw err;
-  }
-}
+/** Entfernt Zugang, Geheimnis und Liste; InUse, solange noch ein Postfach daraus abgerufen wird */
+export const removeCompanyAccess = (db: Datenbank, akteur: string): Promise<"entfernt" | "unbekannt" | InUse> =>
+  unlessConnected(db, () =>
+    mitAkteur(db, akteur, async (tx) => {
+      const [z] = await lockAccess(tx);
+      if (!z) return "unbekannt" as const;
+      return (await deleteAccess(tx, z)) ?? ("entfernt" as const);
+    }),
+  );
 
 /** Zugang ohne Geheimnis und die Liste der Postfächer mit ihren angebundenen Ordnern */
 export async function loadCompanyMailboxes(db: Datenbank): Promise<CompanyMailboxes> {

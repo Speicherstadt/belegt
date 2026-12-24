@@ -198,6 +198,11 @@ function aktionRouten(app: App, umgebung: AppUmgebung) {
     const q = id.success
       ? await quelleSchalten(umgebung.db, id.data, c.req.param("schalter") === "aktivieren", akteur(c.get("nutzer")))
       : null;
+    if (q === "ohne-zugang")
+      return c.json(
+        { fehler: "Der Firmenzugang zu diesem Postfach ist entfernt. Richte ihn neu ein und binde es dort wieder an." },
+        409,
+      );
     return q ? c.json(q) : c.json({ fehler: "Nicht gefunden" }, 404);
   });
 }

@@ -116,6 +116,8 @@ export const betriebApi = {
   }) => aufruf<Quelle>("/api/quellen", json(q)),
   quelleAendern: (id: string, e: QuelleAenderung) =>
     aufruf<Quelle>(`/api/quellen/${id}`, { ...json(e), method: "PATCH" }),
+  quelleSchalten: (id: string, aktiv: boolean) =>
+    aufruf<Quelle>(`/api/quellen/${id}/${aktiv ? "aktivieren" : "deaktivieren"}`, { method: "POST" }),
   quelleEntfernen: (id: string) => antwort(`/api/quellen/${id}`, { method: "DELETE" }),
   quelleAbrufen: (id: string) =>
     aufruf<AbrufErgebnis>(`/api/quellen/${id}/abrufen`, {

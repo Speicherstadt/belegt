@@ -47,9 +47,11 @@ export function companyMailboxRoutes(app: App, umgebung: AppUmgebung) {
       abfragen,
       zeitMs,
     });
-    if (r === "belegt")
+    if (r !== "ok" && "belegt" in r)
       return c.json(
-        { fehler: "Es sind noch Postfächer dieses Mandanten angebunden. Entferne sie zuerst, dann geht ein anderer." },
+        {
+          fehler: `Eingetragen ist der Mandant „${r.belegt}“, und Postfächer daraus sind noch angebunden. Ist es derselbe, trag ihn genau so ein; für einen anderen entferne oder deaktiviere sie zuerst.`,
+        },
         409,
       );
     if (r !== "ok") return c.json(r, 422);
@@ -59,8 +61,11 @@ export function companyMailboxRoutes(app: App, umgebung: AppUmgebung) {
   app.delete("/api/firmenzugang", async (c) => {
     const r = await removeCompanyAccess(db, akteur(c.get("nutzer")));
     if (r === "unbekannt") return c.json({ fehler: "Nicht gefunden" }, 404);
-    if (r === "belegt")
-      return c.json({ fehler: "Es sind noch Postfächer aus diesem Zugang angebunden. Entferne sie zuerst." }, 409);
+    if (r !== "entfernt")
+      return c.json(
+        { fehler: "Es sind noch Postfächer aus diesem Zugang angebunden. Entferne oder deaktiviere sie zuerst." },
+        409,
+      );
     return c.body(null, 204);
   });
 

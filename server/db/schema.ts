@@ -239,7 +239,10 @@ export const quellen = pgTable(
     tls: boolean("tls").notNull().default(true),
     benutzer: text("benutzer").notNull(),
     ordner: text("ordner").notNull().default("INBOX"),
-    /** null nur bei einem Firmenpostfach: Dort gilt das Geheimnis des Firmenzugangs */
+    /**
+     * null nur bei einem Firmenpostfach: Dort gilt das Geheimnis des Firmenzugangs. Ist der entfernt, fehlt auch
+     * firmenpostfach_id, und die Quelle bleibt deaktiviert stehen (Protokoll der Aktionen)
+     */
     ciphertext: bytea("ciphertext"),
     firmenpostfachId: uuid("firmenpostfach_id").references(() => companyMailboxes.id),
     letzteUid: bigint("letzte_uid", { mode: "number" }).notNull().default(0),
@@ -277,7 +280,10 @@ export const quellen = pgTable(
     loeschenBestaetigtAm: timestamp("loeschen_bestaetigt_am", { withTimezone: true }),
   },
   (t) => [
-    check("quellen_geheimnis", sql`(${t.ciphertext} is null) = (${t.firmenpostfachId} is not null)`),
+    check(
+      "quellen_geheimnis",
+      sql`case when ${t.ciphertext} is null then ${t.firmenpostfachId} is not null or not ${t.aktiv} else ${t.firmenpostfachId} is null end`,
+    ),
     check("quellen_port", sql`${t.port} between 1 and 65535`),
     check("quellen_art", sql`${t.art} in ('imap', 'jmap')`),
     check("quellen_oauth", sql`${t.oauth} is null or (${t.oauth} in ('microsoft', 'google') and ${t.art} = 'imap')`),
