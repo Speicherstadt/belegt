@@ -72,6 +72,49 @@ async function backup(db: Datenbank, { tage }: Anlaesse["backup"], { jetzt }: La
   return meldungen;
 }
 
+/**
+ * Firmenpostfächer (server/mail/company-mailboxes.ts), die beim Anbieter dazukamen oder verschwanden, bis der Inhaber
+ * den Hinweis bestätigt, und ein Abgleich, der seit Tagen scheitert. Nur Zahlen: Namen und Adressen stehen in Belegt
+ */
+async function firmenpostfaecher(db: Datenbank, tage: number, jetzt: Date): Promise<Meldung[]> {
+  const offen = await db.execute<{ id: string; weg: boolean }>(
+    sql`select id, verschwunden_am is not null as weg from firmenpostfaecher where not gesehen order by id`,
+  );
+  const [veraltet] = await db.execute<{ id: string; abgeglichen_am: Date; letzter_fehler: string | null }>(sql`
+    select id, abgeglichen_am, letzter_fehler from firmenzugaenge
+     where abgeglichen_am < ${new Date(jetzt.getTime() - (tage + 1) * 86_400_000).toISOString()}::timestamptz`);
+  const weg = offen.filter((p) => p.weg).length;
+  const neu = offen.length - weg;
+  const zahl = (n: number) => `${n} Postf${n === 1 ? "ach" : "ächer"}`;
+  const meldungen: Meldung[] = [];
+  if (offen.length)
+    meldungen.push({
+      anlass: "postfach",
+      zustand: `firma:${kurz(JSON.stringify(offen.map((p) => [p.id, p.weg])))}`,
+      betreff: "Belegt: Postfächer in Microsoft 365 haben sich geändert",
+      zeilen: [
+        ...(neu
+          ? [`Neu in Microsoft 365: ${zahl(neu)}. Belegt archiviert erst, wenn du unter Quellen auswählst.`]
+          : []),
+        ...(weg ? [`Nicht mehr in Microsoft 365: ${zahl(weg)}. Was schon archiviert ist, bleibt im Archiv.`] : []),
+      ],
+      pfad: "/quellen",
+      abstandStunden: 7 * 24,
+    });
+  if (veraltet)
+    meldungen.push({
+      anlass: "postfach",
+      zustand: `firma-abgleich:${veraltet.id}`,
+      betreff: "Belegt: Liste der Postfächer aus Microsoft 365 nicht abgeglichen",
+      zeilen: [
+        `Die Liste der Postfächer wurde seit ${zeit(veraltet.abgeglichen_am)} nicht abgeglichen; neue Postfächer meldet Belegt so nicht.`,
+        ...(veraltet.letzter_fehler ? [`Letzter Fehler: ${veraltet.letzter_fehler.slice(0, 300)}`] : []),
+      ],
+      pfad: "/quellen",
+    });
+  return meldungen;
+}
+
 async function postfach(db: Datenbank, { tage }: Anlaesse["postfach"], { jetzt }: Lage): Promise<Meldung[]> {
   const grenze = new Date(jetzt.getTime() - tage * 86_400_000);
   const alt = await db.execute<{
@@ -111,6 +154,7 @@ async function postfach(db: Datenbank, { tage }: Anlaesse["postfach"], { jetzt }
         pfad: "/quellen",
       }),
     ),
+    ...(await firmenpostfaecher(db, tage, jetzt)),
   ];
 }
 

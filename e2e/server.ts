@@ -19,6 +19,7 @@ import { inhalteErzeugen } from "../server/inhalt/inhalt.ts";
 import type { Oeffnen } from "../server/mail/abruf.ts";
 import { imapOeffnen } from "../server/mail/imapflow.ts";
 import { smtpServer } from "../server/mail/smtp.ts";
+import { testMicrosoft, testUser } from "../server/mail/test-microsoft.ts";
 import { testPostfaecher } from "../server/mail/test-postfach.ts";
 import { createMatchingSuggestions } from "../server/matching/suggestions.ts";
 import { naechsterImport } from "../server/paperless/ausfuehren.ts";
@@ -81,7 +82,29 @@ const mail = { absender, versender: smtpVersender({ url: `smtp://127.0.0.1:${SMT
  */
 const attrappe = testPostfaecher();
 const schonGeoeffnet = new Set<string>();
+/**
+ * Nachgebautes Microsoft 365 für Firmenpostfächer (e2e/firmenpostfaecher.spec.ts): „gesperrt“ ist in Exchange nicht
+ * freigegeben. Clara fehlt beim Einrichten und ist beim Abgleich danach da: Sie steht in jeder zweiten Liste, gezählt
+ * ab dem letzten falschen Geheimnis, mit dem der Test beginnt (sonst zählte ein abgebrochener Lauf mit).
+ */
+const microsoft = testMicrosoft([]);
+const belegschaft = [
+  testUser("anna", "Anna Ahorn"),
+  testUser("bernd", "Bernd Birke"),
+  testUser("gesperrt", "Gesine Gesperrt"),
+  testUser("rechnung", "Rechnungseingang"),
+];
+for (const u of [...belegschaft, testUser("clara")])
+  microsoft.postfach(u.mail!, { freigeben: !u.mail!.startsWith("gesperrt") });
+const listen = { anzahl: 0 };
+const microsoftAbfragen = (url: string, init: RequestInit) => {
+  if (String(init.body).includes("client_secret=falsch")) listen.anzahl = 0;
+  if (url.startsWith("https://graph.microsoft.com/") && !url.includes("skiptoken"))
+    microsoft.stand.users = listen.anzahl++ % 2 ? [...belegschaft, testUser("clara", "Clara Conrad")] : belegschaft;
+  return microsoft.abfragen(url, init);
+};
 const oeffnen: Oeffnen = async (zugang) => {
+  if (zugang.host === "outlook.office365.com") return microsoft.oeffnen(zugang);
   if (!zugang.host.endsWith(".test")) return imapOeffnen(zugang);
   if (zugang.passwort !== POSTFACH_PASSWORT)
     throw Object.assign(new Error("Command failed"), {
@@ -125,12 +148,14 @@ Bun.serve({
     oeffnenMit: { name: "Office im Browser", url: "https://office.example/oeffnen?datei={url}&name={name}" },
     // Google mit nachgebautem Token-Endpunkt; die Anmeldeseite des Anbieters fängt der Test im Browser ab
     oauth: { google: { clientId: "e2e-client", clientSecret: "e2e-geheim" } },
-    abfragen: async () =>
-      Response.json({
+    abfragen: async (url, init) => {
+      if (/^https:\/\/(login\.microsoftonline|graph\.microsoft)\.com\//.test(url)) return microsoftAbfragen(url, init);
+      return Response.json({
         access_token: "e2e-access",
         refresh_token: "e2e-refresh",
         id_token: `kopf.${Buffer.from(JSON.stringify({ email: "anna@gmail.example" })).toString("base64url")}.sig`,
-      }),
+      });
+    },
   }).fetch,
   maxRequestBodySize: 110 * 1024 * 1024,
 });

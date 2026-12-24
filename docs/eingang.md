@@ -186,7 +186,8 @@ beginnt der Abruf von vorn; bei einem anderen Server, Port oder Benutzer entfall
 (im Protokoll als entfallen), weil ihre UIDs zum alten Postfach gehörten. Bei einem Postfach
 über Microsoft oder Google gehen nur Name und Ordner; Passwort, Server, Port, TLS und Benutzer bleiben. Entfernen geht,
 solange keine [Aktion nach dem Abholen](#nach-dem-abholen) vorgemerkt oder protokolliert wurde; danach nur Deaktivieren,
-weil das Protokoll der Aktionen unveränderbar ist.
+weil das Protokoll der Aktionen unveränderbar ist. Deaktivieren wirkt sofort: Ein laufender Abruf und laufende Aktionen
+enden vor der nächsten Mail. Nach dem Aktivieren geht es dort weiter.
 
 Mit der Art **JMAP** (etwa bei Stalwart) holt Belegt die Sitzung unter `https://<Server>:<Port>/.well-known/jmap` und
 meldet sich mit Benutzer und Passwort an. Zeigt die Sitzung für API oder Download auf einen anderen Host oder Port,
@@ -209,6 +210,95 @@ eine App beim Anbieter, mit `<BELEGT_URL>/api/oauth/rueckkehr` als Weiterleitung
 Unter Quellen erscheint dann „Mit Microsoft 365 verbinden“ oder „Mit Google verbinden“. Nach der Anmeldung beim
 Anbieter legt Belegt das Postfach mit der Adresse des Kontos an. Gespeichert ist nur das Refresh-Token, verschlüsselt
 wie ein Passwort; vor jedem Abruf holt Belegt damit ein Access-Token.
+
+### Firmenpostfächer { #firmenpostfaecher }
+
+Mit Microsoft 365 bindest du alle Postfächer einer Firma auf einmal an, ohne dass sich jede Person anmeldet: Unter
+Quellen, **Ganze Firma aus Microsoft 365**, hinterlegt der Inhaber einmal den Zugang einer App, sieht danach die Liste
+der Postfächer und wählt aus, welche Belegt archiviert, je Posteingang und Gesendet (Vorgabe: beide). Jeder Ordner steht dann
+unter Postfächer wie jedes andere und wird genauso abgerufen, nur lesend. Google Workspace geht so noch nicht.
+
+- **Nicht archiviert:** Unterordner und andere Ordner, auch solche, in die eine Regel in Outlook Mails verschiebt, und das
+  Online-Archiv. Mails, die eine Regel sofort aus dem Posteingang verschiebt, kommen so nicht ins Archiv; das
+  [SMTP-Journal](#smtp-journal) erfasst neue Mails unabhängig vom Ordner.
+- **Gesendet:** Exchange kennzeichnet den Ordner nicht, Belegt erkennt ihn am Namen, etwa „Gesendete Elemente“ oder „Sent
+  Items“. Hat ein Postfach mehrere, etwa zusätzlich „Sent“ von einem anderen Mailprogramm, bindet Belegt alle an. Kommt
+  später einer dazu, wähl das Postfach noch einmal aus; schon Angebundenes bleibt.
+- **Neu und verschwunden:** Einmal am Tag gleicht Belegt die Liste ab, auch während ein langer Abruf läuft, sofort mit „Jetzt abgleichen“. Neue und
+  verschwundene Postfächer meldet es auf der Seite und per [Benachrichtigung](betrieb.md#benachrichtigungen). Archiviert
+  wird ein neues erst, wenn du es auswählst. Ein verschwundenes ruft Belegt nicht mehr ab, ein laufender
+  Abruf endet mit der nächsten Mail; Archiviertes bleibt.
+- **Neue Adresse:** Belegt erkennt ein Postfach an seiner Kennung bei Microsoft. Bekommt es eine andere Adresse, geht der
+  Abruf mit ihr weiter, und der Name unter Postfächer folgt.
+- **Neu vergebene Adresse:** Bekommt eine andere Person die Adresse eines gelöschten Kontos, steht sie als neues Postfach
+  in der Liste, das du eigens auswählst. Das merkt Belegt erst beim nächsten Abgleich, bis dahin kann es unter der
+  alten Anbindung Mails der neuen Person abholen, wenn die App ihr Postfach öffnen darf. Klick deshalb nach dem
+  Löschen eines Kontos auf „Jetzt abgleichen“, bevor du die Adresse neu vergibst.
+- **Fehler:** Kommt Belegt in ein Postfach nicht hinein, steht der Fehler dort, die übrigen laufen weiter.
+- **Interne Mails:** Liefert Exchange Kopie und Original mit gleichen Rohdaten, liegt die Mail einmal im Archiv. Weichen
+  die Köpfe ab, sind es zwei Dokumente.
+- **Was archiviert wird:** die Mail, wie Exchange sie per IMAP liefert, unverändert. Exchange speichert Mails in einem
+  eigenen Format; dass das Byte für Byte der Mail beim Versand entspricht, sichert Microsoft nicht zu. Wer das braucht,
+  nimmt für neue Mails das [SMTP-Journal](#smtp-journal).
+- **Erster Abruf:** Der Worker ruft Postfächer nacheinander ab. Viele große Postfächer zugleich halten die anderen auf;
+  binde sie nach und nach an.
+
+Der Zugang gehört dem Inhaber: Nur er richtet ein, wählt aus und sieht die Liste. Das Geheimnis der App liegt
+verschlüsselt in der Datenbank und steht in keiner Antwort, keinem Log und keinem Protokoll. Name und Adresse von
+Personen, deren Postfach nicht angebunden ist, stehen nicht im Protokoll.
+
+**Vorher klären**, am besten mit einer Fachperson: Wie geht ihr mit privaten Mails in den Postfächern um, wie
+informiert ihr die Beschäftigten, und ist der Betriebsrat zu beteiligen? Belegt entscheidet das nicht.
+
+#### App in Microsoft Entra ID
+
+Lege dafür eine eigene App an, nicht die von oben, damit jede nur ihre Rechte hat:
+
+1. App registrieren, nur für das eigene Verzeichnis, ohne Weiterleitungsadresse.
+2. **Anwendungsberechtigungen** (nicht delegierte) hinzufügen: `IMAP.AccessAsApp` (Office 365 Exchange Online) zum
+   Abrufen und `User.Read.All` (Microsoft Graph) für die Liste. Mehr braucht Belegt nicht. Danach die
+   Administratorzustimmung erteilen.
+3. Einen geheimen Clientschlüssel anlegen und den Ablauf notieren. Läuft er ab, scheitert der Abruf; den neuen trägst du
+   unter „Firmenzugang ändern“ ein, die Auswahl bleibt.
+
+`IMAP.AccessAsApp` allein öffnet kein Postfach: Exchange lässt die App nur in Postfächer, die du ihr freigibst.
+Microsoft nennt dafür nur `FullAccess`, das auch Schreiben erlaubt; Belegt öffnet zum Abrufen nur lesend. Gib deshalb
+nur die Postfächer frei, die ins Archiv sollen.
+
+#### Freigabe in Exchange Online
+
+Einmal in PowerShell, als Exchange-Administrator. Die Objekt-ID steht in Entra ID unter **Unternehmensanwendungen**, nicht
+unter App-Registrierungen; die beiden sind verschieden.
+
+```powershell
+Install-Module ExchangeOnlineManagement
+Connect-ExchangeOnline -Organization "firma.onmicrosoft.com"
+
+$app = New-ServicePrincipal -AppId "<Anwendungs-ID>" -ObjectId "<Objekt-ID>" -DisplayName "Belegt"
+
+# Nur diese Postfächer
+$postfaecher = "anna@firma.de", "rechnung@firma.de"
+# Oder alle Postfächer von Personen und alle freigegebenen:
+# $postfaecher = (Get-EXOMailbox -ResultSize Unlimited -RecipientTypeDetails UserMailbox,SharedMailbox).PrimarySmtpAddress
+
+foreach ($p in $postfaecher) {
+  Add-MailboxPermission -Identity $p -User $app.Identity -AccessRights FullAccess -AutoMapping $false
+}
+```
+
+Für ein neues Postfach wiederholst du den Befehl in der Schleife; `$app` holst du mit
+`Get-ServicePrincipal -Identity "Belegt"`. IMAP muss am Postfach an sein (`Get-CASMailbox`, Vorgabe an;
+sonst `Set-CASMailbox -Identity $p -ImapEnabled $true`). `Remove-MailboxPermission` nimmt die Freigabe zurück. Eine Freigabe kann
+eine Weile brauchen, bis sie gilt. Die Liste in Belegt zeigt alle Konten mit Adresse, auch solche ohne Freigabe oder ohne
+Postfach; beim Anbinden sagt Belegt, wenn es nicht hineinkommt.
+
+In Belegt trägst du dann Mandant (Verzeichnis-ID oder Domain), Anwendungs-ID, Clientschlüssel und ein freigegebenes
+Postfach zum Prüfen ein. Belegt meldet die App an, liest die Liste, öffnet das Postfach und speichert erst dann.
+Entfernen lässt sich der Zugang, wenn alle Postfächer daraus entfernt oder deaktiviert sind; ebenso der Wechsel zu einem
+anderen Mandanten. Belegt löscht dabei das Geheimnis. Deaktivieren statt Entfernen brauchst du, wenn es zu einem Postfach
+schon ein Protokoll der [Aktionen](#nach-dem-abholen) gibt: Es bleibt mit seinem Protokoll in der Liste, lässt sich ohne
+den Zugang aber nicht wieder einschalten. Richtest du ihn neu ein, bindest du das Postfach neu an; der neue Eintrag
+bekommt eine Nummer hinter dem Namen.
 
 ### Nach dem Abholen
 
@@ -313,6 +403,8 @@ dem Inhalt abgeleitet und geht mit der Löschung mit. Die Verfahrensdokumentatio
 Statt Postfächer abzurufen, kann der Mailserver jede Mail zusätzlich per SMTP an Belegt schicken (Journal, etwa per
 Kopie an eine eigene Adresse mit Weiterleitung zu Belegt). Belegt archiviert sie unverändert, so wie sie ankommt. Der
 Dienst läuft als eigener Prozess (`bun server/smtp.ts`, in Compose mit `--profile journal`) auf `SMTP_PORT` (2525).
+
+Startet der Container des Journals immer wieder neu, steht der Grund in `docker compose logs smtp`.
 
 Der Mailserver meldet sich mit AUTH an: Benutzername beliebig, Passwort ein API-Token mit dem Recht schreiben. Im
 Protokoll steht dann `token:<Name>`, und ein widerrufenes Token wird abgelehnt. `SMTP_EMPFAENGER` beschränkt die

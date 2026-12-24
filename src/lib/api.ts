@@ -18,6 +18,8 @@ export type {
   AktionenProtokoll,
   Befund,
   Bericht,
+  CompanyAccessInput,
+  CompanyMailboxList,
   Einstellungen,
   EinstellungenEingabe,
   Ereignisart,

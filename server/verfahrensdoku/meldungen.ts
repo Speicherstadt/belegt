@@ -9,7 +9,7 @@ import type { Datenbank } from "../db/client.ts";
 
 const ANLASS: Record<Anlass, string> = {
   backup: "Sicherung oder Test-Restore fehlgeschlagen oder zu alt",
-  postfach: "Postfach nicht abgerufen oder Aktion im Postfach fehlgeschlagen",
+  postfach: "Postfach nicht abgerufen, Aktion im Postfach fehlgeschlagen oder Firmenpostfächer geändert",
   kette: "Befund der täglichen Prüfung von Kette, Kopf und Siegeln",
   loeschung: "Löschantrag wartet auf die zweite Person",
   fristen: "Fristen der nächsten 30 Tage (wöchentlich)",

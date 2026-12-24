@@ -1125,7 +1125,7 @@
   "notify_sender": "Absender: {absender}",
   "notify_kinds": "Anlässe",
   "notify_backup": "Backup oder Test-Restore fehlgeschlagen, oder seit so vielen Tagen kein Backup",
-  "notify_mailbox": "Postfach seit so vielen Tagen nicht abgerufen, oder eine Aktion im Postfach fehlgeschlagen",
+  "notify_mailbox": "Postfach seit so vielen Tagen nicht abgerufen, eine Aktion im Postfach fehlgeschlagen, oder Postfächer der Firma kamen dazu oder verschwanden",
   "notify_chain": "Die tägliche Prüfung der Kette meldet Befunde",
   "notify_deletion": "Ein Löschantrag wartet auf die zweite Person",
   "notify_retention": "Wöchentlich: Fristen, die in den nächsten 30 Tagen enden",
@@ -1519,6 +1519,11 @@
   "mailboxes_remove_title": "Postfach „{name}“ entfernen?",
   "mailboxes_remove_follow": "Belegt holt aus diesem Postfach nichts mehr ab. Bereits archivierte Mails bleiben im Archiv. Das lässt sich nicht rückgängig machen.",
   "mailboxes_remove_blocked": "{meldung} Stattdessen lässt es sich deaktivieren.",
+  "mailboxes_off": "Deaktivieren",
+  "mailboxes_off_named": "Postfach „{name}“ deaktivieren",
+  "mailboxes_on": "Aktivieren",
+  "mailboxes_on_named": "Postfach „{name}“ aktivieren",
+  "mailboxes_inactive": "deaktiviert, kein Abruf",
   "webhooks_edit": "Ändern",
   "webhooks_edit_named": "Webhook „{name}“ ändern",
   "webhooks_remove": "Entfernen",
@@ -1630,5 +1635,119 @@
   "extension_failed": "Nicht gespeichert: {meldung}",
   "event_extended_until": "Aufbewahrung verlängert bis {datum}",
   "event_extended_open": "Aufbewahrung bis auf Weiteres verlängert",
-  "event_extension_removed": "Verlängerung der Aufbewahrung entfernt"
+  "event_extension_removed": "Verlängerung der Aufbewahrung entfernt",
+  "company_mail_title": "Ganze Firma aus Microsoft 365",
+  "company_mail_intro": "Einmal einrichten, dann die Postfächer der Firma auswählen, ohne dass sich jede Person anmeldet. Belegt archiviert nur, was du auswählst.",
+  "company_mail_setup": "Firmenzugang einrichten",
+  "company_mail_change": "Firmenzugang ändern",
+  "company_mail_lede": "Dafür braucht es eine App in Microsoft Entra ID und eine Freigabe je Postfach in Exchange Online. Belegt prüft den Zugang und speichert ihn erst dann.",
+  "company_mail_docs": "Anleitung mit Skript für Exchange",
+  "company_mail_tenant": "Mandant",
+  "company_mail_tenant_help": "ID des Verzeichnisses oder Domain, etwa firma.onmicrosoft.com.",
+  "company_mail_client": "Anwendungs-ID",
+  "company_mail_client_help": "Steht in Entra ID in der Übersicht der App, auch „Client-ID“.",
+  "company_mail_secret": "Geheimer Clientschlüssel",
+  "company_mail_secret_help": "Der Wert, nicht die ID. Belegt speichert ihn verschlüsselt und zeigt ihn nie wieder.",
+  "company_mail_probe": "Postfach zum Prüfen",
+  "company_mail_probe_help": "Eine Adresse, die du in Exchange schon freigegeben hast. Archiviert wird sie dadurch nicht.",
+  "company_mail_submit": "Zugang prüfen und speichern",
+  "company_mail_checking": "Belegt meldet die App an, liest die Liste und öffnet das Postfach.",
+  "company_mail_saved": "Firmenzugang gespeichert. Wähle jetzt die Postfächer aus.",
+  "company_mail_err_app_title": "Die App konnte sich nicht anmelden.",
+  "company_mail_err_app_do": "Prüfe Mandant, Anwendungs-ID und den Wert des geheimen Clientschlüssels; er kann auch abgelaufen sein.",
+  "company_mail_err_app_action": "Clientschlüssel neu eingeben",
+  "company_mail_err_verzeichnis_title": "Belegt darf die Liste der Postfächer nicht lesen.",
+  "company_mail_err_verzeichnis_do": "Gib der App in Entra ID die Anwendungsberechtigung User.Read.All (Microsoft Graph) mit Administratorzustimmung.",
+  "company_mail_err_postfach_title": "Das Postfach lässt sich nicht öffnen.",
+  "company_mail_err_postfach_do": "Prüfe die Adresse, die Berechtigung IMAP.AccessAsApp und die Freigabe in Exchange. Eine neue Freigabe kann eine Weile brauchen, bis sie gilt.",
+  "company_mail_err_postfach_action": "Postfach ändern",
+  "company_mail_err_input_title": "Eine Angabe passt nicht.",
+  "company_mail_err_input_do": "Prüfe das markierte Feld.",
+  "company_mail_err_tenant_title": "Es sind noch Postfächer eines anderen Mandanten angebunden.",
+  "company_mail_err_tenant_do": "Bisher ist „{mandant}“ eingetragen. Ist es derselbe, trag ihn genau so ein. Für einen anderen entferne oder deaktiviere zuerst die Postfächer daraus.",
+  "company_mail_err_tenant_action": "Mandant ändern",
+  "company_mail_err_other_title": "Der Zugang ist nicht gespeichert.",
+  "company_mail_err_other_do": "Versuche es noch einmal; was der Server sagt, steht unter „Details“.",
+  "company_mail_err_kept": "Gespeichert ist nichts, deine Eingaben stehen noch da.",
+  "company_mail_state": "Mandant {mandant}, zuletzt abgeglichen {wann}.",
+  "company_mail_sync_error": "Letzter Abgleich gescheitert: {meldung}",
+  "company_mail_sync": "Jetzt abgleichen",
+  "company_mail_syncing": "Gleicht ab …",
+  "company_mail_synced": "Die Liste ist auf dem neuesten Stand.",
+  "company_mail_sync_failed": "Abgleich gescheitert: {meldung}",
+  "company_mail_new": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "{anzahl} neues Postfach in Microsoft 365. Archiviert wird es erst, wenn du es auswählst.",
+        "anzahlPlural=other": "{anzahl} neue Postfächer in Microsoft 365. Archiviert werden sie erst, wenn du sie auswählst."
+      }
+    }
+  ],
+  "company_mail_gone": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "{anzahl} Postfach gibt es dort nicht mehr. Was archiviert ist, bleibt.",
+        "anzahlPlural=other": "{anzahl} Postfächer gibt es dort nicht mehr. Was archiviert ist, bleibt."
+      }
+    }
+  ],
+  "company_mail_seen": "Hinweis bestätigen",
+  "company_mail_seen_done": "Hinweis bestätigt.",
+  "company_mail_choose": "Postfächer auswählen",
+  "company_mail_search": "Nach Name oder Adresse suchen",
+  "company_mail_search_none": "Kein Postfach passt zur Suche.",
+  "company_mail_all": "Alle freien auswählen",
+  "company_mail_connected": "angebunden: {ordner}",
+  "company_mail_deactivated": "deaktiviert: {ordner}",
+  "company_mail_status_new": "neu",
+  "company_mail_status_gone": "nicht mehr in Microsoft 365",
+  "company_mail_folders": "Was archiviert wird",
+  "company_mail_folders_help": "Nur diese Ordner selbst. Unterordner, auch solche, in die eine Outlook-Regel Mails verschiebt, und das Online-Archiv archiviert Belegt nicht.",
+  "company_mail_inbox": "Posteingang",
+  "company_mail_sent": "Gesendet",
+  "company_mail_connect": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "{anzahl} Postfach anbinden",
+        "anzahlPlural=other": "{anzahl} Postfächer anbinden"
+      }
+    }
+  ],
+  "company_mail_connect_none": "Wähle mindestens ein Postfach und einen Ordner.",
+  "company_mail_connecting": "Bindet an …",
+  "company_mail_progress": "{stand} von {gesamt} geprüft. Lass die Seite so lange offen.",
+  "company_mail_connect_ok": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "{anzahl} Postfach angebunden. Der erste Abruf läuft im Hintergrund und kann bei großen Postfächern dauern.",
+        "anzahlPlural=other": "{anzahl} Postfächer angebunden. Der erste Abruf läuft im Hintergrund und kann bei großen Postfächern dauern."
+      }
+    }
+  ],
+  "company_mail_connect_failed": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "{anzahl} Postfach nicht angebunden.",
+        "anzahlPlural=other": "{anzahl} Postfächer nicht angebunden."
+      }
+    }
+  ],
+  "company_mail_connect_failed_lost": "Die anderen sind davon nicht betroffen, archiviert bleibt archiviert.",
+  "company_mail_connect_failed_do": "Behebe den Grund und binde diese Postfächer noch einmal an; sie sind noch ausgewählt.",
+  "company_mail_err_mailbox_access": "Exchange lässt die App nicht hinein; die Freigabe fehlt oder gilt noch nicht.",
+  "company_mail_err_mailbox_folder": "Der Ordner für gesendete Mails fehlt.",
+  "company_mail_remove": "Firmenzugang entfernen",
+  "company_mail_remove_title": "Firmenzugang entfernen?",
+  "company_mail_remove_text": "Belegt löscht das Geheimnis der App und die Liste der Postfächer. Archivierte Mails bleiben. Angebundene Postfächer entfernst oder deaktivierst du vorher unter „Postfächer“.",
+  "company_mail_removed": "Firmenzugang entfernt."
 }

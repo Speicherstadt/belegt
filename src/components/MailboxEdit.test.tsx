@@ -14,6 +14,7 @@ const quelle: Quelle = {
   ordner: "INBOX",
   art: "imap",
   oauth: null,
+  firmenpostfachId: null,
   letzteUid: 0,
   letzterAbruf: null,
   letzterFehler: null,
@@ -155,6 +156,14 @@ describe("Postfach entfernen: Rückfrage", () => {
   it("zeigt „Ändern“ und „Entfernen“ nur dem Inhaber", () => {
     expect(zeigen(quelle, false)).not.toContain("Entfernen");
     expect(zeigen(quelle, true)).toMatch(/<button[^>]*>Entfernen<\/button>/);
+  });
+});
+
+describe("Postfach deaktivieren", () => {
+  it("bietet je nach Stand Deaktivieren oder Aktivieren an, mit Namen und nur dem Inhaber", () => {
+    expect(zeigen()).toMatch(/aria-label="Postfach „Postfach“ deaktivieren"[^>]*>Deaktivieren</);
+    expect(zeigen({ ...quelle, aktiv: false })).toMatch(/aria-label="Postfach „Postfach“ aktivieren"[^>]*>Aktivieren</);
+    expect(zeigen(quelle, false)).not.toContain("eaktivieren");
   });
 });
 

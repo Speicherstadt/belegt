@@ -258,21 +258,27 @@ export function Erweitert({
   );
 }
 
-/** Statuszeile, „Abbrechen“ und „Postfach anlegen“ */
+/** Statuszeile, „Abbrechen“ und der Knopf zum Absenden (Vorgabe „Postfach anlegen“) */
 export function Knopfzeile({
   laeuft,
   statusId,
   onAbbrechen,
+  pruefung = m.mailboxes_checking(),
+  absenden = m.mailboxes_submit(),
 }: {
   laeuft: boolean;
   statusId: string;
   onAbbrechen: () => void;
+  /** Was die Prüfung gerade tut */
+  pruefung?: string;
+  /** Beschriftung des Knopfs zum Absenden */
+  absenden?: string;
 }) {
   return (
     <div className="flex flex-col gap-2 md:col-span-2 md:flex-row md:items-center md:justify-end">
       {laeuft && (
         <p id={statusId} role="status" className="m-0 text-muted text-sm md:mr-auto">
-          {m.mailboxes_checking()}
+          {pruefung}
         </p>
       )}
       <button
@@ -295,7 +301,7 @@ export function Knopfzeile({
             {m.mailboxes_busy()}
           </>
         ) : (
-          m.mailboxes_submit()
+          absenden
         )}
       </button>
     </div>
