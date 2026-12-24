@@ -6,6 +6,7 @@ import { type NetworkInterfaceInfo, networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testDatenbank, testDatenbankUrl } from "../test-db.ts";
+import { opensslDa } from "../zeitstempel/tsa-test.ts";
 import { listenHost } from "./smtp.ts";
 
 const V4 = { family: "IPv4", address: "127.0.0.1" } as NetworkInterfaceInfo;
@@ -73,7 +74,7 @@ describe.skipIf(!testDatenbankUrl)("SMTP-Journal als eigener Prozess", { timeout
     }
   });
 
-  it("läuft weiter, wenn eine einzelne Verbindung scheitert (TLS, Abbruch)", async () => {
+  it.skipIf(!opensslDa)("läuft weiter, wenn eine einzelne Verbindung scheitert (TLS, Abbruch)", async () => {
     const folder = await mkdtemp(join(tmpdir(), "belegt-smtp-"));
     const [key, cert] = [join(folder, "key.pem"), join(folder, "cert.pem")];
     execFileSync(
