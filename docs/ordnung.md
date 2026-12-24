@@ -154,7 +154,9 @@ gleiche zählen einmal.
 - „Cc“ kennt Belegt bei Mails, die vor dieser Angabe archiviert wurden, nicht; „An“ findet sie trotzdem.
 - Der Zeitraum richtet sich wie bei jedem Dokument nach dem Tag der Entstehung aus der Einordnung oder dem Eingang im
   Archiv, nicht nach dem Sendedatum.
-- Empfänger aus dem [Umschlag](eingang.md#umschlag), also auch Blindkopien (BCC), findet der Filter für niemanden.
+- Für Inhaber, Steuerberatung und Prüfer (in ihrem Zeitraum) trifft „An“ auch Empfänger, die nur im
+  [Umschlag](eingang.md#umschlag) stehen, etwa Blindkopien (BCC). Für Mitarbeiter und API-Tokens nicht, auch nicht über die Zahl
+  der Treffer oder eine gespeicherte Ansicht. Die Suche ohne Kürzel findet diese Empfänger für niemanden.
 
 ## Gespeicherte Ansichten
 

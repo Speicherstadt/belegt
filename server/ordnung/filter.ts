@@ -121,8 +121,8 @@ function grenzeAus(feld: Feld, wert: string): number | string | null {
   return null;
 }
 
-/** SQL-Bedingung für den Filter; true ohne Filter */
-export function filterBedingung(f: OrdnungFilter | undefined): SQL {
+/** SQL-Bedingung für den Filter; true ohne Filter. umschlag wie in mailConditions */
+export function filterBedingung(f: OrdnungFilter | undefined, umschlag: boolean): SQL {
   const teile: SQL[] = [];
   const tagBedingungen = (f?.tags ?? []).map(
     (tag) => sql`exists (select 1 from dokument_tags dt where dt.dokument_id = d.id and dt.tag_id = ${tag}::uuid)`,
@@ -167,6 +167,6 @@ export function filterBedingung(f: OrdnungFilter | undefined): SQL {
   const eingang = sql`(d.eingegangen_am at time zone 'Europe/Berlin')::date`;
   if (f?.eingegangenVon) teile.push(sql`${eingang} >= ${f.eingegangenVon}::date`);
   if (f?.eingegangenBis) teile.push(sql`${eingang} <= ${f.eingegangenBis}::date`);
-  if (f?.mail) teile.push(...mailConditions(f.mail));
+  if (f?.mail) teile.push(...mailConditions(f.mail, umschlag));
   return teile.length ? sql.join(teile, sql` and `) : sql`true`;
 }

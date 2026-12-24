@@ -104,6 +104,7 @@ describe.skipIf(!testDatenbankUrl)("Mails nach Von, An, Betreff und Anhang filte
     await classify("ohneAnhang", "2026-03-11");
     await classify("logo", "2026-03-12");
     await classify("nurImText", "2026-03-13");
+    await classify("bcc", "2026-05-05");
   });
   afterAll(() => t?.aufraeumen());
 
@@ -161,12 +162,70 @@ describe.skipIf(!testDatenbankUrl)("Mails nach Von, An, Betreff und Anhang filte
     expect(await list({ suche: "firma:mueller" })).toEqual([]);
   });
 
-  it("findet Empfänger aus BCC und Umschlag für niemanden, auch nicht über die Trefferzahl", async () => {
-    expect((await t.sql`select umschlag_an from mail_zustellungen`)[0]!.umschlag_an).toContain(
-      "umschlag@geheim.example",
-    );
-    for (const query of ["mailTo=geheim.example", "suche=an:geheim.example", "suche=to:umschlag"])
-      expect(await list(query)).toEqual([]);
+  describe("Empfänger, die nur im Umschlag stehen", () => {
+    const queries = [
+      "mailTo=umschlag@geheim.example",
+      "suche=an:UMSCHLAG@geheim.example",
+      "suche=to:umschlag",
+      "suche=Angebot an:umschlag",
+    ];
+
+    it("finden Inhaber und Steuerberatung mit Filter und Kürzel", async () => {
+      const advisor = await zugangAnlegen(t, owner, "kanzlei@example.org", { rolle: "steuerberatung" });
+      for (const cookie of [owner, advisor])
+        for (const query of queries) expect(await list(query, cookie), query).toEqual(["bcc"]);
+    });
+
+    it("findet ein Prüfer nur in seinem Zeitraum", async () => {
+      const auditor = (email: string, month: string) =>
+        zugangAnlegen(t, owner, email, {
+          rolle: "pruefer",
+          zeitraum: { von: `2026-${month}-01`, bis: `2026-${month}-28` },
+        });
+      const may = await auditor("mai@example.org", "05");
+      const june = await auditor("juni@example.org", "06");
+      for (const query of queries) {
+        expect(await list(query, may), query).toEqual(["bcc"]);
+        expect(await list(query, june), query).toEqual([]);
+      }
+    });
+
+    it("findet ein Mitarbeiter nie, auch nicht über Trefferzahl oder gespeicherte Ansicht", async () => {
+      const parameter = { mailTo: "umschlag@geheim.example" };
+      const save = (view: object, cookie: string) => t.anfrage("/api/ansichten", json({ ...view, parameter }), cookie);
+      expect((await save({ name: "Für alle", fuerAlle: true }, owner)).status).toBe(201);
+      for (const recht of ["lesen", "bearbeiten"] as const) {
+        const employee = await zugangAnlegen(t, owner, `${recht}@example.org`, {
+          rolle: "mitarbeiter",
+          recht,
+          sichtbereich: { ohneOrdnung: true },
+        });
+        // Die Mail selbst sieht er und findet sie über ihre Kopfzeile
+        expect(await list("mailTo=axb@example.org", employee)).toEqual(["bcc"]);
+        for (const query of queries) expect(await list(query, employee), query).toEqual([]);
+        expect((await save({ name: "Eigene" }, employee)).status).toBe(201);
+        const views = await (await t.anfrage("/api/ansichten", {}, employee)).json();
+        expect(views).toHaveLength(2);
+        for (const view of views) expect(await list(view.parameter, employee), view.name).toEqual([]);
+      }
+    });
+
+    it("findet kein API-Token", async () => {
+      for (const recht of ["lesen", "schreiben"] as const) {
+        const headers = { authorization: `Bearer ${await tokenAnlegen(t, owner, recht)}` };
+        const search = async (query: string) => {
+          const res = await t.app.request(`/api/dokumente?${new URLSearchParams(query)}`, { headers });
+          return [res.headers.get("x-gesamt"), ((await res.json()) as unknown[]).length];
+        };
+        expect(await search("mailTo=axb@example.org")).toEqual(["1", 1]);
+        for (const query of queries) expect(await search(query), query).toEqual(["0", 0]);
+      }
+    });
+
+    it("findet der Volltext nicht und eine Zeile Bcc: in der Mail auch der Filter nicht", async () => {
+      for (const query of ["suche=umschlag@geheim.example", "mailTo=kopfzeile@geheim.example"])
+        expect(await list(query), query).toEqual([]);
+    });
   });
 
   it("lehnt leere und unpassende Werte ab", async () => {
@@ -228,7 +287,6 @@ describe.skipIf(!testDatenbankUrl)("Mails nach Von, An, Betreff und Anhang filte
     ).toBe(201);
     expect(await list({ mailFrom: "mueller" }, auditor)).toEqual(["april"]);
     expect(await list({ suche: "von:mueller anhang:ja" }, auditor)).toEqual(["april"]);
-    expect(await list({ mailTo: "geheim.example" }, auditor)).toEqual([]);
   });
 
   it("gilt mit API-Token und in MCP gleich", async () => {
@@ -269,7 +327,7 @@ describe.skipIf(!testDatenbankUrl)("Mails nach Von, An, Betreff und Anhang filte
     const parameter = { mailFrom: "mueller", mailTo: "schmidt", mailSubject: "Lager", mailAttachment: "1" };
     const res = await t.anfrage("/api/ansichten", json({ name: "Müller", parameter }), owner);
     expect(res.status).toBe(201);
-    const [view] = await (await t.anfrage("/api/ansichten", {}, owner)).json();
-    expect(view.parameter).toEqual(parameter);
+    const views = await (await t.anfrage("/api/ansichten", {}, owner)).json();
+    expect(views.find((v: { name: string }) => v.name === "Müller").parameter).toEqual(parameter);
   });
 });

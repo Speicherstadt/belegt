@@ -24,6 +24,13 @@ export interface Scope {
 
 export const canWrite = (role: Role | null | undefined): boolean => role === "inhaber";
 
+/**
+ * Wer Empfänger aus dem SMTP-Umschlag sehen und danach suchen darf, auch BCC: Inhaber, Steuerberatung und Prüfer mit
+ * einer Sitzung. Mitarbeiter nicht, und kein API-Token: Wer die Ausgabe des Programms liest, weiß Belegt nicht
+ */
+export const canSeeEnvelopes = (user: { role: Role; token?: unknown } | null | undefined): boolean =>
+  !!user && !user.token && ["inhaber", "steuerberatung", "pruefer"].includes(user.role);
+
 /** Wer Dokumente aufnehmen, einordnen und ordnen darf: der Inhaber und Mitarbeiter mit dem Recht bearbeiten */
 export const canEdit = (n: { role: Role; recht?: Permission | null } | null | undefined): boolean =>
   !!n && (n.role === "inhaber" || (n.role === "mitarbeiter" && n.recht === "bearbeiten"));

@@ -1,5 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { MAIL_FILTER_MAX } from "../../shared/mail-search.ts";
-import type { ListenFilter } from "../lib/api.ts";
+import { canSeeEnvelopes } from "../../shared/roles.ts";
+import { api, type ListenFilter } from "../lib/api.ts";
+import { accessKeys } from "../lib/keys.ts";
 import { usePopover } from "../lib/popover.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse } from "./FieldInput.tsx";
@@ -16,6 +19,7 @@ const FIELDS = [
  */
 export function MailFilter({ filter, onChange }: { filter: ListenFilter; onChange: (f: ListenFilter) => void }) {
   const { open, setOpen, frame } = usePopover();
+  const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
   const active = [
     ...FIELDS.filter((f) => filter[f.name].trim()).map((f) => `${f.label()} ${filter[f.name].trim()}`),
     ...(filter.mailAttachment ? [m.filter_mail_attachment()] : []),
@@ -73,7 +77,9 @@ export function MailFilter({ filter, onChange }: { filter: ListenFilter; onChang
             />
             {m.filter_mail_attachment()}
           </label>
-          <p className="m-0 text-muted text-xs">{m.filter_mail_hint()}</p>
+          <p className="m-0 text-muted text-xs">
+            {m.filter_mail_hint()} {canSeeEnvelopes(ich.data) ? m.filter_mail_to_envelope() : m.filter_mail_to_cc()}
+          </p>
         </fieldset>
       )}
     </div>

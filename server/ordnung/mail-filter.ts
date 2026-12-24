@@ -5,7 +5,8 @@ import { containsPattern } from "../db/like.ts";
 
 /*
  * Filter nach dem Kopf einer Mail: Von, An (mit Cc), Betreff, mit Anhang. Er trifft die Mail selbst, nicht ihre Anhänge.
- * Umschlagempfänger (mail_zustellungen, auch BCC) sind vertraulich und gehören nie in diese Abfrage.
+ * Umschlagempfänger (mail_zustellungen, auch BCC) sind vertraulich: „An“ trifft sie nur für Zugänge, die sie auch auf
+ * der Seite der Mail sehen (canSeeEnvelopes in shared/roles.ts).
  */
 
 const Text = z.string().trim().min(1).max(MAIL_FILTER_MAX);
@@ -61,15 +62,23 @@ export function combineMailFilters(a: MailFilter | undefined, b: MailFilter): Ma
 export const isTooManyMailFilters = (err: unknown): err is Error =>
   err instanceof Error && "tooManyMailFilters" in err && err.tooManyMailFilters === true;
 
-/** SQL-Bedingungen für das Dokument d; leer ohne Angabe */
-export function mailConditions(f: MailFilter): SQL[] {
+const anyMatches = (addresses: SQL, text: string) =>
+  sql`exists (select 1 from unnest(${addresses}) as recipient(address) where recipient.address ilike ${containsPattern(text)})`;
+
+/** „An“ und Cc der Mail, mit envelopes auch die Empfänger aus dem Umschlag ihrer Zustellungen */
+function recipientMatches(text: string, envelopes: boolean): SQL {
+  // kopie ist NULL bei Mails, die vor dieser Spalte ins Archiv kamen
+  const header = anyMatches(sql`m.an || coalesce(m.kopie, '{}')`, text);
+  if (!envelopes) return header;
+  return sql`(${header} or exists (select 1 from mail_zustellungen z
+               where z.dokument_id = m.dokument_id and ${anyMatches(sql`z.umschlag_an`, text)}))`;
+}
+
+/** SQL-Bedingungen für das Dokument d; leer ohne Angabe. envelopes nur für Zugänge mit canSeeEnvelopes */
+export function mailConditions(f: MailFilter, envelopes: boolean): SQL[] {
   const conditions = [
     ...f.from.map((text) => sql`m.von ilike ${containsPattern(text)}`),
-    // kopie ist NULL bei Mails, die vor dieser Spalte ins Archiv kamen
-    ...f.to.map(
-      (text) => sql`exists (select 1 from unnest(m.an || coalesce(m.kopie, '{}')) as recipient(address)
-                             where recipient.address ilike ${containsPattern(text)})`,
-    ),
+    ...f.to.map((text) => recipientMatches(text, envelopes)),
     ...f.subject.map((text) => sql`m.betreff ilike ${containsPattern(text)}`),
     ...(f.attachment
       ? [

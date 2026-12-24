@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Content, DocumentDetail } from "../../shared/api/documents.ts";
 import { SORT_ORDERS } from "../../shared/archive-view.ts";
 import { TOO_MANY_MAIL_FILTERS } from "../../shared/mail-search.ts";
+import { canSeeEnvelopes } from "../../shared/roles.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
@@ -143,6 +144,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       sicht: sichtVon(c.get("nutzer")),
       ordnung,
       notizen: !c.get("nutzer").zeitraum,
+      umschlag: canSeeEnvelopes(c.get("nutzer")),
     };
     const ergebnis = await Promise.all([
       listen(umgebung.db, {

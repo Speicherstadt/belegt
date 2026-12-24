@@ -147,7 +147,7 @@ export const listenParameter = [
     in: "query" as const,
     schema: { type: "string" as const, minLength: 1, maxLength: MAIL_FILTER_MAX },
     description:
-      "Nur Mails (nicht ihre Anhänge) mit diesem Text in der Adresse des Absenders (mailFrom), der Empfänger aus An und Cc (mailTo) oder im Betreff (mailSubject)",
+      "Nur Mails (nicht ihre Anhänge) mit diesem Text in der Adresse des Absenders (mailFrom), der Empfänger aus An und Cc (mailTo; mit Sitzung von Inhaber, Steuerberatung oder Prüfer auch aus dem SMTP-Umschlag, mit API-Token nie) oder im Betreff (mailSubject)",
   })),
   {
     name: "mailAttachment",
