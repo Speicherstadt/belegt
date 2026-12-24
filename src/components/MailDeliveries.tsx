@@ -10,7 +10,8 @@ export function MailDeliveries({ dokumentId }: { dokumentId: string }) {
     queryKey: documentKeys.deliveries(dokumentId),
     queryFn: () => api.zustellungen(dokumentId),
   });
-  if (deliveries.error) {
+  // Scheitert nur ein erneuter Abruf, bleibt die geladene Liste stehen
+  if (deliveries.error && !deliveries.data) {
     return (
       <p role="alert" className="m-0 text-red-700 text-sm dark:text-red-400">
         {m.mail_deliveries_failed({ meldung: deliveries.error.message })}
