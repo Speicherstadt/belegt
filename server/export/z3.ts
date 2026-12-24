@@ -206,7 +206,7 @@ const scopedOrganization = ({ von, bis }: ExportDateRange) => sql`
      and coalesce(new_value, old_value) ->> 'dokument_id' in (
        select d.id::text from dokumente d where belegt_dokument_tag(d.id) between ${von}::date and ${bis}::date))`;
 
-/** Die neue Zeile eines Eintrags; der Text einer gelöschten Mail ist ersetzt, auch wenn der Hash dann nicht nachrechenbar ist */
+/** Die neue Zeile eines Eintrags; der Text einer gelöschten Mail ist durch einen Hinweis ersetzt */
 const auditValue = sql`
     case when table_name = 'mails' and exists (select 1 from loeschungen l
                 where l.dokument_id::text = new_value ->> 'dokument_id' and l.bestaetigt_am is not null)
