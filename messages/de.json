@@ -250,6 +250,7 @@
   "mail_deliveries": "Zustellungen",
   "mail_deliveries_hint": "Absender und Empfänger, die der Mailserver beim Zustellen genannt hat, auch Bcc. Mitarbeiter sehen das nicht.",
   "mail_delivery_no_sender": "ohne Absender (<>)",
+  "mail_deliveries_failed": "Die Zustellungen ließen sich nicht laden: {meldung}",
   "suggest_label": "Vorschlag: {art} (Regel „{regel}“)",
   "suggest_apply": "Übernehmen",
   "rules_title": "Regeln",

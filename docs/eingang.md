@@ -160,7 +160,7 @@ Thunderbird oder Google Takeout); Belegt teilt ein Archiv in einzelne Mails. Jed
 schon im Archiv, verweist die Mail auf das vorhandene Dokument ([Doppelte Dateien](#doppelte-dateien)). Eine Mail mit
 denselben Rohdaten nimmt Belegt nicht zweimal auf, ein wiederholter Import desselben Archivs ist also harmlos. Auf der
 Seite einer Mail stehen Kopf, Text, Anhänge und die Unterhaltung. Hat Belegt eine Mail archiviert, bevor es Cc
-gespeichert hat, steht dort „nicht erfasst“; im Original ist Cc wie immer enthalten.
+gespeichert hat, steht dort „nicht erfasst“; im Original ist Cc enthalten.
 
 ## Postfächer { #postfaecher }
 
@@ -310,7 +310,7 @@ es später noch einmal.
 
 ### Umschlag und Zustellungen { #umschlag }
 
-Die Kopfzeilen einer Mail nennen nicht jeden Empfänger: Blindkopien (BCC) stehen nur im SMTP-Umschlag, den die
+Die Kopfzeilen einer Mail nennen nicht jeden Empfänger: Blindkopien (BCC) stehen in der Regel nur im SMTP-Umschlag, den die
 Mailserver untereinander austauschen. Zu jeder Zustellung über das Journal speichert Belegt darum Absender und Empfänger
 dieses Umschlags mit Zeitpunkt, versiegelt wie die Mail. Kommt dieselbe Mail mit anderem Umschlag noch einmal, bleibt sie
 ein Dokument und bekommt eine weitere Zustellung; eine Wiederholung mit gleichem Absender und gleichen Empfängern legt
@@ -328,7 +328,7 @@ nicht.
   darf, kann sie lesen.
 - Mails aus Postfächern und Importen haben keine Zustellung, ebenso Mails, die vor dieser Funktion ankamen. Der Umschlag
   lässt sich nicht nachträglich ermitteln.
-- Nach der Löschung einer Mail bleiben ihre Zustellungen erhalten wie ihr Kopf.
+- Nach der Löschung einer Mail bleiben ihre Zustellungen erhalten, wie Kopf und Text der Mail.
 
 ## Text und E-Rechnungen
 

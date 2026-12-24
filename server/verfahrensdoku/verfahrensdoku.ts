@@ -105,11 +105,17 @@ export interface VerfahrensdokuOptionen {
   mail?: boolean;
 }
 
+/** Aufnahme von Mails und ihren Zustellungen, in „2. Erfassung“ */
+const ABSAETZE_MAILS = [
+  "E-Mails werden als Original (.eml) archiviert, jeder Anhang zusätzlich als eigenes Dokument mit Verweis auf seine Mail. Liegt ein Anhang schon als Dokument im Archiv, verweist die Mail auf dieses Dokument, statt ein zweites anzulegen; der Verweis ist versiegelt wie ein Anhang. Eine Mail, deren Inhalt schon archiviert ist, wird nicht doppelt aufgenommen.",
+  "Schickt der Mailserver Mails über das SMTP-Journal, hält Belegt zu jeder Zustellung Absender und Empfänger aus dem SMTP-Umschlag fest, auch Blindkopien (BCC), die in keiner Kopfzeile stehen. Es bestätigt die Annahme erst, wenn Mail und Zustellung gespeichert sind. Kommt dieselbe Mail mit anderem Umschlag noch einmal, wird die Zustellung am vorhandenen Dokument ergänzt; eine Wiederholung mit gleichem Absender und gleichen Empfängern nicht. Diese Angaben sehen Inhaber, Steuerberatung und Prüfer, Mitarbeiter und API-Tokens nicht. Bei Mails, die Belegt archiviert hat, bevor es Cc und Zustellungen speicherte, gelten sie als unbekannt.",
+];
+
 const ABSCHNITT_LOESCHUNG = {
   titel: "5. Löschung",
   absaetze: [
     "Gelöscht wird nur auf Antrag und nur, was eingeordnet ist, dessen Frist abgelaufen ist und das keine Sperre betrifft. Wegen möglicher Ablaufhemmung bestätigt eine zweite Person jede Löschung; nur frei Abgelegtes, das nie anders eingeordnet war, wird sofort gelöscht. Die Datenbank prüft diese Regeln selbst.",
-    "Nach der Löschung bleibt der Nachweis: Hash, Einordnung, Antrag und Bestätigung mit Personen und Zeitpunkten. Nur die Datei wird entfernt.",
+    "Nach der Löschung bleibt der Nachweis: Hash, Einordnung, Antrag und Bestätigung mit Personen und Zeitpunkten, bei Mails auch Kopf und Text und die Zustellungen aus dem SMTP-Journal mit den Empfängern des Umschlags. Nur die Datei wird entfernt.",
   ],
 };
 
@@ -189,8 +195,7 @@ export async function verfahrensdoku(
       absaetze: [
         "Jede Datei wird unverändert übernommen. Belegt berechnet beim Eingang den SHA-256 und speichert die Datei unter diesem Wert; den Dateityp erkennt es am Inhalt. Jedes Dokument bekommt dabei eine fortlaufende Archivnummer, die die Datenbank vergibt und versiegelt.",
         `Dieselbe Datei (gleicher SHA-256) nimmt Belegt nur einmal auf: Beim Hochladen und über die Schnittstelle legt es nichts an und nennt das vorhandene Dokument (einem Mitarbeiter, der es nicht sehen darf, nur dass es vorliegt)${eingangsordner ? "; aus dem Eingangsordner entfernt es die Datei und schreibt den Treffer mit Archivnummer ins Log des Workers" : ""}. Dokumente, deren Löschung bestätigt ist, zählen dabei nicht. Abgeleitete Dokumente und Importe können dieselbe Datei ein weiteres Mal enthalten; sie wird dann nicht neu geschrieben.`,
-        "E-Mails werden als Original (.eml) archiviert, jeder Anhang zusätzlich als eigenes Dokument mit Verweis auf seine Mail. Liegt ein Anhang schon als Dokument im Archiv, verweist die Mail auf dieses Dokument, statt ein zweites anzulegen; der Verweis ist versiegelt wie ein Anhang. Eine Mail, deren Inhalt schon archiviert ist, wird nicht doppelt aufgenommen.",
-        "Schickt der Mailserver Mails über das SMTP-Journal, hält Belegt zu jeder Zustellung Absender und Empfänger aus dem SMTP-Umschlag fest, auch Blindkopien (BCC), die in keiner Kopfzeile stehen. Es bestätigt die Annahme erst, wenn Mail und Zustellung gespeichert sind. Kommt dieselbe Mail mit anderem Umschlag noch einmal, wird die Zustellung am vorhandenen Dokument ergänzt; eine Wiederholung mit gleichem Absender und gleichen Empfängern nicht. Diese Angaben sehen Inhaber, Steuerberatung und Prüfer, Mitarbeiter und API-Tokens nicht. Bei Mails, die Belegt archiviert hat, bevor es Cc und Zustellungen speicherte, gelten sie als unbekannt.",
+        ...ABSAETZE_MAILS,
         quellen.length
           ? `Postfächer werden ${abrufMinuten === 1 ? "jede Minute" : `alle ${abrufMinuten} Minuten`} abgerufen (IMAP oder JMAP). Die Zugangsdaten liegen verschlüsselt (AES-256-GCM).`
           : "Es ist kein Postfach für den automatischen Abruf eingerichtet.",

@@ -101,5 +101,5 @@ Ob gelöscht werden darf, prüft Postgres bei Antrag und Bestätigung selbst: Ei
 (Tag in Deutschland) oder frei, keine Verlängerung, die noch gilt, keine offene Sperre, zwei Personen. Nach der Bestätigung ist die Datei entfernt, außer
 ein anderes Dokument hat denselben Inhalt; der aus ihr gelesene Text und die Kopfdaten einer E-Rechnung sind es
 immer, auch in der Suche. Die Zeile mit Hash, Angaben und Verlauf bleibt als Löschnachweis,
-versiegelt; das Dokument lässt sich danach nicht mehr einordnen. Im Archiv zeigt der Filter „Gelöscht“ diese
+versiegelt; bei einer Mail bleiben auch Kopf, Text und [Zustellungen](eingang.md#umschlag). Das Dokument lässt sich danach nicht mehr einordnen. Im Archiv zeigt der Filter „Gelöscht“ diese
 Nachweise.

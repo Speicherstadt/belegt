@@ -250,6 +250,7 @@
   "mail_deliveries": "Deliveries",
   "mail_deliveries_hint": "Sender and recipients the mail server named on delivery, including Bcc. Employees do not see this.",
   "mail_delivery_no_sender": "no sender (<>)",
+  "mail_deliveries_failed": "Could not load the deliveries: {meldung}",
   "suggest_label": "Suggestion: {art} (rule “{regel}”)",
   "suggest_apply": "Apply",
   "rules_title": "Rules",

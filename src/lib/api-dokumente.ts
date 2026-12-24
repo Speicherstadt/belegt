@@ -139,7 +139,15 @@ export const dokumenteApi = {
       throw err;
     }
   },
-  zustellungen: (id: string) => aufruf<Serialized<MailDelivery>[]>(`/api/dokumente/${id}/zustellungen`),
+  /** Leer auch bei 404: Die aufgenommenen Antworten der Demo kennen den Aufruf nicht (src/demo/antworten.ts) */
+  zustellungen: async (id: string): Promise<Serialized<MailDelivery>[]> => {
+    try {
+      return await aufruf<Serialized<MailDelivery>[]>(`/api/dokumente/${id}/zustellungen`);
+    } catch (err) {
+      if (err instanceof ApiFehler && err.status === 404) return [];
+      throw err;
+    }
+  },
   vorschlag: (id: string) => aufruf<Vorschlaege>(`/api/dokumente/${id}/vorschlag`),
   links: (id: string) => aufruf<GeteilterLink[]>(`/api/dokumente/${id}/links`),
   linkAnlegen: (id: string, tage: 1 | 7 | 30) => aufruf<NeuerLink>(`/api/dokumente/${id}/links`, json({ tage })),
