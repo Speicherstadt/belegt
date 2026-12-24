@@ -31,4 +31,9 @@ describe("Prozesse mit Geheimnissen", () => {
     const source = readFileSync(join(import.meta.dirname, file), "utf8");
     expect(source).toMatch(/^protectProcessMemory\(\);\nconst env = readEnv\(\);$/m);
   });
+
+  it("der Healthcheck im Image startet ohne Shell, die die Umgebung lesbar trüge", () => {
+    const image = readFileSync(join(import.meta.dirname, "../Containerfile"), "utf8");
+    expect(image).toMatch(/^HEALTHCHECK .* CMD \["bun", /m);
+  });
 });

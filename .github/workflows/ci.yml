@@ -160,6 +160,16 @@ jobs:
           docker compose exec -T server tesseract --list-langs | grep -qx deu
           # Der Leser für PDFs startet im Image seinen Arbeitsprozess und liest ein PDF
           docker compose exec -T server bun server/pdf/selbsttest.ts
+      - name: Umgebung der Bun-Prozesse ist für andere Prozesse desselben Benutzers gesperrt
+        run: |
+          docker compose exec -T server sh -c '
+            test "$(id -u)" != 0
+            bun -e "setTimeout(() => {}, 20000)" & sleep 2
+            kill -0 $!
+            for pid in 1 $!; do
+              if head -c1 /proc/$pid/environ >/dev/null 2>&1; then echo "Umgebung von Prozess $pid lesbar"; exit 1; fi
+            done'
+          ! docker compose logs server worker | grep -q "nicht vor Kindprozessen geschützt"
       - name: Server und Worker arbeiten als App-Rolle, die keine Trigger abschalten kann
         run: |
           q() { docker compose exec -T postgres psql -U "$1" -d belegt -XAtc "$2"; }

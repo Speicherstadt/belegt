@@ -33,10 +33,13 @@ COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/server ./server
 COPY --from=build /app/shared ./shared
 COPY --from=build /app/package.json ./package.json
+# Ausführbar, aber nicht lesbar: Dann sperrt der Kernel Umgebung und Speicher jedes Bun-Prozesses vom Start an für andere
+# Prozesse desselben Benutzers, auch beim Healthcheck und bei den Notfall-Skripten (server/process-memory.ts)
+RUN chown root:root /usr/local/bin/bun && chmod 0711 /usr/local/bin/bun
 RUN mkdir -p /var/lib/belegt/dokumente /var/lib/belegt/import && chown -R bun:bun /var/lib/belegt
 USER bun
 VOLUME /var/lib/belegt
 EXPOSE 3000
-# Ohne die Umgebung des Containers: Dieser Prozess schützt sich nicht vor Kindprozessen (server/process-memory.ts)
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD exec env -i PATH="$PATH" PORT="$PORT" bun -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+# Als Liste, nicht über eine Shell: Die trüge die Umgebung des Containers lesbar für Kindprozesse
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD ["bun", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 CMD ["sh", "server/start.sh"]
