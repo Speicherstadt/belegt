@@ -93,6 +93,37 @@ function Downloads({ d }: { d: Doc }) {
   );
 }
 
+/** Die Vorschau, beim Scrollen stehend */
+function Preview({ d, geloescht }: { d: Doc; geloescht: boolean }) {
+  const vorschau = geloescht ? null : vorschauVon(d);
+  // Die Seiten scrollen in ihrem Bereich, damit die Vorschau neben den Reitern stehen bleibt
+  const rahmen = "h-[calc(100vh-14rem)] min-h-96 rounded";
+  return (
+    <section
+      aria-label={m.doc_preview()}
+      className="min-w-0 rounded-lg border border-border bg-subtle p-3 lg:sticky lg:top-4"
+    >
+      {vorschau?.art === "seiten" && (
+        <>
+          {vorschau.fassung === "ansicht" && <p className="m-0 mb-3 text-muted text-sm">{m.doc_derived_view()}</p>}
+          {vorschau.fassung === "archivfassung" && (
+            <p className="m-0 mb-3 text-muted text-sm">{m.doc_searchable_view()}</p>
+          )}
+          <PdfPages key={d.id} dokumentId={d.id} fassung={vorschau.fassung} className={rahmen} />
+        </>
+      )}
+      {vorschau?.art === "bild" && (
+        <img
+          src={dateiUrl(d.id, true)}
+          alt={d.dateiname ?? m.unnamed()}
+          className="mx-auto max-h-[calc(100vh-14rem)]"
+        />
+      )}
+      {!vorschau && <p className="m-0 text-muted text-sm">{m.doc_no_preview()}</p>}
+    </section>
+  );
+}
+
 /**
  * Ein Dokument: links die Vorschau, groß und beim Scrollen stehend; rechts Reiter für Einordnung, Notizen, Weiteres und
  * Verlauf. Der Reiter steht in der Adresse. Kommt man aus einer Liste, blättern ← und → (auch als Tasten) darin
@@ -136,9 +167,6 @@ export function DocumentPage() {
   const d = dok.data;
   const geloescht = !!d.loeschung?.bestaetigtAm;
   const offen = !d.einordnung;
-  const vorschau = geloescht ? null : vorschauVon(d);
-  // Die Seiten scrollen in ihrem Bereich, damit die Vorschau neben den Reitern stehen bleibt
-  const rahmen = "h-[calc(100vh-14rem)] min-h-96 rounded";
 
   const inhalt: Record<Reiter, ReactNode> = {
     einordnung: (
@@ -232,28 +260,7 @@ export function DocumentPage() {
       {ich.data && ich.data.role !== "mitarbeiter" && <SealBadge />}
       {!geloescht && <Downloads d={d} />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(20rem,2fr)]">
-        <section
-          aria-label={m.doc_preview()}
-          className="min-w-0 rounded-lg border border-border bg-subtle p-3 lg:sticky lg:top-4"
-        >
-          {vorschau?.art === "seiten" && (
-            <>
-              {vorschau.fassung === "ansicht" && <p className="m-0 mb-3 text-muted text-sm">{m.doc_derived_view()}</p>}
-              {vorschau.fassung === "archivfassung" && (
-                <p className="m-0 mb-3 text-muted text-sm">{m.doc_searchable_view()}</p>
-              )}
-              <PdfPages key={d.id} dokumentId={d.id} fassung={vorschau.fassung} className={rahmen} />
-            </>
-          )}
-          {vorschau?.art === "bild" && (
-            <img
-              src={dateiUrl(d.id, true)}
-              alt={d.dateiname ?? m.unnamed()}
-              className="mx-auto max-h-[calc(100vh-14rem)]"
-            />
-          )}
-          {!vorschau && <p className="m-0 text-muted text-sm">{m.doc_no_preview()}</p>}
-        </section>
+        <Preview d={d} geloescht={geloescht} />
         <div className="flex min-w-0 flex-col gap-4">
           <div role="tablist" aria-label={m.doc_tabs_label()} className="flex gap-1 border-border border-b">
             {reiterSichtbar.map((r) => (
