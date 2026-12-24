@@ -13,6 +13,8 @@ export type Permission = (typeof PERMISSIONS)[number];
  * Welche Dokumente ein Mitarbeiter sieht: IDs von Tags, Dokumenttypen und Korrespondenten. Innerhalb einer Art reicht
  * einer (ODER), zwischen den Arten müssen alle passen (UND); eine leere Liste schränkt nicht ein. Ein Tag aus
  * ohneTags schließt ein Dokument immer aus. ohneOrdnung: auch Dokumente ganz ohne Tag, Typ und Korrespondent.
+ * mailadressen: dazu Mails, in denen eine davon als Absender, „An“ oder „Cc“ steht, samt Anhängen. nurEigeneMails: nur
+ * diese; die übrigen Angaben außer ohneTags zählen dann nicht.
  */
 export interface Scope {
   tags: string[];
@@ -20,6 +22,18 @@ export interface Scope {
   korrespondenten: string[];
   ohneTags: string[];
   ohneOrdnung: boolean;
+  /** Klein geschrieben; fehlt wie nurEigeneMails in Sichtbereichen, die vor dieser Angabe gespeichert sind */
+  mailadressen?: string[];
+  nurEigeneMails?: boolean;
+}
+
+/** Höchstens so viele Mailadressen in einem Sichtbereich */
+export const MAX_SCOPE_ADDRESSES = 50;
+
+/** Eine Mailadresse, wie Belegt sie vergleicht: ganz, ohne Groß- und Kleinschreibung; null, wenn es keine ist */
+export function scopeAddress(input: string): string | null {
+  const address = input.trim().toLowerCase();
+  return address.length <= 320 && /^[^\s@,;<>"]+@[^\s@,;<>"]+$/.test(address) ? address : null;
 }
 
 export const canWrite = (role: Role | null | undefined): boolean => role === "inhaber";

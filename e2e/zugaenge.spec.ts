@@ -185,6 +185,76 @@ test("ein Mitarbeiter sieht nur die Dokumente seines Sichtbereichs und bearbeite
   await expect(konto).toContainText("entzogen am");
 });
 
+test("ein Mitarbeiter sieht über seine Mailadresse nur die eigenen Mails", async ({ page, browser }, info) => {
+  const email = `mails-${info.project.name}@example.org`;
+  const send = (to: string, subject: string) =>
+    page.request.post("/api/mails", {
+      multipart: {
+        datei: {
+          name: "mail.eml",
+          mimeType: "message/rfc822",
+          buffer: Buffer.from(`From: chef@example.org\r\nTo: ${to}\r\nSubject: ${subject}\r\n\r\nText\r\n`),
+        },
+      },
+    });
+  await send(email, `Eigene ${info.project.name}`);
+  await send("tom@example.org", `Fremde ${info.project.name}`);
+
+  await page.goto("/zugaenge");
+  await page.getByLabel("Rolle").selectOption("mitarbeiter");
+  const own = page.getByRole("group", { name: "Eigene Mails" });
+  const invite = page.getByRole("button", { name: "Einladen" });
+  await own.getByLabel("Nur diese Mails zeigen").check();
+  await expect(own.getByRole("alert")).toHaveText("Trage mindestens eine Mailadresse ein.");
+  await expect(invite).toBeDisabled();
+  await expect(page.getByRole("group", { name: "Dokumenttypen" })).toHaveCount(0);
+  await own.getByLabel("Mailadressen, eine je Zeile").fill("mails");
+  await expect(own.getByRole("alert")).toHaveText("Keine Mailadresse: „mails“");
+  await own.getByLabel("Mailadressen, eine je Zeile").fill("info@example.org");
+  await expect(
+    page.getByText("Sieht nur Mails von oder an „info@example.org“ mit ihren Anhängen", { exact: true }),
+  ).toBeVisible();
+  await invite.click();
+  const link = await page.getByTestId("einmalwert").locator("code").textContent();
+
+  const other = await browser.newContext({ storageState: { cookies: [], origins: [] }, locale: "de-DE" });
+  const employee = await other.newPage();
+  try {
+    await employee.goto(link!);
+    await employee.getByLabel("E-Mail-Adresse").fill(email);
+    await employee.getByLabel("Passwort").fill("ein-langes-mitarbeiter-passwort");
+    await begrenzt(employee, "/api/auth/sign-up/email", () =>
+      employee.getByRole("button", { name: "Konto anlegen" }).click(),
+    );
+    await expect(employee.getByRole("heading", { level: 1, name: "Start" })).toBeVisible();
+    // Die Adresse des Kontos gilt nicht von selbst
+    await employee.goto("/archiv");
+    await expect(employee.getByText(`Eigene ${info.project.name}`)).toHaveCount(0);
+
+    await page.reload();
+    const account = page.getByRole("region", { name: "Konten" }).getByRole("listitem").filter({ hasText: email });
+    await account.getByRole("button", { name: `${email}: Sichtbereich ändern` }).click();
+    await account.getByRole("button", { name: `${email} übernehmen` }).click();
+    await expect(account.getByLabel("Mailadressen, eine je Zeile")).toHaveValue(`info@example.org\n${email}`);
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+      expect(axe.violations, colorScheme).toEqual([]);
+      // Nichts ragt über den Rand
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+    await account.getByRole("button", { name: "Speichern" }).click();
+    await expect(account).toContainText(`„info@example.org“ oder „${email}“`);
+
+    await employee.reload();
+    await expect(employee.getByRole("link", { name: `Eigene ${info.project.name}` })).toBeVisible();
+    await expect(employee.getByRole("row")).toHaveCount(2);
+  } finally {
+    await other.close();
+  }
+});
+
 test("eine zurückgezogene neue Einladung verschwindet von der Seite", async ({ page }) => {
   await page.goto("/zugaenge");
   await page.getByLabel("Rolle").selectOption("steuerberatung");

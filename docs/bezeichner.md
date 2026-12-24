@@ -61,6 +61,7 @@ noch nicht hat, gelten für diese.
 | Seitengröße (je Seite) | `pageSize` | `DEFAULT_PAGE_SIZE`, `PAGE_SIZE_OPTIONS`. |
 | Schlüssel (Verschlüsselung) | `encryptionKey` | `parseEncryptionKey`. Der bestehende Name der Umgebungsvariable `BELEGT_SCHLUESSEL` bleibt erhalten. |
 | Sichtbereich | `scope` | Was ein Mitarbeiter sieht; die Oberfläche sagt im Text „scope“. |
+| eigene Mails | `ownMail` | Mails mit einer Mailadresse aus dem Sichtbereich als Absender, „An“ oder „Cc“. |
 | Siegel | `seal` | Oberfläche: „Seal“. |
 | Sortierung | `SortOrder` | `SORT_ORDERS`. |
 | Sperre | `hold` | Ein gesperrtes Dokument: `held`. Oberfläche: „Hold“. |

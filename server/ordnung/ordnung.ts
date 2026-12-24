@@ -113,15 +113,17 @@ export const inSicht = (spalte: string, sicht?: Sicht) => (sicht ? sql` and ${si
 
 /**
  * Was ein Mitarbeiter von einer Liste sieht: hat sein Sichtbereich für diese Art Einträge, nur diese, sonst alle außer
- * den ausgeschlossenen Tags. Gezählt werden in jedem Fall nur Dokumente in seiner Sicht.
+ * den ausgeschlossenen Tags; mit nurEigeneMails nur, was an seinen Dokumenten vorkommt. Gezählt werden in jedem Fall nur
+ * Dokumente in seiner Sicht. Ein Vorschlag hat keine Anzahl; mit nurEigeneMails nennt er deshalb nichts.
  */
-export function imSichtbereich<T extends { id: string }>(
+export function imSichtbereich<T extends { id: string; anzahl?: number }>(
   liste: T[],
   sicht: Sicht | undefined,
   art: "tags" | "dokumenttypen" | "korrespondenten",
 ): T[] {
   const b = sicht?.bereich;
   if (!b) return liste;
+  if (b.nurEigeneMails) return liste.filter((e) => !!e.anzahl && !b.ohneTags.includes(e.id));
   const erlaubt = b[art];
   return liste.filter((e) => (erlaubt.length ? erlaubt.includes(e.id) : art !== "tags" || !b.ohneTags.includes(e.id)));
 }

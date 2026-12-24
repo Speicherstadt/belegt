@@ -40,20 +40,56 @@ const uuids = (ids: string[]) => {
  * Bedingung, die für die Dokument-ID in spalte wahr ist, wenn der Zugang das Dokument sieht. spalte ist immer ein
  * fester Ausdruck aus dem Code (etwa "d.id"), nie eine Eingabe. Beim Mitarbeiter:
  * - kein Tag aus ohneTags, und
- * - passend: je Art mit Einträgen mindestens einer davon (Tags, Dokumenttyp, Korrespondent), oder
+ * - passend: je Art mit Einträgen mindestens einer davon (Tags, Dokumenttyp, Korrespondent), mit nurEigeneMails nie, oder
  * - ohneOrdnung und das Dokument hat weder Tag noch Typ noch Korrespondenten, oder
- * - er hat es selbst hochgeladen und es hat noch keine Ordnung (sonst verschwände es nach dem Hochladen).
+ * - er hat es selbst hochgeladen und es hat noch keine Ordnung (sonst verschwände es nach dem Hochladen), oder
+ * - es ist eine Mail mit einer seiner Mailadressen oder ein Anhang einer solchen Mail (ownMail).
  */
 export function sichtBedingung(spalte: string, sicht?: Sicht): SQL {
   if (!sicht) return sql`true`;
   // Mail und Anhänge nur gemeinsam: Die Datei einer Mail (.eml) enthält ihre Anhänge, also sieht eine eingeschränkte
   // Sicht die Mail nur, wenn sie jeden ihrer Anhänge sieht (docs/zugaenge.md), auch die, die schon vorher als Dokument
-  // im Archiv lagen (mail_verweise, server/dokumente/doppelt.ts)
-  return sql`(${basisBedingung(spalte, sicht)}
+  // im Archiv lagen (mail_verweise, server/dokumente/doppelt.ts). Ein Anhang, den er nur über eine eigene Mail sieht,
+  // zählt hier nicht: Er macht eine fremde Mail nicht sichtbar
+  const basis = sql`(${basisBedingung(spalte, sicht)}
     and not exists (select 1 from mail_anhaenge sb_ma where sb_ma.mail_dokument_id = ${sql.raw(spalte)}
                      and not ${basisBedingung("sb_ma.anhang_dokument_id", sicht)})
     and not exists (select 1 from mail_verweise sb_mv where sb_mv.mail_dokument_id = ${sql.raw(spalte)}
                      and not ${basisBedingung("sb_mv.dokument_id", sicht)}))`;
+  const addresses = sicht.bereich?.mailadressen ?? [];
+  return addresses.length ? sql`(${basis} or ${ownMail(spalte, addresses, sicht.bereich!.ohneTags)})` : basis;
+}
+
+const hasTag = (spalte: string, ids: string[]) =>
+  sql`exists (select 1 from dokument_tags sb_t where sb_t.dokument_id = ${sql.raw(spalte)} and sb_t.tag_id = any(${uuids(ids)}))`;
+
+/**
+ * Das Dokument ist eine Mail mit einer der Adressen als Absender, „An“ oder „Cc“, oder ein Anhang einer solchen Mail.
+ * Ein Tag aus excluded an der Mail oder einem ihrer Anhänge verbirgt sie, denn die .eml enthält alles. Der Umschlag
+ * zählt nicht (canSeeEnvelopes), und bei einer Mail von vor der Spalte kopie nur Absender und „An“
+ */
+function ownMail(spalte: string, addresses: string[], excluded: string[]): SQL {
+  const d = sql.raw(spalte);
+  const list = sql`array[${sql.join(
+    addresses.map((a) => sql`${a}`),
+    sql`, `,
+  )}]::text[]`;
+  const allowed = (id: string) =>
+    excluded.length
+      ? sql`not ${hasTag(id, excluded)}
+        and not exists (select 1 from mail_anhaenge sb_xa where sb_xa.mail_dokument_id = ${sql.raw(id)}
+                         and ${hasTag("sb_xa.anhang_dokument_id", excluded)})
+        and not exists (select 1 from mail_verweise sb_xv where sb_xv.mail_dokument_id = ${sql.raw(id)}
+                         and ${hasTag("sb_xv.dokument_id", excluded)})`
+      : sql`true`;
+  const own = sql`(sb_m.von = any(${list}) or sb_m.an && ${list} or sb_m.kopie && ${list})`;
+  const attached = (link: SQL, id: string) =>
+    sql`exists (select 1 from ${link} join mails sb_m on sb_m.dokument_id = sb_o.mail_dokument_id
+                 where ${sql.raw(id)} = ${d} and ${own} and ${allowed("sb_m.dokument_id")})`;
+  return sql`(${allowed(spalte)} and (
+    exists (select 1 from mails sb_m where sb_m.dokument_id = ${d} and ${own})
+    or ${attached(sql`mail_anhaenge sb_o`, "sb_o.anhang_dokument_id")}
+    or ${attached(sql`mail_verweise sb_o`, "sb_o.dokument_id")}))`;
 }
 
 /**
@@ -66,20 +102,18 @@ export function fremdeMail(spalte: string, sicht?: Sicht): SQL {
                       and not ${sichtBedingung("sb_pm.mail_dokument_id", sicht)})`;
 }
 
-/** Die Bedingung für ein einzelnes Dokument, ohne Mail und Anhänge */
+/** Die Bedingung für ein einzelnes Dokument, ohne Mail, Anhänge und Mailadressen */
 function basisBedingung(spalte: string, sicht: Sicht): SQL {
   const d = sql.raw(spalte);
   if (sicht.zeitraum)
     return sql`(belegt_dokument_tag(${d}) between ${sicht.zeitraum.von}::date and ${sicht.zeitraum.bis}::date)`;
   const b = sicht.bereich;
-  const tag = (ids: string[]) =>
-    sql`exists (select 1 from dokument_tags sb_t where sb_t.dokument_id = ${d} and sb_t.tag_id = any(${uuids(ids)}))`;
   const typ = sql`exists (select 1 from dokument_dokumenttypen sb_d where sb_d.dokument_id = ${d}
                            and sb_d.dokumenttyp_id = any(${uuids(b.dokumenttypen)}))`;
   const korrespondent = sql`exists (select 1 from dokument_korrespondenten sb_k where sb_k.dokument_id = ${d}
                                      and sb_k.korrespondent_id = any(${uuids(b.korrespondenten)}))`;
   const passend = [
-    ...(b.tags.length ? [tag(b.tags)] : []),
+    ...(b.tags.length ? [hasTag(spalte, b.tags)] : []),
     ...(b.dokumenttypen.length ? [typ] : []),
     ...(b.korrespondenten.length ? [korrespondent] : []),
   ];
@@ -88,9 +122,9 @@ function basisBedingung(spalte: string, sicht: Sicht): SQL {
        and not exists (select 1 from dokument_korrespondenten sb_ok where sb_ok.dokument_id = ${d}))`;
   const selbst = sql`exists (select 1 from einlieferungen sb_e where sb_e.dokument_id = ${d}
                               and sb_e.nutzer_id = ${sicht.nutzerId})`;
-  return sql`(${b.ohneTags.length ? sql`not ${tag(b.ohneTags)}` : sql`true`}
-    and ((${passend.length ? sql.join(passend, sql` and `) : sql`true`})
-         or (${b.ohneOrdnung} and ${ohneOrdnung})
+  return sql`(${b.ohneTags.length ? sql`not ${hasTag(spalte, b.ohneTags)}` : sql`true`}
+    and ((${b.nurEigeneMails ? sql`false` : passend.length ? sql.join(passend, sql` and `) : sql`true`})
+         or (${b.ohneOrdnung && !b.nurEigeneMails} and ${ohneOrdnung})
          or (${selbst} and ${ohneOrdnung})))`;
 }
 

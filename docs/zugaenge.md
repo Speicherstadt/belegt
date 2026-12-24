@@ -1,7 +1,7 @@
 ---
 title: "Zugänge und Mitarbeiter"
 description: >-
-  Wer auf Belegt zugreift: Inhaber, Steuerberatung, Prüfer und Mitarbeiter mit Sichtbereich nach Tags, Dokumenttypen und Korrespondenten.
+  Wer auf Belegt zugreift: Inhaber, Steuerberatung, Prüfer und Mitarbeiter mit Sichtbereich nach Tags, Dokumenttypen, Korrespondenten und eigenen Mails.
 ---
 
 # Zugänge
@@ -80,7 +80,7 @@ Link aus `BETTER_AUTH_URL`, gibt ihn einmal auf der Konsole aus und steht als `s
 Für Mitarbeiter wählst du beim Einladen ein Recht und einen Sichtbereich; beides lässt sich später mit
 **Sichtbereich ändern** anpassen und gilt sofort. Jede Änderung steht mit dir als Akteur im Protokoll.
 
-Der Sichtbereich besteht aus erlaubten Tags, Dokumenttypen und Korrespondenten
+Der Sichtbereich besteht aus erlaubten Tags, Dokumenttypen und Korrespondenten, dazu [Mailadressen](#eigene-mails)
 ([Ordnung](ordnung.md)). Innerhalb einer Art genügt einer davon, zwischen den Arten müssen alle passen; eine Art ohne
 Auswahl schränkt nicht ein. Dazu kommen:
 
@@ -96,6 +96,31 @@ Beispiele:
 | alles außer Personalunterlagen | ausgeschlossener Tag „Personal“, sonst nichts gewählt |
 | Eingangsrechnungen von Projekt X | Dokumenttyp „Eingangsrechnung“ und Tag „Projekt X“ |
 | Rechnungen der Stadtwerke und der Telekom | Korrespondenten „Stadtwerke“ und „Telekom“ |
+| nur die eigenen Mails | Mailadresse `mia@example.org` und „Nur diese Mails zeigen“ |
+| Projekt X und die eigenen Mails | Tag „Projekt X“ und Mailadresse `mia@example.org` |
+
+### Eigene Mails { #eigene-mails }
+
+Unter **Eigene Mails** trägst du eine oder mehrere Mailadressen ein, auch gemeinsame wie `info@example.org`, höchstens
+50. Der Mitarbeiter sieht dann Mails, in denen eine davon als Absender, „An“ oder „Cc“ steht, samt ihren Anhängen. Die
+Adresse seines Kontos schlägt Belegt beim Ändern vor; sie gilt erst, wenn du sie übernimmst. Nur der Inhaber ändert die
+Adressen, und jede Änderung steht im Protokoll.
+
+- **Zusätzlich oder nur**: Die Mails kommen zum übrigen Sichtbereich dazu. Ein leerer Sichtbereich zeigt aber schon alle
+  Dokumente. Soll der Mitarbeiter nur seine Mails sehen, schalte **Nur diese Mails zeigen** ein. Dann sieht er außer ihnen
+  nur, was er selbst hochlädt, bis es eine Ordnung bekommt, und von Tags, Typen und Korrespondenten nur die an seinen
+  Dokumenten.
+- **Ausgeschlossene Tags gehen vor**: Trägt die Mail oder einer ihrer Anhänge einen davon, sieht er sie nicht, auch nicht
+  ihre übrigen Anhänge.
+- **Gemeinsame Anhänge**: Hängt eine Datei auch an einer fremden Mail, sieht er die Datei, aber nicht die fremde Mail. Ist
+  eine archivierte Mail selbst an eine eigene angehängt (Weiterleitung als Anhang), sieht er auch sie.
+- **Ganze Adresse**: Groß- und Kleinschreibung zählt nicht, Teile einer Adresse oder `*` gehen nicht.
+- **Blindkopien zählen nicht**: Wer nur im [Umschlag](eingang.md#umschlag) steht (BCC), sieht die Mail nicht, denn Umschläge
+  sieht ein Mitarbeiter nie. Bei Mails, zu denen Belegt „Cc“ nicht erfasst hat, zählen nur Absender und „An“.
+
+**Absender lassen sich fälschen.** Belegt vergleicht, was in den Kopfzeilen steht. Kommt eine Mail von außen mit der Adresse
+des Mitarbeiters als Absender, sieht er sie wie eine eigene. Die Datei einer Mail (`.eml`) zeigt ihm außerdem alle Kopfzeilen;
+stammt sie aus dem Ordner „Gesendet“ des Absenders, kann darin eine Zeile `Bcc` stehen.
 
 Ein Dokument außerhalb gibt es für den Mitarbeiter nicht: Er findet es weder in Liste, Suche und Startseite noch über
 seine Adresse (`404`), Zahlen bei Tags, Typen und Korrespondenten zählen nur seine Dokumente, ähnliche Dokumente,
@@ -104,7 +129,7 @@ erlaubten, oder alle außer den ausgeschlossenen Tags, wenn für die Art nichts 
 
 Mail und Anhänge gibt es nur gemeinsam: Die Datei einer Mail (`.eml`) enthält ihre Anhänge, deshalb sieht er eine Mail
 nur, wenn auch jeder ihrer Anhänge in seinem Sichtbereich liegt, auch einer, der als schon vorhandenes Dokument
-[verweist](eingang.md#doppelte-dateien). Einen sichtbaren Anhang einer Mail außerhalb findet die
+[verweist](eingang.md#doppelte-dateien); bei [eigenen Mails](#eigene-mails) genügt die Mailadresse. Einen sichtbaren Anhang einer Mail außerhalb findet die
 Suche nur über seinen eigenen Text, nicht über Absender und Betreff der Mail. Für Prüfer gilt dasselbe mit ihrem
 Zeitraum.
 

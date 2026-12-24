@@ -4,6 +4,7 @@ import { api, type Zugaenge } from "../lib/api.ts";
 import { tag } from "../lib/format.ts";
 import { accessKeys } from "../lib/keys.ts";
 import { rolleLabel } from "../lib/rollen.ts";
+import { isScopeComplete, scopeToSave } from "../lib/scope.ts";
 import { m } from "../paraglide/messages.js";
 import { PasswordReset } from "./PasswordReset.tsx";
 import { LEERER_SICHTBEREICH, type MitarbeiterWahl, ScopeEditor, sichtbereichText, useNamen } from "./ScopeEditor.tsx";
@@ -23,7 +24,7 @@ function KontoZeile({ z, name }: { z: Konto; name: Map<string, string> }) {
   });
   const neu = () => queryClient.invalidateQueries({ queryKey: accessKeys.accesses });
   const speichern = useMutation({
-    mutationFn: () => api.mitarbeiterAendern(z.id, wahl.recht, wahl.sichtbereich),
+    mutationFn: () => api.mitarbeiterAendern(z.id, wahl.recht, scopeToSave(wahl.sichtbereich)),
     onSuccess: async () => {
       setBearbeiten(false);
       await neu();
@@ -116,10 +117,10 @@ function KontoZeile({ z, name }: { z: Konto; name: Map<string, string> }) {
           }}
           className="flex flex-col gap-3 border-border border-t pt-3"
         >
-          <ScopeEditor wert={wahl} aendern={setWahl} />
+          <ScopeEditor wert={wahl} aendern={setWahl} email={z.email} />
           <button
             type="submit"
-            disabled={speichern.isPending}
+            disabled={speichern.isPending || !isScopeComplete(wahl.sichtbereich)}
             className="h-9 self-start rounded-md bg-primary px-4 font-medium text-onprimary disabled:opacity-60"
           >
             {m.access_save()}
