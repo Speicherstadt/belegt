@@ -18,6 +18,7 @@ import { ZIP_MAX_BYTES, ZIP_MAX_DOCUMENTS } from "../export/selection.ts";
 import { geteiltZahlen } from "../freigabe/teilen.ts";
 import { klassifikatorStand } from "../lernen/lernen.ts";
 import { listen as quellenListen } from "../mail/abruf.ts";
+import { loadCompanyMailboxes } from "../mail/company-access.ts";
 import { listen as regelnListen } from "../mail/regeln.ts";
 import { describeMatchingRules } from "../matching/suggestions.ts";
 import { backupState } from "../operations/backup.ts";
@@ -29,7 +30,7 @@ import { listen as zeitstempelListen } from "../zeitstempel/zeitstempel.ts";
 import { listen as tokensListen } from "../zugang/tokens.ts";
 import { rechteBeschreiben } from "./datenbank.ts";
 import { benachrichtigungenBeschreiben } from "./meldungen.ts";
-import { postfachAktion, postfachAktionenAbsatz } from "./postfach.ts";
+import { companyMailboxParagraph, postfachAktion, postfachAktionenAbsatz } from "./postfach.ts";
 import { sicherungBeschreiben } from "./sicherung.ts";
 import { unveraenderbarkeit } from "./unveraenderbarkeit.ts";
 import { anmeldungBeschreiben, zugaengeBeschreiben } from "./zugaenge.ts";
@@ -154,6 +155,7 @@ export async function verfahrensdoku(
     anmeldung,
     meldungen,
     letzterLauf,
+    firmenpostfaecher,
   ] = await Promise.all([
     einstellungenLaden(db),
     zugaengeBeschreiben(db),
@@ -174,6 +176,7 @@ export async function verfahrensdoku(
     anmeldungBeschreiben(db),
     benachrichtigungenBeschreiben(db, mail),
     letztePruefung(db),
+    loadCompanyMailboxes(db),
   ]);
   const rechte = rechteBeschreiben(zugriff);
   const allgemein = angabenAbsaetze(e, ["rechtsform", "anschrift", "verantwortlich", "aufbewahrungsort"]);
@@ -200,6 +203,7 @@ export async function verfahrensdoku(
           ? `Postfächer werden ${abrufMinuten === 1 ? "jede Minute" : `alle ${abrufMinuten} Minuten`} abgerufen (IMAP oder JMAP). Die Zugangsdaten liegen verschlüsselt (AES-256-GCM).`
           : "Es ist kein Postfach für den automatischen Abruf eingerichtet.",
         quellen.length ? postfachAktionenAbsatz(quellen) : "",
+        companyMailboxParagraph(firmenpostfaecher),
         eingangsordner
           ? "Ein Eingangsordner (etwa das Ziel eines Scanners) wird alle 5 Sekunden überwacht. Belegt nimmt eine Datei erst auf, wenn sie sich zwischen zwei Blicken nicht mehr ändert, und entfernt sie aus dem Ordner erst, nachdem sie im Archiv liegt. Dateien, die sich nicht aufnehmen lassen (größer als 100 MB oder 10 Minuten lang leer), verschiebt es in den Unterordner „fehler“; dort bleiben sie zur Klärung liegen."
           : "",

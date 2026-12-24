@@ -1,3 +1,5 @@
+import type { CompanyMailboxes } from "../../shared/api/operations.ts";
+import { countLabel } from "../../shared/count.ts";
 import type { QuelleOhneGeheimnis } from "../mail/abruf.ts";
 
 /* Aktionen im Postfach nach dem Abholen für die Verfahrensdokumentation (server/mail/actions.ts) */
@@ -33,4 +35,19 @@ export function postfachAktionenAbsatz(quellen: QuelleOhneGeheimnis[]): string {
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/**
+ * Absatz zur Erfassung, wenn die Firma ihre Postfächer gesammelt anbindet. Die angebundenen stehen mit Adresse in der
+ * Liste der Quellen; von den übrigen nennt der Text nur die Zahl, denn das Dokument geht auch an Prüfer
+ */
+export function companyMailboxParagraph({ zugang, postfaecher }: CompanyMailboxes): string {
+  if (!zugang) return "";
+  const da = postfaecher.filter((p) => !p.verschwundenAm);
+  const angebunden = da.filter((p) => p.ordner.length).length;
+  return [
+    `Die Postfächer der Firma in Microsoft 365 (Mandant ${zugang.mandant}) ruft Belegt mit einem Zugang der Anwendung ab, ohne Anmeldung der einzelnen Personen; ihr Geheimnis liegt verschlüsselt (AES-256-GCM). In welche Postfächer die Anwendung darf, legt die Administration in Exchange Online je Postfach fest.`,
+    `Die Liste umfasst ${countLabel(da.length, "Postfach", "Postfächer")}; angebunden: ${angebunden} (Liste unten), nicht angebunden und nicht archiviert: ${da.length - angebunden}.`,
+    "Belegt gleicht die Liste einmal am Tag ab und meldet neue und verschwundene Postfächer dem Inhaber; archiviert wird ein neues erst, wenn er es auswählt. Verschwindet ein Postfach, endet der Abruf, das Archivierte bleibt.",
+  ].join(" ");
 }

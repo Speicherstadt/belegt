@@ -1,4 +1,4 @@
-import type { einstellungen, quellen, regeln, webhooks, zeitstempel } from "../../server/db/schema.ts";
+import type { companyAccess, einstellungen, quellen, regeln, webhooks, zeitstempel } from "../../server/db/schema.ts";
 import type { RetentionPeriod } from "../retention.ts";
 import type { ResolvedSuggestion } from "./organization.ts";
 
@@ -32,6 +32,8 @@ export interface MailboxFolder {
   id: string;
   pfad: string;
   papierkorb: boolean;
+  /** Der Ordner für gesendete Mails (nur IMAP) */
+  gesendet?: true;
 }
 
 export interface MailboxFolders {
@@ -63,6 +65,35 @@ export interface OAuthProviders {
   anbieter: ("microsoft" | "google")[];
   rueckkehr: string;
 }
+
+/** Zugang als App zu allen Postfächern einer Firma, ohne sein Geheimnis */
+export type CompanyAccess = Omit<typeof companyAccess.$inferSelect, "ciphertext">;
+
+/** Ein Postfach aus der Liste des Anbieters; abgerufen nur, wenn ordner nicht leer ist */
+export interface CompanyMailbox {
+  id: string;
+  adresse: string;
+  name: string;
+  gefundenAm: Date;
+  verschwundenAm: Date | null;
+  /** false: neu oder verschwunden, und der Inhaber hat den Hinweis noch nicht bestätigt */
+  gesehen: boolean;
+  /** Angebundene Ordner */
+  ordner: string[];
+}
+
+/** GET /api/firmenzugang */
+export interface CompanyMailboxes {
+  zugang: CompanyAccess | null;
+  postfaecher: CompanyMailbox[];
+}
+
+/** Woran PUT /api/firmenzugang scheitert: Anmeldung der App, Liste der Postfächer oder das Postfach zum Prüfen */
+export type CompanyAccessCheckReason = "app" | "verzeichnis" | "postfach";
+
+/** Welche Ordner POST /api/firmenpostfaecher/:id/verbinden anbindet */
+export const COMPANY_FOLDERS = ["posteingang", "gesendet"] as const;
+export type CompanyFolder = (typeof COMPANY_FOLDERS)[number];
 
 /** Ein Webhook ohne sein Geheimnis */
 export type Webhook = Omit<typeof webhooks.$inferSelect, "ciphertext">;

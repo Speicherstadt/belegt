@@ -75,6 +75,8 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
         id: o.path,
         pfad: o.path,
         papierkorb: o.specialUse === "\\Trash" || isTrashFolderName(o.name),
+        // Exchange nennt keine SPECIAL-USE (RFC 6154); imapflow erkennt den Ordner dann am Namen, auch auf Deutsch
+        ...(o.specialUse === "\\Sent" ? { gesendet: true as const } : {}),
       }));
     },
     ...(zugang.schreiben ? { bearbeiten } : {}),

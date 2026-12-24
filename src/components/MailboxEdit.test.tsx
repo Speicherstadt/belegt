@@ -14,6 +14,7 @@ const quelle: Quelle = {
   ordner: "INBOX",
   art: "imap",
   oauth: null,
+  firmenpostfachId: null,
   letzteUid: 0,
   letzterAbruf: null,
   letzterFehler: null,

@@ -13,6 +13,7 @@ import { ocrVerfuegbar } from "./inhalt/ocr.ts";
 import { klassifikatorLernen } from "./lernen/lernen.ts";
 import { entfernenNachholen } from "./loeschung/loeschung.ts";
 import { alleAbrufen } from "./mail/abruf.ts";
+import { syncCompanyMailboxes } from "./mail/company-mailboxes.ts";
 import { imapOeffnen } from "./mail/imapflow.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
 import { createMatchingSuggestions } from "./matching/suggestions.ts";
@@ -49,6 +50,9 @@ if (warning) console.warn(`Worker: ${warning}`);
 const { speicher: storage, sperrbar: lockableStorage } = speicherAusEnv(env);
 
 async function pollMailboxesOnce() {
+  // Zuerst die Liste der Firmenpostfächer, einmal am Tag: Verschwundene ruft Belegt nicht mehr ab, Neue nur auf Wahl
+  const sync = await syncCompanyMailboxes(db, encryptionKey, "system:firmenpostfaecher", { nurFaellig: true });
+  if (sync) console.log(`Abgleich der Firmenpostfächer: ${sync.fehler ?? "fertig"}`);
   const results = await alleAbrufen({ db, speicher: storage }, encryptionKey, imapOeffnen, { oauth: oauthAusEnv(env) });
   for (const [name, e] of Object.entries(results)) {
     const existingAttachments = e.anhaengeVorhanden ? `, ${e.anhaengeVorhanden} Anhänge schon im Archiv` : "";

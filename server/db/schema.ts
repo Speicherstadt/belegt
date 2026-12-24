@@ -19,6 +19,7 @@ import {
 import type { RetentionKind } from "../../shared/retention.ts";
 import type { Condition } from "../../shared/rules.ts";
 import type { WebhookEvent } from "../../shared/webhook-events.ts";
+import { companyMailboxes } from "./schema-company-mail.ts";
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
@@ -26,6 +27,7 @@ export * from "./auth-schema.ts";
 export * from "./schema-alltag.ts";
 export * from "./schema-archivfassung.ts";
 export * from "./schema-betrieb.ts";
+export * from "./schema-company-mail.ts";
 export * from "./schema-doppelt.ts";
 export * from "./schema-erechnung.ts";
 export * from "./schema-import.ts";
@@ -237,7 +239,9 @@ export const quellen = pgTable(
     tls: boolean("tls").notNull().default(true),
     benutzer: text("benutzer").notNull(),
     ordner: text("ordner").notNull().default("INBOX"),
-    ciphertext: bytea("ciphertext").notNull(),
+    /** null nur bei einem Firmenpostfach: Dort gilt das Geheimnis des Firmenzugangs */
+    ciphertext: bytea("ciphertext"),
+    firmenpostfachId: uuid("firmenpostfach_id").references(() => companyMailboxes.id),
     letzteUid: bigint("letzte_uid", { mode: "number" }).notNull().default(0),
     uidValidity: bigint("uid_validity", { mode: "number" }),
     letzterAbruf: timestamp("letzter_abruf", { withTimezone: true }),
@@ -273,6 +277,7 @@ export const quellen = pgTable(
     loeschenBestaetigtAm: timestamp("loeschen_bestaetigt_am", { withTimezone: true }),
   },
   (t) => [
+    check("quellen_geheimnis", sql`(${t.ciphertext} is null) = (${t.firmenpostfachId} is not null)`),
     check("quellen_port", sql`${t.port} between 1 and 65535`),
     check("quellen_art", sql`${t.art} in ('imap', 'jmap')`),
     check("quellen_oauth", sql`${t.oauth} is null or (${t.oauth} in ('microsoft', 'google') and ${t.art} = 'imap')`),

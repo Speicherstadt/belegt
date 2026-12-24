@@ -8,6 +8,7 @@ import { quellen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { freigeben, herzschlag, sperren, TAKT_MS } from "./abruf-sperre.ts";
 import { type MailboxMessageAddress, queueMailboxAction } from "./actions.ts";
+import { companyMailboxToken, loadCompanyApp } from "./company-access.ts";
 import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
 import { accessToken, type OAuthKonfig } from "./oauth.ts";
@@ -163,6 +164,12 @@ export type AbrufErgebnis = FetchResult;
 
 type QuelleZeile = typeof quellen.$inferSelect;
 
+/** Das gespeicherte Geheimnis hinter einer Quelle: Passwort, Refresh-Token oder das der App eines Firmenzugangs */
+async function geheimnisZu(db: Datenbank, schluessel: Buffer, q: QuelleZeile): Promise<string> {
+  if (q.firmenpostfachId) return (await loadCompanyApp(db, schluessel, q.firmenpostfachId)).app.clientSecret;
+  return decrypt(schluessel, q.ciphertext!).toString();
+}
+
 /**
  * Zugang zu einer Quelle mit entschlüsseltem Passwort; bei OAuth mit frischem Access-Token. Microsoft gibt dabei ein
  * neues Refresh-Token, das alte verfällt irgendwann; es wird gleich wieder verschlüsselt gespeichert.
@@ -174,8 +181,12 @@ export async function zugangZu(
   akteur: string,
   { abfragen, oauth }: AbrufOptionen = {},
 ): Promise<Zugang> {
-  const geheimnis = decrypt(schluessel, q.ciphertext).toString();
   const zugang = { host: q.host, port: q.port, tls: q.tls, benutzer: q.benutzer, ordner: q.ordner };
+  if (q.firmenpostfachId) {
+    const token = await companyMailboxToken(await loadCompanyApp(db, schluessel, q.firmenpostfachId), abfragen);
+    return { ...zugang, passwort: "", accessToken: token };
+  }
+  const geheimnis = await geheimnisZu(db, schluessel, q);
   if (!q.oauth) return { ...zugang, passwort: geheimnis };
   const app = oauth?.[q.oauth];
   if (!app) throw new Error(`OAuth für ${q.oauth} ist auf dem Server nicht eingerichtet`);
@@ -275,7 +286,7 @@ async function abrufDurchfuehren(
   let geheimnisse: string[] = [];
   try {
     // Das gespeicherte Geheimnis (Passwort oder Refresh-Token) gilt auch, wenn schon zugangZu scheitert
-    geheimnisse = [decrypt(schluessel, q.ciphertext).toString()];
+    geheimnisse = [await geheimnisZu(db, schluessel, q)];
     const zugang = await zugangZu(db, schluessel, q, akteur, optionen);
     geheimnisse.push(zugang.passwort, zugang.accessToken ?? "", zugang.refreshToken ?? "");
     if (q.art === "jmap") {
@@ -318,7 +329,10 @@ async function abrufDurchfuehren(
   return ergebnis;
 }
 
-/** Ruft alle aktiven Quellen nacheinander ab; danach die fälligen Aktionen im Postfach */
+/**
+ * Ruft alle aktiven Quellen nacheinander ab; danach die fälligen Aktionen im Postfach. Scheitert eine Quelle ganz (etwa
+ * weil sie inzwischen entfernt ist), kommen die übrigen trotzdem dran.
+ */
 export async function alleAbrufen(
   umgebung: Umgebung,
   schluessel: Buffer,
@@ -328,9 +342,13 @@ export async function alleAbrufen(
   const aktive = (await listen(umgebung.db)).filter((q) => q.aktiv);
   const ergebnisse: Record<string, AbrufErgebnis & { aktionen: MailboxActionResult }> = {};
   for (const q of aktive) {
-    const abruf = await abrufen(umgebung, schluessel, q.id, oeffnen, optionen);
-    const aktionen = await runMailboxActions(umgebung, schluessel, q.id, oeffnen, optionen);
-    ergebnisse[q.name] = { ...abruf, aktionen };
+    try {
+      const abruf = await abrufen(umgebung, schluessel, q.id, oeffnen, optionen);
+      const aktionen = await runMailboxActions(umgebung, schluessel, q.id, oeffnen, optionen);
+      ergebnisse[q.name] = { ...abruf, aktionen };
+    } catch (err) {
+      console.error(`Abruf der Quelle ${q.id} abgebrochen: ${abrufFehler(err, [])}`);
+    }
   }
   return ergebnisse;
 }

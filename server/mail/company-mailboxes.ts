@@ -1,0 +1,132 @@
+import { and, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { COMPANY_FOLDERS, type CompanyFolder } from "../../shared/api/operations.ts";
+import { decrypt } from "../crypto.ts";
+import { mitAkteur } from "../db/akteur.ts";
+import type { Datenbank } from "../db/client.ts";
+import { companyAccess, companyMailboxes, quellen } from "../db/schema.ts";
+import {
+  type CheckOptions,
+  companyApp,
+  companyMailboxLogin,
+  companyMailboxToken,
+  loadCompanyApp,
+  loadDirectory,
+} from "./company-access.ts";
+import { applyDirectory, dropForgottenMailboxes, recordSyncError } from "./company-sync.ts";
+import type { Abfragen } from "./oauth.ts";
+import { abrufFehler, bereinigen, fehlerGrund, GRUND_MELDUNG, type Grund, imapPruefen } from "./pruefen.ts";
+
+/** Fällig nach 23 statt 24 Stunden, damit ein neues Postfach sicher am nächsten Tag gemeldet ist */
+const SYNC_INTERVAL_MS = 23 * 3_600_000;
+
+/**
+ * Täglicher Abgleich im Worker (nurFaellig) oder auf Klick. Scheitert er, bleibt die Liste, wie sie ist, und der Fehler
+ * steht am Zugang. null: nichts zu tun.
+ */
+export async function syncCompanyMailboxes(
+  db: Datenbank,
+  schluessel: Buffer,
+  akteur: string,
+  {
+    abfragen,
+    nurFaellig = false,
+    jetzt = new Date(),
+  }: { abfragen?: Abfragen; nurFaellig?: boolean; jetzt?: Date } = {},
+): Promise<{ fehler: string | null } | null> {
+  const [z] = await db.select().from(companyAccess);
+  if (!z || (nurFaellig && jetzt.getTime() - z.abgeglichenAm.getTime() < SYNC_INTERVAL_MS)) return null;
+  try {
+    const liste = await loadDirectory(companyApp(schluessel, z), abfragen);
+    await mitAkteur(db, akteur, (tx) => applyDirectory(tx, z.id, liste, { ersteListe: false, jetzt }));
+    return { fehler: null };
+  } catch (err) {
+    const geheim = (() => {
+      try {
+        return [decrypt(schluessel, z.ciphertext).toString()];
+      } catch {
+        return [];
+      }
+    })();
+    const fehler = abrufFehler(err, geheim);
+    await mitAkteur(db, akteur, (tx) => recordSyncError(tx, z.id, fehler));
+    return { fehler };
+  }
+}
+
+export const SeenInput = z.object({ ids: z.array(z.uuid()).min(1).max(1000) });
+
+/** Der Inhaber hat den Hinweis auf neue oder verschwundene Postfächer gelesen */
+export const markMailboxesSeen = (db: Datenbank, ids: string[], akteur: string) =>
+  mitAkteur(db, akteur, async (tx) => {
+    await tx
+      .update(companyMailboxes)
+      .set({ gesehen: true })
+      .where(and(inArray(companyMailboxes.id, ids), eq(companyMailboxes.gesehen, false)));
+    await dropForgottenMailboxes(tx);
+  });
+
+export const ConnectInput = z.object({ ordner: z.array(z.enum(COMPANY_FOLDERS)).min(1).max(COMPANY_FOLDERS.length) });
+
+const FOLDER_LABEL: Record<CompanyFolder, string> = { posteingang: "Posteingang", gesendet: "Gesendet" };
+
+/**
+ * Bindet Ordner eines Postfachs an: je Ordner eine Quelle, die der Worker wie jede andere abruft. Vorher öffnet Belegt
+ * das Postfach und sucht den Ordner für Gesendetes; scheitert das, legt es nichts an. Schon Angebundenes bleibt, wie es ist.
+ */
+export async function connectCompanyMailbox(
+  db: Datenbank,
+  schluessel: Buffer,
+  id: string,
+  wahl: CompanyFolder[],
+  akteur: string,
+  { oeffnen, abfragen, zeitMs }: CheckOptions,
+): Promise<{ ordner: string[] } | { fehler: string; grund: Grund; details: string } | null> {
+  const [p] = await db.select().from(companyMailboxes).where(eq(companyMailboxes.id, id));
+  if (!p) return null;
+  const firma = await loadCompanyApp(db, schluessel, id);
+  const geheimnisse = [firma.app.clientSecret];
+  const pfade = new Map<string, CompanyFolder>();
+  try {
+    const token = await companyMailboxToken(firma, abfragen);
+    geheimnisse.push(token);
+    const ordner = await imapPruefen(companyMailboxLogin(firma.app, p.adresse, token), oeffnen, zeitMs);
+    if (wahl.includes("posteingang")) pfade.set("INBOX", "posteingang");
+    if (wahl.includes("gesendet")) {
+      const gesendet = ordner.find((o) => o.gesendet);
+      if (!gesendet)
+        return { fehler: "Im Postfach fehlt der Ordner für gesendete Mails", grund: "ordner", details: "" };
+      pfade.set(gesendet.id, "gesendet");
+    }
+  } catch (err) {
+    const grund = fehlerGrund(err);
+    return { fehler: GRUND_MELDUNG[grund], grund, details: bereinigen(err, geheimnisse) };
+  }
+  return mitAkteur(db, akteur, async (tx) => {
+    // Zwei Klicks zugleich nacheinander; die Zeile gibt es nicht mehr, wenn der Zugang inzwischen entfernt ist
+    const [da] = await tx.select().from(companyMailboxes).where(eq(companyMailboxes.id, id)).for("update");
+    if (!da) return null;
+    const angebunden = await tx
+      .select({ ordner: quellen.ordner })
+      .from(quellen)
+      .where(eq(quellen.firmenpostfachId, id));
+    const neue = [...pfade].filter(([pfad]) => !angebunden.some((q) => q.ordner === pfad));
+    const { host, port, tls } = companyMailboxLogin(firma.app, da.adresse, "");
+    if (neue.length)
+      await tx.insert(quellen).values(
+        neue.map(([ordner, art]) => ({
+          name: `${da.adresse} (${FOLDER_LABEL[art]})`,
+          host,
+          port,
+          tls,
+          benutzer: da.adresse,
+          ordner,
+          art: "imap" as const,
+          oauth: "microsoft" as const,
+          firmenpostfachId: id,
+        })),
+      );
+    if (!da.gesehen) await tx.update(companyMailboxes).set({ gesehen: true }).where(eq(companyMailboxes.id, id));
+    return { ordner: [...pfade.keys()] };
+  });
+}
