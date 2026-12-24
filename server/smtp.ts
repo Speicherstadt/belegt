@@ -19,7 +19,14 @@ if (warning) console.warn(`SMTP-Journal: ${warning}`);
 const { speicher: storage } = speicherAusEnv(env);
 const options = smtpOptions(env);
 const server = smtpServer({ db, speicher: storage }, options);
-server.on("error", (err) => console.error(`SMTP-Journal: ${err.message}`));
+server.on("error", async (err) => {
+  console.error(`SMTP-Journal: ${err.message}`);
+  // Hier kommen auch Fehler einzelner Verbindungen an (TLS, Abbruch); nur wer gar nicht erst lauscht, endet, damit der
+  // Container neu startet
+  if (server.server.listening) return;
+  console.error("SMTP-Journal: nicht gestartet, der Prozess endet");
+  await sql.end({ timeout: 5 }).finally(() => process.exit(1));
+});
 server.listen(env.SMTP_PORT, listenHost(), () =>
   console.log(`SMTP-Journal auf Port ${env.SMTP_PORT}${options.tls ? " mit STARTTLS" : " ohne TLS"}`),
 );
