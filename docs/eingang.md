@@ -42,7 +42,7 @@ Unveränderbarkeit: das Ergebnis der letzten [täglichen Prüfung](pruefung.md#t
 Siegeln und der letzte Zeitstempel. Gelöschte Dokumente zählen nirgends mit.
 
 Unter „Kacheln wählen“ bestimmst du, welche [gespeicherten Ansichten](ordnung.md#gespeicherte-ansichten) als Kachel
-erscheinen, jede mit der Zahl der Treffer und den ersten fünf Dokumenten in ihrer Sortierung, mit Vorschaubild,
+erscheinen, jede mit der Zahl der Treffer und den ersten fünf Dokumenten in der gewählten Sortierung, sonst den neuesten, mit Vorschaubild,
 Korrespondent, Eingang und Tags. Die Auswahl gilt für deinen Zugang. In der Seitenleiste steht die Zahl der Treffer
 neben jeder gespeicherten Ansicht.
 
