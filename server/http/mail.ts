@@ -35,7 +35,7 @@ const KEIN_VORSCHLAG: Suggestions = {
   import: null,
 };
 
-export function mailRouten(app: App, umgebung: AppUmgebung) {
+function mailImportRoute(app: App, umgebung: AppUmgebung) {
   app.post(
     "/api/mails",
     bodyLimit({ maxSize: MAX_UPLOAD, onError: (c) => c.json({ fehler: "Datei zu groß" }, 413) }),
@@ -51,6 +51,10 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
       return c.json(ergebnis, 201);
     },
   );
+}
+
+export function mailRouten(app: App, umgebung: AppUmgebung) {
+  mailImportRoute(app, umgebung);
 
   app.get("/api/dokumente/:id/mail", async (c) => {
     const id = Id.safeParse(c.req.param("id"));

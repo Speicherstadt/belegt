@@ -93,6 +93,11 @@ export const mailPaths = {
                 description:
                   "Mails oder Ordner einer Outlook-Datei, die sich nicht lesen ließen; fehlt, wenn alles gelesen ist",
               },
+              unvollstaendig: {
+                type: "boolean",
+                description:
+                  "true, wenn das Lesen der Outlook-Datei vorher abbrach: Die Mails bis dahin sind archiviert, wie viele fehlen, ist nicht bekannt; fehlt sonst",
+              },
             },
           }),
         },

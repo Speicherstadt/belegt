@@ -381,6 +381,12 @@ das Ergebnis nennt, wie viele fehlen. Stehen in der Datei mehr Mails, als ihr Or
 Mails darunter sein; auch diese übernimmt Belegt nicht und zählt sie mit. Größer als 100 MB darf die Datei nicht sein;
 eine größere teilst du in Outlook auf.
 
+Belegt liest die Datei in einem [eigenen Prozess](betrieb.md#kindprozesse). Eine beschädigte Datei hält den Import nicht
+auf: Kommt eine halbe Minute lang nichts mehr oder braucht das Lesen mehr als 3 GiB Arbeitsspeicher, bricht Belegt es
+ab. Die Mails bis dahin und die Datei selbst sind dann archiviert, und das Ergebnis sagt, dass der Import unvollständig
+ist. Wie viele Mails fehlen, weiß Belegt in diesem Fall nicht. Outlook bringt für solche Dateien ein Programm zur
+Reparatur mit (`SCANPST.EXE`); die reparierte Datei importierst du danach.
+
 Dieselbe Datei kannst du noch einmal importieren: Mails, die schon im Archiv liegen, erkennt Belegt als doppelt, und was
 beim ersten Mal gefehlt hat, kommt dazu. Das lohnt sich für OST-Dateien, die du mit Belegt 0.1.4 oder älter importiert
 hast: Aus langen Ordnern hat Belegt damals nur den Anfang gelesen.
