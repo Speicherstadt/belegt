@@ -1,5 +1,17 @@
 import { sql } from "drizzle-orm";
-import { bigint, check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { dokumente, quellen } from "./schema.ts";
 
 /*
@@ -83,5 +95,28 @@ export const postfachAktionen = pgTable(
     check("postfach_aktionen_aktion", sql`${t.aktion} in ('keine', 'gelesen', 'markieren', 'verschieben', 'loeschen')`),
     check("postfach_aktionen_ergebnis", sql`${t.ergebnis} in ('ausgefuehrt', 'entfallen', 'fehler')`),
     index("postfach_aktionen_quelle").on(t.quelleId, t.zeit),
+  ],
+);
+
+/**
+ * Mails eines Postfachs aus Google Workspace: geholte und die Warteschlange der übrigen (server/mail/gmail-source.ts). Kein
+ * Audit-Log, nur Kennungen
+ */
+export const gmailMessages = pgTable(
+  "quellen_gmail_mails",
+  {
+    quelleId: uuid("quelle_id")
+      .notNull()
+      .references(() => quellen.id, { onDelete: "cascade" }),
+    gmailId: text("gmail_id").notNull(),
+    geholt: boolean("geholt").notNull().default(false),
+    /** Vor dem Inhalt die Labels nachsehen */
+    pruefen: boolean("pruefen").notNull(),
+    /** So oft kam sie nicht an */
+    versuche: integer("versuche").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.quelleId, t.gmailId] }),
+    index("quellen_gmail_mails_offen").on(t.quelleId, t.versuche).where(sql`not ${t.geholt}`),
   ],
 );
