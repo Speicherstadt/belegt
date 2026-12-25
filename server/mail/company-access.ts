@@ -1,6 +1,6 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { CompanyAccessCheckReason, CompanyMailboxes } from "../../shared/api/operations.ts";
+import type { CompanyAccessCheckReason, CompanyMailbox, CompanyMailboxes } from "../../shared/api/operations.ts";
 import { decrypt, encrypt } from "../crypto.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
@@ -251,11 +251,18 @@ export async function loadCompanyMailboxes(db: Datenbank): Promise<CompanyMailbo
       gefundenAm: companyMailboxes.gefundenAm,
       verschwundenAm: companyMailboxes.verschwundenAm,
       gesehen: companyMailboxes.gesehen,
-      ordner: sql<string[]>`array(select q.ordner from quellen q where q.firmenpostfach_id = firmenpostfaecher.id
+      ordner: sql<
+        string[]
+      >`array(select q.ordner from quellen q where q.firmenpostfach_id = firmenpostfaecher.id and not q.alle_ordner
                                    order by q.erstellt_am, q.ordner <> 'INBOX', q.ordner)`,
       deaktiviert: sql<string[]>`array(select q.ordner from quellen q
-                                        where q.firmenpostfach_id = firmenpostfaecher.id and not q.aktiv
+                                        where q.firmenpostfach_id = firmenpostfaecher.id
+                                          and not q.aktiv and not q.alle_ordner
                                         order by q.erstellt_am, q.ordner <> 'INBOX', q.ordner)`,
+      alleOrdner: sql<CompanyMailbox["alleOrdner"]>`(select case when q.aktiv then 'aktiv' else 'deaktiviert' end
+                                                      from quellen q
+                                                      where q.firmenpostfach_id = firmenpostfaecher.id
+                                                        and q.alle_ordner)`,
     })
     .from(companyMailboxes)
     .orderBy(sql`lower(${companyMailboxes.name})`, companyMailboxes.adresse);

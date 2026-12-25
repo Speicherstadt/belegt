@@ -147,6 +147,7 @@ export function Formular({ quelle, fertig }: { quelle: Quelle; fertig: () => voi
           )}
         </label>
       )}
+      {quelle.alleOrdner && aktion !== "keine" && <p className="m-0">{m.mailbox_action_all_folders()}</p>}
       {wieLoeschen && (
         <>
           <p role="note" className="m-0 rounded-md border border-border bg-subtle p-3">

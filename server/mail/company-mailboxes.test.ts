@@ -258,7 +258,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Microsoft 365", () => 
     const doku = await (await senden("GET", "/api/verfahrensdoku")).text();
     expect(doku).toContain("Postfach „anna@firma.example (Posteingang)“: anna@firma.example auf outlook.office365.com");
     expect(doku).toContain("3 Postfächer; angebunden: 1 (Liste unten), nicht angebunden und nicht archiviert: 2");
-    expect(doku).toContain("nicht ihre Unterordner");
+    expect(doku).toContain("nicht seine Unterordner");
     expect(doku).not.toMatch(/bernd@|Bernd/);
   });
 

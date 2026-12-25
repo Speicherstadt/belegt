@@ -13,7 +13,7 @@ const OAUTH = { microsoft: "Microsoft 365", google: "Google" } as const;
 export function quelleAenderung(q: Quelle, f: FormData): QuelleAenderung {
   const neu: QuelleAenderung = {
     name: String(f.get("name") ?? ""),
-    ordner: String(f.get("ordner") ?? ""),
+    ...(q.alleOrdner ? {} : { ordner: String(f.get("ordner") ?? "") }),
   };
   if (!q.oauth) {
     neu.host = String(f.get("host") ?? "");
@@ -70,7 +70,11 @@ export function MailboxEditForm({ quelle, fertig, id: formId }: { quelle: Quelle
         <input name="name" required defaultValue={quelle.name} className={feld} />
       </label>
       {quelle.oauth ? (
-        <p className="m-0 text-muted sm:col-span-2">{m.mailboxes_oauth_note({ anbieter: OAUTH[quelle.oauth] })}</p>
+        <p className="m-0 text-muted sm:col-span-2">
+          {(quelle.alleOrdner ? m.mailboxes_oauth_note_all : m.mailboxes_oauth_note)({
+            anbieter: OAUTH[quelle.oauth],
+          })}
+        </p>
       ) : (
         <>
           <label className="flex flex-col gap-1.5 font-medium">
@@ -101,10 +105,12 @@ export function MailboxEditForm({ quelle, fertig, id: formId }: { quelle: Quelle
           </label>
         </>
       )}
-      <label className="flex flex-col gap-1.5 font-medium">
-        {m.mailboxes_folder()}
-        <input name="ordner" required defaultValue={quelle.ordner} className={feld} />
-      </label>
+      {!quelle.alleOrdner && (
+        <label className="flex flex-col gap-1.5 font-medium">
+          {m.mailboxes_folder()}
+          <input name="ordner" required defaultValue={quelle.ordner} className={feld} />
+        </label>
+      )}
       {!quelle.oauth && (
         <label className="flex h-9 items-center gap-2 font-medium">
           <input name="tls" type="checkbox" defaultChecked={quelle.tls} className="size-4" />

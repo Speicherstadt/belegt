@@ -1,6 +1,7 @@
 import { imapOptions, supportsTargeted } from "@speicherstadt/mail/imap";
 import { ImapFlow } from "imapflow";
 import type { Bearbeiten, Oeffnen } from "./abruf.ts";
+import { mailFolders } from "./mail-folders.ts";
 import { imapStore } from "./mailbox-store.ts";
 import { sentFolders } from "./sent-folders.ts";
 import { isTrashFolderName } from "./trash-folders.ts";
@@ -67,8 +68,14 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
   return {
     uidValidity: Number(postfach.uidValidity),
     async *neue(seitUid: number) {
-      // Ein UID-Bereich „n:*“ liefert immer die letzte Nachricht, auch wenn ihre UID kleiner ist; deshalb filtern
-      for await (const n of client.fetch(`${seitUid + 1}:*`, { uid: true, source: true }, { uid: true })) {
+      // Ein UID-Bereich „n:*“ liefert immer die letzte Nachricht, auch wenn ihre UID kleiner ist; deshalb filtern und
+      // erst nur die UIDs holen, sonst kommt die letzte Mail jedes Mal ganz mit. UIDNEXT ist dafür nicht verlässlich:
+      // Nennt ein Server es zu klein, bliebe neue Mail still liegen.
+      const bereich = `${seitUid + 1}:*`;
+      const uids: number[] = [];
+      for await (const n of client.fetch(bereich, { uid: true }, { uid: true })) uids.push(n.uid);
+      if (!uids.some((uid) => uid > seitUid)) return;
+      for await (const n of client.fetch(bereich, { uid: true, source: true }, { uid: true })) {
         if (n.uid > seitUid && n.source) yield { uid: n.uid, roh: new Uint8Array(n.source) };
       }
     },
@@ -81,6 +88,13 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
         papierkorb: o.specialUse === "\\Trash" || isTrashFolderName(o.name),
         ...(gesendet.has(o.path) ? { gesendet: true as const } : {}),
       }));
+    },
+    alleOrdner: {
+      auflisten: async () => mailFolders(await client.list()),
+      async oeffnen(pfad) {
+        const { uidValidity } = await client.mailboxOpen(pfad, { readOnly: true });
+        return { uidValidity: Number(uidValidity) };
+      },
     },
     ...(zugang.schreiben ? { bearbeiten, ablage: imapStore(client) } : {}),
     async schliessen() {

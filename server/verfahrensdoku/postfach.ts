@@ -49,11 +49,11 @@ const RETURN_PARAGRAPH =
 function companyMailboxParagraph({ zugang, postfaecher }: CompanyMailboxes): string {
   if (!zugang) return "";
   const da = postfaecher.filter((p) => !p.verschwundenAm);
-  const angebunden = da.filter((p) => p.ordner.length).length;
+  const angebunden = da.filter((p) => p.alleOrdner || p.ordner.length).length;
   return [
     `Die Postfächer der Firma in Microsoft 365 (Mandant ${zugang.mandant}) ruft Belegt mit einem Zugang der Anwendung ab, ohne Anmeldung der einzelnen Personen; ihr Geheimnis liegt verschlüsselt (AES-256-GCM). In welche Postfächer die Anwendung darf, legt die Administration in Exchange Online je Postfach fest.`,
     `Die Liste umfasst ${countLabel(da.length, "Postfach", "Postfächer")}; angebunden: ${angebunden} (Liste unten), nicht angebunden und nicht archiviert: ${da.length - angebunden}.`,
-    "Archiviert werden nur die genannten Ordner selbst, nicht ihre Unterordner, nicht andere Ordner, in die eine Regel in Outlook Mails verschiebt, und nicht das Online-Archiv.",
+    "Bei „alle Ordner“ in der Liste unten archiviert Belegt jeden Ordner mit Mails samt Unterordnern, auch später angelegte; ausgenommen sind Entwürfe, Papierkorb, Spam, Postausgang, Kalender, Kontakte, Aufgaben und Notizen mit ihren Unterordnern. Bei einem genannten Ordner archiviert Belegt nur diesen selbst, nicht seine Unterordner und nicht Ordner, in die eine Regel in Outlook Mails verschiebt. Das Online-Archiv archiviert Belegt nicht.",
     "Belegt gleicht die Liste einmal am Tag ab und meldet neue und verschwundene Postfächer dem Inhaber; archiviert wird ein neues erst, wenn er es auswählt. Verschwindet ein Postfach, endet der Abruf, das Archivierte bleibt.",
   ].join(" ");
 }
@@ -74,7 +74,7 @@ export async function describeMailboxes(
     ],
     liste: quellen.map(
       (q) =>
-        `Postfach „${q.name}“: ${q.benutzer} auf ${q.host}, Ordner ${q.ordner}${q.aktiv ? "" : " (deaktiviert)"}; nach dem Abholen: ${postfachAktion(q)}`,
+        `Postfach „${q.name}“: ${q.benutzer} auf ${q.host}, ${q.alleOrdner ? "alle Ordner" : `Ordner ${q.ordner}`}${q.aktiv ? "" : " (deaktiviert)"}; nach dem Abholen: ${postfachAktion(q)}`,
     ),
   };
 }

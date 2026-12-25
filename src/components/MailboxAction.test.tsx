@@ -17,6 +17,7 @@ const quelle: Quelle = {
   art: "imap",
   oauth: null,
   firmenpostfachId: null,
+  alleOrdner: false,
   letzteUid: 0,
   letzterAbruf: null,
   letzterFehler: null,

@@ -1,5 +1,5 @@
 {
-  "id": "68ec1332-b40f-416d-9620-db7387b3e4f8",
+  "id": "eefb8a7e-74b1-46fe-8a7e-a72cfeeaf582",
   "prevId": "f1cf19d8-af34-41a9-9794-c3038eb74c39",
   "version": "7",
   "dialect": "postgresql",
@@ -3404,6 +3404,81 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.quellen_ordner": {
+      "name": "quellen_ordner",
+      "schema": "",
+      "columns": {
+        "quelle_id": {
+          "name": "quelle_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordner": {
+          "name": "ordner",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordner_hash": {
+          "name": "ordner_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "as": "md5(ordner)",
+            "type": "stored"
+          }
+        },
+        "ausgenommen": {
+          "name": "ausgenommen",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uid_validity": {
+          "name": "uid_validity",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "letzte_uid": {
+          "name": "letzte_uid",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "fehler": {
+          "name": "fehler",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "quellen_ordner_quelle_id_quellen_id_fk": {
+          "name": "quellen_ordner_quelle_id_quellen_id_fk",
+          "tableFrom": "quellen_ordner",
+          "tableTo": "quellen",
+          "columnsFrom": ["quelle_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "quellen_ordner_quelle_id_ordner_hash_pk": {
+          "name": "quellen_ordner_quelle_id_ordner_hash_pk",
+          "columns": ["quelle_id", "ordner_hash"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.mails": {
       "name": "mails",
       "schema": "",
@@ -4418,6 +4493,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "alle_ordner": {
+          "name": "alle_ordner",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "letzte_uid": {
           "name": "letzte_uid",
           "type": "bigint",
@@ -4555,6 +4637,10 @@
           "name": "quellen_geheimnis",
           "value": "case when \"quellen\".\"ciphertext\" is null then \"quellen\".\"firmenpostfach_id\" is not null or not \"quellen\".\"aktiv\" else \"quellen\".\"firmenpostfach_id\" is null end"
         },
+        "quellen_alle_ordner": {
+          "name": "quellen_alle_ordner",
+          "value": "not \"quellen\".\"alle_ordner\" or \"quellen\".\"art\" = 'imap'"
+        },
         "quellen_port": {
           "name": "quellen_port",
           "value": "\"quellen\".\"port\" between 1 and 65535"
@@ -4660,217 +4746,6 @@
         "regeln_art_oder_ordnung": {
           "name": "regeln_art_oder_ordnung",
           "value": "\"regeln\".\"art\" is not null\n          or coalesce(\"regeln\".\"ordnung\" -> 'tags', '[]'::jsonb) <> '[]'::jsonb\n          or coalesce(\"regeln\".\"ordnung\" -> 'dokumenttyp', 'null'::jsonb) <> 'null'::jsonb\n          or coalesce(\"regeln\".\"ordnung\" -> 'korrespondent', 'null'::jsonb) <> 'null'::jsonb\n          or coalesce(\"regeln\".\"ordnung\" -> 'felder', '[]'::jsonb) <> '[]'::jsonb"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.zurueckgelegte_mails": {
-      "name": "zurueckgelegte_mails",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "dokument_id": {
-          "name": "dokument_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "host": {
-          "name": "host",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "benutzer": {
-          "name": "benutzer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ordner": {
-          "name": "ordner",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256_postfach": {
-          "name": "sha256_postfach",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "uid_validity": {
-          "name": "uid_validity",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "uid": {
-          "name": "uid",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "jmap_id": {
-          "name": "jmap_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ergebnis": {
-          "name": "ergebnis",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'laeuft'"
-        },
-        "meldung": {
-          "name": "meldung",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "begonnen_am": {
-          "name": "begonnen_am",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "beendet_am": {
-          "name": "beendet_am",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "zurueckgelegte_mails_laeuft": {
-          "name": "zurueckgelegte_mails_laeuft",
-          "columns": [
-            {
-              "expression": "dokument_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"zurueckgelegte_mails\".\"beendet_am\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "zurueckgelegte_mails_dokument": {
-          "name": "zurueckgelegte_mails_dokument",
-          "columns": [
-            {
-              "expression": "dokument_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "zurueckgelegte_mails_sha256": {
-          "name": "zurueckgelegte_mails_sha256",
-          "columns": [
-            {
-              "expression": "sha256",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "zurueckgelegte_mails_sha256_postfach": {
-          "name": "zurueckgelegte_mails_sha256_postfach",
-          "columns": [
-            {
-              "expression": "sha256_postfach",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "zurueckgelegte_mails_uid": {
-          "name": "zurueckgelegte_mails_uid",
-          "columns": [
-            {
-              "expression": "uid",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "zurueckgelegte_mails_jmap": {
-          "name": "zurueckgelegte_mails_jmap",
-          "columns": [
-            {
-              "expression": "jmap_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "zurueckgelegte_mails_dokument_id_dokumente_id_fk": {
-          "name": "zurueckgelegte_mails_dokument_id_dokumente_id_fk",
-          "tableFrom": "zurueckgelegte_mails",
-          "tableTo": "dokumente",
-          "columnsFrom": ["dokument_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "zurueckgelegte_mails_ergebnis": {
-          "name": "zurueckgelegte_mails_ergebnis",
-          "value": "\"zurueckgelegte_mails\".\"ergebnis\" in ('laeuft', 'abgelegt', 'vorhanden', 'fehler')"
-        },
-        "zurueckgelegte_mails_beendet": {
-          "name": "zurueckgelegte_mails_beendet",
-          "value": "(\"zurueckgelegte_mails\".\"ergebnis\" = 'laeuft') = (\"zurueckgelegte_mails\".\"beendet_am\" is null)"
         }
       },
       "isRLSEnabled": false

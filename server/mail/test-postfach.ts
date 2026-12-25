@@ -1,4 +1,5 @@
 import type { Oeffnen } from "./abruf.ts";
+import { mailFolders } from "./mail-folders.ts";
 import type { ImapStore } from "./mailbox-store.ts";
 import { isTrashFolderName } from "./trash-folders.ts";
 
@@ -29,6 +30,8 @@ export interface Konto {
   umschreiben?: (roh: Uint8Array) => Uint8Array;
   /** Lehnt das Ablegen einer Mail ab */
   ablegenFehler?: Error;
+  /** Dieser Ordner lässt sich nicht öffnen, mit diesem Fehler */
+  ordnerFehler: Map<string, Error>;
 }
 
 export const mailRoh = (n: number, kennung = "imap") =>
@@ -41,6 +44,24 @@ export const mailRoh = (n: number, kennung = "imap") =>
       "",
       `Text ${n}`,
     ].join("\r\n"),
+  );
+
+const neuerOrdner = (uidValidity = 1): Ordner => ({ uidValidity, naechste: 1, mails: new Map() });
+
+/** Die Ordner eines Kontos, einmal wie imapflow.ts sie für die Wahl des Zielordners nennt, einmal für „alle Ordner“ */
+const zielordner = (k: Konto) =>
+  [...k.ordner.keys()].map((name) => ({
+    id: name,
+    pfad: name,
+    papierkorb: isTrashFolderName(name),
+    ...(/^(Sent|Gesendet)/.test(name) ? { gesendet: true as const } : {}),
+  }));
+const alleMailordner = (k: Konto) =>
+  mailFolders(
+    [...k.ordner.keys()].map((path) => {
+      const parent = path.split("/");
+      return { path, name: parent.pop()!, parent, flags: new Set<string>() };
+    }),
   );
 
 /** Ablegen einer Mail (mailbox-store.ts): sucht nur nach Message-ID oder Größe, wie IMAP SEARCH */
@@ -79,7 +100,6 @@ function testAblage(
 
 export function testPostfaecher() {
   const konten = new Map<string, Konto>();
-  const neuerOrdner = (uidValidity = 1): Ordner => ({ uidValidity, naechste: 1, mails: new Map() });
   const konto = (benutzer: string) => {
     let k = konten.get(benutzer);
     if (!k) {
@@ -88,6 +108,7 @@ export function testPostfaecher() {
         aufrufe: [],
         schreibenFehler: 0,
         abbruchNachAktion: false,
+        ordnerFehler: new Map(),
       };
       konten.set(benutzer, k);
     }
@@ -114,8 +135,14 @@ export function testPostfaecher() {
       k.schreibenFehler--;
       throw new Error("Verbindung abgebrochen");
     }
-    const o = k.ordner.get(zugang.ordner);
-    if (!o) throw new Error(`Ordner ${zugang.ordner} gibt es nicht`);
+    const holen = (pfad: string) => {
+      const fehler = k.ordnerFehler.get(pfad);
+      if (fehler) throw fehler;
+      const ordner = k.ordner.get(pfad);
+      if (!ordner) throw Object.assign(new Error("Command failed"), { serverResponseCode: "NONEXISTENT" });
+      return ordner;
+    };
+    let o = holen(zugang.ordner);
     const mail = (uid: number) => {
       const m = o.mails.get(uid);
       if (!m) throw new Error(`UID ${uid} gibt es nicht`);
@@ -134,13 +161,13 @@ export function testPostfaecher() {
       async *neue(seit) {
         for (const [uid, m] of [...o.mails].sort(([a], [b]) => a - b)) if (uid > seit) yield { uid, roh: m.roh };
       },
-      async ordner() {
-        return [...k.ordner.keys()].map((name) => ({
-          id: name,
-          pfad: name,
-          papierkorb: isTrashFolderName(name),
-          ...(/^(Sent|Gesendet)/.test(name) ? { gesendet: true as const } : {}),
-        }));
+      ordner: async () => zielordner(k),
+      alleOrdner: {
+        auflisten: async () => alleMailordner(k),
+        async oeffnen(pfad) {
+          o = holen(pfad);
+          return { uidValidity: o.uidValidity };
+        },
       },
       async schliessen() {},
       ...(zugang.schreiben
