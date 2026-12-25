@@ -133,8 +133,8 @@ describe.skipIf(!testDatenbankUrl)("Mails nach Von, An, Betreff und Anhang filte
     const [d] = await t.sql`insert into dokumente (sha256, groesse, mime_type, dateiname, quelle)
       values (${"a".repeat(64)}, 1, 'message/rfc822', 'alt.eml', 'mail') returning id`;
     ids.alt = d!.id;
-    await t.sql`insert into mails (dokument_id, verweise, von, an, betreff, text)
-      values (${ids.alt!}, '{}', 'x@example.org', '{alt@example.com}', 'Alt', '')`;
+    await t.sql`insert into mails (dokument_id, verweise, von, an, betreff)
+      values (${ids.alt!}, '{}', 'x@example.org', '{alt@example.com}', 'Alt')`;
     expect(await list({ mailTo: "alt@example.com" })).toEqual(["alt"]);
   });
 

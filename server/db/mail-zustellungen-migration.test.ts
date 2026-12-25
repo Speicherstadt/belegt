@@ -27,12 +27,12 @@ describe.skipIf(!testDatenbankUrl)("Migration: Cc und Zustellungen an Mails aus 
     }
   }
 
-  const mail = (n: number, kopie?: string[]) =>
+  const mail = (n: number, kopie?: string[], text: string | null = "Text") =>
     sql.begin(async (tx) => {
       await tx`select set_config('belegt.actor', 'test', true)`;
       const [d] = await tx`insert into dokumente (sha256, groesse, mime_type, dateiname, quelle)
                            values (${String(n).repeat(64)}, 1, 'message/rfc822', ${`m${n}.eml`}, 'mail') returning id`;
-      const wert = { dokument_id: d!.id, verweise: [], an: ["b@example.org"], betreff: `M${n}`, text: "Text" };
+      const wert = { dokument_id: d!.id, verweise: [], an: ["b@example.org"], betreff: `M${n}`, text };
       await tx`insert into mails ${tx(kopie ? { ...wert, kopie } : wert)}`;
       return d!.id as string;
     });
@@ -91,8 +91,8 @@ describe.skipIf(!testDatenbankUrl)("Migration: Cc und Zustellungen an Mails aus 
     );
 
     // Eine neue Mail versiegelt ihr Cc, auch ein leeres („keine“)
-    await mail(3, ["c@example.org"]);
-    await mail(4, []);
+    await mail(3, ["c@example.org"], null);
+    await mail(4, [], null);
     const neu = await sql`select m.betreff, s.format, d.body::jsonb -> 'kopie' as kopie
                             from mails m join seals s on s.row_id::text = m.id::text and s.table_name = 'mails'
                             join seal_documents d on d.seal_id = s.id order by m.betreff`;
@@ -108,6 +108,8 @@ describe.skipIf(!testDatenbankUrl)("Migration: Cc und Zustellungen an Mails aus 
     // (README des GoBD-Kerns, „Abgleich“)
     await sql.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
+      // Seit 0075 lehnte Postgres schon die Änderung an einer Zeile mit Text ab
+      await tx`alter table mails drop constraint mails_text_getrennt`;
       await tx`update mails set kopie = '{erfunden@example.org}' where dokument_id in (${zeile}, ${dokument})`;
     });
     const befund = expect.stringMatching(/kopie.* geändert, die das Siegel nicht abdeckt/);

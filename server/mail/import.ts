@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { MailImport, MailView } from "../../shared/api/documents.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
-import { dokumente, loeschungen, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
+import { dokumente, inhalte, loeschungen, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, vorhandenes } from "../dokumente/doppelt.ts";
@@ -73,9 +73,10 @@ async function addAttachment(tx: Tx, mailDokumentId: string, a: Anhang, quelle: 
 }
 
 /**
- * Nimmt eine Mail auf: die .eml unverändert als Dokument, ihre Angaben in mails, jeden Anhang als eigenes Dokument
- * mit Verweis, dazu aus dem SMTP-Journal die Zustellung mit ihrem Umschlag. Alles in einer Transaktion; die Dateien
- * liegen vorher schon unter ihrem Hash. Eine Mail mit denselben Rohdaten kommt nicht doppelt, auch nicht gleichzeitig
+ * Nimmt eine Mail auf: die .eml unverändert als Dokument, ihre Angaben in mails, ihren Text in inhalte (er lässt sich
+ * löschen, was in mails steht, nicht), jeden Anhang als eigenes Dokument mit Verweis, dazu aus dem SMTP-Journal die
+ * Zustellung mit ihrem Umschlag. Alles in einer Transaktion; die Dateien liegen vorher schon unter ihrem Hash. Eine Mail
+ * mit denselben Rohdaten kommt nicht doppelt, auch nicht gleichzeitig
  * (etwa bei wiederholtem Import desselben Archivs); eine Zustellung mit neuem Umschlag kommt an das vorhandene Dokument.
  * Liegt ein Anhang schon als Dokument im Archiv (server/dokumente/doppelt.ts), wird er kein zweites: Die Mail verweist
  * in mail_verweise auf das vorhandene. Gelöschte Dokumente zählen dabei nicht. Lässt sich eine Mail nicht zerlegen oder
@@ -168,8 +169,8 @@ async function insertMail(tx: Tx, mail: Mail, groesse: number, quelle: "mail" | 
     kopie: mail.kopie.map((p) => p.adresse),
     betreff: mail.betreff,
     gesendetAm: mail.datum ? new Date(mail.datum) : null,
-    text: mail.text,
   });
+  await tx.insert(inhalte).values({ dokumentId: id, text: mail.text });
   const vorhanden: boolean[] = [];
   for (const a of mail.anhaenge) vorhanden.push(await addAttachment(tx, id, a, quelle));
   return { id, anhaengeVorhanden: vorhanden.filter(Boolean).length };
@@ -252,7 +253,8 @@ export type MailAnsicht = MailView;
 
 /**
  * Angaben zur Mail eines Dokuments; für einen Anhang die Mail, aus der er stammt. Nach der bestätigten Löschung bleibt
- * der Kopf als Löschnachweis, der Text ist leer: Seine Zeile in mails ist versiegelt, herausgeben darf Belegt ihn nicht
+ * der Kopf als Löschnachweis, der Text ist leer. Bei einer Mail von vor 0075_mailtext_getrennt steht er noch in ihrer
+ * versiegelten Zeile, herausgeben darf Belegt ihn nicht
  */
 export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Promise<MailAnsicht | null> {
   const [teil] = await db
@@ -260,8 +262,13 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
     .from(mailAnhaenge)
     .where(eq(mailAnhaenge.anhangDokumentId, dokumentId));
   const mailId = teil?.mail ?? dokumentId;
-  const [m] = await db.select().from(mails).where(eq(mails.dokumentId, mailId));
-  if (!m) return null;
+  const [found] = await db
+    .select({ m: mails, text: sql<string>`coalesce(${mails.text}, ${inhalte.text}, '')` })
+    .from(mails)
+    .leftJoin(inhalte, eq(inhalte.dokumentId, mails.dokumentId))
+    .where(eq(mails.dokumentId, mailId));
+  if (!found) return null;
+  const { m, text } = found;
   const [deletion] = await db
     .select({ id: loeschungen.id })
     .from(loeschungen)
@@ -309,7 +316,7 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
     journalbericht: await journalReportOf(db, dokumentId),
     betreff: m.betreff,
     gesendetAm: m.gesendetAm?.toISOString() ?? null,
-    text: deletion ? "" : withoutForwardedBcc(m.text),
+    text: deletion ? "" : withoutForwardedBcc(text),
     anhaenge,
     unterhaltung: (unterhaltung.length ? [...unterhaltung] : [selbst]).map((u) => ({
       dokumentId: u.dokument_id,

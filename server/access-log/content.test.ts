@@ -18,6 +18,8 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll: Inhalt ohne Datei", { tim
   let advisor: string;
   let token: string;
   const EVERYTHING = "/api/export?von=2020-01-01&bis=2099-12-31";
+  /** Wie der Export: der Tag in Deutschland */
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
 
   const json = (body: unknown, method = "POST", headers = {}): RequestInit => ({
     method,
@@ -115,15 +117,14 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll: Inhalt ohne Datei", { tim
       expect(await accesses()).toEqual([]);
     });
 
-    it("trägt eine Mail ein, deren Text im Protokoll steht, obwohl ihr Dokument nicht im Zeitraum liegt", async () => {
+    it("trägt eine Mail ein, deren Kopf im Protokoll steht, obwohl ihr Dokument nicht im Zeitraum liegt", async () => {
       const id = await addMail("alt");
       const classified = { art: "geschaeftsbrief", entstanden: "2015-03-01" };
       expect((await t.anfrage(`/api/dokumente/${id}/einordnung`, json(classified), owner)).status).toBe(201);
-      const today = new Date().toISOString().slice(0, 10);
       const res = await t.anfrage(`/api/export?von=${today}&bis=${today}`, {}, advisor);
       const zip = unzipSync(new Uint8Array(await res.arrayBuffer()));
       expect(Object.keys(zip).filter((n) => n.includes(id))).toEqual([]);
-      expect(strFromU8(zip["protokoll.csv"]!)).toContain("Geheimtext-alt");
+      expect(strFromU8(zip["protokoll.csv"]!)).toMatch(/;mails;.*""betreff"":""alt""/);
       expect((await accesses()).filter((e) => e === `z3:${id}`)).toHaveLength(1);
     });
 
@@ -133,7 +134,6 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll: Inhalt ohne Datei", { tim
       await t.anfrage(`/api/dokumente/${id}/einordnung`, json({ art: "beleg", entstanden: "2015-03-01" }), owner);
       await t.anfrage(`/api/dokumente/${id}/ordnung`, json({ felder: [{ feldId: field, wert: "F-4711" }] }), owner);
       await t.sql`delete from zugriffe`;
-      const today = new Date().toISOString().slice(0, 10);
       const res = await t.anfrage(`/api/export?von=${today}&bis=${today}`, {}, advisor);
       expect(strFromU8(unzipSync(new Uint8Array(await res.arrayBuffer()))["protokoll.csv"]!)).toContain("F-4711");
       expect(await accesses()).toContain(`z3:${id}`);

@@ -402,7 +402,7 @@ describe.skipIf(!testDatenbankUrl)("Fehlende Mails bei IMAP gegen Postgres", () 
     const sha256 = await t.speicher.speichern(empty);
     const [d] = await t.sql`insert into dokumente (sha256, groesse, mime_type, dateiname, quelle)
       values (${sha256}, 0, 'message/rfc822', 'Mail.eml', 'mail') returning id`;
-    await t.sql`insert into mails (dokument_id, an, verweise, betreff, text) values (${d!.id}, '{}', '{}', '', '')`;
+    await t.sql`insert into mails (dokument_id, an, verweise, betreff) values (${d!.id}, '{}', '{}', '')`;
     await t.sql`insert into postfach_mails (quelle_id, dokument_id, sha256, ordner, uid_validity, uid, archiviert_am)
       values (${id}, ${d!.id}, ${sha256}, 'INBOX', 1, 2, now())`;
     const now = new Date(Date.now() + 90_000_000);

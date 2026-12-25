@@ -233,8 +233,8 @@ describe.skipIf(!testDatenbankUrl)("Eigene Mails gegen Postgres", { timeout: 60_
       await tx`select set_config('belegt.actor', 'test', true)`;
       const doc = await tx`insert into dokumente (sha256, groesse, mime_type, dateiname, quelle)
         values (${"a".repeat(64)}, 1, 'message/rfc822', 'alt.eml', 'mail') returning id`;
-      await tx`insert into mails (dokument_id, verweise, von, an, betreff, text)
-        values (${doc[0]!.id}, ${[]}, 'chef@example.org', ${["tom@example.org"]}, 'Alt', '')`;
+      await tx`insert into mails (dokument_id, verweise, von, an, betreff)
+        values (${doc[0]!.id}, ${[]}, 'chef@example.org', ${["tom@example.org"]}, 'Alt')`;
       return doc;
     });
     expect(await status(mia, `/api/dokumente/${old!.id}`)).toBe(404);

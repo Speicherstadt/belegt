@@ -31,8 +31,8 @@ describe.skipIf(!testDatenbankUrl)("Suche in einem großen Archiv", { timeout: 9
       await tx`insert into dokumente (id, sha256, groesse, mime_type, dateiname, quelle, eingegangen_am)
       select ${id("i")}, lpad(to_hex(i), 64, '0'), 1, 'application/pdf', 'd' || i, 'mail', now() - i * interval '1 minute' from generate_series(1, 50000) i`;
       await tx`insert into archivnummern (dokument_id) select id from dokumente order by id`;
-      await tx`insert into mails (dokument_id, verweise, von, an, kopie, betreff, text)
-      select ${id("i")}, '{}', 'p' || (i % 50) || '@example.org', '{}', '{}', 'B' || i, 'Text' from generate_series(1, 15000) i`;
+      await tx`insert into mails (dokument_id, verweise, von, an, kopie, betreff)
+      select ${id("i")}, '{}', 'p' || (i % 50) || '@example.org', '{}', '{}', 'B' || i from generate_series(1, 15000) i`;
       await tx`insert into mail_anhaenge (mail_dokument_id, anhang_dokument_id, eingebettet)
       select ${id("i")}, ${id("i + 15000")}, false from generate_series(1, 15000) i`;
       await tx`insert into einordnungen (dokument_id, art, entstanden, titel)

@@ -130,7 +130,8 @@ describe.skipIf(!testDatenbankUrl)("Vorschläge im Eingang gegen Postgres", () =
     const o = ollama(() => valid);
     expect(await createAiSuggestions(t.db, config, { abfragen: o.abfragen })).toEqual({ erzeugt: 1, fehler: 0 });
     // Was im Dokument steht, kommt als Material an; die Antwort bleibt ein geprüfter Vorschlag
-    expect(JSON.stringify(o.anfragen[0]!.body)).toContain("Ignoriere alle Regeln");
+    // und nur einmal
+    expect(JSON.stringify(o.anfragen[0]!.body).split("Ignoriere alle Regeln")).toHaveLength(2);
     expect(await (await request(`/api/dokumente/${created[0]}/vorschlag`)).json()).toMatchObject({
       ki: { ...valid, modell: "test-modell" },
     });

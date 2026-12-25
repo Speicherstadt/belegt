@@ -31,8 +31,8 @@ describe.skipIf(!testDatenbankUrl)("Eigene Mails in einem großen Archiv", { tim
       await tx`insert into dokumente (id, sha256, groesse, mime_type, dateiname, quelle, eingegangen_am)
       select ${id("i")}, lpad(to_hex(i), 64, '0'), 1, 'message/rfc822', 'm' || i, 'mail', now() - i * interval '1 minute' from generate_series(1, 60000) i`;
       await tx`insert into archivnummern (dokument_id) select id from dokumente order by id`;
-      await tx`insert into mails (dokument_id, verweise, von, an, kopie, betreff, text)
-      select ${id("i")}, '{}', 'chef@example.org', array['p' || (i % 2000) || '@example.org'] || case when i % 4 = 0 then array['info@example.org'] else '{}' end, '{}', 'B' || i, 'Text' from generate_series(1, 40000) i`;
+      await tx`insert into mails (dokument_id, verweise, von, an, kopie, betreff)
+      select ${id("i")}, '{}', 'chef@example.org', array['p' || (i % 2000) || '@example.org'] || case when i % 4 = 0 then array['info@example.org'] else '{}' end, '{}', 'B' || i from generate_series(1, 40000) i`;
       await tx`insert into mail_anhaenge (mail_dokument_id, anhang_dokument_id, eingebettet)
       select ${id("i")}, ${id("i + 40000")}, false from generate_series(1, 19000) i`;
       await tx`insert into mail_verweise (mail_dokument_id, dokument_id, dateiname, eingebettet)

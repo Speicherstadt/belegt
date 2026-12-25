@@ -63,14 +63,14 @@ const scopedOrganization = ({ von, bis }: ExportDateRange) => sql`
 const HIDDEN = "[nur für den Inhaber]";
 
 /**
- * Die neue Zeile eines Eintrags; der Text einer gelöschten Mail ist durch einen Hinweis ersetzt, ohne mailboxes auch, in
- * welches Postfach eine Mail zurückging
+ * Die neue Zeile eines Eintrags; der Text einer gelöschten Mail ist durch einen Hinweis ersetzt (nur ältere Mails haben
+ * ihn hier, server/db/schema.ts), ohne mailboxes auch, in welches Postfach eine Mail zurückging
  */
 const auditValue = (mailboxes: boolean) => sql`
     case when table_name = 'zurueckgelegte_mails' and not ${mailboxes}::boolean
          then new_value || jsonb_build_object('host', ${HIDDEN}::text, 'benutzer', ${HIDDEN}::text, 'ordner', ${HIDDEN}::text,
                                               'meldung', ${HIDDEN}::text)
-         when table_name = 'mails' and exists (select 1 from loeschungen l
+         when table_name = 'mails' and new_value ->> 'text' is not null and exists (select 1 from loeschungen l
                 where l.dokument_id::text = new_value ->> 'dokument_id' and l.bestaetigt_am is not null)
          then jsonb_set(new_value, '{text}', '"[mit der Löschung entfernt]"')
          else new_value end`;

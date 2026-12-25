@@ -67,8 +67,9 @@ describe.skipIf(!testDatenbankUrl)("Wege der Suche und beste Treffer", () => {
       ];
       await tx`insert into dokument_tags (dokument_id, tag_id) values (${tagged}, ${tag})`;
       const mail = await add("Einladung.eml");
-      await tx`insert into mails (dokument_id, verweise, von, an, kopie, betreff, text)
-        values (${mail}, '{}', 'chef@geheim.example', '{}', '{}', 'Kündigung Mustermann', 'Bitte vertraulich behandeln')`;
+      await tx`insert into mails (dokument_id, verweise, von, an, kopie, betreff)
+        values (${mail}, '{}', 'chef@geheim.example', '{}', '{}', 'Kündigung Mustermann')`;
+      await tx`insert into inhalte (dokument_id, text) values (${mail}, 'Bitte vertraulich behandeln')`;
       const file = await add("anhang.pdf", { text: "Zeugnis und Abrechnung", titles: ["Akte Hausrat"] });
       await tx`insert into mail_anhaenge (mail_dokument_id, anhang_dokument_id, eingebettet) values (${mail}, ${file}, false)`;
       await tx`insert into dokument_tags (dokument_id, tag_id) values (${file}, ${tag})`;
@@ -160,8 +161,8 @@ describe.skipIf(!testDatenbankUrl)("Wege der Suche und beste Treffer", () => {
         return d!.id as string;
       };
       const mail = await add(1, "Rundschreiben.eml");
-      await tx`insert into mails (dokument_id, verweise, von, an, kopie, betreff, text)
-        values (${mail}, '{}', 'a@example.org', '{}', '{}', 'Umzug Büroschlüssel', 'x')`;
+      await tx`insert into mails (dokument_id, verweise, von, an, kopie, betreff)
+        values (${mail}, '{}', 'a@example.org', '{}', '{}', 'Umzug Büroschlüssel')`;
       const file = await add(2, "Plan-Büroschl-alt.pdf");
       await tx`insert into mail_anhaenge (mail_dokument_id, anhang_dokument_id, eingebettet) values (${mail}, ${file}, false)`;
       for (const d of [file, await add(3, "Plan-Büroschl-neu.pdf")]) {

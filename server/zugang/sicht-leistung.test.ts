@@ -53,8 +53,8 @@ describe.skipIf(!testDatenbankUrl)("Sicht bremst die Liste nicht", () => {
       await tx`select set_config('belegt.actor', 'test', true)`;
       for (let i = 0; i + 1 < ANZAHL; i += 3) {
         const an = i % 2 ? "tom@example.org" : "mia@example.org";
-        await tx`insert into mails (dokument_id, verweise, von, an, betreff, text)
-                 values (${ids[i]!}, ${[]}, 'kunde@example.net', ${[an]}, ${`Mail ${i}`}, '')`;
+        await tx`insert into mails (dokument_id, verweise, von, an, betreff)
+                 values (${ids[i]!}, ${[]}, 'kunde@example.net', ${[an]}, ${`Mail ${i}`})`;
         await tx`insert into mail_anhaenge (mail_dokument_id, anhang_dokument_id, eingebettet)
                  values (${ids[i]!}, ${ids[i + 1]!}, false)`;
       }

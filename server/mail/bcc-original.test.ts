@@ -7,6 +7,7 @@ import { inhalteErzeugen, removeBccFromTexts } from "../inhalt/inhalt.ts";
 import { textFor } from "../matching/attributes.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
+import { addLegacyMail } from "../test-legacy-mail.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
 import { weitergeben } from "../weitergabe/weitergabe.ts";
 import { smtpServer } from "./smtp.ts";
@@ -184,28 +185,22 @@ describe.skipIf(!testDatenbankUrl)("Mails mit Bcc im Original gegen Postgres", {
     it("zeigt die Adresse auch nicht im Text der äußeren Mail, neu wie älter", async () => {
       const long = Array.from({ length: 6 }, (_, i) => `blind-nummer-${i}@example.net`).join(", ");
       const id = await add(outer("Text", ["Content-Type: message/rfc822"], eml("Innen", [`Bcc: ${long}`])));
-      const text = async (cookie: string) =>
-        (await (await t.anfrage(`/api/dokumente/${id}/mail`, {}, cookie)).json()).text as string;
+      const text = async (mail: string, cookie: string) =>
+        (await (await t.anfrage(`/api/dokumente/${mail}/mail`, {}, cookie)).json()).text as string;
       for (const cookie of [recipient, owner]) {
-        expect(await text(cookie)).toMatch(/To: +tom@example\.org[\s\S]*Text$/);
-        expect(await text(cookie)).not.toMatch(/bcc|blind/i);
+        expect(await text(id, cookie)).toMatch(/To: +tom@example\.org[\s\S]*Text$/);
+        expect(await text(id, cookie)).not.toMatch(/bcc|blind/i);
       }
       const old =
         "Hallo\n\n--------------------\nFrom: a@x.de\nBcc:  b@x.de,\n      c@x.de\n--------------------\n\nInnen";
-      await t.sql`alter table mails disable trigger user`;
-      await t.sql`update mails set text = ${old} where dokument_id = ${id}`;
-      await t.sql`alter table mails enable trigger user`;
+      const legacy = await addLegacyMail(t, { betreff: "Älter", text: old, an: ["tom@example.org"] });
       const cleaned = "Hallo\n\n--------------------\nFrom: a@x.de\n--------------------\n\nInnen";
-      for (const cookie of [recipient, owner]) expect(await text(cookie)).toBe(cleaned);
+      for (const cookie of [recipient, owner]) expect(await text(legacy, cookie)).toBe(cleaned);
     });
 
     it("nimmt sie aus dem älteren Text einer Mail auf jedem Weg: MCP, Suche, Ausschnitt, Vorschläge", async () => {
-      const id = await add(eml("Bestand"));
       const old = `Hallo\n\n--------------------\nFrom: a@x.de\nBcc: ${BCC},\n     zweite@bestand.example\n--------------------\n\nInnen`;
-      await t.sql`alter table mails disable trigger user`;
-      await t.sql`update mails set text = ${old} where dokument_id = ${id}`;
-      await t.sql`alter table mails enable trigger user`;
-      await t.sql`select belegt_suchtext(${id})`;
+      const id = await addLegacyMail(t, { betreff: "Bestand", text: old });
       const res = await t.anfrage("/api/mcp", {
         method: "POST",
         headers: {

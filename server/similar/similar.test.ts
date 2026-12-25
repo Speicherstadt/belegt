@@ -92,8 +92,8 @@ describe.skipIf(!testDatenbankUrl)("Ähnliche Dokumente gegen Postgres", { timeo
     while ((await inhalteErzeugen(t)).gelesen > 0);
     const tag = await t.sql.begin(async (tx) => {
       await tx`select set_config('belegt.actor', 'test', true)`;
-      await tx`insert into mails (dokument_id, verweise, von, an, kopie, betreff, text)
-        values (${mail}, '{}', 'chef@example.org', '{}', '{}', 'Kündigung Mustermann Abfindung', 'x')`;
+      await tx`insert into mails (dokument_id, verweise, von, an, kopie, betreff)
+        values (${mail}, '{}', 'chef@example.org', '{}', '{}', 'Kündigung Mustermann Abfindung')`;
       await tx`insert into mail_anhaenge (mail_dokument_id, anhang_dokument_id, eingebettet) values (${mail}, ${file}, false)`;
       const [{ id }] = (await tx`insert into tags (name) values ('Büro') returning id`) as unknown as [{ id: string }];
       for (const d of [letter, file]) await tx`insert into dokument_tags (dokument_id, tag_id) values (${d}, ${id})`;

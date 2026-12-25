@@ -24,8 +24,8 @@ describe.skipIf(!testDatenbankUrl)("Zahlen der Listen in jeder Sicht", () => {
       await tx`insert into dokumente (id, sha256, groesse, mime_type, dateiname, quelle, eingegangen_am)
         select ${id("i")}, lpad(to_hex(i), 64, '0'), 1, 'text/plain', 'd' || i || case when i % 11 = 0 then '.pst' else '' end,
                'upload', date '2024-01-01' + i * 10 from generate_series(1, 60) i`;
-      await tx`insert into mails (dokument_id, verweise, von, an, betreff, text)
-        select ${id("i")}, '{}', 'p' || i % 3 || '@example.org', '{}', 'B', '' from generate_series(1, 30) i`;
+      await tx`insert into mails (dokument_id, verweise, von, an, betreff)
+        select ${id("i")}, '{}', 'p' || i % 3 || '@example.org', '{}', 'B' from generate_series(1, 30) i`;
       await tx`insert into mail_anhaenge (mail_dokument_id, anhang_dokument_id, eingebettet)
         select ${id("i")}, ${id("i + 25")}, false from generate_series(1, 30) i`;
       // Der fünfte Eintrag jeder Liste hat kein Dokument

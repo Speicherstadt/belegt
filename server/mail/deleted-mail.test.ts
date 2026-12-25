@@ -6,11 +6,13 @@ import { MIGRATIONEN } from "../db/migrieren.ts";
 import { textFor } from "../matching/attributes.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
+import { addLegacyMail } from "../test-legacy-mail.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
 
 const EML = "From: absender@x.org\r\nTo: b@x.org\r\nSubject: Betreffzeile\r\n\r\nGeheimer Text, absender@x.org\r\n";
 
-describe.skipIf(!testDatenbankUrl)("Mail nach der bestätigten Löschung", () => {
+/* „Bestand“: Der Text steht noch in der versiegelten Zeile (vor drizzle/0075_mailtext_getrennt.sql) */
+describe.skipIf(!testDatenbankUrl).each(["neu", "Bestand"])("Mail nach der bestätigten Löschung: %s", (kind) => {
   let t: Awaited<ReturnType<typeof testApp>>;
   let id: string;
   const access: Record<string, [RequestInit, string?]> = {};
@@ -18,10 +20,14 @@ describe.skipIf(!testDatenbankUrl)("Mail nach der bestätigten Löschung", () =>
   beforeAll(async () => {
     t = await testApp();
     const owner = (await t.registrieren("anna@example.org")).cookie;
-    const form = new FormData();
-    form.append("datei", new File([EML], "m.eml"));
-    const imported = await t.anfrage("/api/mails", { method: "POST", body: form }, owner);
-    id = ((await imported.json()) as { neu: string[] }).neu[0]!;
+    const importMail = async () => {
+      const form = new FormData();
+      form.append("datei", new File([EML], "m.eml"));
+      const imported = await t.anfrage("/api/mails", { method: "POST", body: form }, owner);
+      return ((await imported.json()) as { neu: string[] }).neu[0]!;
+    };
+    const legacy = { betreff: "Betreffzeile", text: "Geheimer Text, absender@x.org", von: "absender@x.org" };
+    id = kind === "neu" ? await importMail() : await addLegacyMail(t, legacy);
     const employee = await zugangAnlegen(t, owner, "ma@example.org", {
       rolle: "mitarbeiter",
       recht: "lesen",

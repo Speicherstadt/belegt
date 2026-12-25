@@ -153,7 +153,8 @@ export const loeschungen = pgTable(
 
 /**
  * Eine Mail: das Original ist ein Dokument (message/rfc822), hier stehen die daraus gelesenen Angaben für Suche,
- * Anzeige und Unterhaltungen. Versiegelt ab dem Einfügen, wie das Original; neu erzeugbar aus der .eml.
+ * Anzeige und Unterhaltungen. Versiegelt ab dem Einfügen, wie das Original; neu erzeugbar aus der .eml. Ihr Text liegt
+ * in inhalte, denn was hier steht, steht auch in Siegel und Audit-Log und lässt sich nicht mehr löschen.
  */
 export const mails = pgTable(
   "mails",
@@ -169,11 +170,16 @@ export const mails = pgTable(
     an: text("an").array().notNull(),
     betreff: text("betreff").notNull(),
     gesendetAm: timestamp("gesendet_am", { withTimezone: true }),
-    text: text("text").notNull(),
+    /** Nur bei Mails aus der Zeit vor 0075_mailtext_getrennt; bei neuen lehnt Postgres ihn hier ab */
+    text: text("text"),
     /** „Cc“; NULL heißt unbekannt: Die Mail kam ins Archiv, bevor Belegt es gespeichert hat. Leer heißt keine */
     kopie: text("kopie").array(),
   },
-  (t) => [index("mails_message_id").on(t.messageId), index("mails_von").on(t.von)],
+  (t) => [
+    index("mails_message_id").on(t.messageId),
+    index("mails_von").on(t.von),
+    check("mails_text_getrennt", sql`${t.text} is null`),
+  ],
 );
 
 /** Anhang einer Mail: selbst ein Dokument, mit Verweis auf die Mail; versiegelt ab dem Einfügen */
@@ -449,8 +455,9 @@ export const webhookZustellungen = pgTable(
 );
 
 /**
- * Was Belegt aus einer Datei liest: Text aus PDFs, Kopfdaten einer E-Rechnung (XML oder in einem PDF eingebettet).
- * Abgeleitet und neu erzeugbar, deshalb weder versiegelt noch im Audit-Log; das Original bleibt maßgeblich.
+ * Was Belegt aus einer Datei liest: Text aus PDFs und Mails, Kopfdaten einer E-Rechnung (XML oder in einem PDF
+ * eingebettet). Abgeleitet und neu erzeugbar, deshalb weder versiegelt noch im Audit-Log, und mit der bestätigten
+ * Löschung weg (belegt_inhalt_loeschen); das Original bleibt maßgeblich.
  */
 export const inhalte = pgTable("inhalte", {
   dokumentId: uuid("dokument_id")

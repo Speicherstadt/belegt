@@ -110,7 +110,7 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
     const log = vi.spyOn(console, "warn").mockImplementation(() => {});
     await t.sql`create function kein_text() returns trigger language plpgsql as
       $$ begin if new.text <> '' then raise exception 'zu gross' using errcode = '54000'; end if; return new; end $$`;
-    await t.sql`create trigger kein_text before insert on mails for each row execute function kein_text()`;
+    await t.sql`create trigger kein_text before insert on inhalte for each row execute function kein_text()`;
     try {
       const { id } = await mailAufnehmen(t, withAttachment("Kurzer Text"), "mail", "test");
       expect(await view(id)).toMatchObject({
@@ -120,7 +120,7 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
       });
       expect(log.mock.calls.flat().join()).toContain(id);
     } finally {
-      await t.sql`drop trigger kein_text on mails`;
+      await t.sql`drop trigger kein_text on inhalte`;
       await t.sql`drop function kein_text()`;
       vi.restoreAllMocks();
     }

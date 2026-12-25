@@ -77,7 +77,8 @@ export async function createAiSuggestions(
           typ: d.mime_type,
           eingang: new Date(d.eingegangen_am).toISOString().slice(0, 10),
           mail: mail ? { von: mail.von, betreff: mail.betreff, text: mail.text } : null,
-          text: text?.text ?? "",
+          // Der Text einer Mail steht schon bei ihr
+          text: mail && !mail.ausMail ? "" : (text?.text ?? ""),
           erechnung: content?.erechnung
             ? {
                 nummer: content.erechnung.nummer,

@@ -64,15 +64,15 @@ describe.skipIf(!testDatenbankUrl)("Journalberichte bei Fehlern gegen Postgres",
     return { mail: await get(`/api/dokumente/${id}/mail`), origins: origins.sort() };
   }
 
-  /** Lässt Postgres Zeilen in mails ablehnen, solange run läuft */
-  async function rejecting(condition: string, run: () => Promise<void>) {
+  /** Lässt Postgres Zeilen in einer Tabelle ablehnen, solange run läuft */
+  async function rejecting(table: "mails" | "inhalte", condition: string, run: () => Promise<void>) {
     await t.sql.unsafe(`create function ablehnen() returns trigger language plpgsql as
       $$ begin raise exception 'Wert' using errcode = '54000'; end $$;
-      create trigger ablehnen before insert on mails for each row when (${condition}) execute function ablehnen()`);
+      create trigger ablehnen before insert on ${table} for each row when (${condition}) execute function ablehnen()`);
     try {
       await run();
     } finally {
-      await t.sql.unsafe("drop trigger ablehnen on mails; drop function ablehnen()");
+      await t.sql.unsafe(`drop trigger ablehnen on ${table}; drop function ablehnen()`);
     }
   }
 
@@ -97,14 +97,14 @@ describe.skipIf(!testDatenbankUrl)("Journalberichte bei Fehlern gegen Postgres",
 
   it("bleibt ein Bericht mit beiden Zustellungen, wenn die Datenbank seinen Text oder alle Angaben ablehnt", async () => {
     const both = ["journalbericht", "umschlag"];
-    await rejecting("new.text <> ''", async () => {
+    await rejecting("inhalte", "new.text <> ''", async () => {
       const id = await send(journalReport("Ohne Text", reportLines("Ohne Text"), [containedMail("Ohne Text")]));
       expect(await stateOf(id)).toMatchObject({
         mail: { journalbericht: "journalbericht", von: "anna@example.org", betreff: "Ohne Text", text: "" },
         origins: both,
       });
     });
-    await rejecting("new.betreff <> ''", async () => {
+    await rejecting("mails", "new.betreff <> ''", async () => {
       const id = await send(journalReport("Ohne alles", reportLines("Ohne alles"), [containedMail("Ohne alles")]));
       expect(await stateOf(id)).toMatchObject({
         mail: { journalbericht: "journalbericht", von: null, betreff: "", text: "" },

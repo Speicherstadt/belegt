@@ -105,8 +105,12 @@ Verlängerungen und Löschungen laufen dabei nacheinander: Was gespeichert ist o
 spätere Bestätigung auf. Nach der Bestätigung ist die Datei entfernt, außer
 ein anderes Dokument hat denselben Inhalt; endet der Server vorher oder lehnt der Speicher ab, holt der Worker es
 stündlich nach; der aus ihr gelesene Text und die Kopfdaten einer E-Rechnung sind es
-immer, auch in der Suche. Den Text einer gelöschten Mail zeigt und findet Belegt nicht mehr, auch
-nicht im Z3-Export. In der Datenbank bleibt er in der Zeile der Mail, in Siegel und Audit-Log, die sich nicht ändern lassen. Absender, Empfänger, Betreff
-und [Zustellungen](eingang.md#umschlag) gehören zum Löschnachweis. Die Zeile mit Hash, Angaben und Verlauf bleibt als Löschnachweis,
+immer, auch in der Suche. Das gilt auch für den Text einer Mail; in [Sicherungen](betrieb.md#sichern) steht er, bis
+sie ablaufen. Absender, Empfänger, Betreff und [Zustellungen](eingang.md#umschlag) gehören zum Löschnachweis. Die Zeile mit Hash, Angaben und Verlauf bleibt als Löschnachweis,
 versiegelt; das Dokument lässt sich danach nicht mehr einordnen. Im Archiv zeigt der Filter „Gelöscht“ diese
 Nachweise.
+
+**Ältere Mails:** Früher stand der Text einer Mail auch in Siegel und Audit-Log. Bei Mails von vor dem Update auf die
+Migration `0075_mailtext_getrennt` bleibt er dort nach der Löschung stehen, denn Einträge der Hash-Kette lassen sich
+nicht entfernen, ohne sie zu brechen. Belegt zeigt, findet und exportiert ihn nicht mehr. Wie viele Mails das betrifft,
+zeigt `SELECT count(*) FROM mails WHERE text IS NOT NULL;`.
