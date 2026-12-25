@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { PDFDocument, StandardFonts } from "pdf-lib";
+import { filterOeffnen } from "./liste.ts";
 
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
 
@@ -157,6 +158,7 @@ for (const breite of [390, 768]) {
       await page.request.post("/api/korrespondenten", { data: { name: `${wort} k` } });
       await page.request.post("/api/dokumenttypen", { data: { name: `${wort} b`, vorgabeArt: null } });
       await page.goto("/archiv");
+      await filterOeffnen(page);
       await expect(page.getByRole("button", { name: /^Tags/ })).toBeVisible();
       await page.getByRole("searchbox", { name: "Suche in allen Dokumenten" }).fill(wort);
       await expect(page.getByRole("list", { name: "Treffer" })).toContainText(`${wort} b`);

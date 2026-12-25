@@ -5,7 +5,6 @@ import { Mailboxes } from "../components/Mailboxes.tsx";
 import { PageHeader } from "../components/PageHeader.tsx";
 import { PaperlessImport } from "../components/PaperlessImport.tsx";
 import { Reiterleiste, useBereich } from "../components/Reiter.tsx";
-import { Rules } from "../components/Rules.tsx";
 import { ScannerAnbinden } from "../components/ScannerAnbinden.tsx";
 import { Scanning } from "../components/Scanning.tsx";
 import { Webhooks } from "../components/Webhooks.tsx";
@@ -23,7 +22,7 @@ const NAMEN: Record<Bereich, () => string> = {
 };
 
 /**
- * Wie Dokumente hereinkommen, in Reitern (der Reiter steht in der Adresse, ?bereich=): Postfächer mit ihren Regeln,
+ * Wie Dokumente hereinkommen, in Reitern (der Reiter steht in der Adresse, ?bereich=): Postfächer,
  * Scannen, der Umzug aus Paperless-ngx und die Schnittstelle; die letzten beiden nur für den Inhaber
  */
 export function SourcesPage() {
@@ -48,7 +47,6 @@ export function SourcesPage() {
             <Mailboxes />
             {inhaber && <CompanyMailboxes anbieter="microsoft" />}
             {inhaber && <CompanyMailboxes anbieter="google" />}
-            <Rules />
           </>
         )}
         {bereich === "scannen" && (

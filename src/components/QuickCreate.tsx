@@ -4,7 +4,7 @@ import { feldKlasse } from "./FieldInput.tsx";
 
 /**
  * „+ Neu“ neben einer Auswahl im Dokument: legt einen Tag, Korrespondenten oder Dokumenttyp an und setzt ihn gleich,
- * ohne auf die Seite Ordnung zu wechseln
+ * ohne auf die Seite „Tags und Felder“ zu wechseln
  */
 export function QuickCreate({
   was,

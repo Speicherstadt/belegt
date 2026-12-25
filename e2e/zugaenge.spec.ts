@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { begrenzt } from "./begrenzt.ts";
+import { eintraege } from "./liste.ts";
 import { menueOeffnen } from "./menue.ts";
 
 test("der Inhaber lädt die Steuerberatung ein; sie liest, lädt aber nichts hoch", async ({ page, browser }, info) => {
@@ -82,8 +83,8 @@ test("ein Prüfer sieht nur Archiv und Prüfung und nur Dokumente seines Zeitrau
     await menueOeffnen(pruefer);
     await nav.getByRole("link", { name: "Archiv" }).click();
     await expect(pruefer.getByRole("link", { name })).toBeVisible();
-    // Was andere Tests heute hochladen, liegt außerhalb von 2001; übrig bleibt nur die Kopfzeile
-    await expect(pruefer.getByRole("row").filter({ hasNotText: "pruefung-2001-" })).toHaveCount(1);
+    // Was andere Tests heute hochladen, liegt außerhalb von 2001; übrig bleibt nichts
+    await expect(eintraege(pruefer).filter({ hasNotText: "pruefung-2001-" })).toHaveCount(0);
 
     await menueOeffnen(pruefer);
     await nav.getByRole("link", { name: "Prüfung" }).click();
@@ -152,8 +153,8 @@ test("ein Mitarbeiter sieht nur die Dokumente seines Sichtbereichs und bearbeite
     await nav.getByRole("link", { name: "Archiv" }).click();
     await expect(kollege.getByRole("link", { name: sichtbar })).toBeVisible();
     await expect(kollege.getByRole("link", { name: geheim })).toHaveCount(0);
-    // Was andere Tests hochladen, hat nicht seinen Tag; übrig bleiben Kopfzeile und sein Dokument
-    await expect(kollege.getByRole("row")).toHaveCount(2);
+    // Was andere Tests hochladen, hat nicht seinen Tag; übrig bleibt sein Dokument
+    await expect(eintraege(kollege)).toHaveCount(1);
     for (const colorScheme of ["light", "dark"] as const) {
       await kollege.emulateMedia({ colorScheme });
       const axe = await new AxeBuilder({ page: kollege })
@@ -251,7 +252,7 @@ test("ein Mitarbeiter sieht über seine Mailadresse nur die eigenen Mails", asyn
 
     await employee.reload();
     await expect(employee.getByRole("link", { name: `Eigene ${info.project.name}` })).toBeVisible();
-    await expect(employee.getByRole("row")).toHaveCount(4);
+    await expect(eintraege(employee)).toHaveCount(3);
 
     // Das Original gibt es, nur nicht das mit einer Zeile Bcc
     const original = employee.getByRole("link", { name: "Original herunterladen" });

@@ -7,30 +7,20 @@ import { api, type Doppelt, type Gruppe } from "../lib/api.ts";
 import type { MailImportErgebnis } from "../lib/api-dokumente.ts";
 import { listeMerken } from "../lib/blaettern.ts";
 import { accessKeys, documentKeys, organizationKeys } from "../lib/keys.ts";
+import { useMediaQuery } from "../lib/media-query.ts";
 import { filterParameter } from "../lib/ordnung.ts";
 import { searchErrorText } from "../lib/search-error.ts";
 import { m } from "../paraglide/messages.js";
 import { ArchiveFilters } from "./ArchiveFilters.tsx";
 import { CameraButton } from "./CameraButton.tsx";
+import { DocumentCards } from "./DocumentCards.tsx";
 import { type Auswahl, DocumentGrid, DocumentTable } from "./DocumentTable.tsx";
 import { ListOptions } from "./ListOptions.tsx";
 import { EmptyState } from "./PageHeader.tsx";
 import { Pagination } from "./Pagination.tsx";
 import { AuswahlMeldung, SelectionBar } from "./SelectionBar.tsx";
 import { UploadDuplicates } from "./UploadDuplicates.tsx";
-
-type Darstellung = "liste" | "kacheln" | "kompakt";
-const DARSTELLUNG = "belegt.darstellung.liste";
-
-/** Liste, Kacheln oder kompakte Kacheln, je Browser gemerkt; ohne Speicher (privates Fenster) die Liste */
-function gemerkteDarstellung(): Darstellung {
-  try {
-    const wert = localStorage.getItem(DARSTELLUNG);
-    return wert === "kacheln" || wert === "kompakt" ? wert : "liste";
-  } catch {
-    return "liste";
-  }
-}
+import { type Darstellung, darstellungMerken, gemerkteDarstellung, ViewSwitch } from "./ViewSwitch.tsx";
 
 /** Was der Import von Mails ergeben hat, über alle gewählten Dateien */
 function MailImportResult({ results }: { results: MailImportErgebnis[] }) {
@@ -123,15 +113,16 @@ export function DocumentList({
       return neu;
     });
   };
+  // Darunter passt die Tabelle nicht mehr ganz hin (min-w-[720px])
+  const breit = useMediaQuery("(min-width: 768px)");
   const [gemerkt, setGemerkt] = useState<Darstellung>(gemerkteDarstellung);
   const darstellung = ansicht.darstellung ?? gemerkt;
   const darstellen = (d: Darstellung) => {
     setGemerkt(d);
     if (ansicht.darstellung) setAnsicht({ ...ansicht, darstellung: d });
-    try {
-      localStorage.setItem(DARSTELLUNG, d);
-    } catch {}
+    darstellungMerken(d);
   };
+  const umschalter = <ViewSwitch view={darstellung} onChange={darstellen} />;
   // Wählen darf jede Rolle: herunterladen als ZIP darf jede, sammeln nur, wer bearbeitet
   const auswahlFuerListe: Auswahl = {
     waehlbar: true,
@@ -239,23 +230,16 @@ export function DocumentList({
             </button>
           </>
         )}
-        <fieldset className="m-0 flex gap-1 border-0 p-0">
-          <legend className="sr-only">{m.view_label()}</legend>
-          {(["liste", "kacheln", "kompakt"] as const).map((d) => (
-            <button
-              key={d}
-              type="button"
-              aria-pressed={darstellung === d}
-              onClick={() => darstellen(d)}
-              className="h-10 rounded-md border border-border px-3 font-medium text-sm hover:bg-subtle aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-onprimary"
-            >
-              {d === "liste" ? m.view_list() : d === "kacheln" ? m.view_grid() : m.view_compact()}
-            </button>
-          ))}
-        </fieldset>
+        {feste && umschalter}
       </div>
-      {!feste && <ArchiveFilters ansicht={ansicht} setAnsicht={setAnsicht} />}
-      {!feste && <ListOptions ansicht={{ ...ansicht, darstellung }} setAnsicht={setAnsicht} />}
+      {!feste && (
+        <>
+          <ArchiveFilters ansicht={ansicht} setAnsicht={setAnsicht} leer={leer0} />
+          <ListOptions ansicht={{ ...ansicht, darstellung }} setAnsicht={setAnsicht}>
+            {umschalter}
+          </ListOptions>
+        </>
+      )}
       {liste.error && (
         <p role="alert" className="m-0 text-red-700 text-sm dark:text-red-400">
           {searchErrorText(liste.error)}
@@ -346,6 +330,8 @@ export function DocumentList({
             suche={suchtext}
             kompakt={darstellung === "kompakt"}
           />
+        ) : !breit ? (
+          <DocumentCards eintraege={liste.data} auswahl={auswahlFuerListe} suche={suchtext} />
         ) : (
           <DocumentTable
             eintraege={liste.data}

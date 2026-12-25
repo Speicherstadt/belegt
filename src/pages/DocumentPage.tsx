@@ -48,15 +48,23 @@ const knopf = "flex h-9 items-center rounded-md border border-border px-3 font-m
 
 type Doc = Awaited<ReturnType<typeof api.dokument>>;
 
-/** Verlängerte Aufbewahrung im Reiter „Einordnung“; neu eingehängt nur für ein anderes Dokument, damit der Fokus bleibt */
-function Extension({ d }: { d: Doc }) {
+/** Was man seltener braucht, zugeklappt am Ende des Reiters „Einordnung“; je Dokument neu eingehängt */
+function CollapsedCards({ d, role, geloescht }: { d: Doc; role: Role | undefined; geloescht: boolean }) {
   return (
-    <RetentionExtension
-      key={d.id}
-      dokumentId={d.id}
-      einordnung={d.einordnung}
-      verlaengerung={d.verlaengerung ?? null}
-    />
+    <>
+      {!geloescht && (
+        <RetentionExtension
+          key={d.id}
+          dokumentId={d.id}
+          einordnung={d.einordnung}
+          verlaengerung={d.verlaengerung ?? null}
+        />
+      )}
+      <DocumentFacts key={`angaben-${d.id}`} d={d} />
+      {!geloescht && d.mimeType === "application/pdf" && canWrite(role) && (
+        <PageEditor key={`seiten-${d.id}`} dokumentId={d.id} />
+      )}
+    </>
   );
 }
 
@@ -202,8 +210,8 @@ export function DocumentPage() {
             schnell={schnell && offen}
           />
         )}
-        {!geloescht && <Extension d={d} />}
         <DocumentOrdnung
+          key={d.id}
           dokumentId={d.id}
           ordnung={{ tags: d.tags, dokumenttyp: d.dokumenttyp, korrespondent: d.korrespondent, felder: d.felder }}
           geloescht={geloescht}
@@ -215,7 +223,7 @@ export function DocumentPage() {
           deleted={geloescht}
         />
         <EInvoice dokumentId={d.id} />
-        <DocumentFacts d={d} />
+        <CollapsedCards d={d} role={ich.data?.role} geloescht={geloescht} />
       </>
     ),
     notizen: ich.data && ich.data.role !== "pruefer" && (
@@ -295,7 +303,6 @@ export function DocumentPage() {
           </div>
         </div>
       </div>
-      {!geloescht && d.mimeType === "application/pdf" && canWrite(ich.data?.role) && <PageEditor dokumentId={d.id} />}
     </div>
   );
 }

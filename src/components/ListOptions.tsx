@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import {
   type ArchiveView,
   PAGE_SIZE_OPTIONS,
@@ -24,12 +24,23 @@ export const SORTIERUNG_LABEL: Record<SortOrder, () => string> = {
 const gleich = (a: Record<string, string>, b: Record<string, string>) =>
   JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
-/** Sortierung, Einträge je Seite und die gespeicherten Ansichten unter den Filtern des Archivs */
-export function ListOptions({ ansicht, setAnsicht }: { ansicht: ArchiveView; setAnsicht: (a: ArchiveView) => void }) {
+/** Eine kompakte Zeile unter den Filtern des Archivs: Sortierung, Einträge je Seite, Darstellung und Ansichten */
+export function ListOptions({
+  ansicht,
+  setAnsicht,
+  children,
+}: {
+  ansicht: ArchiveView;
+  setAnsicht: (a: ArchiveView) => void;
+  /** Umschalter der Darstellung */
+  children: ReactNode;
+}) {
   const queryClient = useQueryClient();
   const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
   const ansichten = useQuery({ queryKey: startKeys.views, queryFn: api.ansichten });
   const [speichern, setSpeichern] = useState(false);
+  const [verwalten, setVerwalten] = useState(false);
+  const eigene = !!ansichten.data?.some((a) => a.eigene);
   const anlegen = useMutation({
     mutationFn: api.ansichtAnlegen,
     onSuccess: () => {
@@ -48,13 +59,13 @@ export function ListOptions({ ansicht, setAnsicht }: { ansicht: ArchiveView; set
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-3 text-sm">
-        <label className="flex flex-col gap-1.5 font-medium">
-          {m.sort_label()}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <label className="flex min-w-0 items-center gap-2 font-medium max-sm:flex-1">
+          <span className="max-sm:sr-only">{m.sort_label()}</span>
           <select
             value={ansicht.sortierung}
             onChange={(e) => setAnsicht({ ...ansicht, sortierung: e.target.value as SortOrder })}
-            className={feldKlasse}
+            className={`${feldKlasse} max-sm:w-full max-sm:px-2`}
           >
             {SORT_ORDERS.map((s) => (
               <option key={s} value={s}>
@@ -63,20 +74,21 @@ export function ListOptions({ ansicht, setAnsicht }: { ansicht: ArchiveView; set
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1.5 font-medium">
-          {m.per_page_label()}
+        <label>
+          <span className="sr-only">{m.per_page_label()}</span>
           <select
             value={ansicht.proSeite}
             onChange={(e) => setAnsicht({ ...ansicht, proSeite: Number(e.target.value) })}
-            className={feldKlasse}
+            className={`${feldKlasse} max-sm:px-2`}
           >
             {PAGE_SIZE_OPTIONS.map((n) => (
               <option key={n} value={n}>
-                {n}
+                {m.per_page_option({ anzahl: String(n) })}
               </option>
             ))}
           </select>
         </label>
+        {children}
         {aktuelle ? (
           <p className="m-0 flex h-9 items-center text-muted" role="status">
             {m.views_current({ name: aktuelle.name })}
@@ -86,11 +98,21 @@ export function ListOptions({ ansicht, setAnsicht }: { ansicht: ArchiveView; set
             <button
               type="button"
               onClick={() => setSpeichern(true)}
-              className="h-9 rounded-md border border-border px-3 font-medium hover:bg-subtle"
+              className="h-9 rounded-md border border-border px-3 font-medium hover:bg-subtle max-sm:px-2"
             >
               {m.views_save()}
             </button>
           )
+        )}
+        {eigene && (
+          <button
+            type="button"
+            aria-expanded={verwalten}
+            onClick={() => setVerwalten(!verwalten)}
+            className="h-9 rounded-md border border-border px-3 font-medium hover:bg-subtle aria-expanded:bg-subtle max-sm:px-2"
+          >
+            {m.views_manage()}
+          </button>
         )}
       </div>
       {speichern && !aktuelle && (
@@ -115,7 +137,7 @@ export function ListOptions({ ansicht, setAnsicht }: { ansicht: ArchiveView; set
           <button
             type="button"
             onClick={() => setSpeichern(false)}
-            className="h-9 rounded-md border border-border px-3 font-medium hover:bg-subtle"
+            className="h-9 rounded-md border border-border px-3 font-medium hover:bg-subtle max-sm:px-2"
           >
             {m.views_cancel()}
           </button>
@@ -126,7 +148,7 @@ export function ListOptions({ ansicht, setAnsicht }: { ansicht: ArchiveView; set
           )}
         </form>
       )}
-      {!!ansichten.data?.some((a) => a.eigene) && <SavedViews ansichten={ansichten.data} />}
+      {eigene && verwalten && <SavedViews ansichten={ansichten.data ?? []} />}
     </div>
   );
 }

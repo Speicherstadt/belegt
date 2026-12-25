@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { eintraege, eintrag, karteOeffnen } from "./liste.ts";
 
 const SUCHE = "Volltext in Dokumenten, Mails und Anhängen oder ASN";
 
@@ -21,16 +22,18 @@ test("jedes Dokument hat eine Archivnummer, sichtbar in Liste und Dokument und a
   const link = page.getByRole("link", { name });
   await expect(link).toBeVisible();
   await link.click();
+  await karteOeffnen(page, "Angaben");
   const asn = (await page.getByTestId("asn").textContent())?.trim();
   expect(asn).toMatch(/^\d+$/);
   await expect(page.getByText("Archivnummer (ASN)")).toBeVisible();
 
   await page.goto("/archiv");
-  const zeile = page.getByRole("row", { name: new RegExp(name) });
+  const zeile = eintrag(page, name);
   // Eine eigene Zelle mit genau der Nummer (vor ihr steht für den Inhaber das Kästchen der Mehrfachauswahl)
-  await expect(zeile.getByRole("cell", { name: asn!, exact: true })).toBeVisible();
+  if (info.project.name === "handy") await expect(zeile).toContainText(`ASN ${asn} ·`);
+  else await expect(zeile.getByRole("cell", { name: asn!, exact: true })).toBeVisible();
   await page.getByLabel(SUCHE).fill(`ASN ${asn}`);
-  await expect(page.getByRole("row")).toHaveCount(2);
+  await expect(eintraege(page)).toHaveCount(1);
   await expect(link).toBeVisible();
   await ohneVerstoesse(page);
 });

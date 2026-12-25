@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { canWrite } from "../../shared/roles.ts";
 import { EmptyState, PageHeader } from "../components/PageHeader.tsx";
+import { Reiterleiste, useBereich } from "../components/Reiter.tsx";
+import { Rules } from "../components/Rules.tsx";
 import { WorkflowForm } from "../components/workflows/WorkflowForm.tsx";
 import { WorkflowList } from "../components/workflows/WorkflowList.tsx";
 import { WorkflowRuns } from "../components/workflows/WorkflowRuns.tsx";
@@ -23,24 +25,53 @@ function NeuKnopf({ onClick }: { onClick: () => void }) {
   );
 }
 
+const TABS = ["workflows", "vorschlaege"] as const;
+const TAB_LABEL: Record<(typeof TABS)[number], () => string> = {
+  workflows: () => m.workflows_tab_workflows(),
+  vorschlaege: () => m.workflows_tab_suggestions(),
+};
+
 /**
- * Workflows: „+ Neuer Workflow“ als Hauptaktion oben neben der Erklärung (nur wer schreiben darf), das Formular darunter,
- * dann die Liste in Reihenfolge und die letzten Läufe. Ohne Workflows steht statt der Liste ein leerer Zustand mit dem
- * Knopf in der Mitte.
+ * Was Belegt mit neuen Dokumenten tut, in zwei Reitern (?bereich=): Workflows handeln, Regeln schlagen nur vor. Beides
+ * sieht, wer die Seite sieht; anlegen und ändern darf nur der Inhaber
  */
 export function WorkflowsPage() {
+  const tab = useBereich(TABS, "workflows");
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader title={m.workflows_title()} intro={m.workflows_intro()} />
+      <Reiterleiste
+        pfad="/workflows"
+        bereiche={TABS}
+        aktiv={tab}
+        vorgabe="workflows"
+        namen={TAB_LABEL}
+        label={m.workflows_tabs_label()}
+      />
+      <div role="tabpanel" aria-label={TAB_LABEL[tab]()} className="flex flex-col gap-6">
+        {tab === "workflows" ? <WorkflowsTab /> : <Rules />}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Workflows: „+ Neuer Workflow“ als Hauptaktion oben (nur wer schreiben darf), das Formular darunter, dann die Liste in
+ * Reihenfolge und die letzten Läufe. Ohne Workflows steht statt der Liste ein leerer Zustand mit dem Knopf in der Mitte
+ */
+function WorkflowsTab() {
   const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
   const liste = useQuery({ queryKey: workflowKeys.workflows, queryFn: api.workflows });
   const [neu, setNeu] = useState(false);
   const schreiben = canWrite(ich.data?.role);
   const leer = liste.data?.length === 0;
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader title={m.workflows_title()} />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="m-0 max-w-3xl text-muted text-sm">{m.workflows_intro()}</p>
-        {schreiben && !neu && !leer && <NeuKnopf onClick={() => setNeu(true)} />}
-      </div>
+    <>
+      {schreiben && !neu && !leer && (
+        <div className="self-end">
+          <NeuKnopf onClick={() => setNeu(true)} />
+        </div>
+      )}
       {neu && (
         <section aria-labelledby="workflows-neu" className={abschnitt}>
           <h2 id="workflows-neu" className="m-0 font-semibold text-lg">
@@ -73,6 +104,6 @@ export function WorkflowsPage() {
         </h2>
         <WorkflowRuns />
       </section>
-    </div>
+    </>
   );
 }

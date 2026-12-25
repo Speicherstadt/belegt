@@ -49,7 +49,7 @@ test("Korrespondent mit Zuordnungsregel anlegen, Dokument hochladen, Vorschlag �
   await expect(vorschlag).toContainText(`Korrespondent ${korrespondent}`);
   await barrierefrei(page);
   await vorschlag.getByRole("button", { name: "Übernehmen" }).click();
-  const ordnung = abschnitt(page, "Ordnung");
+  const ordnung = abschnitt(page, "Tags und Felder");
   await expect(ordnung.getByRole("combobox", { name: "Korrespondent", exact: true })).toHaveValue(/[0-9a-f-]{36}/);
   await expect(
     ordnung.getByRole("combobox", { name: "Korrespondent", exact: true }).locator("option:checked"),
@@ -105,7 +105,9 @@ test("zwei Schreibweisen zusammenführen; die Einordnung behält den Text", asyn
 
   await page.goto(`/dokumente/${zweites}`);
   await expect(
-    abschnitt(page, "Ordnung").getByRole("combobox", { name: "Korrespondent", exact: true }).locator("option:checked"),
+    abschnitt(page, "Tags und Felder")
+      .getByRole("combobox", { name: "Korrespondent", exact: true })
+      .locator("option:checked"),
   ).toHaveText(kurz);
   // Der Verlauf zeigt den Namen, wie ihn die versiegelte Einordnung festhält
   await page.getByRole("tab", { name: "Verlauf" }).click();

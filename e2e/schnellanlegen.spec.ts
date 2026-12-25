@@ -6,7 +6,7 @@ test("Tag, Korrespondent und Dokumenttyp direkt im Dokument anlegen und setzen",
   await page.goto("/eingang");
   await page.getByTestId("upload").setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from(name) });
   await page.getByRole("link", { name }).click();
-  const ordnung = page.locator("section", { has: page.getByRole("heading", { name: "Ordnung", exact: true }) });
+  const ordnung = page.locator("section", { has: page.getByRole("heading", { name: "Tags und Felder", exact: true }) });
 
   await ordnung.getByRole("button", { name: "+ Neu: Tag" }).click();
   await ordnung.getByLabel("Name für neu: Tag").fill(`Schnelltag ${p}`);

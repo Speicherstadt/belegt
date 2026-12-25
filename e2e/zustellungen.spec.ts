@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import nodemailer from "nodemailer";
 import { begrenzt } from "./begrenzt.ts";
+import { filterOeffnen } from "./liste.ts";
 
 /* Umschlag einer Mail aus dem SMTP-Journal (e2e/server.ts, Port 3188): Bcc sieht der Inhaber, ein Mitarbeiter nicht */
 
@@ -59,6 +60,7 @@ test("Cc sehen alle, Zustellungen mit Bcc sieht ein Mitarbeiter nicht", async ({
   const found = (p: Page) => p.getByRole("link", { name: /\.eml/ });
   await page.goto(`/archiv?suche=${encodeURIComponent(`an:${bcc}`)}`);
   await expect(found(page)).toHaveCount(1);
+  await filterOeffnen(page);
   await page.getByRole("button", { name: "Mail", exact: true }).click();
   await expect(page.getByText("die nur unter „Zustellungen“ stehen")).toBeVisible();
 
@@ -86,6 +88,7 @@ test("Cc sehen alle, Zustellungen mit Bcc sieht ein Mitarbeiter nicht", async ({
     await expect(employee.getByText(bcc)).toHaveCount(0);
     // Die Oberfläche fragt gar nicht erst danach, und der Server lehnt es ab
     await employee.goto(`/archiv?suche=${encodeURIComponent(`an:${bcc}`)}`);
+    await filterOeffnen(employee);
     await expect(employee.getByRole("button", { name: "Mail", exact: true })).toBeVisible();
     await employee.waitForLoadState("networkidle");
     await expect(found(employee)).toHaveCount(0);

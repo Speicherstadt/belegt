@@ -3,6 +3,7 @@ import { COLORS } from "../../shared/organization.ts";
 import type { ListenFilter, Tag } from "../lib/api.ts";
 import { usePopover } from "../lib/popover.ts";
 import { m } from "../paraglide/messages.js";
+import { FILTER_BUTTON } from "./ChoiceFilter.tsx";
 import { feldKlasse } from "./FieldInput.tsx";
 
 const punkt = (t: Tag) => (
@@ -15,7 +16,7 @@ const punkt = (t: Tag) => (
 
 /**
  * Tags im Filter des Archivs: ein Knopf öffnet eine Liste mit Suche und der Zahl der Dokumente je Tag, statt alle Tags
- * als Chips untereinander zu zeigen. Gewählte Tags stehen daneben und lassen sich dort mit × lösen
+ * als Chips untereinander zu zeigen. Gewählte Tags stehen als Marken unter den Filtern (ActiveFilters)
  */
 export function TagFilter({
   tags,
@@ -39,54 +40,18 @@ export function TagFilter({
       tagsNicht: drin ? [...filter.tagsNicht, id] : filter.tagsNicht.filter((t) => t !== id),
     });
   };
-  const loesen = (id: string) =>
-    onChange({
-      ...filter,
-      tags: filter.tags.filter((t) => t !== id),
-      tagsNicht: filter.tagsNicht.filter((t) => t !== id),
-    });
-  const gewaehlt = tags.filter((t) => filter.tags.includes(t.id) || filter.tagsNicht.includes(t.id));
-  const anzahl = gewaehlt.length + (filter.ohneTags ? 1 : 0);
+  const anzahl = filter.tags.length + filter.tagsNicht.length + (filter.ohneTags ? 1 : 0);
   const treffer = tags.filter((t) => t.name.toLowerCase().includes(suche.trim().toLowerCase()));
 
   return (
-    <div ref={rahmen} className="relative flex flex-wrap items-center gap-2 text-sm">
-      <button
-        type="button"
-        aria-expanded={offen}
-        onClick={() => setOffen(!offen)}
-        className="flex h-9 items-center gap-2 rounded-md border border-border px-3 font-medium hover:bg-subtle aria-expanded:bg-subtle"
-      >
+    <div ref={rahmen} className="relative text-sm">
+      <button type="button" aria-expanded={offen} onClick={() => setOffen(!offen)} className={FILTER_BUTTON}>
         {m.filter_tags()}
         {!!anzahl && (
           <span className="rounded-full bg-primary px-1.5 text-onprimary text-xs tabular-nums">{anzahl}</span>
         )}
         <span aria-hidden="true">▾</span>
       </button>
-      {gewaehlt.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          onClick={() => loesen(t.id)}
-          aria-label={m.filter_tag_remove({ name: t.name })}
-          className="flex h-8 items-center gap-2 rounded-full border border-border px-3 hover:bg-subtle"
-        >
-          {punkt(t)}
-          {filter.tagsNicht.includes(t.id) ? <s>{t.name}</s> : t.name}
-          <span aria-hidden="true">×</span>
-        </button>
-      ))}
-      {filter.ohneTags && (
-        <button
-          type="button"
-          onClick={() => onChange({ ...filter, ohneTags: false })}
-          aria-label={m.filter_tag_remove({ name: m.filter_tags_without() })}
-          className="flex h-8 items-center gap-2 rounded-full border border-border px-3 italic hover:bg-subtle"
-        >
-          {m.filter_tags_without()}
-          <span aria-hidden="true">×</span>
-        </button>
-      )}
       {offen && (
         <div className="absolute top-10 left-0 z-20 flex w-72 flex-col gap-2 rounded-lg border border-border bg-bg p-2 shadow-lg">
           <input

@@ -1,19 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
 import { canEdit } from "../../shared/roles.ts";
-import { api, type Feld, type Ordnung, type OrdnungAenderung } from "../lib/api.ts";
+import { api, type Ordnung, type OrdnungAenderung } from "../lib/api.ts";
 import { accessKeys, organizationKeys } from "../lib/keys.ts";
 import { orderErrorText } from "../lib/order-error.ts";
 import { feldwertText } from "../lib/ordnung.ts";
 import { useCorrespondents, useDocumentTypes, useTags } from "../lib/queries.ts";
 import { m } from "../paraglide/messages.js";
-import { ausEingabe, FieldInput, feldKlasse } from "./FieldInput.tsx";
+import { DocumentFields } from "./DocumentFields.tsx";
+import { feldKlasse } from "./FieldInput.tsx";
 import { PartyChip } from "./PartyChip.tsx";
 import { QuickCreate } from "./QuickCreate.tsx";
+import { TagAdd } from "./TagAdd.tsx";
 import { TagChip } from "./TagChip.tsx";
 
-/** Bezeichnung eines Feldes; ein Betrag nennt die Währung */
-export const feldLabel = (f: Feld) => (f.typ === "betrag" ? `${f.name} (EUR)` : f.name);
+export { feldLabel } from "../lib/ordnung.ts";
 
 /**
  * Korrespondent, Tags, Dokumenttyp und eigene Felder eines Dokuments: für alle lesbar, für den Inhaber änderbar. Metadaten, nicht das
@@ -35,7 +35,6 @@ export function DocumentOrdnung({
   const korrespondenten = useCorrespondents(schreiben);
   const felder = useQuery({ queryKey: organizationKeys.fields, queryFn: api.felder });
   const queryClient = useQueryClient();
-  const [ungueltig, setUngueltig] = useState<string | null>(null);
   const aendern = useMutation({
     mutationFn: (a: OrdnungAenderung) => api.ordnen(dokumentId, a),
     onSuccess: () => queryClient.invalidateQueries(),
@@ -43,23 +42,6 @@ export function DocumentOrdnung({
   const zugewiesen = new Set(ordnung.tags.map((t) => t.id));
   const frei = tags.data?.filter((t) => !zugewiesen.has(t.id)) ?? [];
   const wertJeFeld = new Map(ordnung.felder.map((f) => [f.feldId, f.wert]));
-
-  function tagHinzu(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const id = String(new FormData(e.currentTarget).get("tag") ?? "");
-    if (id) aendern.mutate({ tagsHinzu: [id] });
-  }
-
-  function feldSpeichern(e: FormEvent<HTMLFormElement>, feld: Feld) {
-    e.preventDefault();
-    const wert = ausEingabe(feld, String(new FormData(e.currentTarget).get("wert") ?? ""));
-    if (wert === undefined) {
-      setUngueltig(feld.id);
-      return;
-    }
-    setUngueltig(null);
-    aendern.mutate({ felder: [{ feldId: feld.id, wert }] });
-  }
 
   return (
     <section aria-labelledby="ordnung" className="flex flex-col gap-3 rounded-lg border border-border p-4">
@@ -79,6 +61,7 @@ export function DocumentOrdnung({
         ) : (
           <p className="m-0 text-muted">{m.order_no_tags()}</p>
         )}
+        {schreiben && !!tags.data?.length && <TagAdd tags={frei} onAdd={(id) => aendern.mutate({ tagsHinzu: [id] })} />}
         {schreiben && (
           <QuickCreate
             was={m.quick_create_tag()}
@@ -87,23 +70,6 @@ export function DocumentOrdnung({
               await aendern.mutateAsync({ tagsHinzu: [tag.id] });
             }}
           />
-        )}
-        {schreiben && frei.length > 0 && (
-          <form onSubmit={tagHinzu} className="flex flex-wrap items-end gap-2">
-            <label className="flex min-w-0 flex-col gap-1.5 font-medium">
-              {m.order_tag_add_label()}
-              <select name="tag" className={feldKlasse}>
-                {frei.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="submit" className="h-9 rounded-md border border-border px-3 font-medium hover:bg-subtle">
-              {m.order_tag_add()}
-            </button>
-          </form>
         )}
       </div>
       <div className="flex flex-col gap-2 text-sm">
@@ -173,38 +139,7 @@ export function DocumentOrdnung({
         )}
       </div>
       {schreiben
-        ? !!felder.data?.length && (
-            <div className="flex flex-col gap-2 text-sm">
-              <h3 className="m-0 font-medium text-muted text-sm">{m.order_fields()}</h3>
-              {felder.data.map((f) => (
-                <form
-                  key={`${f.id}:${String(wertJeFeld.get(f.id) ?? "")}`}
-                  onSubmit={(e) => feldSpeichern(e, f)}
-                  className="flex flex-wrap items-end gap-2"
-                >
-                  <label
-                    htmlFor={`feld-${f.id}`}
-                    className="flex w-full flex-col gap-1.5 font-medium sm:w-auto sm:flex-1"
-                  >
-                    {feldLabel(f)}
-                    <FieldInput id={`feld-${f.id}`} feld={f} name="wert" wert={wertJeFeld.get(f.id)} />
-                  </label>
-                  <button
-                    type="submit"
-                    aria-label={m.order_field_save({ name: f.name })}
-                    className="h-9 rounded-md border border-border px-3 font-medium hover:bg-subtle"
-                  >
-                    {m.save()}
-                  </button>
-                  {ungueltig === f.id && (
-                    <p role="alert" className="m-0 w-full text-red-700 dark:text-red-400">
-                      {f.typ === "betrag" ? m.order_field_invalid_amount() : m.order_field_invalid()}
-                    </p>
-                  )}
-                </form>
-              ))}
-            </div>
-          )
+        ? !!felder.data?.length && <DocumentFields documentId={dokumentId} fields={felder.data} values={wertJeFeld} />
         : ordnung.felder.length > 0 && (
             <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
               {ordnung.felder.map((f) => (

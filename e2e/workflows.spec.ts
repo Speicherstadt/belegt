@@ -47,7 +47,7 @@ test("Workflow anlegen und seine Wirkung bei einem Upload sehen", async ({ page 
     .setInputFiles({ name, mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.7\n% ${name}\n`) });
   await page.getByRole("link", { name }).click();
   // Der Worker führt den Workflow kurz nach dem Eingang aus
-  const ordnung = page.locator("section", { has: page.getByRole("heading", { name: "Ordnung", exact: true }) });
+  const ordnung = page.locator("section", { has: page.getByRole("heading", { name: "Tags und Felder", exact: true }) });
   await expect(async () => {
     await page.reload();
     await expect(ordnung.getByRole("button", { name: `Tag ${tag} entfernen` })).toBeVisible({ timeout: 1000 });

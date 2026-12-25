@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
 import { degrees, PDFDocument, StandardFonts } from "pdf-lib";
+import { eintraege, eintrag, karteOeffnen } from "./liste.ts";
 
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
 
@@ -39,7 +40,7 @@ async function hochladen(page: Page, name: string, buffer: Buffer) {
 test("Vorschaubild in der Liste und als Kacheln", async ({ page }, info) => {
   const name = `vorschau-${info.project.name}.pdf`;
   await hochladen(page, name, await pdf("Vorschau"));
-  const zeile = page.getByRole("row", { name: new RegExp(name) });
+  const zeile = eintrag(page, name);
   // Der Worker (hier der E2E-Server) erzeugt das Bild kurz nach dem Hochladen; die Liste lädt es beim nächsten Abruf
   await expect(async () => {
     await page.reload();
@@ -67,6 +68,7 @@ test("Seite drehen legt ein neues Dokument mit Verweis auf das Original an", asy
   const id = await hochladen(page, name, await pdf("Drehen", 2));
   await page.getByRole("link", { name, exact: true }).click();
   const seiten = page.getByRole("region", { name: "Seiten", exact: true });
+  await karteOeffnen(page, "Seiten");
   await expect(seiten).toContainText("Das Original bleibt unverändert");
   await expect(seiten.getByRole("img", { name: "Seite 2" })).toBeVisible();
   await seiten.getByRole("button", { name: "Seite 2 drehen" }).click();
@@ -124,6 +126,8 @@ test("Zusammenfügen über die Mehrfachauswahl, in gewählter Reihenfolge", asyn
   await page.getByRole("tab", { name: "Weiteres" }).click();
   const ableitungen = page.getByRole("region", { name: "Ableitungen" });
   await expect(ableitungen.getByRole("link")).toHaveText([erstes, zweites]);
+  await page.getByRole("tab", { name: "Einordnung" }).click();
+  await karteOeffnen(page, "Seiten");
   await expect(page.getByRole("region", { name: "Seiten", exact: true }).getByRole("img")).toHaveCount(3);
 });
 
@@ -169,7 +173,7 @@ test("Notiz anlegen und über die Suche finden", async ({ page }, info) => {
   await page.goto("/archiv");
   await page.getByRole("searchbox", { name: "Volltext in Dokumenten, Mails und Anhängen oder ASN" }).fill(wort);
   await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
-  await expect(page.getByRole("row")).toHaveCount(2);
+  await expect(eintraege(page)).toHaveCount(1);
 });
 
 test("ähnliche Dokumente stehen auf der Seite des Dokuments", async ({ page }, info) => {

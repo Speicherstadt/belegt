@@ -42,7 +42,7 @@ describe("Sidebar", () => {
     const pruefer = await leiste("pruefer");
     expect(pruefer.gruppen).toEqual(["Dokumente", "Ordnen und prüfen"]);
     expect(pruefer.html).toContain("Prüfung");
-    expect(pruefer.html).not.toContain("Ordnung");
+    expect(pruefer.html).not.toContain("Tags und Felder");
     expect(pruefer.html).not.toContain("Fristen");
   });
 

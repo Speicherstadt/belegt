@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 /*
  * Reiter einer Seite, der gewählte steht in der Adresse (?bereich=), damit ein Link genau dort landet und Zurück
- * funktioniert. Gleich gebaut wie auf Ordnung und am Dokument (DESIGN.md, Reiter).
+ * funktioniert. Gleich gebaut wie auf „Tags und Felder“ und am Dokument (DESIGN.md, Reiter).
  */
 
 /** Der gewählte Bereich aus der Adresse; ohne oder mit unbekanntem Wert die Vorgabe */

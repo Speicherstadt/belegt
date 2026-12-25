@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { eintrag } from "./liste.ts";
 
 const axe = (page: import("@playwright/test").Page) =>
   new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
@@ -44,7 +45,7 @@ test("ein Dokument aus dem Eingang einordnen: Frist nach § 147 AO, danach im Ar
 
   await page.goto("/archiv");
   await page.getByRole("button", { name: "Pflicht" }).click();
-  const zeile = page.getByRole("row", { name: new RegExp(titel.replace(/[()]/g, "\\$&")) });
+  const zeile = eintrag(page, titel);
   await expect(zeile).toContainText("Buchungsbelege, bis 31.12.2034");
   await page.getByRole("button", { name: "Frei", exact: true }).click();
   await expect(page.getByRole("link", { name: titel })).toHaveCount(0);

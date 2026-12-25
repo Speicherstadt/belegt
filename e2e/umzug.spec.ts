@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { zipSync } from "fflate";
+import { eintraege, karteOeffnen } from "./liste.ts";
 
 /* Umzug aus Paperless-ngx gegen das nachgebaute Paperless-ngx aus e2e/server.ts (Port 3186) */
 
@@ -80,11 +81,11 @@ test("Paperless-ngx über die API und aus einem Export übernehmen", async ({ pa
   await hellUndDunkel(page);
 
   await page.goto("/eingang");
-  const exportZeile = page
-    .getByRole("row")
-    .filter({ has: page.getByRole("link", { name: `paperless-export-${projekt}.bin` }) });
+  const exportZeile = eintraege(page).filter({
+    has: page.getByRole("link", { name: `paperless-export-${projekt}.bin` }),
+  });
   await expect(exportZeile).toContainText(`Export ${projekt}`);
-  const zeile = page.getByRole("row").filter({ has: page.getByRole("link", { name: "paperless-strom.bin" }) });
+  const zeile = eintraege(page).filter({ has: page.getByRole("link", { name: "paperless-strom.bin" }) });
   // Im zweiten Projekt kam das Dokument schon im ersten an; neuere Dokumente anderer Tests können es auf eine
   // spätere Seite des Eingangs schieben
   const weiter = page.getByRole("navigation", { name: "Seiten" }).getByRole("button", { name: "Weiter" });
@@ -95,6 +96,7 @@ test("Paperless-ngx über die API und aus einem Export übernehmen", async ({ pa
   }
   await expect(zeile).toContainText("Strom");
   await zeile.getByRole("link", { name: "paperless-strom.bin" }).click();
+  await karteOeffnen(page, "Angaben");
   await expect(page.getByText("Importiert", { exact: true })).toBeVisible();
   const einordnung = page.locator("section", { has: page.getByRole("heading", { name: "Einordnung" }) });
   await expect(einordnung).toContainText("Aus Paperless-ngx: Strom März · Stadtwerke Beispiel ·");

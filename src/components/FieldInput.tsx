@@ -37,16 +37,20 @@ export function FieldInput({
   name,
   wert,
   id,
+  errorId,
 }: {
   feld: Feld;
   name: string;
   wert?: FieldValue | null;
   id?: string;
+  /** ID der Fehlermeldung zum Feld, solange es eine gibt */
+  errorId?: string;
 }) {
+  const invalid = { "aria-invalid": errorId ? true : undefined, "aria-describedby": errorId };
   const vorgabe = alsEingabe(feld, wert);
   if (feld.typ === "auswahl" || feld.typ === "ja_nein")
     return (
-      <select id={id} name={name} defaultValue={vorgabe} className={feldKlasse}>
+      <select id={id} name={name} defaultValue={vorgabe} {...invalid} className={feldKlasse}>
         <option value="">{m.field_empty()}</option>
         {(feld.typ === "auswahl" ? feld.optionen : ["ja", "nein"]).map((o) => (
           <option key={o} value={o}>
@@ -61,10 +65,11 @@ export function FieldInput({
         id={id}
         name={name}
         defaultValue={vorgabe}
+        {...invalid}
         type={feld.typ === "datum" ? "date" : feld.typ === "link" ? "url" : "text"}
         inputMode={feld.typ === "zahl" ? "numeric" : feld.typ === "betrag" ? "decimal" : undefined}
         placeholder={feld.typ === "betrag" ? "1.234,56" : undefined}
-        className={`${feldKlasse} flex-1`}
+        className={`${feldKlasse} flex-1 aria-invalid:border-danger`}
       />
       {feld.typ === "betrag" && <span aria-hidden="true">€</span>}
     </span>
