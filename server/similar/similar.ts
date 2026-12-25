@@ -3,6 +3,7 @@ import type { Similar } from "../../shared/api/documents.ts";
 import type { Datenbank } from "../db/client.ts";
 import { runWithoutJit } from "../db/run-without-jit.ts";
 import { foreignFiles, idList, ids, latestClassification, ownText, rowsOf } from "../dokumente/search.ts";
+import { nichtGeloescht } from "../loeschung/loeschung.ts";
 import { fremdeMail, type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 
 /*
@@ -19,6 +20,8 @@ export async function similarDocuments(
   id: string,
   { limit = 5, sicht: scope }: { limit?: number; sicht?: Sicht } = {},
 ): Promise<Similar[]> {
+  const matches = sql`select d.id from ${rowsOf(sql`dokumente`, "id", ids("hits"))} d
+     where d.id <> ${id} and ${nichtGeloescht} and ${sichtBedingung("d.id", scope)}`;
   const rows = await runWithoutJit<{
     id: string;
     asn: string;
@@ -51,20 +54,18 @@ export async function similarDocuments(
        limit 12),
     frage as (select string_agg(quote_literal(lexeme), ' | ')::tsquery as q from gewichtet),
     ${idList("hits", sql`select st.dokument_id from frage f join suchtexte st on f.q is not null and st.vektor @@ f.q`)},
-    ${idList("foreign_files", foreignFiles(ids("hits"), scope))}
+    ${idList("matches", matches)},
+    ${idList("foreign_files", foreignFiles(ids("matches"), scope))}
     select d.id, a.nummer as asn, d.dateiname, e.titel, d.mime_type,
            exists (select 1 from vorschaubilder v where v.dokument_id = d.id and v.bild is not null) as vorschaubild
       from frage f
-      cross join ${rowsOf(sql`dokumente`, "id", ids("hits"))} d
+      cross join ${rowsOf(sql`dokumente`, "id", ids("matches"))} d
       join archivnummern a on a.dokument_id = d.id
       ${latestClassification}
       cross join lateral (select case when d.id in ${ids("foreign_files")} then to_tsvector('german', ${ownText})
                                       else (select vektor from suchtexte where dokument_id = d.id) end as vektor
                           offset 0) t
-     where d.id <> ${id}
-       and not exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null)
-       and ${sichtBedingung("d.id", scope)}
-       and (d.id not in ${ids("foreign_files")} or t.vektor @@ f.q)
+     where (d.id not in ${ids("foreign_files")} or t.vektor @@ f.q)
      order by ts_rank(t.vektor, f.q) desc, d.eingegangen_am desc, d.id
      limit ${limit}`,
   );

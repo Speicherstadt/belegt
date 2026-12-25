@@ -14,3 +14,21 @@ test("Tags und Felder in Reitern mit Filter nach Namen", async ({ page }, info) 
   await expect(tags.getByText(`Reiter Apfel ${p}`)).toBeVisible();
   await expect(tags.getByText(`Reiter Birne ${p}`)).toHaveCount(0);
 });
+
+test("schmaler Bildschirm: der Reiter mit dem Fokus steht ganz in der Leiste", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/ordnung");
+  const leiste = page.getByRole("tablist");
+  const reiter = page.getByRole("tab");
+  const kasten = (e: Element) => ({ links: e.getBoundingClientRect().left, rechts: e.getBoundingClientRect().right });
+  await expect(reiter.first()).toBeVisible();
+  await reiter.first().focus();
+  for (let i = 0; i < (await reiter.count()); i++) {
+    const eintrag = reiter.nth(i);
+    await expect(eintrag).toBeFocused();
+    const [zeile, fokus] = [await leiste.evaluate(kasten), await eintrag.evaluate(kasten)];
+    expect(fokus.links, `Reiter ${i + 1}`).toBeGreaterThanOrEqual(zeile.links - 1);
+    expect(fokus.rechts, `Reiter ${i + 1}`).toBeLessThanOrEqual(zeile.rechts + 1);
+    await page.keyboard.press("Tab");
+  }
+});
