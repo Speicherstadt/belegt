@@ -1,6 +1,7 @@
 import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { ACCESS_NOT_LOGGED } from "../../shared/access-log.ts";
 import { type MailReturn, RETURN_FOLDER, sameFolderName } from "../../shared/api/documents.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
@@ -43,6 +44,8 @@ export class MailReturnError extends Error {
     message: string,
     /** blindkopien: geht erst mit blindkopienBestaetigt weiter */
     readonly reason?: "blindkopien",
+    /** Bei 503: Der Zugriff ließ sich nicht protokollieren */
+    readonly code?: typeof ACCESS_NOT_LOGGED,
   ) {
     super(message);
   }
@@ -235,7 +238,7 @@ async function returnTo(
   const beforeAppend = async () => {
     await onSend([mail.documentId]).catch(async (err: Error) => {
       await finish({ ergebnis: "fehler", meldung: err.message });
-      throw new MailReturnError(503, err.message);
+      throw new MailReturnError(503, err.message, undefined, ACCESS_NOT_LOGGED);
     });
     await assertHeld();
   };

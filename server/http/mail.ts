@@ -124,7 +124,7 @@ function returnRoute(app: App, umgebung: AppUmgebung) {
       return c.json(result satisfies MailReturn, result.ergebnis === "abgelegt" ? 201 : 200);
     } catch (err) {
       if (!(err instanceof MailReturnError)) throw err;
-      return c.json({ fehler: err.message, ...(err.reason ? { grund: err.reason } : {}) }, err.status);
+      return c.json({ fehler: err.message, grund: err.reason, code: err.code }, err.status);
     }
   });
 }
