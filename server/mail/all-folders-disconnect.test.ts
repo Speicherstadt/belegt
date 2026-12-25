@@ -91,10 +91,51 @@ describe.skipIf(!testDatenbankUrl)("Alle Ordner nach einem Verbindungsabbruch", 
     const id = await source("weg");
     const result = await abrufen(t, t.schluessel, id, breaking(false).open);
     expect(result.fehler).toMatch(/^3 von 3 Ordnern nicht abgerufen/);
-    const text = "Der Server ist nicht erreichbar";
-    expect(await errors(id)).toMatchObject({ INBOX: text, Projekte: text, Sent: text });
+    const text = expect.stringMatching(/^Nicht abgerufen/);
+    expect(await errors(id)).toMatchObject({ INBOX: "Der Server ist nicht erreichbar", Projekte: text, Sent: text });
     // Beim nächsten Abruf ist er wieder da
     expect((await abrufen(t, t.schluessel, id, p.oeffnen)).fehler).toBeNull();
     expect(await subjects("weg")).toHaveLength(3);
+  });
+
+  it("hört nach zwei Abbrüchen in Folge auf, und jeder Ordner kommt reihum dran", async () => {
+    const id = await source("stumm");
+    const user = "stumm@example.org";
+    for (const folder of ["A", "B", "C", "D"]) p.konto(user).ordner.set(folder, p.neuerOrdner());
+    const tried: string[] = [];
+    const broken = new Set(["INBOX", "Projekte", "Sent", "A", "B", "C", "D"]);
+    const open: Oeffnen = async (access) => {
+      const mailbox = await p.oeffnen(access);
+      const oeffnen = async (folder: string) => {
+        tried.push(folder);
+        if (broken.has(folder)) throw lost();
+        return mailbox.alleOrdner!.oeffnen(folder);
+      };
+      return { ...mailbox, alleOrdner: { ...mailbox.alleOrdner!, oeffnen } };
+    };
+    const run = async () => {
+      tried.length = 0;
+      const { fehler } = await abrufen(t, t.schluessel, id, open);
+      return { tried: [...tried], fehler };
+    };
+    const rounds = [await run(), await run(), await run(), await run()];
+    for (const r of rounds) {
+      expect(r.tried).toHaveLength(2);
+      expect(r.fehler).toMatch(/^7 von 7 Ordnern nicht abgerufen\. Der Server ist nicht erreichbar/);
+    }
+    expect(new Set(rounds.flatMap((r) => r.tried))).toEqual(broken);
+    // Danach beginnt die nächste Runde, wieder mit allen
+    const next = new Set<string>();
+    for (let i = 0; i < 6; i++) for (const folder of (await run()).tried) next.add(folder);
+    expect(next).toEqual(broken);
+    // Heile Ordner kommen vor denen mit Fehler und zählen nicht als Abbruch
+    for (const folder of ["Projekte", "Sent", "D"]) broken.delete(folder);
+    for (let i = 0; i < 4; i++) await run();
+    expect(await subjects("stumm")).toHaveLength(2);
+    expect((await run()).tried.slice(0, 3).sort()).toEqual(["D", "Projekte", "Sent"]);
+    expect(await errors(id)).toMatchObject({ Projekte: null, Sent: null, D: null });
+    broken.clear();
+    expect((await run()).fehler).toBeNull();
+    expect(await errors(id)).toMatchObject({ INBOX: null, A: null, B: null, C: null });
   });
 });

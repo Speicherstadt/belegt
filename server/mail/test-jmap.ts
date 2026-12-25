@@ -24,6 +24,8 @@ const neuerZustand = () => ({
   aufrufe: [] as string[],
   /** Diese Mails gibt der Server nicht heraus */
   kaputt: new Set<string>(),
+  /** Diese Mails lehnt der Server beim Herunterladen mit diesem Status ab */
+  abgelehnt: new Map<string, number>(),
   /** Vor jeder ausgelieferten Mail und jeder Seite der Liste */
   vorher: undefined as ((anfrage: { mail?: string; position?: number }) => unknown) | undefined,
   auth: "" as string,
@@ -67,7 +69,9 @@ export function jmapServer({
       const id = decodeURIComponent(u.pathname.split("/")[4]!);
       await zustand.vorher?.({ mail: id });
       if (zustand.kaputt.has(id)) return new Response(null, { status: 500 });
-      return new Response(new Uint8Array(zustand.mails.get(id)!.blob));
+      if (zustand.abgelehnt.has(id)) return new Response(null, { status: zustand.abgelehnt.get(id) });
+      const mail = zustand.mails.get(id);
+      return mail ? new Response(new Uint8Array(mail.blob)) : new Response(null, { status: 404 });
     }
     const { methodCalls } = JSON.parse(String(init.body)) as {
       methodCalls: [string, Record<string, unknown>, string][];

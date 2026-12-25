@@ -198,7 +198,12 @@ async function loadRaw(lesen: Lesen, id: string, label: string | null, pruefen: 
     return roh;
   };
   try {
-    return await holen();
+    return await holen().catch(async (err: unknown) => {
+      if (!(err instanceof CompanyAccessError)) throw err;
+      // Lässt Google Belegt sonst in das Postfach, betrifft die Ablehnung nur diese Mail
+      await currentState(lesen);
+      throw new GmailStatusError(403, "nur diese Mail");
+    });
   } catch (err) {
     if (!(err instanceof GmailStatusError)) throw err;
     if (err.status === 404) return null;

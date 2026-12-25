@@ -66,6 +66,14 @@ describe.skipIf(!testDatenbankUrl)("Mail mit sehr vielen Anhängen", { timeout: 
     expect(mail.text).toMatch(/^\[Hinweis von Belegt: Diese Mail hat 1015 Anhänge\. 13 davon .* nur im Original/);
     expect(mail.text).toContain("Der Text der Mail");
     expect((await original(id)).equals(Buffer.from(raw))).toBe(true);
+    // Dieselbe Datei hundertfach: Eine Verknüpfung genügt
+    const same = await mailAufnehmen(
+      t,
+      mailWith([...files, ...Array.from({ length: 500 }, () => known[0]!)]),
+      "mail",
+      "test",
+    );
+    expect((await mailZuDokument(t.db, same.id))!.anhaenge).toHaveLength(MAX_ATTACHMENTS + 2);
     // Noch einmal: dieselbe Mail, nichts Neues
     expect(await mailAufnehmen(t, raw, "mail", "test")).toMatchObject({ id, neu: false });
   });

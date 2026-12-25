@@ -112,8 +112,9 @@ Mit `EINGANG_ORDNER` überwacht der Worker einen Ordner, etwa das Ziel eines Sca
 ([Betrieb](betrieb.md#eingangsordner)). Alle 5 Sekunden nimmt er jede Datei auf, die sich seit dem letzten Blick nicht
 verändert hat; was der Scanner noch schreibt, wartet. Die Quelle des Dokuments ist dann „Ordner“. Netzwerkscanner können
 per [FTP oder SMB](scannen.md) in den Ordner schreiben. Erst wenn die Datei im Archiv liegt, auch von früher ([Doppelte
-Dateien](#doppelte-dateien)), entfernt Belegt sie aus dem Ordner; fehlt dem vorhandenen Dokument das Original im Speicher
-oder ist es beschädigt, legt Belegt es vorher aus der Datei neu ab. Schreibt der Scanner nach einer Pause weiter, während
+Dateien](#doppelte-dateien)), entfernt Belegt sie aus dem Ordner. Vorher liest und prüft es das Original im Speicher. Fehlt es,
+legt Belegt es aus der Datei neu ab, ein beschädigtes auch; nur im [Bucket](betrieb.md#dateien-in-s3-mit-object-lock) ersetzt es kein beschädigtes,
+dann kommt die Datei nach `fehler/`, und das Log nennt den Grund. Schreibt der Scanner nach einer Pause weiter, während
 Belegt die Datei aufnimmt, bleibt sie liegen und kommt vollständig ins Archiv, sobald sie sich nicht mehr ändert; der
 zuerst aufgenommene Teil bleibt als eigenes Dokument.
 
@@ -254,7 +255,8 @@ Workspace](#firmenpostfaecher-google) kennt Labels statt Ordner.
 - **Alle Ordner:** auch Unterordner, selbst angelegte und solche, in die eine Regel in Outlook Mails verschiebt. Belegt
   liest die Ordnerliste bei jedem Abruf neu, ein neuer Ordner kommt also ohne Klick dazu. Das Postfach bleibt ein
   Eintrag; „Welche Ordner?“ zeigt dem Inhaber, was abgerufen wird, was nicht, und Fehler einzelner Ordner, die die
-  übrigen nicht aufhalten, auch wenn dabei die Verbindung abreißt.
+  übrigen nicht aufhalten. Reißt die Verbindung zweimal hintereinander ab, macht der nächste Abruf mit den übrigen
+  weiter.
 - **Ausgenommen:** Entwürfe, Papierkorb, Spam, Postausgang, Kalender, Kontakte, Aufgaben und Notizen, je mit
   Unterordnern. Exchange kennzeichnet sie nicht, Belegt erkennt sie am Namen auf der obersten Ebene, in den verbreiteten
   Sprachen. Kennt es einen Namen nicht, ruft es den Ordner ab. Heißt ein selbst angelegter Ordner ganz oben genauso, etwa
@@ -536,8 +538,10 @@ oder braucht das Lesen mehr als 3 GiB Arbeitsspeicher, bricht es ab. Die Mails b
 archiviert, und das Ergebnis sagt, dass der Import unvollständig ist, aber nicht, wie viele Mails fehlen. Outlook kann
 solche Dateien reparieren (`SCANPST.EXE`); importiere sie danach noch einmal.
 
-Ein zweiter Import derselben Datei ergänzt nur, was beim ersten Mal gefehlt hat. Das lohnt sich für OST-Dateien, die du
-mit Belegt 0.1.4 oder älter importiert hast: Aus langen Ordnern las es nur den Anfang.
+Ein zweiter Import derselben Datei ergänzt, was beim ersten Mal gefehlt hat; unveränderte Mails erkennt Belegt als
+vorhanden. Das lohnt sich für OST-Dateien, die du mit Belegt 0.1.4 oder älter importiert hast: Aus langen Ordnern las es
+nur den Anfang. Mails, die Belegt heute vollständiger liest, kommen dabei als neue Dokumente dazu, neben den alten: solche
+mit einer angehängten Nachricht, die früher fehlte, und solche ohne Kopfzeilen, aber mit Kopie oder Blindkopie.
 
 **Kopie und Blindkopie:** Hatte eine Mail in der Datei keine Kopfzeilen, etwa eine gesendete, stellte Belegt bis Version
 0.1.4 alle Empfänger unter „An“, auch die aus CC und BCC. Solche Mails bleiben, wie sie sind, denn ihr Original ist

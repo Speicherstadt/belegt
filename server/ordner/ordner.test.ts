@@ -157,6 +157,45 @@ describe.skipIf(!testDatenbankUrl)("Eingangsordner gegen Postgres", () => {
     expect(await readdir(ordner)).toEqual(["voll-2.pdf"]);
   });
 
+  it("behält die Datei in fehler/, wenn das Original im Speicher beschädigt bleibt, auch bei einem neuen Dokument", async () => {
+    // Wie der Bucket (s3.ts): Liegt unter dem Namen etwas, schreibt speichern nichts
+    const speicher = {
+      ...t.speicher,
+      speichern: async (bytes: Uint8Array) => {
+        const sha256 = createHash("sha256").update(bytes).digest("hex");
+        return (await t.speicher.pruefen(sha256)) === "fehlt" ? t.speicher.speichern(bytes) : sha256;
+      },
+    };
+    const look = async () => {
+      const r = await ordnerEinlesen({ db: t.db, speicher }, { ordner, zustand });
+      zustand = r.zustand;
+      return r.ergebnis;
+    };
+    const bytes = Buffer.from("%PDF-1.7\n% Bucket\n");
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    await mkdir(join(t.speicher.pfad(sha256), ".."), { recursive: true });
+    await writeFile(t.speicher.pfad(sha256), "kaputt");
+    for (const [name, neu] of [
+      ["neu.pdf", 1],
+      ["dublette.pdf", 0],
+    ] as const) {
+      await writeFile(join(ordner, name), bytes);
+      await look();
+      const e = await look();
+      expect(e).toMatchObject({ neu, doppelt: 1 - neu, spaeter: [], fehler: [{ datei: name }] });
+      expect(e.fehler[0]!.meldung).toContain("beschädigt");
+    }
+    expect((await readdir(join(ordner, "fehler"))).sort()).toEqual(["dublette.pdf", "neu.pdf"]);
+    expect((await readFile(join(ordner, "fehler", "dublette.pdf"))).equals(bytes)).toBe(true);
+    // Ist das Original wieder heil oder fehlt es ganz, verschwindet die Datei wie sonst
+    await t.speicher.entfernen(sha256);
+    await writeFile(join(ordner, "wieder.pdf"), bytes);
+    await look();
+    expect(await look()).toMatchObject({ doppelt: 1, fehler: [], spaeter: [] });
+    expect(await readdir(ordner)).toEqual(["fehler"]);
+    expect((await t.speicher.laden(sha256)).equals(bytes)).toBe(true);
+  });
+
   it("nennt eine Datei, deren Name kein UTF-8 ist, und nimmt die übrigen auf", async () => {
     await writeFile(Buffer.concat([Buffer.from(`${ordner}/M`), Buffer.from([0xfc]), Buffer.from("ller.pdf")]), "%PDF");
     await writeFile(join(ordner, "gut.pdf"), "%PDF-1.7\n% gut\n");

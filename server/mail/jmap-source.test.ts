@@ -117,6 +117,43 @@ describe.skipIf(!testDatenbankUrl)("JMAP-Abruf unter Störungen", () => {
     expect(await t.sql`select 1 from quellen_gmail_mails where quelle_id = ${mailbox.id}`).toHaveLength(0);
   });
 
+  it.each([401, 403, 404])("zählt eine Mail, die der Server mit %i ablehnt, und holt die übrigen", async (status) => {
+    const s = jmapServer();
+    const mailbox = await connect(s);
+    fill(s, 5);
+    s.zustand.abgelehnt.set("m5", status);
+    for (const neu of [4, 0]) expect(await mailbox.fetch()).toMatchObject({ neu, fehler: null, refused: 1 });
+  });
+
+  it("endet mit der Anmeldung als Grund, wenn der Zugang währenddessen erlischt", async () => {
+    const s = jmapServer();
+    const mailbox = await connect(s);
+    fill(s, 3);
+    current.request = async (url, init) =>
+      url.includes("/download/") || s.zustand.aufrufe.length > 4
+        ? new Response(null, { status: 401 })
+        : s.abfragen(url, init);
+    expect((await mailbox.fetch()).fehler).toMatch(/Anmeldung/);
+    // Die Mails können nichts dafür
+    expect(await t.sql`select versuche from quellen_gmail_mails where quelle_id = ${mailbox.id}`).toEqual(
+      Array.from({ length: 3 }, () => ({ versuche: 0 })),
+    );
+  });
+
+  it("vergisst Mails, die nach der Abfrage ihrer Angaben verschwinden, ohne Fehler und ohne sie zu zählen", async () => {
+    const s = jmapServer();
+    const mailbox = await connect(s);
+    const subjects = fill(s, 40);
+    const removed = { done: false };
+    s.zustand.vorher = ({ mail }) => {
+      if (!mail || removed.done) return;
+      removed.done = true;
+      for (let i = 1; i <= 30; i++) s.loeschen(`m${i}`);
+    };
+    expect(await mailbox.fetch()).toEqual({ neu: 10, doppelt: 0, anhaengeVorhanden: 0, fehler: null });
+    expect(await archived(subjects)).toHaveLength(10);
+  });
+
   it("meldet einen Fehler, wenn gar nichts ankommt, und holt danach alles", async () => {
     const s = jmapServer();
     const mailbox = await connect(s);

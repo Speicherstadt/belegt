@@ -103,14 +103,24 @@ function mailLoader({ konto, aufrufen, laden }: Jmap, folderId: string) {
     }
     const mail = known.get(id);
     if (!mail?.mailboxIds?.[folderId]) return null;
-    const raw = await laden(mail.blobId);
+    const raw = await laden(mail.blobId).catch(async (err: JmapError) => {
+      if (err.status === 429 || !isRefusal(err)) throw err;
+      // Liegt es an dieser Mail? Die Schnittstelle sagt, ob der Zugang noch gilt und ob es die Mail noch gibt
+      await lookUp([id]);
+      if (!known.get(id)?.mailboxIds?.[folderId]) return null;
+      throw Object.assign(err, { onlyThisMail: true });
+    });
+    if (!raw) return null;
     if (isEmptyMail(raw)) throw Object.assign(new Error("JMAP: Die Mail kam leer an"), { empty: true });
     return raw;
   };
 }
 
-/** Anmeldung abgelehnt oder gedrosselt: Das trifft jede Mail */
-const isFatal = (err: unknown) => [401, 403, 429].includes((err as JmapError | null)?.status ?? 0);
+/** Anmeldung abgelehnt oder gedrosselt: Das trifft jede Mail, außer der Zugang gilt nachweislich noch (mailLoader) */
+const isFatal = (err: unknown) => {
+  const { status = 0, onlyThisMail } = (err ?? {}) as JmapError & { onlyThisMail?: true };
+  return !onlyThisMail && [401, 403, 429].includes(status);
+};
 const isRefusal = (err: unknown) => {
   const { status = 0, typ, empty } = (err ?? {}) as JmapError & { empty?: true };
   return Boolean(empty || typ) || (status >= 400 && status < 500);

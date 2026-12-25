@@ -31,7 +31,11 @@ export async function limitAttachments(db: Datenbank, mail: Mail): Promise<{ mai
     db,
     rest.map((a) => a.sha256),
   );
-  const kept = [...sorted.slice(0, MAX_ATTACHMENTS), ...rest.filter((a) => archived.has(a.sha256))];
+  // Je Original genügt eine Verknüpfung; dieselbe Datei kann hundertfach an der Mail hängen
+  const linked = new Map(rest.filter((a) => archived.has(a.sha256)).map((a) => [a.sha256, a]));
+  const kept = sorted.slice(0, MAX_ATTACHMENTS);
+  for (const { sha256 } of kept) linked.delete(sha256);
+  kept.push(...linked.values());
   const missing = mail.anhaenge.length - kept.length;
   if (!missing) return { mail: { ...mail, anhaenge: kept }, notice: "" };
   const notice = `[Hinweis von Belegt: Diese Mail hat ${mail.anhaenge.length} Anhänge. ${missing} davon sind keine eigenen Dokumente und stehen nur im Original der Mail.]`;

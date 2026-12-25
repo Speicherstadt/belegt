@@ -192,14 +192,17 @@ export function unterordner(rel: string): string[] {
 
 /**
  * Nimmt die Teile auf, die noch nicht im Archiv liegen; für die anderen merkt es das vorhandene Dokument. Fehlt dessen
- * Original im Speicher oder ist es beschädigt, kommt es aus der Datei neu hinein: Sie ist vielleicht die letzte Kopie
+ * Original im Speicher, kommt es aus der Datei neu hinein; ein beschädigtes ersetzt nur das Dateisystem. Der Bucket sieht
+ * nur nach, ob es eins gibt (s3.ts). Deshalb am Ende jedes Original lesen und prüfen: Die Datei ist vielleicht die letzte
+ * Kopie. Gibt zurück, warum sie bleiben muss, sonst null
  */
 async function teileAufnehmen(
   umgebung: Umgebung,
   teile: Teil[],
   ergebnis: Ergebnis,
   { tags, akteur, rel }: { tags: string[]; akteur: string; rel: string },
-): Promise<void> {
+): Promise<string | null> {
+  const defekt: string[] = [];
   for (const teil of teile) {
     const r = await aufnehmenEinmal(umgebung, {
       bytes: teil.bytes,
@@ -208,16 +211,21 @@ async function teileAufnehmen(
       akteur,
       tags,
     });
+    const sha256 = await umgebung.speicher.speichern(teil.bytes);
+    const stand = await umgebung.speicher.pruefen(sha256);
+    if (stand !== "ok") defekt.push(`${sha256.slice(0, 12)}… ${stand}`);
     if (r.dokument) {
       ergebnis.neu++;
       continue;
     }
-    await umgebung.speicher.speichern(teil.bytes);
     ergebnis.doppelt++;
     // Ohne Sicht hat das vorhandene Dokument immer eine Archivnummer
     const datei = teile.length > 1 ? `${anzeige(rel)} (${teil.dateiname})` : anzeige(rel);
     ergebnis.treffer.push({ datei, asn: r.vorhanden.asn ?? 0 });
   }
+  return defekt.length
+    ? `Original im Speicher nicht in Ordnung (${defekt.join(", ")}); die Datei bleibt als Kopie`
+    : null;
 }
 
 /**
@@ -264,11 +272,22 @@ export async function ordnerEinlesen(
       continue;
     }
     try {
-      await teileAufnehmen(umgebung, (await teilen?.(bytes, name)) ?? [{ bytes, dateiname: name }], ergebnis, {
-        tags: ordnerTags ? unterordner(rel) : [],
-        akteur: akteurFuer(rel),
-        rel,
-      });
+      const grund = await teileAufnehmen(
+        umgebung,
+        (await teilen?.(bytes, name)) ?? [{ bytes, dateiname: name }],
+        ergebnis,
+        {
+          tags: ordnerTags ? unterordner(rel) : [],
+          akteur: akteurFuer(rel),
+          rel,
+        },
+      );
+      if (grund) {
+        // Nach fehler/, sonst läse jeder Blick das Original wieder ganz aus dem Speicher
+        ergebnis.fehler.push({ datei: anzeige(rel), meldung: grund });
+        await nachFehler(ordner, rel).catch(() => {});
+        continue;
+      }
     } catch (err) {
       ergebnis.spaeter.push({ datei: anzeige(rel), meldung: meldung(err) });
       continue;
