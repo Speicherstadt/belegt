@@ -15,27 +15,20 @@ export const isPst = (b: Uint8Array) =>
 /** Typ einer MBOX-Datei (RFC 4155); Dokumente von früher haben text/plain, bei ihnen zählt die Endung */
 export const MBOX_MIME_TYPE = "application/mbox";
 
-/**
- * Anfang einer MBOX-Datei: eine Trennzeile „From “ mit Uhrzeit, danach die erste Kopfzeile. Strenger als beim Import
- * (server/mail/import.ts), denn hier darf ein Brief, der mit „From“ beginnt, kein Mailarchiv werden
- */
-export const isMbox = (b: Uint8Array) =>
-  /^(?:\r?\n)*From \S[^\r\n]*\d:\d\d[^\r\n]*\r?\n(?:>From |[!-9;-~]+:)/.test(
-    Buffer.from(b.subarray(0, 4096)).toString("latin1"),
-  );
-
 export const isMailArchive = (d: { mimeType: string; dateiname: string | null }): boolean =>
   [PST_MIME_TYPE, MBOX_MIME_TYPE].includes(d.mimeType) || /\.(pst|ost|mbox)$/i.test(d.dateiname ?? "");
 
-const archiveName = sql`(lower(right(dateiname, 4)) in ('.pst', '.ost') or lower(right(dateiname, 5)) = '.mbox')`;
+/** Dasselbe am Namen in SQL, für die Spalte dateiname der Zeile sb_t */
+const archiveName = sql`(lower(right(sb_t.dateiname, 4)) in ('.pst', '.ost') or lower(right(sb_t.dateiname, 5)) = '.mbox')`;
+
+/** Zeile sb_t aus dokumente ist ein Mailarchiv */
+export const isArchiveRow = sql`(sb_t.mime_type in (${PST_MIME_TYPE}, ${MBOX_MIME_TYPE}) or ${archiveName})`;
 
 /**
- * Dasselbe in SQL: die Archive und die Mails, die eine schon archivierte Datei unter dem Namen eines Archivs anhängen
- * (mail_verweise nennt den Namen in der Mail, das Dokument kann anders heißen)
+ * Zeile sb_t aus mail_verweise: Die Mail hängt eine schon archivierte Datei unter dem Namen eines Archivs an; das
+ * Dokument selbst kann anders heißen
  */
-export const mailArchiveIds = sql`(select id from dokumente
-    where mime_type in (${PST_MIME_TYPE}, ${MBOX_MIME_TYPE}) or ${archiveName}
-  union all select mail_dokument_id from mail_verweise where ${archiveName})`;
+export const isArchiveReference = archiveName;
 
 /** Antwort beim Hochladen durch einen Zugang mit eingeschränkter Sicht */
 export const MAIL_ARCHIVE_UPLOAD =

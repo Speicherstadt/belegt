@@ -1,6 +1,7 @@
 import { sniff } from "@speicherstadt/gobd-kern/dateityp";
 import { cfbRootEntryNames } from "./cfb.ts";
-import { isMbox, isPst, MBOX_MIME_TYPE, PST_MIME_TYPE } from "./mail-archive.ts";
+import { isPst, MBOX_MIME_TYPE, PST_MIME_TYPE } from "./mail-archive.ts";
+import { isDatedMbox } from "./mbox-start.ts";
 import { detectOfficeMimeType } from "./office.ts";
 
 /** Ältere Office-Formate: Word, Excel und PowerPoint bis 2003 (Compound File) und RTF */
@@ -35,7 +36,7 @@ export function detectMimeType(bytes: Uint8Array, fallback = "application/octet-
   const detected = sniff(bytes)?.mimeType;
   if (detected) return detected;
   if (isPst(bytes)) return PST_MIME_TYPE;
-  if (isMbox(bytes)) return MBOX_MIME_TYPE;
+  if (isDatedMbox(bytes)) return MBOX_MIME_TYPE;
   const office = detectOfficeMimeType(bytes);
   if (office) return office;
   const legacy = detectLegacyOfficeMimeType(bytes);

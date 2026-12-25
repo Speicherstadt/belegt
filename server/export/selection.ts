@@ -26,6 +26,8 @@ const EXTENSION_BY_MIME_TYPE: Record<string, string> = {
   "application/xml": ".xml",
   "text/xml": ".xml",
   "message/rfc822": ".eml",
+  "application/mbox": ".mbox",
+  "application/vnd.ms-outlook-pst": ".pst",
   "text/plain": ".txt",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
