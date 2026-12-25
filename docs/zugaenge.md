@@ -190,7 +190,7 @@ Personen sehen auf jeder Seite, dass und wie lange protokolliert wird, also auch
 
 | Zugriff | Eintrag |
 | --- | --- |
-| Dokument, Mail, Text, Notizen, Verlauf, Nachweis oder Vorschau öffnen, auch einzelne Seiten und die Suche im Dokument | „Geöffnet“, einer in zehn Minuten je Person und Dokument |
+| Dokument, Mail, Text, Notizen, Verlauf, Nachweis oder Vorschau öffnen, auch einzelne Seiten, die Suche im Dokument und Vorschläge zum Einordnen | „Geöffnet“, einer in zehn Minuten je Person und Dokument |
 | Original, enthaltene Mail, durchsuchbares PDF, Ansicht als PDF | einer je Download |
 | [ZIP](ordnung.md#zip) und [Z3-Export](pruefung.md) | einer je Dokument, dessen Datei darin liegt |
 | [„Öffnen mit …“](schnittstelle.md#öffnen-mit-einer-anderen-app) | einer beim Anlegen des Links, denn danach ist die Person nicht mehr bekannt |

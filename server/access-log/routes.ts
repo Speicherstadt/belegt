@@ -26,6 +26,8 @@ export const ROUTE_RULES: Record<string, RouteRule> = {
   "GET /api/dokumente/:id/zustellungen": opened,
   "GET /api/dokumente/:id/verlauf": opened,
   "GET /api/dokumente/:id/notizen": opened,
+  // Titel und Begründung kommen aus dem Inhalt; nur die Dokumentseite lädt sie, keine Liste
+  "GET /api/dokumente/:id/vorschlag": opened,
   "GET /api/dokumente/:id/nachweis": opened,
   "GET /api/dokumente/:id/nachweis.pdf": opened,
   // Damit beginnt die Vorschau eines PDFs, auch die schnelle aus der Liste, die keine Angaben lädt. Bild und Text einer
@@ -56,7 +58,6 @@ export const ROUTE_RULES: Record<string, RouteRule> = {
   "GET /api/dokumente/:id/ableitungen": LIST,
   "GET /api/dokumente/:id/links": { not: "nennt nur Links" },
   "GET /api/dokumente/:id/weitergaben": { not: "nennt nur Weitergaben" },
-  "GET /api/dokumente/:id/vorschlag": { not: "Vorschläge zum Einordnen; die Dokumentseite zählt schon" },
 
   "POST /api/dokumente": WRITES,
   "POST /api/dokumente/sammeln": WRITES,

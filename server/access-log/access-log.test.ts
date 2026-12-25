@@ -112,6 +112,7 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll gegen Postgres", { timeout
     ["Inhalt", "/inhalt", "geoeffnet"],
     ["Verlauf", "/verlauf", "geoeffnet"],
     ["Notizen", "/notizen", "geoeffnet"],
+    ["Vorschläge zum Einordnen", "/vorschlag", "geoeffnet"],
     ["Nachweis", "/nachweis", "geoeffnet"],
     ["Nachweis als PDF", "/nachweis.pdf", "geoeffnet"],
     ["Original", "/datei", "original"],
