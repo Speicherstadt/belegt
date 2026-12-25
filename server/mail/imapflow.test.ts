@@ -12,6 +12,8 @@ const client = {
   /** Der Ordner lässt sich nicht öffnen (etwa NONEXISTENT) */
   oeffnenFehler: false,
   geoeffnet: [] as unknown[],
+  /** Aufrufe vor jedem Inhalt, den der Server liefert; wirft er, ist die Verbindung weg */
+  vorInhalt: (_uid: number) => {},
   mails: [] as { uid: number; source: Buffer }[],
 };
 
@@ -35,9 +37,14 @@ vi.mock("imapflow", () => ({
       async *fetch(bereich: string, { source }: { source?: boolean }) {
         client.aufrufe.push(`${source ? "Inhalt" : "UIDs"} ${bereich}`);
         const [ab, bis] = bereich.split(":").map((x) => (x === "*" ? Number.POSITIVE_INFINITY : Number(x)));
-        for (const [i, mail] of client.mails.entries())
-          if ((mail.uid >= ab! && mail.uid <= bis!) || (bereich.endsWith("*") && i === client.mails.length - 1))
-            yield source ? mail : { uid: mail.uid };
+        const letzte = Math.max(...client.mails.map((n) => n.uid));
+        for (const mail of [...client.mails])
+          if ((mail.uid >= ab! && mail.uid <= bis!) || (bereich.endsWith("*") && mail.uid === letzte))
+            if (source) {
+              client.vorInhalt(mail.uid);
+              // Zwischen den Abfragen verschwunden
+              if (client.mails.includes(mail)) yield mail;
+            } else yield { uid: mail.uid };
       },
       messageDelete: async (range: string) => {
         client.aufrufe.push(`delete ${range}`);
@@ -160,6 +167,7 @@ describe("imapflow: neue Mails", () => {
   };
   beforeEach(() => {
     client.aufrufe = [];
+    client.vorInhalt = () => {};
     client.mails = [1, 2, 7].map((uid) => ({ uid, source: Buffer.from(`Mail ${uid}`) }));
   });
 
@@ -185,5 +193,44 @@ describe("imapflow: neue Mails", () => {
     client.aufrufe = [];
     for await (const _ of (await imapOeffnen({ ...zugang, schreiben: false })).neue(0)) break;
     expect(inhalt()).toEqual(["Inhalt 1:39"]);
+  });
+
+  describe("wenn der Server nicht nach UID sortiert liefert (RFC 3501 verlangt es nicht)", () => {
+    const liefern = (...uids: number[]) => {
+      client.mails = uids.map((uid) => ({ uid, source: Buffer.from(`Mail ${uid}`) }));
+    };
+    const geliefert = async () => {
+      const mails: string[] = [];
+      const fehler = await (async () => {
+        for await (const n of (await imapOeffnen({ ...zugang, schreiben: false })).neue(0)) {
+          expect(Buffer.from(n.roh).toString()).toBe(`Mail ${n.uid}`);
+          mails.push(String(n.uid));
+        }
+      })().catch((err: Error) => err.message);
+      return [mails.join(" "), fehler];
+    };
+
+    it("gibt keine Mail vor einer mit kleinerer UID heraus und keine zweimal", async () => {
+      liefern(7, 2, 9);
+      expect(await geliefert()).toEqual(["2 7 9", undefined]);
+      liefern(9, 7, 2);
+      expect(await geliefert()).toEqual(["2 7 9", undefined]);
+    });
+
+    it("wartet nicht auf eine Mail, die zwischen den Abfragen verschwindet", async () => {
+      liefern(7, 2, 9);
+      client.vorInhalt = () => {
+        client.mails = client.mails.filter((n) => n.uid !== 2);
+      };
+      expect(await geliefert()).toEqual(["7 9", undefined]);
+    });
+
+    it("gibt bei einem Verbindungsabbruch nichts vor den kleineren heraus", async () => {
+      liefern(7, 2, 9);
+      client.vorInhalt = (uid) => {
+        if (uid === 2) throw new Error("weg");
+      };
+      expect(await geliefert()).toEqual(["", "weg"]);
+    });
   });
 });

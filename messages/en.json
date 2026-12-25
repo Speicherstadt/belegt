@@ -1849,5 +1849,15 @@
   "mailboxes_gmail_note": "This mailbox comes from Google Workspace. The name can be changed here; for other labels connect it again.",
   "mailboxes_gmail_labels": "Each message once, whatever its label. Left out: spam, trash, drafts and chats.",
   "mailbox_action_gmail": "After fetching: no action. Belegt has read-only access at Google Workspace; the mail there stays as it is.",
-  "mailboxes_unfinished": "Not finished yet; the next fetch continues there."
+  "mailboxes_unfinished": "Not finished yet; the next fetch continues there.",
+  "mailboxes_refused": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "Google did not hand out {anzahl} mail; every fetch tries again.",
+        "anzahlPlural=other": "Google did not hand out {anzahl} mails; every fetch tries again."
+      }
+    }
+  ]
 }

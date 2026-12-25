@@ -14,7 +14,10 @@ export type Rule = typeof regeln.$inferSelect;
 export type ListedRule = Omit<Rule, "ordnung"> & { ordnung: ResolvedSuggestion | null };
 
 /** Ein Postfach ohne Passwort und Token */
-export type MailSource = Omit<typeof quellen.$inferSelect, "ciphertext">;
+export type MailSource = Omit<typeof quellen.$inferSelect, "ciphertext"> & {
+  /** So viele Mails gibt Google nicht heraus (server/mail/gmail-source.ts); nur in der Liste der Quellen */
+  refusedMails?: number;
+};
 
 /** POST /api/quellen/:id/abrufen */
 export interface FetchResult {
@@ -29,6 +32,8 @@ export interface FetchResult {
   deaktiviert?: true;
   /** Die Zeit eines Abrufs war um (server/mail/fetch-slice.ts); der nächste macht genau dort weiter */
   unfertig?: true;
+  /** So viele Mails gibt Google nicht heraus; das Postfach gilt trotzdem als abgerufen, jeder Abruf versucht sie wieder */
+  refused?: number;
 }
 
 /** Ordner eines Postfachs: id ist bei IMAP der Pfad, bei JMAP die Mailbox-ID; Verschieben in einen Papierkorb gilt wie Löschen */

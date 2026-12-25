@@ -15,7 +15,7 @@ import { CompanyAccessError, NO_COMPANY_ACCESS } from "./company-access-error.ts
 import { microsoftMailToken } from "./company-providers.ts";
 import { fetchFolder } from "./fetch-folder.ts";
 import { SliceEndError, startSlice } from "./fetch-slice.ts";
-import { fetchGmailSource, GMAIL_READ_ONLY } from "./gmail-source.ts";
+import { fetchGmailSource, GMAIL_READ_ONLY, refusedMails } from "./gmail-source.ts";
 import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
 import type { MailFolder } from "./mail-folders.ts";
@@ -147,7 +147,9 @@ export async function oauthAnlegen(
 }
 
 export async function listen(db: Datenbank): Promise<QuelleOhneGeheimnis[]> {
-  return (await db.select().from(quellen).orderBy(quellen.erstelltAm)).map(ohneGeheimnis);
+  const refused = await refusedMails(db);
+  const zeilen = await db.select().from(quellen).orderBy(quellen.erstelltAm);
+  return zeilen.map((q) => ({ ...ohneGeheimnis(q), refusedMails: refused.get(q.id) ?? 0 }));
 }
 
 /** Entfernt ein Postfach; "protokoll", wenn Aktionen im Postfach vorgemerkt oder protokolliert sind (append-only) */
@@ -282,7 +284,7 @@ async function abrufDurchfuehren(
   const unfertig = () => {
     ergebnis.unfertig = true;
   };
-  const zeitUm = startSlice(optionen.abschnittMs);
+  const { zeitUm, neuNummeriert } = startSlice(optionen.abschnittMs);
   // Stand nur fortschreiben, solange das Postfach noch dort liegt, wo der Abruf begann (sonst hat ein Ändern ihn zurückgesetzt)
   // und dieser Lauf die Sperre hält (sonst schreibt ein verdrängter Lauf über den Stand des anderen)
   const unveraendert = and(
@@ -329,7 +331,7 @@ async function abrufDurchfuehren(
     const mitKennung = (roh: Uint8Array, id: string) => aufnehmen(roh, { folder: q.ordner, jmapId: id });
     if (q.art === "gmail") {
       const schritte = { aufnehmen: mitKennung, speichern: standSetzen, zeitUm, unfertig };
-      await fetchGmailSource(db, q, geheimnisse[0]!, schritte, optionen);
+      ergebnis.refused = await fetchGmailSource(db, q, geheimnisse[0]!, schritte, optionen);
       return ergebnis;
     }
     const zugang = await zugangZu(db, schluessel, q, akteur, optionen);
@@ -340,10 +342,12 @@ async function abrufDurchfuehren(
       return ergebnis;
     }
     postfach = await oeffnen(zugang);
-    if (q.alleOrdner) await fetchAllFolders({ db, q, inhaber, geheimnisse }, postfach, { aufnehmen, unfertig });
+    if (q.alleOrdner)
+      await fetchAllFolders({ db, q, inhaber, geheimnisse }, postfach, { aufnehmen, neuNummeriert, unfertig });
     else
       await fetchFolder(postfach.neue, q.ordner, postfach.uidValidity, q, {
         aufnehmen,
+        neuNummeriert,
         speichern: (stand) => mitAkteur(db, akteur, (tx) => tx.update(quellen).set(stand).where(unveraendert)),
       });
   } catch (err) {

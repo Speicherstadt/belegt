@@ -9,6 +9,26 @@ import { isTrashFolderName } from "./trash-folders.ts";
 const BLOCK = 20;
 
 /**
+ * Inhalte eines Blocks nach UID aufsteigend, denn der Stand ist die letzte UID: Käme eine größere zuerst und der Abruf
+ * endete dann, fehlte die kleinere für immer. Eine zu frühe Mail bleibt liegen und kommt danach einzeln noch einmal, statt
+ * im Speicher zu warten: Zwanzig große Mails wären sonst zugleich darin. Sortierte Server übertragen alles nur einmal
+ */
+async function* inUidOrder(client: ImapFlow, block: number[]) {
+  const holen = async function* (bereich: string) {
+    for await (const n of client.fetch(bereich, { uid: true, source: true }, { uid: true }))
+      if (n.source) yield { uid: n.uid, roh: new Uint8Array(n.source) };
+  };
+  const offen = [...block];
+  for await (const n of holen(`${block[0]}:${block.at(-1)}`))
+    if (n.uid === offen[0]) {
+      offen.shift();
+      yield n;
+    }
+  // Zu früh gekommen oder inzwischen verschwunden; dann liefert der Server nichts
+  for (const uid of offen) for await (const n of holen(`${uid}:${uid}`)) if (n.uid === uid) yield n;
+}
+
+/**
  * Öffnet ein Postfach mit imapflow und @speicherstadt/mail (TLS oder verpflichtendes STARTTLS, nie Anmeldung im
  * Klartext). Zum Abholen nur lesend (EXAMINE): nichts wird als gelesen markiert oder gelöscht. Mit schreiben (SELECT)
  * für die Aktionen nach dem Abholen; jede läuft über die UID (imapflow-Doku: messageFlagsAdd, messageMove,
@@ -78,11 +98,8 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
         if (n.uid > seitUid) uids.add(n.uid);
       const neue = [...uids].toSorted((x, y) => x - y);
       // In Blöcken: Hört der Abruf mittendrin auf, überträgt der Server das Angefragte noch zu Ende, bevor er sich abmeldet
-      for (const ab of Array.from({ length: Math.ceil(neue.length / BLOCK) }, (_, i) => i * BLOCK)) {
-        const block = neue.slice(ab, ab + BLOCK);
-        for await (const n of client.fetch(`${block[0]}:${block.at(-1)}`, { uid: true, source: true }, { uid: true }))
-          if (n.uid > seitUid && n.source) yield { uid: n.uid, roh: new Uint8Array(n.source) };
-      }
+      for (const ab of Array.from({ length: Math.ceil(neue.length / BLOCK) }, (_, i) => i * BLOCK))
+        yield* inUidOrder(client, neue.slice(ab, ab + BLOCK));
     },
     async ordner() {
       const liste = await client.list();

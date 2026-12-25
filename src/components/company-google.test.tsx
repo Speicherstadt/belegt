@@ -77,6 +77,11 @@ describe("Postfach, das noch nicht ganz abgeholt ist", () => {
     expect(html).not.toContain("text-danger");
     expect(eintrag(quelle)).not.toContain("Noch nicht fertig");
   });
+  it("nennt Mails, die Google nicht herausgibt", () => {
+    expect(eintrag({ ...quelle, refusedMails: 1 })).toContain("1 Mail gab Google nicht heraus");
+    expect(eintrag({ ...quelle, refusedMails: 3 })).toContain("3 Mails gab Google nicht heraus");
+    expect(eintrag({ ...quelle, refusedMails: 0 })).not.toContain("gab Google nicht heraus");
+  });
 });
 
 describe("Formular des Firmenzugangs", () => {

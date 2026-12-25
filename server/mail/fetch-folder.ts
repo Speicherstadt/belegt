@@ -9,6 +9,8 @@ export interface FolderState {
 export interface FolderSteps {
   aufnehmen: (roh: Uint8Array, adresse: { folder: string; uidValidity: number; uid: number }) => Promise<void>;
   speichern: (stand: { uidValidity: number; letzteUid: number }) => Promise<unknown>;
+  /** Die gemerkten UIDs gelten nicht mehr (fetch-slice.ts) */
+  neuNummeriert: () => void;
 }
 
 /**
@@ -20,9 +22,10 @@ export async function fetchFolder(
   folder: string,
   uidValidity: number,
   stand: FolderState,
-  { aufnehmen, speichern }: FolderSteps,
+  { aufnehmen, speichern, neuNummeriert }: FolderSteps,
 ) {
   const bekannt = stand.uidValidity === uidValidity;
+  if (!bekannt && stand.uidValidity !== null) neuNummeriert();
   if (!bekannt) await speichern({ uidValidity, letzteUid: 0 });
   const neu = { uidValidity, letzteUid: bekannt ? stand.letzteUid : 0 };
   for await (const { uid, roh } of neue(neu.letzteUid)) {

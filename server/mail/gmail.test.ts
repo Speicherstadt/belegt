@@ -27,7 +27,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
         throw Object.assign(new Error("fetch failed"), { cause: { code: "ECONNRESET" } });
       return abfragen(url, init);
     };
-    expect(Object.values(await abrufen())).toMatchObject([{ neu: 2, fehler: expect.stringMatching(/^3 Mails/) }]);
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 2, fehler: null, refused: 3 }]);
     c.google.abfragen = abfragen;
     c.google.einliefern(anna, c.google.mailRoh(6));
     expect(Object.values(await abrufen())).toMatchObject([{ neu: 4, doppelt: 0, fehler: null }]);
@@ -59,7 +59,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
     const [, zweite] = await vorbereiten(3);
     c.google.stand.kaputt.add(zweite!);
     const [r] = Object.values(await abrufen());
-    expect(r).toMatchObject({ neu: 2, fehler: expect.stringMatching(/^1 Mail/) });
+    expect(r).toMatchObject({ neu: 2, fehler: null, refused: 1 });
     c.google.stand.kaputt.clear();
     expect(Object.values(await abrufen())).toMatchObject([{ neu: 1, fehler: null }]);
     expect(await anzahl("mails")).toBe(3);
@@ -108,12 +108,19 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
   it("macht nach einer Mail weiter, deren Abruf jedes Mal in die Zeitgrenze läuft; sie bleibt am Postfach sichtbar", async () => {
     const ids = await vorbereiten(3);
     const zurueck = haengt([ids[1]!]);
-    expect(Object.values(await abrufen())).toMatchObject([{ neu: 2, fehler: expect.stringMatching(/^1 Mail /) }]);
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 2, fehler: null, refused: 1 }]);
     c.google.einliefern(anna, c.google.mailRoh(8));
-    expect(Object.values(await abrufen())).toMatchObject([{ neu: 1, fehler: expect.stringMatching(/^1 Mail /) }]);
-    expect((await zeile()).letzter_fehler).toMatch(/^1 Mail /);
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 1, fehler: null, refused: 1 }]);
+    // Das Postfach gilt als abgerufen, sonst meldete die Benachrichtigung es nach zwei Tagen; die Mail steht für sich
+    expect(await zeile()).toMatchObject({ letzter_fehler: null, letzter_erfolg: expect.anything() });
+    const sichtbar = async () => [
+      (await (await c.senden("GET", "/api/quellen")).json())[0].refusedMails,
+      (await (await c.senden("GET", "/api/start")).json()).quellen.postfaecher[0].refusedMails,
+    ];
+    expect(await sichtbar()).toEqual([1, 1]);
     zurueck();
     expect(Object.values(await abrufen())).toMatchObject([{ neu: 1, fehler: null }]);
+    expect(await sichtbar()).toEqual([0, 0]);
     expect(await anzahl("mails")).toBe(4);
   });
 
@@ -128,12 +135,14 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
   it("bricht erst nach zehn Fehlern in Folge ab, nicht nach zehn insgesamt", async () => {
     const ids = await vorbereiten(24);
     for (const [i, id] of ids.entries()) if (i % 2) c.google.stand.kaputt.add(id);
-    expect(Object.values(await abrufen())).toMatchObject([{ neu: 12, fehler: expect.stringMatching(/^12 Mails /) }]);
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 12, fehler: null, refused: 12 }]);
     // Google gibt gar nichts mehr her: nicht das ganze Postfach durchprobieren
     c.google.stand.anfragen.length = 0;
     for (const n of Array.from({ length: 15 }, (_, i) => i))
       c.google.stand.kaputt.add(c.google.einliefern(anna, c.google.mailRoh(100 + n)));
-    await abrufen();
+    expect(Object.values(await abrufen())).toMatchObject([
+      { neu: 0, fehler: "Google gibt gerade keine Mails heraus; der nächste Abruf versucht es wieder" },
+    ]);
     expect(c.google.stand.anfragen.filter((a) => /\/messages\/\w/.test(a))).toHaveLength(10);
   });
 
@@ -200,5 +209,18 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
         { status: 400 },
       );
     await expect(googleToken({ clientEmail, privateKey }, anna, "s", ablehnen)).rejects.toThrow(/Uhr des Servers/);
+  });
+
+  it("lädt die Warteschlange stückweise und macht beim nächsten Abruf mit dem Rest weiter", async () => {
+    await vorbereiten(0);
+    await abrufen();
+    await c.t.sql`insert into quellen_gmail_mails (quelle_id, gmail_id, pruefen)
+      select id, 'weg' || g, false from quellen, generate_series(1, 2100) g`;
+    const offen = async () =>
+      (await c.t.sql`select count(*)::int as n from quellen_gmail_mails where not geholt`)[0]!.n;
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 0, fehler: null, unfertig: true }]);
+    expect(await offen()).toBe(100);
+    expect(Object.values(await abrufen())[0]!.unfertig).toBeUndefined();
+    expect(await offen()).toBe(0);
   });
 });

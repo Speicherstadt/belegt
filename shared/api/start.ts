@@ -30,6 +30,8 @@ export interface Start {
       aktiv: boolean;
       letzterAbruf: string | null;
       letzterFehler: string | null;
+      /** So viele Mails gibt Google nicht heraus */
+      refusedMails: number;
     }[];
     /** Nur mit Eingangsordner: wann zuletzt ein Dokument von dort kam */
     ordner: { letzterEingang: string | null } | null;

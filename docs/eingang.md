@@ -191,7 +191,7 @@ enden vor der nächsten Mail. Nach dem Aktivieren geht es dort weiter.
 
 <span id="abschnitte"></span>**Große Postfächer** holt Belegt in Abschnitten: Nach etwa fünf Minuten kommen die übrigen dran, danach geht es genau
 dort weiter. So lange steht am Postfach „Noch nicht fertig“; das ist kein Fehler. Bei JMAP geht das nicht, dort läuft ein
-Abruf am Stück.
+Abruf am Stück, ebenso wenn ein IMAP-Server seine Ordner neu nummeriert hat (UIDVALIDITY).
 
 Mit der Art **JMAP** (etwa bei Stalwart) holt Belegt die Sitzung unter `https://<Server>:<Port>/.well-known/jmap` und
 meldet sich mit Benutzer und Passwort an. Zeigt die Sitzung für API oder Download auf einen anderen Host oder Port,
@@ -359,8 +359,9 @@ Eine neue Freigabe kann bis zu 24 Stunden brauchen.
   Schreibrechte auf jedes Postfach der Domain.
 - **Dauer:** Google begrenzt die Abfragen je Konto und Minute. Der erste Abruf eines großen Postfachs kann deshalb
   Stunden bis Tage dauern, in [Abschnitten](#abschnitte) neben den übrigen.
-- **Einzelne Mails:** Gibt Google eine Mail nicht heraus, macht Belegt mit den übrigen weiter, nennt am Postfach die Zahl
-  und versucht sie bei jedem Abruf wieder.
+- **Einzelne Mails:** Gibt Google eine Mail nicht heraus, macht Belegt mit den übrigen weiter, nennt am Postfach und
+  auf der Startseite die Zahl und versucht sie bei jedem Abruf wieder. Das Postfach gilt trotzdem als abgerufen, es sei
+  denn, zehn in Folge scheitern und keine kommt an.
 - **Täglicher Vergleich:** Belegt fragt sonst nur nach Änderungen und liest einmal am Tag die ganze Liste der Kennungen.
   So fällt auf, was die Änderungen nicht nennen.
 - **Was archiviert wird:** die Mail, wie die Gmail API sie als Rohdaten liefert, unverändert. Dass das Byte für Byte der

@@ -61,7 +61,7 @@ async function saveFolderList(db: Datenbank, quelleId: string, inhaber: string, 
 export async function fetchAllFolders(
   { db, q, inhaber, geheimnisse }: { db: Datenbank; q: SourceRow; inhaber: string; geheimnisse: string[] },
   postfach: Postfach,
-  { aufnehmen, unfertig }: { aufnehmen: FolderSteps["aufnehmen"]; unfertig: () => void },
+  { unfertig, ...schritte }: Omit<FolderSteps, "speichern"> & { unfertig: () => void },
 ) {
   const { alleOrdner } = postfach;
   if (!alleOrdner) throw new Error("Das Postfach nennt keine Ordner");
@@ -82,7 +82,7 @@ export async function fetchAllFolders(
     const stand = staende.get(pfad) ?? { uidValidity: null, letzteUid: 0, fehler: null };
     try {
       const { uidValidity } = await alleOrdner.oeffnen(pfad);
-      await fetchFolder(postfach.neue, pfad, uidValidity, stand, { aufnehmen, speichern: (s) => setzen(pfad, s) });
+      await fetchFolder(postfach.neue, pfad, uidValidity, stand, { ...schritte, speichern: (s) => setzen(pfad, s) });
       if (stand.fehler) await setzen(pfad, { fehler: null });
     } catch (err) {
       // Verschwunden oder deaktiviert: Dann ist der ganze Abruf zu Ende

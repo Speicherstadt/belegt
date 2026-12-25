@@ -238,6 +238,24 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
     expect(await anzahl("mails")).toBe(4);
   });
 
+  it("holt ohne Abschnitte zu Ende, wenn der Server bei jeder Sitzung neu nummeriert", async () => {
+    anlegen("Kunden");
+    for (const ordner of ["INBOX", "INBOX", "Kunden", "Kunden"]) einliefern(ordner);
+    await verbinden(ANNA, "alle");
+    const abschnitt = async () => {
+      for (const o of konto().values()) o.uidValidity++;
+      const [r] = Object.values(
+        await alleAbrufen(c.t, c.t.schluessel, c.ms.oeffnen, { abfragen: c.ms.abfragen, abschnittMs: 0 }),
+      );
+      return [r!.fehler, r!.unfertig ?? false];
+    };
+    expect(await abschnitt()).toEqual([null, true]);
+    // Sonst finge jeder Abschnitt von vorn an, und der Worker machte ohne Pause weiter
+    expect(await abschnitt()).toEqual([null, false]);
+    expect(await anzahl("mails")).toBe(4);
+    expect(await abschnitt()).toEqual([null, false]);
+  });
+
   it("hört auf, sobald es deaktiviert ist, auch zwischen zwei Ordnern, und sagt es in der Liste", async () => {
     anlegen("Kunden");
     for (const o of ["INBOX", "Kunden"]) einliefern(o);

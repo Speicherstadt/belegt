@@ -6,6 +6,7 @@ import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { quellen, startKacheln } from "../db/schema.ts";
 import { keptUntil } from "../einordnung/retention-extension.ts";
+import { refusedMails } from "../mail/gmail-source.ts";
 import { laeufeListen as listImportRuns } from "../paperless/laeufe.ts";
 import { sichtBedingung as scopeCondition, sichtVon as scopeOf } from "../zugang/sicht.ts";
 
@@ -68,7 +69,7 @@ export async function startCounts(
     verlauf: (counts?.verlauf ?? []).map(Number),
   };
   if (scope) return base;
-  const [upcoming, operations, mailboxes, folders, runs] = await Promise.all([
+  const [upcoming, operations, mailboxes, folders, runs, refused] = await Promise.all([
     upcomingDeadlines(db, today),
     operationsCounts(db),
     db
@@ -88,6 +89,7 @@ export async function startCounts(
         )
       : null,
     listImportRuns(db, { limit: 1 }),
+    refusedMails(db),
   ]);
   const run = runs[0];
   return {
@@ -99,6 +101,7 @@ export async function startCounts(
       postfaecher: mailboxes.map((p) => ({
         ...p,
         letzterAbruf: p.letzterAbruf?.toISOString() ?? null,
+        refusedMails: refused.get(p.id) ?? 0,
       })),
       ordner: folders ? { letzterEingang: iso(folders[0]?.zuletzt ?? null) } : null,
       paperless: run

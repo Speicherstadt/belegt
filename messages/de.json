@@ -1771,5 +1771,15 @@
   "mailboxes_gmail_note": "Dieses Postfach kommt aus Google Workspace. Hier lässt sich der Name ändern; für andere Labels binde es neu an.",
   "mailboxes_gmail_labels": "Jede Mail einmal, gleich mit welchem Label. Ausgenommen: Spam, Papierkorb, Entwürfe und Chats.",
   "mailbox_action_gmail": "Nach dem Abholen: keine Aktion. Belegt hat bei Google Workspace nur Leserechte, die Mails bleiben dort, wie sie sind.",
-  "mailboxes_unfinished": "Noch nicht fertig; der nächste Abruf macht dort weiter."
+  "mailboxes_unfinished": "Noch nicht fertig; der nächste Abruf macht dort weiter.",
+  "mailboxes_refused": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "{anzahl} Mail gab Google nicht heraus; jeder Abruf versucht es wieder.",
+        "anzahlPlural=other": "{anzahl} Mails gab Google nicht heraus; jeder Abruf versucht es wieder."
+      }
+    }
+  ]
 }
