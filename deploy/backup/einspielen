@@ -1,8 +1,9 @@
 #!/bin/bash
 # Stand einspielen (BACKUP_EINSPIELEN des Backup-Images): einspielen <stand> <wurzel> [--trotz-befunden]. restore.sh des
 # Images hat vorher nachgefragt und den Snapshot nach <wurzel> geholt. Prüft die Sicherung mit der Prüfung von Belegt,
-# bevor es etwas ersetzt; bei Befunden ersetzt es nichts, außer mit --trotz-befunden. Dann ersetzt es Datenbank und
-# Originale vollständig.
+# bevor es etwas ersetzt; bei Befunden ersetzt es nichts, außer mit --trotz-befunden. Dann legt es die Originale neben
+# den bisherigen bereit (reicht der Platz nicht, ändert sich nichts) und ersetzt Datenbank und Originale vollständig.
+# Ein heiles Original bleibt dabei, wenn es in der Sicherung fehlt oder beschädigt ist.
 #
 #   docker compose stop server worker smtp && docker compose run --rm restore latest && docker compose up -d
 #
@@ -29,6 +30,51 @@ app_running() {
     [ "$attempt" = 5 ] || sleep 1
   done
   return 0
+}
+# Die Originale der Sicherung kommen zuerst hierher, auf denselben Datenträger; danach reicht Umbenennen. Belegt übergeht
+# den Ordner, und ein abgebrochener Lauf stört den nächsten nicht.
+neu="$DOKUMENTE_DIR/.restore"
+# Ein Original heißt wie sein SHA-256
+heil() { [ -f "$1" ] && [ "$(sha256sum < "$1" | cut -d ' ' -f 1)" = "${1##*/}" ]; }
+# Legt bereit, was hier fehlt oder anders ist
+originale_bereitlegen() {
+  local datei rel hier
+  rm -rf "$neu" && mkdir "$neu" || return 1
+  while IFS= read -r -d '' datei; do
+    rel="${datei#"$originale"/}"
+    hier="$DOKUMENTE_DIR/$rel"
+    if [ -f "$hier" ]; then
+      cmp -s "$datei" "$hier" && continue
+      if heil "$hier" && ! heil "$datei"; then
+        echo "Original $rel ist in der Sicherung beschädigt und hier heil; es bleibt." >&2
+        continue
+      fi
+    fi
+    mkdir -p "$(dirname "$neu/$rel")" && cp -a "$datei" "$neu/$rel" || return 1
+  done < <(find "$originale" ! -type d -print0)
+}
+# Entfernt, was die Sicherung nicht enthält, außer ein heiles Original, das zu einem Dokument der Sicherung gehört, und
+# setzt das Bereitgelegte ein
+originale_ersetzen() {
+  local datei rel hash
+  local -A gebraucht=()
+  while IFS= read -r hash; do [ -z "$hash" ] || gebraucht[$hash]=1; done <<< "$hashes"
+  while IFS= read -r -d '' datei; do
+    rel="${datei#"$DOKUMENTE_DIR"/}"
+    [ ! -e "$originale/$rel" ] || continue
+    if [ -n "${gebraucht[${rel##*/}]:-}" ] && heil "$datei"; then
+      echo "Original $rel fehlt in der Sicherung und ist hier heil; es bleibt." >&2
+    else
+      rm -f "$datei"
+    fi
+  done < <(find "$DOKUMENTE_DIR" -path "$neu" -prune -o ! -type d -print0)
+  while IFS= read -r -d '' datei; do
+    rel="${datei#"$neu"/}"
+    mkdir -p "$(dirname "$DOKUMENTE_DIR/$rel")"
+    mv -f "$datei" "$DOKUMENTE_DIR/$rel"
+  done < <(find "$neu" ! -type d -print0)
+  rm -rf "$neu"
+  find "$DOKUMENTE_DIR" -mindepth 1 -type d -empty -delete
 }
 # Die Version des Servers fragt pg_bin über die Datenbank postgres: Die Zieldatenbank gibt es nach einem Verlust nicht
 pg_restore_bin="$(PGDATABASE=postgres pg_bin pg_restore)"
@@ -73,8 +119,20 @@ if [ "$rc" != 0 ]; then
 else
   echo "Prüfung der Sicherung: $summary"
 fi
+if [ "$dokumente" != s3 ]; then
+  echo "Lege die Originale bereit …"
+  # Die Originale, die zu den Dokumenten der Sicherung gehören; gelesen, bevor etwas ersetzt ist
+  hashes="$(psql -X -At -v ON_ERROR_STOP=1 -d "${db}_restore" -c "SELECT DISTINCT d.sha256 FROM dokumente d WHERE NOT EXISTS (
+    SELECT 1 FROM loeschungen l WHERE l.dokument_id = d.id AND l.bestaetigt_am IS NOT NULL)")"
+  if ! originale_bereitlegen; then
+    rm -rf "$neu"
+    dropdb --if-exists "${db}_restore"
+    fail "Die Originale ließen sich nicht nach $DOKUMENTE_DIR kopieren (Platz, Rechte?); nichts geändert."
+  fi
+fi
 # Belegt könnte inzwischen gestartet worden sein
 if app_running; then
+  [ "$dokumente" = s3 ] || rm -rf "$neu"
   dropdb --if-exists "${db}_restore"
   fail "Belegt hat sich inzwischen mit $db verbunden. Erst stoppen; nichts geändert."
 fi
@@ -86,8 +144,7 @@ if [ "$dokumente" = s3 ]; then
   echo "Die Originale liegen im S3-Bucket mit Object Lock; nur die Datenbank wurde ersetzt."
 else
   echo "Stelle die Originale wieder her …"
-  find "$DOKUMENTE_DIR" -mindepth 1 -delete
-  cp -a "$originale/." "$DOKUMENTE_DIR/"
+  originale_ersetzen
   # Belegt läuft als Benutzer bun (UID 1000)
   chown -R "${DOKUMENTE_UID:-1000}:${DOKUMENTE_UID:-1000}" "$DOKUMENTE_DIR" 2> /dev/null \
     || echo "Eigentümer der Originale ließ sich nicht auf ${DOKUMENTE_UID:-1000} setzen." >&2
