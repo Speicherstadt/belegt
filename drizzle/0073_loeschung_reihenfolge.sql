@@ -12,6 +12,15 @@ CREATE FUNCTION belegt_kette_sperren() RETURNS void
 LANGUAGE sql AS $$
   SELECT pg_advisory_xact_lock(hashtext('belegt.audit_chain'))
 $$;--> statement-breakpoint
+-- Dokumente unter einer offenen Sperre: Es zählt jeder Tag, den je eine ihrer Einordnungen als Entstehung nannte, nicht
+-- nur der neueste. Sonst nähme eine Datumsänderung ein Dokument aus dem gesperrten Zeitraum. Eine Stelle für den
+-- Trigger auf loeschungen und die Listen und Zahlen der App; LANGUAGE sql, damit Postgres sie in die Abfrage einsetzt.
+CREATE FUNCTION belegt_gesperrte_dokumente() RETURNS SETOF uuid
+LANGUAGE sql STABLE AS $$
+  SELECT x.dokument_id
+    FROM sperren s JOIN einordnungen x ON x.entstanden BETWEEN s.von AND s.bis
+   WHERE s.aufgehoben_am IS NULL
+$$;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION belegt_loeschung_pruefen() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -33,6 +42,9 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM sperren s WHERE s.aufgehoben_am IS NULL AND e.entstanden BETWEEN s.von AND s.bis) THEN
     RAISE EXCEPTION 'Das Dokument liegt unter einer Sperre' USING ERRCODE = 'check_violation';
+  END IF;
+  IF EXISTS (SELECT 1 FROM belegt_gesperrte_dokumente() g(id) WHERE g.id = NEW.dokument_id) THEN
+    RAISE EXCEPTION 'Das Dokument lag früher in einem gesperrten Zeitraum und lässt sich erst löschen, wenn die Sperre aufgehoben ist' USING ERRCODE = 'check_violation';
   END IF;
   nur_frei := NOT EXISTS (SELECT 1 FROM einordnungen x WHERE x.dokument_id = NEW.dokument_id AND x.art <> 'frei');
   IF NEW.bestaetigt_am IS NOT NULL AND NOT nur_frei AND (TG_OP = 'INSERT' OR NEW.bestaetigt_von = NEW.beantragt_von) THEN
@@ -97,7 +109,7 @@ END;
 $$;--> statement-breakpoint
 -- Es gilt die neueste Einordnung. Den Zeitpunkt setzt deshalb der Trigger, unter der Sperre und mit der Uhr statt mit
 -- dem Beginn der Transaktion: Sonst galt nach einer langen Sammelbearbeitung die ältere Einordnung, obwohl ihre im
--- Audit-Log danach steht. Eine weitere Regel für neue Einordnungen kommt hierher.
+-- Audit-Log danach steht.
 CREATE FUNCTION belegt_einordnung_pruefen() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN

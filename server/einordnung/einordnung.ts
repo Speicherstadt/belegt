@@ -136,7 +136,11 @@ export const Gruppe = z.enum([
 export type Gruppe = z.infer<typeof Gruppe>;
 
 const geloescht = sql`exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null)`;
-const gesperrt = sql`exists (select 1 from sperren s where s.aufgehoben_am is null and e.entstanden between s.von and s.bis)`;
+/**
+ * SQL: Eine offene Sperre liegt über dem Dokument, auch über einem früheren Datum (belegt_gesperrte_dokumente, dieselbe
+ * Regel wie beim Löschen); d ist die Zeile aus dokumente
+ */
+export const underHold = sql`d.id in (select g.id from belegt_gesperrte_dokumente() g(id))`;
 
 /**
  * SQL-Bedingung für eine Gruppe; d ist die Zeile aus dokumente, e ihre neueste Einordnung (oder NULL). Gelöschte
@@ -150,7 +154,7 @@ export function gruppenBedingung(gruppe: Gruppe, heute: string) {
 function gruppenOhneGeloescht(gruppe: Exclude<Gruppe, "geloescht">, heute: string) {
   switch (gruppe) {
     case "loeschbar":
-      return sql`e.id is not null and (e.art = 'frei' or e.frist_bis < ${heute}::date) and not ${gesperrt} and ${extensionOver(heute)}`;
+      return sql`e.id is not null and (e.art = 'frei' or e.frist_bis < ${heute}::date) and not ${underHold} and ${extensionOver(heute)}`;
     case "alle":
       return sql`true`;
     case "offen":
@@ -205,7 +209,7 @@ export function sperrenListen(db: Datenbank): Promise<Sperre[]> {
 export type Uebersicht = RetentionOverview;
 
 /**
- * Zahlen für die Seite Fristen. Gesperrt: entstanden im Zeitraum einer offenen Sperre. Löschbar: Frist abgelaufen
+ * Zahlen für die Seite Fristen. Gesperrt: laut einer Einordnung im Zeitraum einer offenen Sperre entstanden. Löschbar: Frist abgelaufen
  * (oder frei), nicht gesperrt und nicht mehr verlängert; gelöscht wird trotzdem nur nach Bestätigung (§ 147 Abs. 3 Satz 5 AO).
  */
 export async function uebersicht(db: Datenbank, heute: string): Promise<Uebersicht> {
@@ -213,7 +217,7 @@ export async function uebersicht(db: Datenbank, heute: string): Promise<Uebersic
     with aktuell as (
       select d.id, e.art, e.entstanden, e.frist_bis,
              exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null) as geloescht,
-             exists (select 1 from sperren s where s.aufgehoben_am is null and e.entstanden between s.von and s.bis) as gesperrt,
+             ${underHold} as gesperrt,
              ${extensionOver(heute)} as unverlaengert
         from dokumente d
         left join lateral (select * from einordnungen x where x.dokument_id = d.id order by x.erstellt_am desc, x.id desc limit 1) e on true
