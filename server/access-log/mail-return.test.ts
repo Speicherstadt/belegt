@@ -97,7 +97,10 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll beim Zurücklegen einer Ma
     await t.sql`alter table zugriffe rename to zugriffe_weg`;
     try {
       const res = await giveBack(id, quelle);
-      expect(res).toEqual({ status: 503, body: { fehler: expect.stringContaining("nicht protokollieren") } });
+      expect(res).toEqual({
+        status: 503,
+        body: { fehler: expect.stringContaining("nicht protokollieren"), code: "not_logged" },
+      });
     } finally {
       await t.sql`alter table zugriffe_weg rename to zugriffe`;
     }
