@@ -126,20 +126,20 @@ function listenQuelle(
   // Die neueste Einordnung je Dokument kostet bei vielen Treffern am meisten: nur, wenn Gruppe oder Sortierung sie braucht
   const grouped = GROUPS_WITHOUT_CLASSIFICATION.includes(gruppe) ? sql`` : latestClassification;
   const sorted = sort === "titel" || sort === "frist" ? latestClassification : sql``;
-  const numbers = sql`join archivnummern a on a.dokument_id = d.id`;
   const conditions = sql`${gruppenBedingung(gruppe, heute)}
        and ${filterBedingung(ordnung, umschlag)}
        and ${sichtBedingung("d.id", sicht)}`;
   const text = suche.trim();
   if (!text) {
     const classified = grouped === latestClassification ? grouped : sorted;
-    return { text, hits: sql``, source: sql`from dokumente d ${numbers} ${classified} where ${conditions}` };
+    return { text, hits: sql``, source: sql`from dokumente d ${classified} where ${conditions}` };
   }
   const matches = sql`select d.id from ${rowsOf(sql`dokumente`, "id", ids("hits"))} d ${grouped} where ${conditions}`;
   return {
     text,
     hits: sql`${searchHits(text, { sicht, notes: notizen })}, ${idList("matches", matches)}`,
-    source: sql`from ${rowsOf(sql`dokumente`, "id", ids("matches"))} d ${numbers} ${sorted}`,
+    source: sql`from ${rowsOf(sql`dokumente`, "id", ids("matches"))} d
+      join archivnummern a on a.dokument_id = d.id ${sorted}`,
   };
 }
 

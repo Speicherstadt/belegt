@@ -81,4 +81,13 @@ describe.skipIf(!testDatenbankUrl)("Eigene Mails in einem großen Archiv", { tim
       expect(performance.now() - start, name).toBeLessThan(LIMIT_MS);
     }
   });
+
+  it.each([
+    ["Eingang ab einem Tag", { ordnung: { eingegangenVon: "2020-01-01" } }],
+    ["Betreff einer Mail", { suche: "betreff:B1" }],
+    ["letzte Seite", { versatz: 59_950 }],
+  ])("zeigt einem Prüfer die Liste zügig: %s", async (_name, filter) => {
+    const sicht = { zeitraum: { von: "2020-01-01", bis: "2099-12-31" } };
+    expect(await listen(db, { heute: "2026-12-24", sicht, ...filter })).toHaveLength(50);
+  });
 });
