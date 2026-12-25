@@ -333,6 +333,20 @@ describe.skipIf(!testDatenbankUrl || !hatWerkzeuge)(
         expect(await admin`select datname from pg_database where datname = ${`${ziel}_restore`}`).toEqual([]);
       });
 
+      it("sammelt vor der Prüfung die Statistik der Datenbank, die ein Dump nicht enthält", async () => {
+        const r = einspielen(sichern(), join(ordner, "statistik"));
+        expect(r.status, r.aus).toBe(0);
+        const danach = zielDb();
+        try {
+          expect(
+            await danach`select tablename from pg_stats
+            where schemaname = 'public' and tablename in ('audit_log', 'dokumente', 'seals') group by 1 order by 1`,
+          ).toEqual([{ tablename: "audit_log" }, { tablename: "dokumente" }, { tablename: "seals" }]);
+        } finally {
+          await danach.end();
+        }
+      });
+
       it("behält mit --trotz-befunden heile Originale, die in der Sicherung beschädigt sind oder fehlen", () => {
         const s = sichern();
         const dokumente = join(ordner, "heil");

@@ -30,7 +30,10 @@ zeitplan() {
 
 # Die Prüfung von Belegt (server/pruefung/cli.ts, wie „Prüfung“ mit „Auch alle Dateien prüfen“) gegen die Datenbank $1,
 # mit den Originalen unter $2 oder, bei „s3“, im Bucket. Gibt die Zusammenfassung aus, Exit-Code wie die Prüfung.
+# Davor ANALYZE: Die Datenbank ist gerade eingespielt, und ein Dump enthält keine Statistik. Ohne sie wählt Postgres bei
+# einer Sicherung ohne die Indizes des Audit-Logs einen Weg, der bei einem großen Archiv nicht endet.
 belegt_pruefen() {
+  psql -X -q -v ON_ERROR_STOP=1 -d "$1" -c "SET client_min_messages = error" -c ANALYZE || return
   local pruefen=(env -u DATABASE_URL PGDATABASE="$1")
   [ "$2" = s3 ] || pruefen+=(DOCUMENTS_DIR="$2" S3_ENDPUNKT=)
   "${pruefen[@]}" bun "$BELEGT_APP/server/pruefung/cli.ts" --text
