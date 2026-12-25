@@ -11,6 +11,7 @@ import {
 import { verfahrensdoku } from "../verfahrensdoku/verfahrensdoku.ts";
 import { listen as zeitstempelListen, token as zeitstempelToken } from "../zeitstempel/zeitstempel.ts";
 import { schnitt } from "../zugang/pruefer.ts";
+import { accessReporter } from "./access-log.ts";
 
 import { type App, type AppUmgebung, akteur, Id, nurInhaber, VERSION, Zeitraum } from "./gemeinsam.ts";
 
@@ -52,6 +53,7 @@ export function pruefungRouten(app: App, umgebung: AppUmgebung) {
     const stream = await exportZ3(umgebung, teil, {
       onlyPeriodDocuments: !!freigabe,
       mailboxes: nurInhaber(c.get("nutzer")),
+      onDocuments: accessReporter(c, umgebung.db, "z3"),
     });
     return c.body(stream, 200, {
       "Content-Type": "application/zip",

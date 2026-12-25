@@ -113,6 +113,8 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
     ["die Rolle wechseln", "set role postgres"],
     ["die Pflicht zum zweiten Faktor löschen", "delete from anmeldung_einstellungen"],
     ["die Einstellungen der Benachrichtigungen löschen", "delete from benachrichtigung_einstellungen"],
+    ["die Einstellung des Zugriffsprotokolls löschen", "delete from zugriffsprotokoll_einstellungen"],
+    ["einen Eintrag im Zugriffsprotokoll ändern", "update zugriffe set art = 'original'"],
     ["eine gesendete Benachrichtigung ändern", "update benachrichtigungen set ok = true"],
   ])("verbietet der App-Rolle: %s", async (_was, befehl) => {
     expect(await alsApp(befehl)).not.toBeNull();

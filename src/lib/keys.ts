@@ -4,12 +4,18 @@
  */
 import type { ListGroup, SortOrder } from "../../shared/archive-view.ts";
 import type { RetentionKind } from "../../shared/retention.ts";
+import type { AccessQuery } from "./api-zugriffe.ts";
 
 export const accessKeys = {
   accesses: ["zugaenge"] as const,
   tokens: ["tokens"] as const,
   me: ["ich"] as const,
   invitation: (token: string) => ["einladung", token] as const,
+  /** Ob Zugriffe protokolliert werden und wie lange */
+  accessLog: ["zugriffsprotokoll"] as const,
+  /** Präfix aller Listen des Protokolls, nur zum Invalidieren */
+  log: ["zugriffe"] as const,
+  accessList: (query: AccessQuery) => ["zugriffe", query] as const,
 };
 
 export const accountKeys = {

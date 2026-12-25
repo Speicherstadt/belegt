@@ -1,3 +1,4 @@
+import { createHash, type Hash } from "node:crypto";
 import { type BeschriebeneTabelle, beschreibungXml } from "@speicherstadt/gobd-kern/beschreibung";
 import { formatPruefwert } from "@speicherstadt/gobd-kern/pruefwert";
 import { makeZip } from "client-zip";
@@ -5,8 +6,10 @@ import { sql } from "drizzle-orm";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { loadSettings } from "../settings/settings.ts";
 import { listen as zeitstempelListen, token as zeitstempelToken } from "../zeitstempel/zeitstempel.ts";
+import { AUDIT_LOG, auditLogCsv, selectAuditLog } from "./z3-audit.ts";
+import { columnNames, csv } from "./z3-csv.ts";
 import { DELIVERIES, deliveryRows, MAILS, mailRows } from "./z3-mails.ts";
-import { FIELDS, fieldRows, ORGANIZATION_AUDIT_TABLES, TAGS, tagRows } from "./z3-organization.ts";
+import { FIELDS, fieldRows, TAGS, tagRows } from "./z3-organization.ts";
 
 /**
  * Datenträgerüberlassung (Z3, GoBD Rz. 167): ein ZIP mit den Originalen und je einer CSV für Dokumente, Mails,
@@ -20,24 +23,16 @@ export interface ExportDateRange {
   bis: string;
 }
 
-const BOM = "﻿";
-const LINE_ENDING = "\r\n";
+const sha256Hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
-/** RFC 4180 mit Semikolon: Felder mit Trenner, Anführungszeichen oder Umbruch kommen in Anführungszeichen */
-const csvField = (value: string | number | null | undefined): string => {
-  const text = value == null ? "" : String(value);
-  return /[;"\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
-
-const columnNames = (t: BeschriebeneTabelle) => t.spalten.map((s) => s.name);
-
-export const csv = (header: string[], rows: (string | number | null)[][]): string =>
-  BOM + [header, ...rows].map((z) => z.map(csvField).join(";")).join(LINE_ENDING) + LINE_ENDING;
-
-const sha256Hex = async (text: string | Uint8Array): Promise<string> => {
-  const bytes = typeof text === "string" ? new TextEncoder().encode(text) : text;
-  return Buffer.from(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes))).toString("hex");
-};
+/** Reicht Text als Bytes weiter und rechnet dabei seinen Hash mit */
+async function* hashed(parts: Iterable<string> | AsyncIterable<string>, hash: Hash): AsyncGenerator<Uint8Array> {
+  for await (const part of parts) {
+    const bytes = new TextEncoder().encode(part);
+    hash.update(bytes);
+    yield bytes;
+  }
+}
 
 /** Name im ZIP: ohne Verzeichnisse und Steuerzeichen, damit kein Eintrag aus seinem Ordner herausführt */
 const safeFileName = (name: string | null, fallback: string): string => {
@@ -77,20 +72,6 @@ const DOCUMENTS: BeschriebeneTabelle = {
     { name: "Dokumenttyp", typ: { art: "text" } },
     { name: "Tags", typ: { art: "text" } },
     { name: "Korrespondent (Liste)", typ: { art: "text" } },
-  ],
-};
-
-const AUDIT_LOG: BeschriebeneTabelle = {
-  path: "protokoll.csv",
-  name: "Protokoll",
-  beschreibung:
-    "Audit-Log des Zeitraums: jeder Eintrag mit dem Hash seines Vorgängers und seinem eigenen (SHA-256); der Text gelöschter Mails ist ersetzt",
-  spalten: [
-    { name: "Nr", typ: { art: "zahl", nachkommastellen: 0 } },
-    ...["Zeitpunkt", "Akteur", "Tabelle", "Zeile", "Aktion", "Neuer Wert", "Hash Vorgänger", "Hash"].map((name) => ({
-      name,
-      typ: { art: "text" as const },
-    })),
   ],
 };
 
@@ -135,105 +116,34 @@ async function loadDocumentsInRange({ db }: Umgebung, { von, bis }: ExportDateRa
   ];
 }
 
-/**
- * Die Zeilen, deren Einträge im Audit-Log zu Dokumenten des Zeitraums gehören: die Dokumente selbst (auch gelöschte,
- * damit ihr Löschnachweis bleibt), ihre Archivnummern, Einordnungen, Löschungen, Mails, Zustellungen und Anhänge
- * zwischen zwei solchen Dokumenten.
- * Tags, Dokumenttyp und Feldwerte kommen über ihre dokument_id dazu (scopedOrganization), auch entfernte.
- */
-const scopedDocumentRows = ({ von, bis }: ExportDateRange) => sql`
-    with dok as (select d.id from dokumente d where belegt_dokument_tag(d.id) between ${von}::date and ${bis}::date)
-    select id::text from dok
-    union all select x.id::text from archivnummern x where x.dokument_id in (select id from dok)
-    union all select x.id::text from einordnungen x where x.dokument_id in (select id from dok)
-    union all select x.id::text from loeschungen x where x.dokument_id in (select id from dok)
-    union all select x.id::text from mails x where x.dokument_id in (select id from dok)
-    union all select x.id::text from mail_zustellungen x where x.dokument_id in (select id from dok)
-    union all select x.id::text from mail_anhaenge x
-               where x.mail_dokument_id in (select id from dok) and x.anhang_dokument_id in (select id from dok)
-    union all select x.id::text from mail_verweise x
-               where x.mail_dokument_id in (select id from dok) and x.dokument_id in (select id from dok)`;
+/** Zeilen für dokumente.csv */
+const documentRows = (documents: DocumentRow[], paths: Map<string, string>) =>
+  documents.map((d) => [
+    d.id,
+    d.dateiname,
+    d.mime_type,
+    Number(d.groesse),
+    d.sha256,
+    new Date(d.eingegangen_am).toISOString(),
+    d.quelle,
+    d.art,
+    d.entstanden,
+    d.frist_bis,
+    d.titel,
+    d.korrespondent,
+    paths.get(d.id) ?? null,
+    Number(d.asn),
+    d.dokumenttyp,
+    d.tags,
+    d.korrespondent_liste,
+  ]);
 
-/** Korrespondenten der Liste, die Dokumente des Zeitraums haben: Umbenennungen gehören zu deren Nachweis */
-const scopedCorrespondents = ({ von, bis }: ExportDateRange) => sql`
-    select dk.korrespondent_id::text from dokument_korrespondenten dk
-     where belegt_dokument_tag(dk.dokument_id) between ${von}::date and ${bis}::date`;
-
-const scopedOrganization = ({ von, bis }: ExportDateRange) => sql`
-    (table_name in (${sql.join(
-      ORGANIZATION_AUDIT_TABLES.map((t) => sql`${t}`),
-      sql`, `,
-    )})
-     and coalesce(new_value, old_value) ->> 'dokument_id' in (
-       select d.id::text from dokumente d where belegt_dokument_tag(d.id) between ${von}::date and ${bis}::date))`;
-
-const HIDDEN = "[nur für den Inhaber]";
-
-/**
- * Die neue Zeile eines Eintrags; der Text einer gelöschten Mail ist durch einen Hinweis ersetzt, ohne mailboxes auch, in
- * welches Postfach eine Mail zurückging
- */
-const auditValue = (mailboxes: boolean) => sql`
-    case when table_name = 'zurueckgelegte_mails' and not ${mailboxes}::boolean
-         then new_value || jsonb_build_object('host', ${HIDDEN}::text, 'benutzer', ${HIDDEN}::text, 'ordner', ${HIDDEN}::text,
-                                              'meldung', ${HIDDEN}::text)
-         when table_name = 'mails' and exists (select 1 from loeschungen l
-                where l.dokument_id::text = new_value ->> 'dokument_id' and l.bestaetigt_am is not null)
-         then jsonb_set(new_value, '{text}', '"[mit der Löschung entfernt]"')
-         else new_value end`;
-
-async function auditLogCsv(
-  { db }: Umgebung,
-  { von, bis }: ExportDateRange,
-  { onlyPeriodDocuments, mailboxes }: Required<ExportScope>,
-): Promise<string> {
-  const rows = await db.execute<{
-    seq: string;
-    at: Date;
-    actor: string | null;
-    table_name: string;
-    row_id: string | null;
-    action: string;
-    new_value: unknown;
-    prev_hash: string;
-    row_hash: string;
-  }>(sql`
-    select seq, at, actor, table_name, row_id, action, ${auditValue(mailboxes)} as new_value,
-           encode(prev_hash, 'hex') as prev_hash, encode(row_hash, 'hex') as row_hash
-      from audit_log
-     where (at at time zone 'Europe/Berlin')::date between ${von}::date and ${bis}::date
-       ${
-         onlyPeriodDocuments
-           ? sql`and ((table_name in ('dokumente', 'archivnummern', 'einordnungen', 'loeschungen', 'mails', 'mail_zustellungen',
-                                       'mail_anhaenge', 'mail_verweise')
-                       and row_id in (${scopedDocumentRows({ von, bis })}))
-                   or (table_name = 'seals' and new_value ->> 'row_id' in (${scopedDocumentRows({ von, bis })}))
-                   or (table_name = 'korrespondenten' and row_id in (${scopedCorrespondents({ von, bis })}))
-                   or ${scopedOrganization({ von, bis })})`
-           : sql``
-       }
-     order by seq`);
-  return csv(
-    AUDIT_LOG.spalten.map((s) => s.name),
-    [...rows].map((a) => [
-      Number(a.seq),
-      new Date(a.at).toISOString(),
-      a.actor,
-      a.table_name,
-      a.row_id,
-      a.action,
-      a.new_value == null ? null : JSON.stringify(a.new_value),
-      a.prev_hash,
-      a.row_hash,
-    ]),
-  );
-}
-
-async function auditCheckValue({ db }: Umgebung): Promise<string> {
+/** Der Stand der Kette: letzte Nummer und Hash; null, solange das Audit-Log leer ist */
+async function loadChainHead({ db }: Umgebung): Promise<{ seq: number; hash: string } | null> {
   const [head] = await db.execute<{ seq: string; hash: string }>(
     sql`select seq, encode(hash, 'hex') as hash from audit_chain where id = 1`,
   );
-  return head ? `${formatPruefwert({ seq: Number(head.seq), hash: head.hash })}\n` : "Das Audit-Log ist leer.\n";
+  return head ? { seq: Number(head.seq), hash: head.hash } : null;
 }
 
 interface ExportScope {
@@ -241,17 +151,20 @@ interface ExportScope {
   onlyPeriodDocuments?: boolean;
   /** In welches Postfach eine Mail zurückging: nur für den Inhaber mit Sitzung */
   mailboxes?: boolean;
+  /** Bekommt Dokumente, bevor ihr Inhalt hinausgeht; scheitert das, gibt es keinen Export, oder er bricht ab */
+  onDocuments?: (ids: string[]) => Promise<void>;
 }
 
 /**
  * Baut das ZIP als Stream: Jedes Original wird erst gelesen, wenn das ZIP bei ihm ankommt, und nach seinem Hash
  * geprüft (der Speicher lehnt eine veränderte Datei ab). Fehlt eine Datei oder passt sie nicht, bricht der Export ab,
- * statt ein unvollständiges Archiv als vollständig auszugeben.
+ * statt ein unvollständiges Archiv als vollständig auszugeben. Wessen Inhalt schon in den Tabellen steht, meldet
+ * onDocuments, bevor der Strom beginnt, die übrigen Dokumente je Datei; jedes einmal.
  */
 export async function exportZ3(
   environment: Umgebung,
   dateRange: ExportDateRange,
-  { onlyPeriodDocuments = false, mailboxes = false }: ExportScope = {},
+  { onlyPeriodDocuments = false, mailboxes = false, onDocuments = async () => {} }: ExportScope = {},
 ): Promise<ReadableStream<Uint8Array>> {
   const documents = await loadDocumentsInRange(environment, dateRange);
   const ids = documents.map((d) => d.id);
@@ -260,37 +173,28 @@ export async function exportZ3(
   const paths = new Map(
     documents.map((d) => [d.id, `dokumente/${d.id}/${safeFileName(d.dateiname, d.sha256)}`] as const),
   );
-  const files: { name: string; content: string }[] = [
+  const mails = await mailRows(environment.db, ids);
+  const deliveries = await deliveryRows(environment.db, ids);
+  const fieldValues = await fieldRows(environment.db, ids);
+  // Das Protokoll reicht genau bis zum Prüfwert, auch wenn während des Exports neue Einträge dazukommen
+  const head = await loadChainHead(environment);
+  const auditBlocks = await selectAuditLog(environment.db, dateRange, { until: head?.seq ?? 0, onlyPeriodDocuments });
+  const inTables = new Set([
+    ...mails.map(([id]) => id!),
+    ...deliveries.map(([, id]) => id!),
+    ...fieldValues.map(([id]) => String(id)),
+    ...auditBlocks.flatMap((b) => b.documents),
+  ]);
+  const files: { name: string; content: string | AsyncIterable<string> }[] = [
     {
       name: DOCUMENTS.path,
-      content: csv(
-        DOCUMENTS.spalten.map((s) => s.name),
-        documents.map((d) => [
-          d.id,
-          d.dateiname,
-          d.mime_type,
-          Number(d.groesse),
-          d.sha256,
-          new Date(d.eingegangen_am).toISOString(),
-          d.quelle,
-          d.art,
-          d.entstanden,
-          d.frist_bis,
-          d.titel,
-          d.korrespondent,
-          paths.get(d.id) ?? null,
-          Number(d.asn),
-          d.dokumenttyp,
-          d.tags,
-          d.korrespondent_liste,
-        ]),
-      ),
+      content: csv(columnNames(DOCUMENTS), documentRows(documents, paths)),
     },
-    { name: MAILS.path, content: csv(columnNames(MAILS), await mailRows(environment.db, ids)) },
-    { name: DELIVERIES.path, content: csv(columnNames(DELIVERIES), await deliveryRows(environment.db, ids)) },
+    { name: MAILS.path, content: csv(columnNames(MAILS), mails) },
+    { name: DELIVERIES.path, content: csv(columnNames(DELIVERIES), deliveries) },
     { name: TAGS.path, content: csv(columnNames(TAGS), await tagRows(environment.db, ids)) },
-    { name: FIELDS.path, content: csv(columnNames(FIELDS), await fieldRows(environment.db, ids)) },
-    { name: AUDIT_LOG.path, content: await auditLogCsv(environment, dateRange, { onlyPeriodDocuments, mailboxes }) },
+    { name: FIELDS.path, content: csv(columnNames(FIELDS), fieldValues) },
+    { name: AUDIT_LOG.path, content: auditLogCsv(environment.db, auditBlocks, { mailboxes }) },
     {
       name: "index.xml",
       content: beschreibungXml({
@@ -303,7 +207,7 @@ export async function exportZ3(
         tabellen: [DOCUMENTS, MAILS, DELIVERIES, TAGS, FIELDS, AUDIT_LOG],
       }),
     },
-    { name: "pruefwert.txt", content: await auditCheckValue(environment) },
+    { name: "pruefwert.txt", content: head ? `${formatPruefwert(head)}\n` : "Das Audit-Log ist leer.\n" },
     {
       name: "zeitstempel.csv",
       content: csv(
@@ -320,18 +224,27 @@ export async function exportZ3(
     },
   ];
 
+  // Vor dem ersten Byte: Mit den Tabellen gehen Texte hinaus, auch von Mails, deren Dokument nicht im Zeitraum liegt
+  await onDocuments([...inTables]);
+
   const checksums: string[] = [];
   async function* entries() {
     for (const d of files) {
-      checksums.push(`${await sha256Hex(d.content)}  ${d.name}`);
-      yield { name: d.name, input: d.content, lastModified: new Date() };
+      const hash = createHash("sha256");
+      yield {
+        name: d.name,
+        input: hashed(typeof d.content === "string" ? [d.content] : d.content, hash),
+        lastModified: new Date(),
+      };
+      // Erst wenn das ZIP die Datei ganz gelesen hat, steht ihr Hash fest
+      checksums.push(`${hash.digest("hex")}  ${d.name}`);
     }
     // Zeitstempel über die Kette: wer sie prüft, braucht das Token und das Zertifikat des Dienstes
     for (const z of timestamps) {
       const t = await zeitstempelToken(environment.db, z.id);
       if (!t) continue;
       const bytes = new Uint8Array(t.token);
-      checksums.push(`${await sha256Hex(bytes)}  zeitstempel/${z.seq}.tst`);
+      checksums.push(`${sha256Hex(bytes)}  zeitstempel/${z.seq}.tst`);
       yield { name: `zeitstempel/${z.seq}.tst`, input: bytes, lastModified: z.zeit };
     }
     for (const d of documents) {
@@ -339,6 +252,7 @@ export async function exportZ3(
       const name = paths.get(d.id)!;
       // Der Hash steht schon versiegelt in der Datenbank; laden hat ihn eben geprüft
       checksums.push(`${d.sha256}  ${name}`);
+      if (!inTables.has(d.id)) await onDocuments([d.id]);
       yield { name, input: new Uint8Array(bytes), lastModified: new Date(d.eingegangen_am) };
     }
     yield { name: "pruefsummen.sha256", input: `${checksums.join("\n")}\n`, lastModified: new Date() };

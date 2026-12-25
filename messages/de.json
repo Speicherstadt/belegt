@@ -133,6 +133,7 @@
   "event_seal": "Versiegelt",
   "event_other": "{aktion}",
   "doc_not_found": "Dieses Dokument gibt es nicht.",
+  "doc_load_failed": "Dieses Dokument lässt sich gerade nicht öffnen.",
   "audit_check": "Jetzt prüfen",
   "audit_ok": "Kette intakt, alle Siegel stimmen.",
   "audit_problems": [
@@ -1783,5 +1784,67 @@
   "company_mail_remove": "Firmenzugang entfernen",
   "company_mail_remove_title": "Firmenzugang entfernen?",
   "company_mail_remove_text": "Belegt löscht das Geheimnis der App und die Liste der Postfächer. Archivierte Mails bleiben. Angebundene Postfächer entfernst oder deaktivierst du vorher unter „Postfächer“.",
-  "company_mail_removed": "Firmenzugang entfernt."
+  "company_mail_removed": "Firmenzugang entfernt.",
+  "access_log_not_logged": "Belegt konnte den Zugriff nicht protokollieren und zeigt das Dokument deshalb nicht. Versuche es gleich noch einmal.",
+  "access_log_change_saved": "Die Änderung ist gespeichert. Belegt konnte den Zugriff aber nicht protokollieren und zeigt deshalb den neuen Stand nicht. Lade die Seite gleich noch einmal.",
+  "access_log_title": "Zugriffsprotokoll",
+  "access_log_intro": "Hält fest, wer welches Dokument öffnet oder herunterlädt, auch über API-Tokens und Workflows. Ohne IP-Adressen und Suchbegriffe. Nur du siehst es, unter „Zugriffe“ und am Dokument im Verlauf.",
+  "access_log_on": [
+    {
+      "declarations": ["input tage", "local tagePlural = tage: plural"],
+      "selectors": ["tagePlural"],
+      "match": {
+        "tagePlural=one": "Eingeschaltet. Belegt löscht jeden Eintrag nach {tage} Tag.",
+        "tagePlural=other": "Eingeschaltet. Belegt löscht jeden Eintrag nach {tage} Tagen."
+      }
+    }
+  ],
+  "access_log_off": "Ausgeschaltet. Belegt hält keine Zugriffe fest.",
+  "access_log_before": "Vor dem Einschalten klären",
+  "access_log_before_basis": "Rechtsgrundlage und Zweck, denn das Protokoll enthält personenbezogene Daten der Mitarbeiter.",
+  "access_log_before_council": "Ob der Betriebsrat zu beteiligen ist, wenn es einen gibt.",
+  "access_log_before_days": "Wie lange die Einträge nötig sind. 30 Tage sind nur ein Vorschlag.",
+  "access_log_no_advice": "Das beantwortet deine Fachperson für Datenschutz oder Arbeitsrecht, nicht Belegt.",
+  "access_log_days": "Aufbewahrung in Tagen",
+  "access_log_days_hint": "Eine kürzere Frist löscht ältere Einträge sofort, eine längere gilt auch für vorhandene. Die Sicherung durch den Backup-Container lässt die Einträge weg; andere Kopien der Datenbank können sie länger enthalten.",
+  "access_log_save": "Frist speichern",
+  "access_log_switch_on": "Einschalten",
+  "access_log_switch_off": "Ausschalten",
+  "access_log_show": "Zugriffe ansehen",
+  "access_log_notice": [
+    {
+      "declarations": ["input tage", "local tagePlural = tage: plural"],
+      "selectors": ["tagePlural"],
+      "match": {
+        "tagePlural=one": "Belegt protokolliert, welche Dokumente du öffnest oder herunterlädst. Der Inhaber sieht das; nach {tage} Tag wird es gelöscht.",
+        "tagePlural=other": "Belegt protokolliert, welche Dokumente du öffnest oder herunterlädst. Der Inhaber sieht das; nach {tage} Tagen wird es gelöscht."
+      }
+    }
+  ],
+  "accesses_title": "Zugriffe",
+  "accesses_intro": "Wer welches Dokument geöffnet oder heruntergeladen hat, neueste zuerst.",
+  "accesses_settings": "Einstellen unter Zugänge",
+  "accesses_filter_who": "Person oder Programm",
+  "accesses_filter_all": "Alle",
+  "accesses_filter_reset": "Filter zurücksetzen",
+  "accesses_one_document": "Nur Zugriffe auf ein Dokument.",
+  "accesses_none": "Keine Zugriffe",
+  "accesses_none_filter": "Für diesen Filter gibt es keine Einträge.",
+  "accesses_all": "Alle {anzahl} Zugriffe ansehen",
+  "accesses_deleted": "gelöscht",
+  "accesses_token": "API-Token „{name}“",
+  "accesses_workflow": "Workflow „{name}“",
+  "accesses_withdrawn": "{name} (entzogen)",
+  "accesses_kind_opened": "Geöffnet",
+  "accesses_kind_original": "Original heruntergeladen",
+  "accesses_kind_contained_mail": "Enthaltene Mail heruntergeladen",
+  "accesses_kind_searchable": "Durchsuchbares PDF heruntergeladen",
+  "accesses_kind_view": "Ansicht als PDF heruntergeladen",
+  "accesses_kind_zip": "Im ZIP heruntergeladen",
+  "accesses_kind_z3": "Im Z3-Export",
+  "accesses_kind_open_with": "Mit anderem Programm geöffnet",
+  "accesses_kind_returned": "Zum Zurücklegen an ein Postfach gesendet",
+  "accesses_kind_mcp": "Über MCP gelesen",
+  "accesses_kind_workflow": "Original gesendet",
+  "accesses_kind_workflow_unanswered": "Senden versucht, noch ohne Antwort des Empfängers"
 }

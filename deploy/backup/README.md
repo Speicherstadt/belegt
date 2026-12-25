@@ -10,7 +10,7 @@ Belegt und Belegts Skripte in `/opt/belegt-backup`:
 
 | Skript | |
 | --- | --- |
-| `ablegen` | Dump mit Prüfsumme in der Version der Datenbank und der Ort der Originale (oder `s3`) |
+| `ablegen` | Dump mit Prüfsumme in der Version der Datenbank, ohne die Einträge des Zugriffsprotokolls, und der Ort der Originale (oder `s3`) |
 | `pruefen` | Test-Restore: Dump gegen die Prüfsumme, in eine Wegwerf-Datenbank, die Prüfung von Belegt mit allen Originalen aus dem Snapshot, Kopf der Kette gegen die laufende Datenbank |
 | `einspielen` | Sicherung prüfen, dann Datenbank und Originale ersetzen; bei Befunden nur mit `--trotz-befunden` |
 | `melden` | Jeden Lauf in die Tabelle `backup_status` eintragen (Startseite, „Prüfung“, Verfahrensdokumentation) |

@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Forwarding } from "../../shared/api/workflows.ts";
+import { recordAccesses } from "../access-log/access-log.ts";
 import { decrypt } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import { weitergaben, workflowGeheimnisse, workflows } from "../db/schema.ts";
@@ -214,6 +215,7 @@ export async function weitergeben(
       const bytes = await load();
       const kopfwert = await kopfwertZu(db, schluessel, w.id, z.position);
       const { url, init } = anfrageBauen(aktion, bytes, dok.angaben, kopfwert);
+      await recordAccesses(db, { weitergabeId: z.id }, "workflow", [z.dokument_id]);
       const res = await abfragen(url, { ...init, signal: AbortSignal.timeout(zeitlimit) });
       status = res.status;
       await res.body?.cancel().catch(() => {});

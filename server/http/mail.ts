@@ -24,16 +24,8 @@ import { istKonflikt, vorschlagImSichtbereich } from "../ordnung/ordnung.ts";
 import { importVorschlagZu } from "../paperless/kern.ts";
 import { sichtbareIds, sichtVon } from "../zugang/sicht.ts";
 
+import { accessReporter } from "./access-log.ts";
 import { type App, type AppUmgebung, akteur, dateinameKodiert, Id, MAX_UPLOAD, nurInhaber } from "./gemeinsam.ts";
-
-const KEIN_VORSCHLAG: Suggestions = {
-  vorschlag: null,
-  zuordnung: null,
-  gelernt: null,
-  erechnung: null,
-  ki: null,
-  import: null,
-};
 
 function mailImportRoute(app: App, umgebung: AppUmgebung) {
   app.post(
@@ -82,7 +74,7 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
   app.get("/api/dokumente/:id/zustellungen", async (c) => {
     if (!canSeeEnvelopes(c.get("nutzer"))) return c.json({ fehler: "Nicht für diesen Zugang" }, 403);
     const id = Id.safeParse(c.req.param("id"));
-    if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
+    if (!id.success || !(await laden(umgebung.db, id.data))) return c.json({ fehler: "Nicht gefunden" }, 404);
     return c.json(await listDeliveries(umgebung.db, id.data));
   });
 
@@ -124,7 +116,11 @@ function returnRoute(app: App, umgebung: AppUmgebung) {
     if (!input.success) return c.json({ fehler: "Postfach fehlt", details: input.error.issues }, 400);
     try {
       const actor = akteur(c.get("nutzer"));
-      const result = await returnMail(umgebung, schluessel, id.data, input.data, actor, oeffnen, { oauth, abfragen });
+      const result = await returnMail(umgebung, schluessel, id.data, input.data, actor, oeffnen, {
+        oauth,
+        abfragen,
+        onSend: accessReporter(c, umgebung.db, "zurueckgelegt"),
+      });
       return c.json(result satisfies MailReturn, result.ergebnis === "abgelegt" ? 201 : 200);
     } catch (err) {
       if (!(err instanceof MailReturnError)) throw err;
@@ -137,7 +133,7 @@ function returnRoute(app: App, umgebung: AppUmgebung) {
 function suggestionRoute(app: App, umgebung: AppUmgebung) {
   app.get("/api/dokumente/:id/vorschlag", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    if (!id.success) return c.json(KEIN_VORSCHLAG);
+    if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
     // Dazu die Kopfdaten einer erkannten E-Rechnung: Datum, Nummer und Verkäufer für die Einordnung
     const [regelRoh, zuordnungRoh, gelerntRoh, inhalt, kiRoh, aus] = await Promise.all([
       vorschlag(umgebung.db, id.data),

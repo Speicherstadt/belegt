@@ -133,6 +133,7 @@
   "event_seal": "Sealed",
   "event_other": "{aktion}",
   "doc_not_found": "This document does not exist.",
+  "doc_load_failed": "This document cannot be opened right now.",
   "audit_check": "Check now",
   "audit_ok": "Chain intact, all seals match.",
   "audit_problems": [
@@ -1861,5 +1862,67 @@
   "company_mail_remove": "Remove company access",
   "company_mail_remove_title": "Remove company access?",
   "company_mail_remove_text": "Belegt deletes the app’s secret and the list of mailboxes. Archived mail stays. Remove or deactivate connected mailboxes under “Mailboxes” first.",
-  "company_mail_removed": "Company access removed."
+  "company_mail_removed": "Company access removed.",
+  "access_log_not_logged": "Belegt could not log the access, so it does not show the document. Try again in a moment.",
+  "access_log_change_saved": "Your change is saved. Belegt could not log the access, so it does not show the new state. Reload the page in a moment.",
+  "access_log_title": "Access log",
+  "access_log_intro": "Records who opens or downloads which document, including through API tokens and workflows. Without IP addresses or search terms. Only you see it, under “Accesses” and in a document’s history.",
+  "access_log_on": [
+    {
+      "declarations": ["input tage", "local tagePlural = tage: plural"],
+      "selectors": ["tagePlural"],
+      "match": {
+        "tagePlural=one": "On. Belegt deletes each entry after {tage} day.",
+        "tagePlural=other": "On. Belegt deletes each entry after {tage} days."
+      }
+    }
+  ],
+  "access_log_off": "Off. Belegt does not record accesses.",
+  "access_log_before": "Clarify before switching on",
+  "access_log_before_basis": "Legal basis and purpose, because the log contains personal data of your staff.",
+  "access_log_before_council": "Whether the works council has to be involved, if there is one.",
+  "access_log_before_days": "How long the entries are needed. 30 days is only a suggestion.",
+  "access_log_no_advice": "Ask your data protection or employment law expert; Belegt cannot answer this.",
+  "access_log_days": "Retention in days",
+  "access_log_days_hint": "A shorter period deletes older entries immediately, a longer one also applies to existing entries. The backup container leaves the entries out of its backups; other copies of the database may keep them longer.",
+  "access_log_save": "Save period",
+  "access_log_switch_on": "Switch on",
+  "access_log_switch_off": "Switch off",
+  "access_log_show": "View accesses",
+  "access_log_notice": [
+    {
+      "declarations": ["input tage", "local tagePlural = tage: plural"],
+      "selectors": ["tagePlural"],
+      "match": {
+        "tagePlural=one": "Belegt records which documents you open or download. The owner can see this; it is deleted after {tage} day.",
+        "tagePlural=other": "Belegt records which documents you open or download. The owner can see this; it is deleted after {tage} days."
+      }
+    }
+  ],
+  "accesses_title": "Accesses",
+  "accesses_intro": "Who opened or downloaded which document, newest first.",
+  "accesses_settings": "Set up under Access",
+  "accesses_filter_who": "Person or program",
+  "accesses_filter_all": "All",
+  "accesses_filter_reset": "Reset filter",
+  "accesses_one_document": "Only accesses to one document.",
+  "accesses_none": "No accesses",
+  "accesses_none_filter": "There are no entries for this filter.",
+  "accesses_all": "View all {anzahl} accesses",
+  "accesses_deleted": "deleted",
+  "accesses_token": "API token “{name}”",
+  "accesses_workflow": "Workflow “{name}”",
+  "accesses_withdrawn": "{name} (withdrawn)",
+  "accesses_kind_opened": "Opened",
+  "accesses_kind_original": "Original downloaded",
+  "accesses_kind_contained_mail": "Contained mail downloaded",
+  "accesses_kind_searchable": "Searchable PDF downloaded",
+  "accesses_kind_view": "PDF view downloaded",
+  "accesses_kind_zip": "Downloaded in a ZIP",
+  "accesses_kind_z3": "In the Z3 export",
+  "accesses_kind_open_with": "Opened with another program",
+  "accesses_kind_returned": "Sent to a mailbox to put it back",
+  "accesses_kind_mcp": "Read through MCP",
+  "accesses_kind_workflow": "Original sent",
+  "accesses_kind_workflow_unanswered": "Sending attempted, no reply from the recipient yet"
 }

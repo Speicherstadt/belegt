@@ -111,7 +111,14 @@ export async function exportSelectedDocuments(
   ids: string[],
   /** Wer das ZIP bekommt; ohne: alles, für Aufrufe aus dem Code */
   reader?: Angemeldet,
-  { maxBytes = ZIP_MAX_BYTES }: { maxBytes?: number } = {},
+  {
+    maxBytes = ZIP_MAX_BYTES,
+    onDocument,
+  }: {
+    maxBytes?: number;
+    /** Bekommt jedes Dokument, bevor es ins ZIP geht; scheitert das, bricht das ZIP ab */
+    onDocument?: (ids: string[]) => Promise<void>;
+  } = {},
 ): Promise<ZipResult> {
   const visibility = reader && sichtVon(reader);
   // Postgres liefert UUIDs klein geschrieben; so findet die Reihenfolge jede Zeile wieder
@@ -170,6 +177,7 @@ export async function exportSelectedDocuments(
         missing.push(`${name}: ${WITHHELD[withheld]}`);
         continue;
       }
+      await onDocument?.([z.id]);
       yield { name, input: new Uint8Array(bytes), lastModified: new Date(z.eingegangen_am) };
     }
     if (missing.length)

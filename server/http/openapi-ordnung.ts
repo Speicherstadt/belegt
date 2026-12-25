@@ -187,6 +187,7 @@ export const ordnungPfade = {
         "400": fehler,
         "404": fehler,
         "409": fehler,
+        "503": fehler,
       },
     },
   },

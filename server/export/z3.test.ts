@@ -6,7 +6,7 @@ import { mailAufnehmen } from "../mail/import.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { zugangAnlegen } from "../test-zugaenge.ts";
-import { csv } from "./z3.ts";
+import { csv } from "./z3-csv.ts";
 import { deliveryRows, mailRows } from "./z3-mails.ts";
 import { fieldRows, tagRows } from "./z3-organization.ts";
 

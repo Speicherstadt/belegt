@@ -24,6 +24,7 @@ import { companyMailboxes } from "./schema-company-mail.ts";
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 export * from "./auth-schema.ts";
+export * from "./schema-access-log.ts";
 export * from "./schema-alltag.ts";
 export * from "./schema-archivfassung.ts";
 export * from "./schema-betrieb.ts";

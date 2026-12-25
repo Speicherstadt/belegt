@@ -391,7 +391,9 @@ Wahl.
 - **Protokoll:** Person, Mail, Postfach, Ordner, Zeit und Ergebnis stehen im Audit-Log, auch wenn der Mailserver
   die Mail ablehnt. Scheitert schon die Verbindung oder ist der Ordner gesperrt, ging nichts ins Postfach, und es gibt
   keinen Eintrag. Der Verlauf der Mail nennt jedes Ablegen. In wessen Postfach sie ging, sieht nur der Inhaber: Verlauf,
-  Nachweis und [Z3-Export](pruefung.md) nennen es anderen Zugängen und API-Tokens nicht.
+  Nachweis und [Z3-Export](pruefung.md) nennen es anderen Zugängen und API-Tokens nicht. Ist das
+  [Zugriffsprotokoll](zugaenge.md#zugriffsprotokoll) an, steht dort ein Zugriff, ohne das Postfach; lässt er sich nicht
+  eintragen, geht nichts ins Postfach.
 
 Lehnt der Mailserver ab, nennt Belegt den Grund, etwa ein volles Postfach oder fehlende Schreibrechte. Die Rechte aus
 den Anleitungen oben reichen.

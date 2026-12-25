@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createApp } from "../app.ts";
-import type { AppUmgebung } from "../http/gemeinsam.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
+import { registeredRoutes } from "../test-routes.ts";
 import { zugangAnlegen } from "../test-zugaenge.ts";
 
 /*
@@ -91,6 +90,9 @@ const ROUTEN: Record<string, "offen" | "dokument" | "sicht" | "verboten"> = {
   "POST /api/zugaenge/:id/passwort-zuruecksetzen": "verboten",
   "GET /api/zwei-faktor": "verboten",
   "PUT /api/zwei-faktor": "verboten",
+  "GET /api/zugriffsprotokoll": "verboten",
+  "PUT /api/zugriffsprotokoll": "verboten",
+  "GET /api/zugriffe": "verboten",
   "GET /api/tokens": "verboten",
   "POST /api/tokens": "verboten",
   "POST /api/tokens/:id/widerrufen": "verboten",
@@ -187,19 +189,6 @@ const ROUTEN: Record<string, "offen" | "dokument" | "sicht" | "verboten"> = {
   "DELETE /api/paperless/zuordnungen/:id": "verboten",
 };
 
-/** Alle registrierten Routen außer Middleware, als „METHODE /pfad“ */
-function registriert(): string[] {
-  const umgebung = {
-    db: {},
-    speicher: {},
-    auth: { options: { baseURL: "http://localhost:3000" }, handler: () => new Response() },
-    // Mit Oberfläche, damit auch die Routen der statischen Auslieferung (server/http/statisch.ts) hier stehen
-    oberflaeche: "/gibt-es-nicht",
-  } as unknown as AppUmgebung;
-  const app = createApp(umgebung);
-  return [...new Set(app.routes.filter((r) => r.method !== "ALL").map((r) => `${r.method} ${r.path}`))];
-}
-
 /** Ein aufrufbarer Pfad: :id ist das Dokument, :nr die erste Seite, alle anderen Parameter zufällige IDs */
 const pfadMit = (muster: string, id: string) =>
   muster
@@ -210,8 +199,8 @@ const pfadMit = (muster: string, id: string) =>
 
 describe("Routen und Mitarbeiter", () => {
   it("kennt jede registrierte Route", () => {
-    const neu = registriert().filter((r) => !(r in ROUTEN));
-    const weg = Object.keys(ROUTEN).filter((r) => !registriert().includes(r));
+    const neu = registeredRoutes().filter((r) => !(r in ROUTEN));
+    const weg = Object.keys(ROUTEN).filter((r) => !registeredRoutes().includes(r));
     // Eine neue Route hier einordnen und, wenn ein Mitarbeiter sie braucht, in server/zugang/mitarbeiter.ts zulassen
     expect({ neu, weg }).toEqual({ neu: [], weg: [] });
   });

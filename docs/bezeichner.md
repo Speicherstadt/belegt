@@ -76,6 +76,7 @@ noch nicht hat, gelten für diese.
 | Zahl mit Wort („2 Dokumente“) | `countLabel` | |
 | Zeitraum (Datumsfilter) | `dateRange` | `DateRange`. Die Oberfläche sagt „Period“; der Code sagt „range“, damit es nicht mit der Frist (`RetentionPeriod`) verwechselt wird. |
 | Zugang | `access` | `loadAccess`, `listAccess`, `revokeAccess`. |
+| Zugriff, Zugriffsprotokoll | `access`, `accessLog` | `recordAccesses`, `listAccesses`, `AccessLogSettings`; die Art heißt `AccessKind`. Nicht mit dem Zugang (`access`) einer Person verwechseln. |
 | Zuordnung, Zuordnungsregel | `matching` | `MatchingRule`, `MatchAlgorithm`; „unscharf“ heißt `fuzzy`. Oberfläche: „Matching“. |
 | Zurücklegen (einer Mail ins Postfach) | `returnMail` | `returnedMails`, `returnLocks`, `MailReturn`; Oberfläche: „Put back into mailbox“. |
 | Zustellung (einer Mail) | `delivery` | `mailDeliveries`, `recordDelivery`; Oberfläche: „Deliveries“. |

@@ -42,6 +42,7 @@ import { begrenzt, dateiTeilen } from "../trennen/trennen.ts";
 import { bildTyp } from "../vorschaubild/raster.ts";
 import { vorschaubildZu } from "../vorschaubild/vorschaubild.ts";
 import { istSichtbereichsFehler, sichtVon } from "../zugang/sicht.ts";
+import { accessReporter } from "./access-log.ts";
 
 import {
   type App,
@@ -84,6 +85,34 @@ async function listPage(
     if (isTooManyMailFilters(err)) return { tooMany: err.message };
     throw err;
   }
+}
+
+/**
+ * Mehrere Dokumente als ZIP (server/export/selection.ts). GET, damit der Browser die Datei selbst herunterlädt und jede
+ * lesende Rolle sie bekommt
+ */
+function zipRoute(app: App, umgebung: AppUmgebung) {
+  app.get("/api/dokumente/zip", async (c) => {
+    const ids = z
+      .array(Id)
+      .min(1)
+      .max(ZIP_MAX_DOCUMENTS)
+      .safeParse((c.req.query("ids") ?? "").split(",").filter(Boolean));
+    if (!ids.success)
+      return c.json({ fehler: `ids: 1 bis ${ZIP_MAX_DOCUMENTS} Dokument-IDs, mit Komma getrennt` }, 400);
+    const zip = await exportSelectedDocuments(umgebung, ids.data, c.get("nutzer"), {
+      onDocument: accessReporter(c, umgebung.db, "zip"),
+    });
+    if (!zip.ok)
+      return zip.reason === "tooLarge"
+        ? c.json({ fehler: `Zusammen größer als ${ZIP_MAX_BYTES / 1024 ** 3} GB; bitte weniger wählen` }, 413)
+        : c.json({ fehler: "Nicht gefunden" }, 404);
+    return c.body(zip.stream, 200, {
+      "Content-Type": "application/zip",
+      "Content-Disposition": `attachment; filename="belegt-${heute()}.zip"`,
+      "X-Content-Type-Options": "nosniff",
+    });
+  });
 }
 
 export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
@@ -183,27 +212,8 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     return c.json(eintraege);
   });
 
-  // Mehrere Dokumente als ZIP (server/export/selection.ts); vor /api/dokumente/:id, sonst wäre „zip“ eine ID. GET, damit
-  // der Browser die Datei selbst herunterlädt und jede lesende Rolle sie bekommt
-  app.get("/api/dokumente/zip", async (c) => {
-    const ids = z
-      .array(Id)
-      .min(1)
-      .max(ZIP_MAX_DOCUMENTS)
-      .safeParse((c.req.query("ids") ?? "").split(",").filter(Boolean));
-    if (!ids.success)
-      return c.json({ fehler: `ids: 1 bis ${ZIP_MAX_DOCUMENTS} Dokument-IDs, mit Komma getrennt` }, 400);
-    const zip = await exportSelectedDocuments(umgebung, ids.data, c.get("nutzer"));
-    if (!zip.ok)
-      return zip.reason === "tooLarge"
-        ? c.json({ fehler: `Zusammen größer als ${ZIP_MAX_BYTES / 1024 ** 3} GB; bitte weniger wählen` }, 413)
-        : c.json({ fehler: "Nicht gefunden" }, 404);
-    return c.body(zip.stream, 200, {
-      "Content-Type": "application/zip",
-      "Content-Disposition": `attachment; filename="belegt-${heute()}.zip"`,
-      "X-Content-Type-Options": "nosniff",
-    });
-  });
+  // Vor /api/dokumente/:id, sonst wäre „zip“ eine ID
+  zipRoute(app, umgebung);
 
   app.get("/api/dokumente/:id", async (c) => {
     const id = Id.safeParse(c.req.param("id"));

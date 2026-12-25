@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
+import { countLabel } from "../../shared/count.ts";
 import type { Scope } from "../../shared/roles.ts";
 import { listAccess } from "../access/invitations.ts";
 import { loadTwoFactorPolicy, loadTwoFactorStates, type UserTwoFactorState } from "../access/two-factor.ts";
+import { loadAccessLogSettings } from "../access-log/access-log.ts";
 import type { Datenbank } from "../db/client.ts";
 
 const ROLLE: Record<string, string> = {
@@ -18,8 +20,8 @@ function zweiFaktorText(s: UserTwoFactorState | undefined): string {
   return `zweiter Faktor: ${teile.filter(Boolean).join(" und ")}`;
 }
 
-/** Anmeldung und Pflicht zum zweiten Faktor für Abschnitt 6 */
-export async function anmeldungBeschreiben(db: Datenbank): Promise<string> {
+/** Anmeldung und Pflicht zum zweiten Faktor */
+async function anmeldungBeschreiben(db: Datenbank): Promise<string> {
   const pflicht = await loadTwoFactorPolicy(db);
   const fuer = pflicht.map((r) => ROLLE[r]).join(", ");
   return [
@@ -32,6 +34,21 @@ export async function anmeldungBeschreiben(db: Datenbank): Promise<string> {
 }
 
 const tag = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(d);
+
+/** Ob Zugriffe protokolliert werden und wie lange die Einträge bleiben */
+async function describeAccessLog(db: Datenbank): Promise<string> {
+  const { an, tage } = await loadAccessLogSettings(db);
+  const deleted = `löscht Belegt nach ${countLabel(tage, "Tag", "Tagen")}`;
+  const backup =
+    "Die Sicherung durch den Backup-Container enthält diese Einträge nicht, andere Kopien der Datenbank können sie länger enthalten.";
+  return an
+    ? `Im Zugriffsprotokoll hält Belegt fest, wer ein Dokument öffnet, herunterlädt oder in ein Postfach zurücklegt; die Einträge ${deleted}. Es steht wegen der personenbezogenen Daten neben dem Protokoll der Änderungen und nicht in dessen Hash-Kette. Nur der Inhaber sieht es; Ein- und Ausschalten und die Frist stehen mit Akteur im Protokoll der Änderungen. ${backup}`
+    : `Wer ein Dokument nur öffnet oder herunterlädt, hält Belegt nicht fest; das Zugriffsprotokoll ist ausgeschaltet. Einträge aus einer früheren Zeit ${deleted}. ${backup}`;
+}
+
+/** Anmeldung, zweiter Faktor und Zugriffsprotokoll für Abschnitt 6 */
+export const zugriffBeschreiben = (db: Datenbank): Promise<string[]> =>
+  Promise.all([anmeldungBeschreiben(db), describeAccessLog(db)]);
 
 /** Der Sichtbereich eines Mitarbeiters in Worten, mit den heutigen Namen von Tags, Typen und Korrespondenten */
 export function sichtbereichText(b: Scope, namen: Map<string, string>): string {

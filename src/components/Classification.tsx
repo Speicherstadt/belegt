@@ -6,6 +6,7 @@ import { type Art, api, type Einordnung, type OrdnungsVorschlag } from "../lib/a
 import { artLabel } from "../lib/arten.ts";
 import { tag } from "../lib/format.ts";
 import { accessKeys, documentKeys, organizationKeys, retentionKeys } from "../lib/keys.ts";
+import { orderErrorText } from "../lib/order-error.ts";
 import { m } from "../paraglide/messages.js";
 import { ArtFeld, FristVorschau, useFristEingabe } from "./FristVorschau.tsx";
 import { LearnedSuggestion, RuleMatchSuggestion } from "./MatchSuggestions.tsx";
@@ -343,7 +344,7 @@ export function Classification({
           {einordnung && <p className="m-0 text-muted text-xs">{m.classify_hint()}</p>}
           {ordnen.error && (
             <p role="alert" className="m-0 text-red-700 text-sm dark:text-red-400">
-              {m.order_failed({ meldung: ordnen.error.message })}
+              {orderErrorText(ordnen.error)}
             </p>
           )}
           {speichern.error && (

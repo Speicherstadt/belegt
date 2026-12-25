@@ -3,6 +3,7 @@ import { Navigate } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { canEdit } from "../shared/roles.ts";
+import { AccessLogNotice } from "./components/AccessLog.tsx";
 import { DropUpload } from "./components/DropUpload.tsx";
 import { ServerAntwortetNicht } from "./components/Fehlerseiten.tsx";
 import { GlobalSearch } from "./components/GlobalSearch.tsx";
@@ -110,6 +111,9 @@ export function Shell({ children }: { children: ReactNode }) {
               {(ich.data.role === "inhaber" || ich.data.role === "steuerberatung") && <ProcessingBell />}
             </div>
           </div>
+        )}
+        {ich.data.zugriffsprotokoll && ich.data.role !== "inhaber" && (
+          <AccessLogNotice days={ich.data.zugriffsprotokoll.tage} />
         )}
         <div className="px-4 py-6 sm:px-8">
           {/* Pflicht zum zweiten Faktor: bis er eingerichtet ist, auf jeder Seite die Einrichtung (der Server sperrt

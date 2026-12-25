@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
 import { EmbedBridge } from "./components/EmbedBridge.tsx";
 import { NichtGefunden, SeitenFehler } from "./components/Fehlerseiten.tsx";
+import { AccessLogPage } from "./pages/AccessLogPage.tsx";
 import { AccessPage } from "./pages/AccessPage.tsx";
 import { AccountPage } from "./pages/AccountPage.tsx";
 import { ArchivePage } from "./pages/ArchivePage.tsx";
@@ -60,6 +61,7 @@ const seiten = [
   createRoute({ getParentRoute: () => app, path: "/fristen", component: RetentionPage }),
   createRoute({ getParentRoute: () => app, path: "/pruefung", component: AuditPage }),
   createRoute({ getParentRoute: () => app, path: "/zugaenge", component: AccessPage }),
+  createRoute({ getParentRoute: () => app, path: "/zugriffe", component: AccessLogPage }),
   createRoute({ getParentRoute: () => app, path: "/konto", component: AccountPage }),
   createRoute({ getParentRoute: () => app, path: "/benachrichtigungen", component: NotificationsPage }),
   createRoute({ getParentRoute: () => app, path: "/quellen", component: SourcesPage }),
