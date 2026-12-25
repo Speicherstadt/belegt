@@ -28,21 +28,7 @@ test("nach Fristende: Inhaber beantragt, die Steuerberatung bestätigt, übrig b
   await expect(loeschung.getByRole("button", { name: "Löschung bestätigen" })).toHaveCount(0);
   const dokumentUrl = page.url();
 
-  // Solange niemand sonst bestätigen darf, nennt die Übersicht den Weg. Zugänge aus anderen Tests zählen hier nicht
-  await page.route("**/api/zugaenge", async (route) => {
-    const res = await route.fetch();
-    const liste = await res.json();
-    await route.fulfill({
-      response: res,
-      json: { ...liste, zugaenge: liste.zugaenge.filter((z: { rolle: string }) => z.rolle === "inhaber") },
-    });
-  });
-  await page.goto("/fristen");
-  const offene = page.getByRole("region", { name: "Offene Löschungen" });
-  await expect(offene).toContainText("Du bist hier die einzige Person, die bestätigen darf.");
-  await page.unroute("**/api/zugaenge");
-  await offene.getByRole("link", { name: "Zugänge" }).click();
-  await expect(page).toHaveURL(/\/zugaenge$/);
+  await page.goto("/zugaenge");
   await page.getByLabel("Rolle").selectOption("steuerberatung");
   await page.getByRole("button", { name: "Einladen" }).click();
   const link = await page.getByTestId("einmalwert").locator("code").textContent();
@@ -157,4 +143,32 @@ test("nachträglich als frei eingeordnet: kein „Jetzt löschen“, sondern der
   const loeschung = page.locator("section", { has: page.getByRole("heading", { name: "Löschung", exact: true }) });
   await expect(loeschung.getByRole("button", { name: "Löschung beantragen" })).toBeVisible();
   await expect(loeschung.getByRole("button", { name: "Jetzt löschen" })).toHaveCount(0);
+});
+
+test("wer allein arbeitet, findet bei den offenen Löschungen den Weg zu einer zweiten Person", async ({ page }) => {
+  // Zugänge und Anträge aus anderen Tests zählen hier nicht
+  const ich = await (await page.request.get("/api/ich")).json();
+  await page.route("**/api/zugaenge", (route) => route.fulfill({ json: { zugaenge: [], einladungen: [] } }));
+  await page.route("**/api/loeschungen", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "00000000-0000-4000-8000-000000000001",
+          dokumentId: "00000000-0000-4000-8000-000000000002",
+          dateiname: "Beleg-2010.pdf",
+          beantragtVon: `nutzer:${ich.email}`,
+          beantragtAm: "2026-12-01T10:00:00.000Z",
+          bestaetigtVon: null,
+          bestaetigtAm: null,
+        },
+      ],
+    }),
+  );
+  await page.goto("/fristen");
+  const offene = page.getByRole("region", { name: "Offene Löschungen" });
+  await expect(offene).toContainText("Du bist hier die einzige Person, die bestätigen darf.");
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(axe.violations).toEqual([]);
+  await offene.getByRole("link", { name: "Zugänge" }).click();
+  await expect(page).toHaveURL(/\/zugaenge$/);
 });
