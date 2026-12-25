@@ -76,7 +76,7 @@ for (const [zustand, zahlen] of [
       await page.emulateMedia({ colorScheme });
       await page.goto("/");
       await expect(page.locator("#start-next-title")).toBeVisible();
-      if (zustand === "leer") await page.locator("summary").click();
+      if (zustand === "leer") await page.locator("summary", { hasText: "Andere Wege" }).click();
       expect((await axe(page)).violations, colorScheme).toEqual([]);
       const ueberschuss = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

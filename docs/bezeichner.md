@@ -72,6 +72,7 @@ noch nicht hat, gelten für diese.
 | Verlängerung (der Aufbewahrung) | `extension` | `RetentionExtension`, `extendRetention`; bis wann ein Dokument damit bleibt: `keptUntil`. Oberfläche: „Extended retention“. |
 | Umschlag (SMTP) | `envelope` | Absender und Empfänger aus `MAIL FROM` und `RCPT TO`: `Envelope`. |
 | Verfahrensdokumentation | `procedureDocumentation` | Oberfläche: „Procedure documentation“. |
+| Versionsprüfung (Hinweis auf neue Versionen) | `versionCheck` | `loadVersionCheck`, `checkForUpdate`. |
 | Workflow | `workflow` | Quellen eines Dokuments: `WORKFLOW_SOURCES`. |
 | Zahl mit Wort („2 Dokumente“) | `countLabel` | |
 | Zeitraum (Datumsfilter) | `dateRange` | `DateRange`. Die Oberfläche sagt „Period“; der Code sagt „range“, damit es nicht mit der Frist (`RetentionPeriod`) verwechselt wird. |

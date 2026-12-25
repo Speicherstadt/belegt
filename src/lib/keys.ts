@@ -90,6 +90,7 @@ export const paperlessKeys = {
 export const operationKeys = {
   status: ["status"] as const,
   health: ["betrieb"] as const,
+  versionCheck: ["versionspruefung"] as const,
   settings: ["einstellungen"] as const,
   procedureDocumentation: ["verfahrensdoku"] as const,
   notifications: ["benachrichtigungen"] as const,

@@ -144,3 +144,33 @@ test("nachträglich als frei eingeordnet: kein „Jetzt löschen“, sondern der
   await expect(loeschung.getByRole("button", { name: "Löschung beantragen" })).toBeVisible();
   await expect(loeschung.getByRole("button", { name: "Jetzt löschen" })).toHaveCount(0);
 });
+
+test("wer allein arbeitet, findet bei den offenen Löschungen den Weg zu einer zweiten Person", async ({ page }) => {
+  // Zugänge und Anträge aus anderen Tests zählen hier nicht
+  const ich = await (await page.request.get("/api/ich")).json();
+  await page.route("**/api/zugaenge", (route) => route.fulfill({ json: { zugaenge: [], einladungen: [] } }));
+  await page.route("**/api/loeschungen", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "00000000-0000-4000-8000-000000000001",
+          dokumentId: "00000000-0000-4000-8000-000000000002",
+          dateiname: "Beleg-2010.pdf",
+          beantragtVon: `nutzer:${ich.email}`,
+          beantragtAm: "2026-12-01T10:00:00.000Z",
+          bestaetigtVon: null,
+          bestaetigtAm: null,
+        },
+      ],
+    }),
+  );
+  await page.goto("/fristen");
+  const offene = page.getByRole("region", { name: "Offene Löschungen" });
+  await expect(offene).toContainText(
+    "Deinen eigenen Antrag kannst du nicht bestätigen, und sonst darf es hier niemand.",
+  );
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(axe.violations).toEqual([]);
+  await offene.getByRole("link", { name: "Zugänge" }).click();
+  await expect(page).toHaveURL(/\/zugaenge$/);
+});

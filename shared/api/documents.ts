@@ -122,6 +122,8 @@ export interface Content {
   erechnung: EInvoice | null;
   fehler: string | null;
   ocr: boolean;
+  /** Nur wenn die Texterkennung nicht alle Seiten des PDFs gelesen hat: wie viele davon und wie viele es sind */
+  ocrSeiten: { gelesen: number; gesamt: number } | null;
   textLaenge: number;
   pruefung: (EInvoiceCheck & { geprueftAm: string }) | null;
 }

@@ -209,6 +209,7 @@ export const OHNE_LOESCHEN = [
   "anmeldung_einstellungen",
   "benachrichtigung_einstellungen",
   "zugriffsprotokoll_einstellungen",
+  "versionspruefung_einstellungen",
 ];
 
 /**

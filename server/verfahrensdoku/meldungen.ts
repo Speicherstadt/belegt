@@ -1,5 +1,6 @@
 import { type Anlass, laden } from "../benachrichtigungen/einstellungen.ts";
 import type { Datenbank } from "../db/client.ts";
+import { describeVersionCheck } from "../version-check/version-check.ts";
 
 /*
  * Benachrichtigungen per Mail für die Verfahrensdokumentation (docs/betrieb.md#benachrichtigungen): ob sie eingerichtet
@@ -17,7 +18,7 @@ const ANLASS: Record<Anlass, string> = {
   workflow: "fehlgeschlagene Workflows und aufgegebene Weitergaben",
 };
 
-export async function benachrichtigungenBeschreiben(db: Datenbank, eingerichtet: boolean): Promise<string> {
+async function benachrichtigungenBeschreiben(db: Datenbank, eingerichtet: boolean): Promise<string> {
   if (!eingerichtet)
     return "Benachrichtigungen per Mail sind nicht eingerichtet (kein SMTP-Server); Fehler von Sicherung, Abruf und Prüfung zeigt Belegt nur auf der Startseite und unter „Prüfung“.";
   const e = await laden(db);
@@ -27,3 +28,9 @@ export async function benachrichtigungenBeschreiben(db: Datenbank, eingerichtet:
     ? `Belegt meldet per Mail an ${empfaenger} Empfänger, wenn etwas Aufmerksamkeit braucht: ${an.join("; ")}. Jede gesendete Mail steht mit Anlass, Empfängern und Betreff in einem Protokoll, das nur anwächst; Mails nennen Zahlen, Namen von Postfächern und Workflows und Archivnummern, nie Inhalte von Dokumenten.`
     : "Ein SMTP-Server für Benachrichtigungen ist eingerichtet, aber alle Anlässe sind ausgeschaltet.";
 }
+
+/** Was Belegt von sich aus meldet, für Abschnitt 7: Mails und, wenn eingeschaltet, neue Versionen */
+export const describeNotices = async (db: Datenbank, mail: boolean): Promise<string[]> => [
+  await benachrichtigungenBeschreiben(db, mail),
+  ...(await describeVersionCheck(db)),
+];

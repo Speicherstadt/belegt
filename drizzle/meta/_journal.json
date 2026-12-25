@@ -505,6 +505,13 @@
       "when": 1798189602258,
       "tag": "0071_imap_fehlende_mails",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798196681164,
+      "tag": "0072_versionspruefung",
+      "breakpoints": true
     }
   ]
 }

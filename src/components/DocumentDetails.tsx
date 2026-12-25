@@ -130,6 +130,14 @@ export function DocumentFacts({ d }: { d: Awaited<ReturnType<typeof api.dokument
                 : inhalt.data.ocr
                   ? m.doc_text_ocr({ anzahl: String(inhalt.data.textLaenge) })
                   : m.doc_text_file({ anzahl: String(inhalt.data.textLaenge) })}
+              {inhalt.data.ocrSeiten && (
+                <p className="m-0 mt-1">
+                  {m.doc_text_ocr_partial({
+                    gelesen: String(inhalt.data.ocrSeiten.gelesen),
+                    gesamt: String(inhalt.data.ocrSeiten.gesamt),
+                  })}
+                </p>
+              )}
             </dd>
           </>
         )}
