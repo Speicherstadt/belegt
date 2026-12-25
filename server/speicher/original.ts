@@ -4,23 +4,54 @@ import { ansichten, archivfassungen, erechnungPruefungen, inhalte, vorschaubilde
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { unavailable } from "../unavailable.ts";
 
-const FINDINGS = { fehlt: "Datei fehlt im Speicher", beschädigt: "Datei im Speicher beschädigt" };
+const FINDINGS = {
+  fehlt: "Datei fehlt im Speicher",
+  beschädigt: "Datei im Speicher beschädigt",
+  // Sie liegt da, aber Lesen scheitert (Rechte, defekter Datenträger, S3 lehnt ab)
+  ok: "Datei im Speicher nicht lesbar",
+};
 
 /**
- * Das Original für den Worker (Text, Vorschaubild, Ansicht, Archivfassung, E-Rechnung). Fehlt die Datei oder ist sie
- * beschädigt, steht das am Dokument und hält die übrigen nicht auf; antwortet der Speicher nicht, wirft es unavailable.
+ * Ob der Speicher andere Originale liefert. Ein nicht eingehängtes Netzlaufwerk ist ein leerer Ordner: Dort „fehlt“ jede
+ * Datei. Gefragt werden die neuesten beiden und vier kleine aus einer Stichprobe, damit wenige defekte nicht täuschen.
  */
-export async function loadOriginal(speicher: Umgebung["speicher"], sha256: string): Promise<Uint8Array> {
-  const bytes = await speicher.laden(sha256).catch(() => null);
-  if (bytes) return new Uint8Array(bytes);
-  const finding = await speicher.pruefen(sha256).catch(() => "ok" as const);
-  throw finding === "ok" ? unavailable("Speicher nicht erreichbar") : new Error(FINDINGS[finding]);
+async function deliversOthers({ db, speicher }: Umgebung, sha256: string): Promise<boolean> {
+  const others = await db.execute<{ sha256: string }>(sql`
+    with d as materialized (
+      select sha256, groesse, eingegangen_am from dokumente d where sha256 <> ${sha256}
+         and not exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null))
+    (select sha256 from d order by eingegangen_am desc limit 2)
+    union (select sha256 from (select * from d order by random() limit 20) s order by groesse limit 4)`);
+  return Promise.any(others.map((o) => speicher.laden(o.sha256))).then(
+    () => true,
+    () => false,
+  );
 }
 
 /**
- * Gibt Dokumente wieder frei, an denen ein Fehler des Speichers steht, nicht der Datei: Sie fehlte oder war beschädigt
- * und kann wieder da sein, oder der Datenträger war voll oder S3 weg (so hielt Belegt es bis 0.1.4 fest). Läuft beim
- * Start des Workers, bevor er liest; was noch fehlt, steht danach wieder da. Gibt die Zahl der Einträge zurück.
+ * Das Original für den Worker (Text, Vorschaubild, Ansicht, Archivfassung, E-Rechnung). Lässt sich nur diese Datei nicht
+ * lesen, steht das am Dokument und hält die übrigen nicht auf; liefert der Speicher auch keine andere, ist er weg, und es
+ * wirft unavailable.
+ */
+export async function loadOriginal(env: Umgebung, sha256: string): Promise<Uint8Array> {
+  const load = () =>
+    env.speicher.laden(sha256).then(
+      (bytes) => new Uint8Array(bytes),
+      () => null,
+    );
+  const first = await load();
+  if (first) return first;
+  if (!(await deliversOthers(env, sha256))) throw unavailable("Speicher nicht erreichbar");
+  // Noch einmal: War es nur eine kurze Störung, ist sie jetzt vorbei
+  const second = await load();
+  if (second) return second;
+  throw new Error(FINDINGS[await env.speicher.pruefen(sha256).catch(() => "ok" as const)]);
+}
+
+/**
+ * Gibt Dokumente wieder frei, an denen ein Fehler des Speichers steht: Die Datei kann wieder da sein, oder der
+ * Datenträger war voll oder S3 weg (so hielt Belegt es bis 0.1.4 fest). Läuft im Worker stündlich; was noch immer nicht
+ * geht, steht danach wieder da. Gibt die Zahl der Einträge zurück.
  */
 export async function retryStorageErrors(db: Umgebung["db"]): Promise<number> {
   const storageError = (text: PgColumn | SQL) =>

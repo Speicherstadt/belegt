@@ -79,7 +79,7 @@ export async function archivfassungenErzeugen(
   for (const d of offen) {
     let fassung: Fassung;
     try {
-      const bytes = await loadOriginal(speicher, d.sha256);
+      const bytes = await loadOriginal({ db, speicher }, d.sha256);
       fassung = await archivfassungImKind(bytes, d.mime_type, zeitlimit);
     } catch (err) {
       if (isUnavailable(err) || (err instanceof Error && voruebergehend(err)))

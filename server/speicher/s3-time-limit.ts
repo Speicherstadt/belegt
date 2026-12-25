@@ -1,8 +1,10 @@
 import { unavailable } from "../unavailable.ts";
 
-/** Kurze Anfragen: Nachsehen (HEAD), Auflisten und Löschen. Inhalte dürfen länger dauern, sie können groß sein */
-const isShort = (url: string, method: string) =>
-  method === "HEAD" || method === "DELETE" || (method === "GET" && new URL(url).search !== "");
+/**
+ * Kurze Anfragen: Nachsehen (HEAD) und alles mit Abfrage (Auflisten, eine Version löschen, Sperre setzen). Inhalte haben
+ * keine Abfrage und dürfen länger dauern, sie können groß sein
+ */
+const isShort = (url: string, method: string) => method === "HEAD" || new URL(url).search !== "";
 
 /**
  * Bricht eine kurze Anfrage an S3 nach der Zeit ab, auch mitten in der Antwort: Sie läuft teils in einer Transaktion, und

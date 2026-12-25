@@ -1,4 +1,5 @@
-import { writeFile } from "node:fs/promises";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ansichtenErzeugen } from "../ansicht/ansicht.ts";
@@ -76,7 +77,7 @@ describe.skipIf(!testDatenbankUrl).each(Object.entries(STEPS))(
     const docs: { id: string; sha256: string; bytes: Uint8Array }[] = [];
     beforeAll(async () => {
       t = await testApp();
-      for (const n of [1, 2, 3, 4]) {
+      for (const n of [1, 2, 3, 4, 5]) {
         const file = await step.file(n);
         const d = await aufnehmen(t, { ...file, quelle: "upload", akteur: "system:test" });
         await step.prepare?.(t, d.id);
@@ -95,17 +96,50 @@ describe.skipIf(!testDatenbankUrl).each(Object.entries(STEPS))(
       expect(await step.run(outage)).toMatchObject({ meldung: "Speicher nicht erreichbar" });
       expect(await t.sql.unsafe(`select 1 from ${step.table}`)).toHaveLength(0);
 
+      // Netzlaufwerk nicht eingehängt: Dort liegt ein leerer Ordner
+      const root = dirname(dirname(t.speicher.pfad(docs[0]!.sha256)));
+      await rename(root, `${root}-weg`);
+      await mkdir(root);
+      expect(await step.run(t)).toMatchObject({ meldung: "Speicher nicht erreichbar" });
+      expect(await t.sql.unsafe(`select 1 from ${step.table}`)).toHaveLength(0);
+      await rm(root, { recursive: true });
+      await rename(`${root}-weg`, root);
+
       // Die mittleren, damit es bei jeder Reihenfolge welche dahinter gibt
       await t.speicher.entfernen(docs[1]!.sha256);
       await writeFile(t.speicher.pfad(docs[2]!.sha256), "kaputt");
+      // Ein Ordner statt der Datei: Lesen scheitert wie bei fehlenden Rechten, auch als root
+      const unreadable = t.speicher.pfad(docs[3]!.sha256);
+      await rm(unreadable);
+      await mkdir(unreadable);
       for (let i = 0; i < 3; i++) await step.run(t);
-      expect(await done()).toEqual([true, false, false, true]);
+      expect(await done()).toEqual([true, false, false, false, true]);
 
-      for (const d of docs.slice(1, 3)) await t.speicher.speichern(d.bytes);
-      expect(await retryStorageErrors(t.db)).toBe(2);
+      await rm(unreadable, { recursive: true });
+      for (const d of docs.slice(1, 4)) await t.speicher.speichern(d.bytes);
+      expect(await retryStorageErrors(t.db)).toBe(3);
       for (let i = 0; i < 2; i++) await step.run(t);
-      expect(await done()).toEqual([true, true, true, true]);
+      expect(await done()).toEqual([true, true, true, true, true]);
       expect(await retryStorageErrors(t.db)).toBe(0);
     });
   },
 );
+
+/** Mehr, als ein Lauf nimmt: Auch dann kommt das Dokument dahinter dran, und danach ist Ruhe */
+it.skipIf(!testDatenbankUrl)("viele unlesbare Dateien stehen nicht dauerhaft vorn", { timeout: 60_000 }, async () => {
+  const t = await testApp();
+  try {
+    const add = async (n: number) => aufnehmen(t, { ...(await text(n)), quelle: "upload", akteur: "system:test" });
+    for (let n = 0; n < 25; n++) {
+      const path = t.speicher.pfad((await add(n)).sha256);
+      await rm(path);
+      await mkdir(path);
+    }
+    const last = await add(99);
+    for (let i = 0; i < 2; i++) await inhalteErzeugen(t, { ocr: false });
+    expect(await t.sql`select fehler from inhalte where dokument_id = ${last.id}`).toEqual([{ fehler: null }]);
+    expect(await inhalteErzeugen(t, { ocr: false })).toEqual({ gelesen: 0, fehler: 0 });
+  } finally {
+    await t.aufraeumen();
+  }
+});

@@ -47,7 +47,7 @@ export async function vorschaubilderErzeugen(
         ? await db
             .execute<{ pdf: Buffer }>(sql`select pdf from ansichten where dokument_id = ${d.id}`)
             .then(([a]) => new Uint8Array(a!.pdf))
-        : await loadOriginal(speicher, d.sha256);
+        : await loadOriginal({ db, speicher }, d.sha256);
       const typ = d.ansicht ? "application/pdf" : d.mime_type;
       bild = await vorschaubild(quelle, typ, zeitlimit);
       // Die Seitenzahl nebenbei; fehlt sie, bleibt das Bild trotzdem

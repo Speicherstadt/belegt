@@ -194,7 +194,7 @@ export async function erechnungenPruefen(
   for (const d of offen) {
     let pruefung: Pruefung;
     try {
-      const bytes = await loadOriginal(speicher, d.sha256);
+      const bytes = await loadOriginal({ db, speicher }, d.sha256);
       const xml = await eRechnungXmlImKind(bytes, d.mime_type).catch(() => null);
       pruefung = xml
         ? await beimDienstPruefen(xml, url, { abfragen })

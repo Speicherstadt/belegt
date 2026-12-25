@@ -6,6 +6,7 @@ import { benachrichtigen } from "./benachrichtigungen/benachrichtigen.ts";
 import { mailAusEnv, type Versender } from "./benachrichtigungen/versand.ts";
 import { parseEncryptionKey } from "./crypto.ts";
 import { verbinden } from "./db/client.ts";
+import { assertNotNewer } from "./db/migrieren.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
 import { readEnv } from "./env.ts";
 import { erechnungenPruefen } from "./erechnung/pruefung.ts";
@@ -24,8 +25,8 @@ import { kettePruefen } from "./pruefung/kette.ts";
 import { onShutdown } from "./shutdown.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
 import { sperrenAbgleichen } from "./speicher/objektsperren.ts";
-import { retryStorageErrors } from "./speicher/original.ts";
 import type { SperrbarerSpeicher } from "./speicher/s3.ts";
+import { storageRetryLoop } from "./speicher/storage-retry-loop.ts";
 import { dateiTeilen } from "./trennen/trennen.ts";
 import { checkForUpdate } from "./version-check/version-check.ts";
 import { vorschaubilderErzeugen } from "./vorschaubild/vorschaubild.ts";
@@ -46,6 +47,7 @@ if (!env.DATABASE_URL) throw new Error("DATABASE_URL fehlt");
 if (!env.BELEGT_SCHLUESSEL) throw new Error("BELEGT_SCHLUESSEL fehlt");
 const encryptionKey = parseEncryptionKey(env.BELEGT_SCHLUESSEL);
 const { db, sql } = verbinden(env.DATABASE_URL);
+await assertNotNewer(sql);
 // Mehr Rechte als nötig: Warnung im Log, Betrieb wie bisher (docs/betrieb.md, „Getrennte Datenbankrollen“)
 const warning = zugriffWarnung(await zugriffLesen(sql));
 if (warning) console.warn(`Worker: ${warning}`);
@@ -362,16 +364,12 @@ onShutdown(() => releaseHeldLocks(db));
 const mail = mailAusEnv(env);
 if (!mail) console.log("Benachrichtigungen per Mail aus: MAIL_SMTP_URL fehlt");
 
-await retryStorageErrors(db).then(
-  (count) => count && console.log(`Speicher: ${count} Fehler freigegeben, die Dokumente kommen noch einmal dran`),
-  (err) => console.error(`Speicher: Fehler nicht freigegeben: ${errorMessage(err)}`),
-);
-
 await Promise.all([
   ...mailboxLoops({ db, speicher: storage }, encryptionKey, { minuten: env.ABRUF_MINUTEN, oauth: oauthAusEnv(env) }),
   paperlessImportLoop(),
   webhookDeliveryLoop(),
   forwardingLoop(),
+  storageRetryLoop(db),
   contentProcessingLoop(),
   workflowLoop(),
   matchingLoop(),

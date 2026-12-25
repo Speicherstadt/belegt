@@ -104,7 +104,7 @@ export async function ansichtenErzeugen(
     let pdf: Uint8Array;
     try {
       // Fehlt der Speicher kurz (S3 nicht erreichbar), liegt es nicht an der Datei: Lauf beenden, nichts festhalten
-      const bytes = await loadOriginal(speicher, d.sha256);
+      const bytes = await loadOriginal({ db, speicher }, d.sha256);
       pdf = await zuPdf(bytes, d.mime_type, url, { abfragen });
     } catch (err) {
       if (isUnavailable(err)) return { erzeugt, fehler, meldung: err.message };

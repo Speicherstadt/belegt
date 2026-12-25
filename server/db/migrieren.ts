@@ -23,8 +23,12 @@ async function newestMigrations(sql: postgres.Sql, ordner: string) {
   return { code: Math.max(...readJournal(ordner).map((e) => e.when)), database: z?.letzte ? Number(z.letzte) : null };
 }
 
-/** Eine ältere Version auf einer Datenbank, die eine neuere schon umgestellt hat, startet nicht: Ihr fehlen neue Regeln */
-async function assertNotNewer(sql: postgres.Sql, ordner: string): Promise<void> {
+/**
+ * Eine ältere Version auf einer Datenbank, die eine neuere schon umgestellt hat, startet nicht: Ihr fehlen neue Regeln.
+ * Worker und SMTP-Journal fragen selbst, denn sie können ohne den Server starten.
+ */
+export async function assertNotNewer(sql: postgres.Sql, ordner = MIGRATIONEN): Promise<void> {
+  if (!existsSync(journal(ordner))) return;
   const { code, database } = await newestMigrations(sql, ordner);
   if (database !== null && database > code)
     throw new Error(
@@ -99,7 +103,7 @@ export async function datenbankVorbereiten(
         throw new Error(
           "Migrationen fehlen und die App-Anmeldung darf sie nicht anwenden: MIGRATION_DATABASE_URL setzen (Eigentümer der Datenbank).",
         );
-      if (existsSync(journal(ordner))) await assertNotNewer(sql, ordner);
+      await assertNotNewer(sql, ordner);
       return zugriff;
     }
   } finally {

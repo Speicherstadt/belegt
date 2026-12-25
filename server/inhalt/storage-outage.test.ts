@@ -1,9 +1,11 @@
+import type { PdfReader } from "@speicherstadt/pdf";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { aufnehmen } from "../dokumente/dokumente.ts";
 import { retryStorageErrors } from "../speicher/original.ts";
 import { type Abfragen, s3Speicher } from "../speicher/s3.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
+import { fotoPdf } from "../test-pdf.ts";
 import { inhalteErzeugen } from "./inhalt.ts";
 
 /** Ein Ausfall des Speichers liegt nicht am Dokument: Der Text kommt, sobald der Speicher wieder antwortet */
@@ -67,5 +69,19 @@ describe.skipIf(!testDatenbankUrl)("Text bei ausgefallenem Speicher", { timeout:
     expect(await inhalteErzeugen(t, { ocr: false })).toEqual({ gelesen: 2, fehler: 0 });
     expect(await errors()).toEqual(["Nicht lesbar"]);
     expect(await retryStorageErrors(t.db)).toBe(0);
+  });
+
+  it("meldet einen vollen Datenträger, ohne ihn am Dokument festzuhalten", async () => {
+    await inhalteErzeugen(t, { ocr: false });
+    const bytes = await fotoPdf({ text: "Voll" });
+    const d = await aufnehmen(t, { bytes, dateiname: "voll.pdf", quelle: "upload", akteur: "system:test" });
+    const full = () => Promise.reject(Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" }));
+    const leser = new Proxy({} as PdfReader, { get: () => full });
+    expect(await inhalteErzeugen(t, { ocr: false, leser })).toEqual({
+      gelesen: 0,
+      fehler: 0,
+      meldung: "ENOSPC: no space left on device",
+    });
+    expect(await t.sql`select 1 from inhalte where dokument_id = ${d.id}`).toHaveLength(0);
   });
 });

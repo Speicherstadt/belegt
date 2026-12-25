@@ -40,10 +40,11 @@ describe("Zeitgrenze für kurze Anfragen an S3", { timeout: 5000 }, () => {
   const key = async () => (await storage(() => {})).pfad(SHA256).replace("s3://archiv/", "");
   const isDown = (err: unknown) => isUnavailable(err) && err.message === "Speicher nicht erreichbar";
 
-  it("gibt beim Nachsehen, Auflisten und Löschen auf, auch mitten in der Antwort", async () => {
+  it("gibt beim Nachsehen, Auflisten, Löschen und Sperren auf, auch mitten in der Antwort", async () => {
     const silent = await storage(() => {});
     await expect(silent.speichern(BYTES)).rejects.toSatisfy(isDown);
     await expect(silent.entfernen(SHA256)).rejects.toSatisfy(isDown);
+    await expect(silent.sperren(SHA256, new Date())).rejects.toSatisfy(isDown);
     const halfList = await storage((_req, res) => res.write("<ListVersionsResult>"));
     await expect(halfList.entfernen(SHA256)).rejects.toSatisfy(isDown);
     const list = VERSIONS.replace("KEY", await key());
