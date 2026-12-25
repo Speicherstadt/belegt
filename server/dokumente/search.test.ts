@@ -1,0 +1,141 @@
+import { sql as query } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Scope } from "../../shared/roles.ts";
+import type { Datenbank } from "../db/client.ts";
+import { testApp } from "../test-app.ts";
+import { testDatenbankUrl } from "../test-db.ts";
+import { anzahl, type ListenAbfrage, listen } from "./dokumente.ts";
+
+/*
+ * Jeder Weg der Suche für sich, mit festen Erwartungen: Dateiname, heutiger Titel, Volltext, Archivnummer, Notiz, Mail
+ * und Anhang, dazu Sicht, Gruppe und Filter.
+ */
+describe.skipIf(!testDatenbankUrl)("Wege der Suche", () => {
+  let t: Awaited<ReturnType<typeof testApp>>;
+  let db: Datenbank;
+  let tag: string;
+  const ids = new Map<string, string>();
+  const TODAY = "2026-12-24";
+
+  /** Was die Liste zur Suche zeigt, ohne Endung, in ihrer Reihenfolge; die Gesamtzahl passt immer dazu */
+  const search = async (suche: string, rest: Partial<Parameters<typeof listen>[1]> = {}) => {
+    const { limit, versatz, sortierung, ...filter } = rest;
+    const abfrage: ListenAbfrage = { suche, heute: TODAY, notizen: true, ...filter };
+    const found = await listen(db, { ...abfrage, limit: limit ?? 200, versatz, sortierung });
+    if (limit === undefined) expect(await anzahl(db, abfrage)).toBe(found.length);
+    return found.map((d) => d.dateiname!.replace(/\.\w+$/, ""));
+  };
+  const hits = async (suche: string, rest?: Parameters<typeof search>[1]) => (await search(suche, rest)).sort();
+
+  const scope = (part: Partial<Scope>) => ({
+    nutzerId: "x",
+    bereich: { tags: [], dokumenttypen: [], korrespondenten: [], ohneTags: [], ohneOrdnung: false, ...part } as Scope,
+  });
+
+  beforeAll(async () => {
+    t = await testApp();
+    db = drizzle(t.sql) as unknown as Datenbank;
+    await t.sql.begin(async (tx) => {
+      await tx`select set_config('belegt.actor', 'test', true)`;
+      const add = async (dateiname: string, { text = "", titles = [] as string[], day = "2026-01-01" } = {}) => {
+        const n = ids.size + 1;
+        const [d] = await tx`insert into dokumente (sha256, groesse, mime_type, dateiname, quelle, eingegangen_am)
+          values (${String(n).padStart(64, "0")}, 1, 'application/pdf', ${dateiname}, 'upload',
+                  ${`2026-06-01T10:${String(n).padStart(2, "0")}:00Z`}) returning id`;
+        ids.set(dateiname.replace(/\.\w+$/, ""), d!.id);
+        if (text) await tx`insert into inhalte (dokument_id, text) values (${d!.id}, ${text})`;
+        for (const [i, titel] of titles.entries())
+          await tx`insert into einordnungen (dokument_id, art, entstanden, titel, erstellt_am)
+            values (${d!.id}, 'frei', ${day}, ${titel}, ${`2026-07-0${i + 1}T10:00:00Z`})`;
+        return d!.id as string;
+      };
+      await add("Hausratversicherung.pdf");
+      await add("umbenannt.pdf", { titles: ["Altertum", "Wärmepumpe Keller"] });
+      await add("rabatt_100%.pdf");
+      await add("rabattX100Y.pdf");
+      const noted = await add("mit-notiz.pdf");
+      await tx`insert into notizen (dokument_id, text, erstellt_von)
+        values (${noted}, 'Rückfrage beim Dachdecker', 'test')`;
+      const [withdrawn] = await tx`insert into notizen (dokument_id, text, erstellt_von)
+        values (${noted}, 'Irrtum beim Klempner', 'test') returning id`;
+      await tx`insert into notiz_widerrufe (notiz_id, widerrufen_von) values (${withdrawn!.id}, 'test')`;
+      const tagged = await add("mit-tag.pdf", { text: "Solaranlage, Solaranlage" });
+      [{ id: tag }] = (await tx`insert into tags (name) values ('Solaranlage') returning id`) as unknown as [
+        { id: string },
+      ];
+      await tx`insert into dokument_tags (dokument_id, tag_id) values (${tagged}, ${tag})`;
+      const mail = await add("Einladung.eml");
+      await tx`insert into mails (dokument_id, verweise, von, an, kopie, betreff, text)
+        values (${mail}, '{}', 'chef@geheim.example', '{}', '{}', 'Kündigung Mustermann', 'Bitte vertraulich behandeln')`;
+      const file = await add("anhang.pdf", { text: "Zeugnis und Abrechnung" });
+      await tx`insert into mail_anhaenge (mail_dokument_id, anhang_dokument_id, eingebettet) values (${mail}, ${file}, false)`;
+      await tx`insert into dokument_tags (dokument_id, tag_id) values (${file}, ${tag})`;
+      await add("scan-1.pdf", { titles: ["Fahrrad Leasing"] });
+      await add("scan-2.pdf", { text: "Ein Fahrrad. Das Fahrrad und noch ein Fahrrad, alles Fahrrad." });
+      await add("scan-3.pdf", { titles: ["Zwei Fahrräder"] });
+      await add("scan-4.pdf", { text: `Ein Fahrrad ${"und vieles andere mehr, was hier steht ".repeat(20)}` });
+    });
+  }, 180_000);
+  afterAll(() => t?.aufraeumen());
+
+  it.each([
+    ["Teil des Dateinamens", "ratvers", ["Hausratversicherung"]],
+    ["Teil des Titels", "umpe Kel", ["umbenannt"]],
+    ["ein alter Titel trifft nicht", "Altertum", []],
+    ["% und _ gelten wörtlich", "t_100%", ["rabatt_100%"]],
+    ["Notiz, deutsch gebeugt", "Dachdeckern", ["mit-notiz"]],
+    ["zurückgezogene Notiz", "Klempner", []],
+    ["Name eines Tags", "Solaranlagen", ["anhang", "mit-tag"]],
+    ["Absender und Betreff, auch am Anhang", "Kündigung", ["Einladung", "anhang"]],
+    ["Text der Mail", "vertraulich", ["Einladung"]],
+    ["nur Stoppwörter treffen nichts im Text", "und das", []],
+    ["nur Zeichen ohne Wort", "&|!", []],
+  ])("%s", async (_name, suche, expected) => {
+    expect(await hits(suche)).toEqual(expected);
+  });
+
+  it("ohne Text alles, auch bei Leerzeichen; ASN mit und ohne Kürzel; Notizen nur auf Wunsch", async () => {
+    expect(await hits("")).toHaveLength(ids.size);
+    expect(await hits("   ")).toHaveLength(ids.size);
+    const [a] = await t.sql`select nummer from archivnummern where dokument_id = ${ids.get("umbenannt")!}`;
+    expect(await hits(`ASN ${a!.nummer}`)).toEqual(["umbenannt"]);
+    expect(await hits(String(a!.nummer))).toContain("umbenannt");
+    expect(await hits("Dachdecker", { notizen: false })).toEqual([]);
+  });
+
+  it("verbindet die Suche mit Gruppe und Filter", async () => {
+    expect(await hits("Fahrrad", { gruppe: "frei" })).toEqual(["scan-1", "scan-3"]);
+    expect(await hits("Fahrrad", { gruppe: "offen" })).toEqual(["scan-2", "scan-4"]);
+    expect(await hits("Kündigung", { ordnung: { tags: [tag] } as ListenAbfrage["ordnung"] })).toEqual(["anhang"]);
+    expect(await hits("betreff:kündigung Einladung")).toEqual(["Einladung"]);
+  });
+
+  it("findet einen Anhang nicht über seine Mail, wenn die Sicht sie nicht sieht, sonst über seinen eigenen Text", async () => {
+    const sicht = scope({ tags: [tag] });
+    expect(await hits("", { sicht })).toEqual(["anhang", "mit-tag"]);
+    for (const sortierung of ["neu", "titel"] as const) {
+      expect(await hits("Kündigung", { sicht, sortierung })).toEqual([]);
+      expect(await hits("geheim.example", { sicht, sortierung })).toEqual([]);
+      expect(await hits("Zeugnis", { sicht, sortierung })).toEqual(["anhang"]);
+      expect(await hits("Fahrrad", { sicht, sortierung })).toEqual([]);
+    }
+  });
+
+  it("sucht den Volltext über seinen Index", async () => {
+    const plan: string[] = [];
+    // In einem so kleinen Archiv läse Postgres sonst immer die ganze Tabelle; mit OR über alle Wege ginge es gar nicht
+    await db.transaction(async (tx) => {
+      await tx.execute(query`set local enable_seqscan = off`);
+      const explain = {
+        execute: async (q: ReturnType<typeof query>) => {
+          for (const r of await tx.execute(query`explain ${q}`)) plan.push(String(r["QUERY PLAN"]));
+          return [];
+        },
+      } as unknown as Datenbank;
+      await anzahl(explain, { suche: "Fahrrad", heute: TODAY, notizen: true });
+    });
+    expect(plan.join("\n")).toContain("suchtexte_vektor");
+    expect(plan.join("\n")).not.toContain("Seq Scan on suchtexte");
+  });
+});

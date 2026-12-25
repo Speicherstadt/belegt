@@ -1,22 +1,20 @@
 import type { Dateispeicher } from "@speicherstadt/gobd-kern/dateispeicher";
-import { eq, sql } from "drizzle-orm";
+import { eq, type SQL, sql } from "drizzle-orm";
 import type { Document, Entry, Event } from "../../shared/api/documents.ts";
 import type { Finding } from "../../shared/api/operations.ts";
 import type { SortOrder } from "../../shared/archive-view.ts";
 import { parseMailSearch } from "../../shared/mail-search.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { containsPattern } from "../db/like.ts";
 import { archivnummern, dokumente, dokumentTags, einlieferungen } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import { type Gruppe, gruppenBedingung } from "../einordnung/einordnung.ts";
-import { nichtGeloescht } from "../loeschung/loeschung.ts";
-import { noteMatches } from "../notes/notes.ts";
 import { filterBedingung, type OrdnungFilter } from "../ordnung/filter.ts";
 import { combineMailFilters } from "../ordnung/mail-filter.ts";
 import { tagMitNamen } from "../ordnung/ordnung.ts";
-import { fremdeMail, type Sicht, sichtBedingung } from "../zugang/sicht.ts";
+import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { ausschnittAus } from "./ausschnitt.ts";
+import { latestClassification, searchCondition } from "./search.ts";
 
 /** Was ein Modul braucht: Datenbank und Speicher kommen von außen, nie aus globalen Variablen */
 export interface Umgebung {
@@ -84,12 +82,6 @@ export async function zeileAnlegen(tx: Tx, sha256: string, eingang: Omit<Eingang
 
 export type Eintrag = Entry;
 
-/** „ASN 123“, „asn123“ oder nur „123“: die gesuchte Archivnummer, sonst null */
-export function archivnummerAus(suche: string | undefined): number | null {
-  const treffer = suche?.trim().match(/^(?:asn\s*)?(\d{1,15})$/i);
-  return treffer ? Number(treffer[1]) : null;
-}
-
 /** Suche und Filter der Liste: dieselben für die Seite und die Gesamtzahl */
 export interface ListenAbfrage {
   /** Suchtext, auch mit Kürzeln für Mails wie „von:“ (shared/mail-search.ts) */
@@ -106,29 +98,6 @@ export interface ListenAbfrage {
   umschlag?: boolean;
 }
 
-/**
- * Text eines Dokuments wie belegt_suchtext, aber ohne Absender und Betreff der Mail, zu der es als Anhang gehört; für
- * Anhänge, deren Mail die Sicht nicht sieht (Mail und Anhänge nur gemeinsam, server/zugang/sicht.ts)
- */
-const eigenerText = sql`(select concat_ws(' ', d.dateiname, e.titel, e.korrespondent, m.von, m.betreff,
-         case when ${nichtGeloescht} then belegt_mail_text(m.text) end,
-         i.erechnung ->> 'nummer', i.erechnung ->> 'verkaeufer', i.text,
-         (select string_agg(t.name, ' ') from dokument_tags dt join tags t on t.id = dt.tag_id where dt.dokument_id = d.id),
-         (select ty.name from dokument_dokumenttypen dd join dokumenttypen ty on ty.id = dd.dokumenttyp_id
-           where dd.dokument_id = d.id),
-         (select k.name from dokument_korrespondenten dk join korrespondenten k on k.id = dk.korrespondent_id
-           where dk.dokument_id = d.id),
-         (select string_agg(fw.wert_text, ' ') from feldwerte fw where fw.dokument_id = d.id))
-    from (select 1) eins left join mails m on m.dokument_id = d.id left join inhalte i on i.dokument_id = d.id)`;
-
-/** Volltext; mit eingeschränkter Sicht trifft ein Anhang einer unsichtbaren Mail nur über seinen eigenen Text */
-function volltext(suche: string, sicht?: Sicht) {
-  const frage = sql`websearch_to_tsquery('german', ${suche})`;
-  if (!sicht) return sql`st.vektor @@ ${frage}`;
-  return sql`(st.vektor @@ ${frage}
-    and (not ${fremdeMail("d.id", sicht)} or to_tsvector('german', ${eigenerText}) @@ ${frage}))`;
-}
-
 /** Nimmt die Kürzel für Mails aus dem Suchtext und legt sie zum Filter; danach unterscheidet sie nichts mehr */
 function withMailShortcuts(abfrage: ListenAbfrage): ListenAbfrage {
   const { text, mail } = parseMailSearch(abfrage.suche ?? "");
@@ -136,33 +105,28 @@ function withMailShortcuts(abfrage: ListenAbfrage): ListenAbfrage {
   return { ...abfrage, suche: text, ordnung };
 }
 
+/** Gruppen, deren Bedingung (gruppenBedingung) die Einordnung e nicht nennt */
+const GROUPS_WITHOUT_CLASSIFICATION: Gruppe[] = ["alle", "geloescht", "erechnung_ungueltig"];
+
 /**
  * FROM und WHERE der Liste. Die Suche geht über den Volltext (Postgres, deutsch: „Rechnungen“ findet „Rechnung“) aus
  * Dateiname, Einordnung, Mail, Tags, Dokumenttyp und Textfeldern, dazu über Teile von Dateiname und Titel (findet auch
- * „_100%“ oder Teilwörter), über die Archivnummer („ASN 123“) und auf Wunsch über Notizen.
+ * „_100%“ oder Teilwörter), über die Archivnummer („ASN 123“) und auf Wunsch über Notizen (server/dokumente/search.ts).
  */
-function listenQuelle({
-  suche,
-  gruppe = "alle",
-  heute,
-  sicht,
-  ordnung,
-  notizen = false,
-  umschlag = false,
-}: ListenAbfrage) {
-  const muster = suche?.trim() ? containsPattern(suche.trim()) : null;
+function listenQuelle(
+  { suche = "", gruppe = "alle", heute, sicht, ordnung, notizen = false, umschlag = false }: ListenAbfrage,
+  sort?: SortOrder,
+) {
+  // Die neueste Einordnung je Dokument kostet bei vielen Treffern am meisten: nur, wenn Gruppe oder Sortierung sie braucht
+  const classified = !GROUPS_WITHOUT_CLASSIFICATION.includes(gruppe) || sort === "titel" || sort === "frist";
   return sql`
       from dokumente d
       join archivnummern a on a.dokument_id = d.id
-      left join lateral (select * from einordnungen x where x.dokument_id = d.id order by x.erstellt_am desc, x.id desc limit 1) e on true
-      left join suchtexte st on st.dokument_id = d.id
+      ${classified ? latestClassification : sql``}
      where ${gruppenBedingung(gruppe, heute)}
        and ${filterBedingung(ordnung, umschlag)}
        and ${sichtBedingung("d.id", sicht)}
-       and (${muster}::text is null or d.dateiname ilike ${muster} or e.titel ilike ${muster}
-            or ${volltext(suche?.trim() ?? "", sicht)}
-            or a.nummer = ${archivnummerAus(suche)}
-            or (${notizen && !!suche?.trim()} and ${noteMatches(suche?.trim() ?? "")}))`;
+       and ${searchCondition(suche.trim(), { sicht, notes: notizen })}`;
 }
 
 /** Wie viele Dokumente die Liste mit dieser Suche und diesen Filtern hat, über alle Seiten */
@@ -172,7 +136,7 @@ export async function anzahl(db: Datenbank, abfrage: ListenAbfrage): Promise<num
 }
 
 /** ORDER BY je Sortierung (shared/archive-view.ts); zuletzt immer nach Eingang, damit Seiten stabil bleiben */
-const REIHENFOLGE: Record<SortOrder, ReturnType<typeof sql>> = {
+const REIHENFOLGE: Record<SortOrder, SQL> = {
   neu: sql`d.eingegangen_am desc, d.id desc`,
   alt: sql`d.eingegangen_am asc, d.id asc`,
   titel: sql`lower(coalesce(e.titel, d.dateiname, '')) asc, d.eingegangen_am desc, d.id desc`,
@@ -188,7 +152,7 @@ export async function vormalsAnders(db: Datenbank, id: string): Promise<boolean>
   return z?.anders ?? false;
 }
 
-/** Eine Seite der Liste, neueste zuerst; versatz überspringt so viele Einträge (Seiten in server/http/dokumente.ts) */
+/** Eine Seite der Liste, ohne sortierung neueste zuerst; versatz überspringt so viele Einträge (Seiten in server/http/dokumente.ts) */
 export async function listen(
   db: Datenbank,
   {
@@ -199,6 +163,8 @@ export async function listen(
   }: ListenAbfrage & { limit?: number; versatz?: number; sortierung?: SortOrder },
 ): Promise<Eintrag[]> {
   const abfrage = withMailShortcuts(eingabe);
+  const suche = abfrage.suche?.trim() ?? "";
+  // Erst die Seite, dann ihre Angaben: Sonst holt Postgres Tags und Vorschau zu jedem Treffer
   const zeilen = await db.execute<{
     id: string;
     sha256: string;
@@ -230,10 +196,14 @@ export async function listen(
              where dk.dokument_id = d.id) as korrespondent,
            exists (select 1 from vorschaubilder v where v.dokument_id = d.id and v.bild is not null) as vorschaubild,
            (select v.seiten from vorschaubilder v where v.dokument_id = d.id) as seiten,
-           ${ausschnittAus(abfrage.suche?.trim() ?? "")} as ausschnitt
-      ${listenQuelle(abfrage)}
-     order by ${REIHENFOLGE[sortierung]}
-     limit ${limit} offset ${versatz}`);
+           ${ausschnittAus(suche)} as ausschnitt
+      from unnest(array(select d.id ${listenQuelle(abfrage, sortierung)}
+                         order by ${REIHENFOLGE[sortierung]}
+                         limit ${limit} offset ${versatz})) with ordinality as page(id, position)
+      join dokumente d on d.id = page.id
+      join archivnummern a on a.dokument_id = d.id
+      ${latestClassification}
+     order by page.position`);
   return [...zeilen].map((z) => ({
     id: z.id,
     sha256: z.sha256,
