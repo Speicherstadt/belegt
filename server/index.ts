@@ -77,8 +77,7 @@ const app = createApp({
   importMax: env.IMPORT_MAX_GB * 1024 ** 3,
   mail: mailAusEnv(env),
   oberflaeche: frontendDirectory,
-  // 0: Bun trennt diese Verbindung nicht mehr, auch wenn lange nichts kommt
-  longRequest: (req) => server.timeout(req, 0),
+  longRequest: (req, idleSeconds) => server.timeout(req, idleSeconds),
 });
 
 // Große Anfragen nur für den Export aus Paperless-ngx; alle anderen begrenzt die App selbst (server/app.ts)

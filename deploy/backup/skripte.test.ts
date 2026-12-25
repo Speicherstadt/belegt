@@ -347,6 +347,21 @@ describe.skipIf(!testDatenbankUrl || !hatWerkzeuge)(
         }
       });
 
+      it("prüft auch, wenn sich die Statistik nicht sammeln lässt", () => {
+        const bin = join(ordner, "ohne-analyze");
+        mkdirSync(bin);
+        writeFileSync(
+          join(bin, "psql"),
+          '#!/bin/bash\ncase "$*" in *ANALYZE*) echo "ERROR: No space left on device" >&2; exit 3 ;; esac\n' +
+            `PATH='${env.PATH}' exec psql "$@"\n`,
+          { mode: 0o755 },
+        );
+        const r = einspielen(sichern(), join(ordner, "ohne-statistik"), [], { PATH: `${bin}:${env.PATH}` });
+        expect(r.status, r.aus).toBe(0);
+        expect(r.aus).toContain("ließ sich nicht sammeln");
+        expect(r.aus).toContain("2 Originale gegen ihren Hash geprüft");
+      });
+
       it("behält mit --trotz-befunden heile Originale, die in der Sicherung beschädigt sind oder fehlen", () => {
         const s = sichern();
         const dokumente = join(ordner, "heil");

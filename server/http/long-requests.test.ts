@@ -15,7 +15,9 @@ describe.skipIf(!testDatenbankUrl)("Anfragen, die lange dauern dürfen", () => {
   const id = "00000000-0000-4000-8000-000000000001";
 
   beforeAll(async () => {
-    t = await testApp({ longRequest: (req) => reported.push(`${req.method} ${new URL(req.url).pathname}`) });
+    t = await testApp({
+      longRequest: (req, seconds) => reported.push(`${req.method} ${new URL(req.url).pathname} ${seconds}`),
+    });
     cookie = (await t.registrieren("inhaber@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());
@@ -35,15 +37,25 @@ describe.skipIf(!testDatenbankUrl)("Anfragen, die lange dauern dürfen", () => {
     ["GET", "/api/pruefung"],
     ["GET", "/api/verfahrensdoku"],
     ["POST", "/api/kette/pruefen"],
-    ["GET", "/api/export"],
-    ["GET", "/api/dokumente/zip"],
-    ["GET", `/api/dokumente/${id}/datei`],
+    ["GET", `/api/dokumente/${id}/enthaltene-mail`],
+    ["GET", `/api/dokumente/${id}/seiten`],
+    ["GET", `/api/dokumente/${id}/seiten/1`],
+    ["GET", `/api/dokumente/${id}/seiten/1/text`],
+    ["GET", `/api/dokumente/${id}/suche`],
+    ["POST", `/api/loeschungen/${id}/bestaetigen`],
     ["POST", `/api/quellen/${id}/abrufen`],
     ["GET", `/api/quellen/${id}/ordner`],
     ["POST", "/api/firmenzugang/abgleichen"],
-  ])("meldet %s %s", async (method, path) => {
-    expect(await reportedFor(method, path)).toEqual([`${method} ${path}`]);
+  ])("hebt die Grenze für %s %s auf, bis die Antwort fertig ist", async (method, path) => {
+    expect(await reportedFor(method, path)).toEqual([`${method} ${path} 0`, `${method} ${path} 10`]);
   });
+
+  it.each(["/api/export", "/api/dokumente/zip", `/api/dokumente/${id}/datei`])(
+    "hebt sie für GET %s auch für das Senden auf",
+    async (path) => {
+      expect(await reportedFor("GET", path)).toEqual([`GET ${path} 0`]);
+    },
+  );
 
   it("meldet keine andere, keine ohne Anmeldung und keine mit Inhalt, der stocken könnte", async () => {
     expect(await reportedFor("GET", "/api/dokumente")).toEqual([]);
