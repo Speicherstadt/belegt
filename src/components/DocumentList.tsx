@@ -47,6 +47,14 @@ function MailImportResult({ results }: { results: MailImportErgebnis[] }) {
   );
 }
 
+/** Merkt die Reihenfolge der Liste für das Blättern auf der Dokumentseite */
+function useRememberedOrder(entries: { id: string }[] | undefined) {
+  useEffect(() => {
+    if (!entries) return;
+    listeMerken({ ids: entries.map((d) => d.id), zurueck: window.location.pathname + window.location.search });
+  }, [entries]);
+}
+
 /**
  * Liste der Dokumente mit Suche, Filter nach Aufbewahrung und, für den Inhaber, Upload. Suche, Filter, Sortierung und
  * Darstellung stehen in ansicht; im Archiv kommt sie aus der Adresse (src/pages/ArchivePage.tsx), im Eingang ist sie
@@ -91,12 +99,8 @@ export function DocumentList({
   const gesamt = abfrageDaten.data?.gesamt ?? 0;
   const seiten = Math.max(1, Math.ceil(gesamt / proSeite));
   const blaettern = (neu: number) => setSeiteWahl({ seite: neu, fuer: abfrage });
+  useRememberedOrder(abfrageDaten.isPlaceholderData ? undefined : liste.data);
   // Ist die Seite leer geworden (etwa nach dem Einordnen im Eingang), zur letzten mit Einträgen
-  // Reihenfolge für das Blättern auf der Dokumentseite
-  useEffect(() => {
-    if (!liste.data || abfrageDaten.isPlaceholderData) return;
-    listeMerken({ ids: liste.data.map((d) => d.id), zurueck: window.location.pathname + window.location.search });
-  }, [liste.data, abfrageDaten.isPlaceholderData]);
   const leereSeite = !abfrageDaten.isPlaceholderData && liste.data?.length === 0 && seite > 1;
   useEffect(() => {
     if (leereSeite) setSeiteWahl({ seite: seiten, fuer: abfrage });
