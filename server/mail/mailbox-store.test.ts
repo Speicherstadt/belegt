@@ -19,7 +19,12 @@ interface Server {
 
 const quoted = (line: string) => /"([^"]*)"|\s(INBOX)/.exec(line)?.slice(1).find(Boolean) ?? "";
 
-async function imapServer({ capabilities = "UIDPLUS", prefix = "", rejectAppend = "" } = {}): Promise<Server> {
+async function imapServer({
+  capabilities = "UIDPLUS",
+  prefix = "",
+  rejectAppend = "",
+  alsoArrives = "",
+} = {}): Promise<Server> {
   const folders = new Map<string, Buffer[]>([["INBOX", []]]);
   const commands: string[] = [];
   const sockets = new Set<net.Socket>();
@@ -48,10 +53,10 @@ async function imapServer({ capabilities = "UIDPLUS", prefix = "", rejectAppend 
       if (rejectAppend) return [`${tag} NO ${rejectAppend}\r\n`];
       const target = folders.get(quoted(line))!;
       target.push(literal!);
+      const own = target.length;
+      if (alsoArrives) target.push(Buffer.from(alsoArrives));
       const exists = `* ${target.length} EXISTS\r\n`;
-      return capabilities.includes("UIDPLUS")
-        ? [exists, `${tag} OK [APPENDUID 7 ${target.length}] fertig\r\n`]
-        : [exists, ok];
+      return capabilities.includes("UIDPLUS") ? [exists, `${tag} OK [APPENDUID 7 ${own}] fertig\r\n`] : [exists, ok];
     }
     if (name === "SEARCH") {
       const id = /HEADER MESSAGE-ID "?([^"\s]+)"?/i.exec(line)?.[1];
@@ -171,6 +176,15 @@ describe("Mail über IMAP ablegen", () => {
     await store.open("INBOX");
     expect(await store.append(new Uint8Array(raw), null)).toBe(1);
   });
+
+  it.each(["UIDPLUS", ""])(
+    "nennt nie die UID einer Mail, die zugleich eintrifft (Server kann: %s)",
+    async (capabilities) => {
+      const { store } = await connect({ capabilities, alsoArrives: "Message-ID: <fremd@example.org>\r\n\r\nfremd" });
+      await store.open("INBOX");
+      expect(await store.append(new Uint8Array(raw), null)).toBe(1);
+    },
+  );
 
   it("wirft mit dem Grund des Servers, wenn er ablehnt", async () => {
     const { store, server } = await connect({ rejectAppend: "[OVERQUOTA] voll" });

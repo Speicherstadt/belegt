@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { isReturnFolder, type MailReturn, type MailView, RETURN_FOLDER } from "../../shared/api/documents.ts";
-import { api, type Quelle } from "../lib/api.ts";
+import { ApiFehler, api, type Quelle } from "../lib/api.ts";
 import { documentKeys, mailboxKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
@@ -97,6 +97,21 @@ function ReturnFields({
   );
 }
 
+const namesBcc = (err: unknown) => err instanceof ApiFehler && err.grund === "blindkopien";
+
+/** Vor dem Ablegen: Das Original nennt Blindkopien, und wer das Postfach liest, sieht sie dann */
+export function BccWarning() {
+  return (
+    <div role="alert" className="flex flex-col gap-3 rounded-md border border-border bg-subtle p-3 text-sm">
+      <p className="m-0">{m.mail_return_bcc_warning()}</p>
+      <label className="flex items-start gap-2 font-medium">
+        <input name="blindkopien" type="checkbox" required className="mt-0.5 size-4 shrink-0" />
+        {m.mail_return_bcc_confirm()}
+      </label>
+    </div>
+  );
+}
+
 function ReturnDialog({ dokumentId, mail, onClose }: { dokumentId: string; mail: MailView; onClose: () => void }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -105,18 +120,29 @@ function ReturnDialog({ dokumentId, mail, onClose }: { dokumentId: string; mail:
   const [chosen, setChosen] = useState<string | null>(null);
   const targets = returnTargets(sources.data ?? []);
   const target = chosen ?? suggestedTarget(targets, mail);
+  // Der Server prüft das Original auf Blindkopien; danach bleibt die Warnung stehen, bis der Dialog zu ist
+  const [warned, setWarned] = useState(false);
   const putBack = useMutation({
     mutationFn: api.mailZuruecklegen,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: documentKeys.history(dokumentId) }),
+    onError: (err) => namesBcc(err) && setWarned(true),
   });
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
 
+  const error = namesBcc(putBack.error) ? null : putBack.error;
+
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const folder = String(new FormData(e.currentTarget).get("ordner") ?? "");
-    putBack.mutate({ id: dokumentId, quelleId: target, ordner: folder || null });
+    const form = new FormData(e.currentTarget);
+    const folder = String(form.get("ordner") ?? "");
+    putBack.mutate({
+      id: dokumentId,
+      quelleId: target,
+      ordner: folder || null,
+      blindkopienBestaetigt: form.has("blindkopien"),
+    });
   }
 
   return (
@@ -145,9 +171,10 @@ function ReturnDialog({ dokumentId, mail, onClose }: { dokumentId: string; mail:
         ) : (
           <ReturnFields targets={targets} target={target} onTarget={setChosen} />
         )}
-        {(putBack.error || sources.error) && (
+        {warned && !putBack.data && <BccWarning />}
+        {(error || sources.error) && (
           <p role="alert" className="m-0 text-red-700 text-sm [overflow-wrap:anywhere] dark:text-red-400">
-            {putBack.error?.message ?? m.mail_return_mailboxes_failed({ meldung: sources.error!.message })}
+            {error?.message ?? m.mail_return_mailboxes_failed({ meldung: sources.error!.message })}
           </p>
         )}
         <div className="flex flex-wrap justify-end gap-2">

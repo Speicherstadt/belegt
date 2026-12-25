@@ -150,8 +150,15 @@ export const dokumenteApi = {
     }
   },
   /** ordner null: „Aus dem Archiv“ */
-  mailZuruecklegen: ({ id, ...e }: { id: string; quelleId: string; ordner: string | null }) =>
-    aufruf<MailReturn>(`/api/dokumente/${id}/zuruecklegen`, json(e)),
+  mailZuruecklegen: ({
+    id,
+    ...e
+  }: {
+    id: string;
+    quelleId: string;
+    ordner: string | null;
+    blindkopienBestaetigt: boolean;
+  }) => aufruf<MailReturn>(`/api/dokumente/${id}/zuruecklegen`, json(e)),
   vorschlag: (id: string) => aufruf<Vorschlaege>(`/api/dokumente/${id}/vorschlag`),
   links: (id: string) => aufruf<GeteilterLink[]>(`/api/dokumente/${id}/links`),
   linkAnlegen: (id: string, tage: 1 | 7 | 30) => aufruf<NeuerLink>(`/api/dokumente/${id}/links`, json({ tage })),

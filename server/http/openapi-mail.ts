@@ -88,6 +88,12 @@ export const mailPaths = {
               type: ["string", "null"],
               description: "id aus /api/quellen/{id}/ordner; ohne Angabe „Aus dem Archiv“, bei Bedarf angelegt",
             },
+            blindkopienBestaetigt: {
+              type: "boolean",
+              default: false,
+              description:
+                "Nötig, wenn das Original Blindkopien (BCC) nennt oder sich nicht sicher lesen lässt; sonst 409 mit grund blindkopien",
+            },
           },
         }),
       },

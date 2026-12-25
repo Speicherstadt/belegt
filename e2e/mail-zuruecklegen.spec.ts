@@ -14,7 +14,7 @@ async function expectAccessible(page: Page) {
 }
 
 /** Legt ein Postfach und eine Mail an ihn an und gibt die ID des Dokuments zurück */
-async function prepare(page: Page, user: string, subject: string): Promise<string> {
+async function prepare(page: Page, user: string, subject: string, bcc?: string): Promise<string> {
   const mailbox = await page.request.post("/api/quellen", {
     data: { name: user, host: POSTFACH_HOST, port: 1, tls: false, benutzer: user, passwort: POSTFACH_PASSWORT },
   });
@@ -22,6 +22,7 @@ async function prepare(page: Page, user: string, subject: string): Promise<strin
   const raw = [
     "From: Kunde <kunde@example.com>",
     `To: ${user}`,
+    ...(bcc ? [`Bcc: ${bcc}`] : []),
     `Subject: ${subject}`,
     "Date: Tue, 03 Nov 2026 08:12:04 +0100",
     `Message-ID: <${subject.replace(/\W/g, "")}@example.com>`,
@@ -47,11 +48,6 @@ test("Mail ins Postfach zurücklegen, einmal, mit Eintrag im Verlauf", async ({ 
   await expect(dialog.getByLabel("Ordner").locator("option:checked")).toContainText("Aus dem Archiv");
   await expect(dialog.getByLabel("Ordner").getByRole("option", { name: "INBOX" })).toBeAttached();
   await expectAccessible(page);
-  if (process.env.W7_BILDER)
-    for (const colorScheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme });
-      await page.screenshot({ path: `${process.env.W7_BILDER}-${info.project.name}-${colorScheme}.png` });
-    }
   await dialog.getByRole("button", { name: "Zurücklegen" }).click();
   await expect(dialog.getByRole("status")).toContainText(
     `Die Mail liegt jetzt in „Aus dem Archiv“ im Postfach ${user}.`,
@@ -64,8 +60,6 @@ test("Mail ins Postfach zurücklegen, einmal, mit Eintrag im Verlauf", async ({ 
   await open.click();
   await dialog.getByRole("button", { name: "Zurücklegen" }).click();
   await expect(dialog.getByRole("status")).toContainText("Belegt hat keine zweite abgelegt");
-  if (process.env.W7_BILDER)
-    await page.screenshot({ path: `${process.env.W7_BILDER}-${info.project.name}-vorhanden.png` });
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 
@@ -91,4 +85,23 @@ test("Ein Ordner, aus dem Belegt löscht, ist als Ziel gesperrt, mit dem Grund i
   await expectAccessible(page);
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toHaveCount(0);
+});
+
+test("Nennt das Original Blindkopien, warnt der Dialog und verlangt eine Bestätigung", async ({ page }, info) => {
+  const user = `blindkopie-${info.project.name}@example.org`;
+  const id = await prepare(page, user, `Mit Blindkopie ${info.project.name}`, "geheim@example.org");
+  await page.goto(`/dokumente/${id}`);
+  await page.getByRole("button", { name: "Ins Postfach zurücklegen" }).click();
+  const dialog = page.getByRole("dialog");
+  const submit = dialog.getByRole("button", { name: "Zurücklegen" });
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toContainText("Achtung, Blindkopien (BCC)");
+  await expectAccessible(page);
+  // Ohne Häkchen geht nichts weiter
+  await submit.click();
+  await expect(dialog.getByRole("status")).toHaveCount(0);
+  await dialog.getByRole("checkbox", { name: "Mir ist das bewusst" }).check();
+  await submit.click();
+  await expect(dialog.getByRole("status")).toContainText("Die Mail liegt jetzt in „Aus dem Archiv“");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
 });

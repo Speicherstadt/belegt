@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, check, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { DeliveryOrigin } from "../../shared/api/documents.ts";
 import { dokumente } from "./schema.ts";
 
@@ -54,7 +54,10 @@ export const returnedMails = pgTable(
     ordner: text("ordner").notNull(),
     /** Hash der Mail, die ins Postfach geht: das Original oder die Mail aus einem Journalbericht */
     sha256: text("sha256").notNull(),
-    /** Hash der Mail, wie das Postfach sie danach liefert: Exchange speichert Mails in einem eigenen Format */
+    /**
+     * Geprüfter Hash der Mail, wie das Postfach sie danach liefert: Exchange speichert Mails in einem eigenen Format.
+     * null: nicht sicher bekannt; dann stehen auch uid und jmapId nicht da
+     */
     sha256Postfach: text("sha256_postfach"),
     uidValidity: bigint("uid_validity", { mode: "number" }),
     uid: bigint("uid", { mode: "number" }),
@@ -64,6 +67,8 @@ export const returnedMails = pgTable(
       .notNull()
       .default("laeuft"),
     meldung: text("meldung"),
+    /** Das Original nennt Blindkopien oder ist unklar, und die Person hat das Zurücklegen trotzdem bestätigt */
+    blindkopienBestaetigt: boolean("blindkopien_bestaetigt").notNull().default(false),
     begonnenAm: timestamp("begonnen_am", { withTimezone: true }).notNull().defaultNow(),
     beendetAm: timestamp("beendet_am", { withTimezone: true }),
   },
@@ -79,3 +84,12 @@ export const returnedMails = pgTable(
     index("zurueckgelegte_mails_jmap").on(t.jmapId),
   ],
 );
+
+/** Laufende Vorgänge des Zurücklegens mit Lebenszeichen (server/mail/return-lock.ts); kein Protokoll */
+export const returnLocks = pgTable("zuruecklegen_sperren", {
+  dokumentId: uuid("dokument_id")
+    .primaryKey()
+    .references(() => dokumente.id),
+  inhaber: uuid("inhaber").notNull(),
+  seit: timestamp("seit", { withTimezone: true }).notNull().defaultNow(),
+});

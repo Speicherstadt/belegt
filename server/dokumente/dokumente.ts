@@ -288,7 +288,16 @@ export type Ereignis = Event;
 export async function verlauf(
   db: Datenbank,
   id: string,
-  { notizen = true, sicht }: { notizen?: boolean; sicht?: Sicht } = {},
+  {
+    notizen = true,
+    sicht,
+    mailboxes = false,
+  }: {
+    notizen?: boolean;
+    sicht?: Sicht;
+    /** In wessen Postfach eine Mail zurückging: nur für den Inhaber mit Sitzung, es kann das einer Blindkopie sein */
+    mailboxes?: boolean;
+  } = {},
 ): Promise<{ ereignisse: Ereignis[]; siegel: string | null }> {
   const ereignisse = await db.execute<{
     seq: string;
@@ -317,8 +326,7 @@ export async function verlauf(
              when 'feldwerte' then (select f.name from felder f
                                      where f.id::text = coalesce(a.new_value, a.old_value) ->> 'feld_id')
              when 'ableitungen' then a.new_value ->> 'operation'
-             -- In wessen Postfach eine Mail zurückging, sieht nur, wer alles sieht: Es kann das einer Blindkopie sein
-             when 'zurueckgelegte_mails' then case when ${!sicht} then concat_ws(', ', a.new_value ->> 'benutzer',
+             when 'zurueckgelegte_mails' then case when ${mailboxes} then concat_ws(', ', a.new_value ->> 'benutzer',
                                                                                  a.new_value ->> 'ordner') end
            end as detail
       from audit_log a

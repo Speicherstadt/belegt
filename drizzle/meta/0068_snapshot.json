@@ -1,5 +1,5 @@
 {
-  "id": "823b0801-9fd5-4f29-979c-02ef9af74526",
+  "id": "524990fc-e554-4b12-b28f-4317d5b0abc0",
   "prevId": "10f67e65-77d5-44f9-aa16-d2de787192f2",
   "version": "7",
   "dialect": "postgresql",
@@ -4770,6 +4770,48 @@
       },
       "isRLSEnabled": false
     },
+    "public.zuruecklegen_sperren": {
+      "name": "zuruecklegen_sperren",
+      "schema": "",
+      "columns": {
+        "dokument_id": {
+          "name": "dokument_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "inhaber": {
+          "name": "inhaber",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seit": {
+          "name": "seit",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "zuruecklegen_sperren_dokument_id_dokumente_id_fk": {
+          "name": "zuruecklegen_sperren_dokument_id_dokumente_id_fk",
+          "tableFrom": "zuruecklegen_sperren",
+          "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.zurueckgelegte_mails": {
       "name": "zurueckgelegte_mails",
       "schema": "",
@@ -4847,6 +4889,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "blindkopien_bestaetigt": {
+          "name": "blindkopien_bestaetigt",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "begonnen_am": {
           "name": "begonnen_am",

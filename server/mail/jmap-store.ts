@@ -56,17 +56,29 @@ export async function openJmapStore(access: Zugang, request: Abfragen = fetch): 
       };
       const { i } = await jmap.aufrufen([["Email/import", { accountId, emails: { mail } }, "i"]]);
       const rejected = rejection(i, "notCreated", "mail");
-      if (rejected?.type === "alreadyExists" && rejected.existingId) {
-        // Der Server hält gleiche Mails nur einmal: Dann kommt die vorhandene zusätzlich in den Ordner
-        const id = rejected.existingId;
-        const update = { [id]: { [`mailboxIds/${opened.id}`]: true } };
-        const { s } = await jmap.aufrufen([["Email/set", { accountId, update }, "s"]]);
-        assertAccepted(rejection(s, "notUpdated", id));
-        return { jmapId: id };
-      }
+      // Erlaubt auch bei anderem Inhalt, etwa schon bei gleicher Message-ID (RFC 8621, 4.8)
+      if (rejected?.type === "alreadyExists" && rejected.existingId)
+        return { address: { jmapId: rejected.existingId }, existed: true };
       assertAccepted(rejected);
       const id = (i?.created as Record<string, { id: string }> | undefined)?.mail?.id;
-      return id ? { jmapId: id } : null;
+      return { address: id ? { jmapId: id } : null, existed: false };
+    },
+    async keep(address) {
+      const id = idOf(address);
+      const { g } = await jmap.aufrufen([["Email/get", { accountId, ids: [id], properties: ["mailboxIds"] }, "g"]]);
+      const [mail] = (g?.list as { mailboxIds: Record<string, boolean> }[] | undefined) ?? [];
+      if (!mail) throw new Error("JMAP: Mail nicht gefunden");
+      // Papierkorb und Spam leeren viele Server und Programme von selbst, und mit ihnen die Mail auch aus dem Zielordner
+      const emptied = mailboxes.filter(
+        (x) => mail.mailboxIds[x.id] && (x.role === "junk" || folderOf(mailboxes)(x).papierkorb),
+      );
+      const patch = {
+        ...(mail.mailboxIds[opened.id] ? {} : { [`mailboxIds/${opened.id}`]: true }),
+        ...Object.fromEntries(emptied.map((x) => [`mailboxIds/${x.id}`, null])),
+      };
+      if (!Object.keys(patch).length) return;
+      const { s } = await jmap.aufrufen([["Email/set", { accountId, update: { [id]: patch } }, "s"]]);
+      assertAccepted(rejection(s, "notUpdated", id));
     },
     async load(address) {
       const { g } = await jmap.aufrufen([

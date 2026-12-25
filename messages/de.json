@@ -263,6 +263,8 @@
   "mail_return_folder": "Ordner",
   "mail_return_folder_default": "{ordner} (Vorgabe)",
   "mail_return_folders_failed": "Die übrigen Ordner ließen sich nicht laden: {meldung}",
+  "mail_return_bcc_warning": "Achtung, Blindkopien (BCC): Das Original nennt welche, oder es lässt sich nicht sicher lesen. Belegt legt es unverändert ab. Wer dieses Postfach liest, kann sie dort sehen.",
+  "mail_return_bcc_confirm": "Mir ist das bewusst, trotzdem zurücklegen",
   "mail_return_submit": "Zurücklegen",
   "mail_return_running": "Wird zurückgelegt …",
   "mail_return_close": "Schließen",

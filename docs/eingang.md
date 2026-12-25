@@ -353,28 +353,37 @@ entfernen würde, die als gelöscht markiert sind; das Protokoll nennt den Fehle
 
 Jemand hat eine Mail gelöscht, im Archiv liegt sie noch: Auf ihrer Seite legt der Inhaber sie mit **Ins Postfach
 zurücklegen** in eines der eingerichteten, aktiven Postfächer, auch bei Microsoft 365 (samt Firmenpostfächern) und
-Google. Vorgegeben ist der Ordner „Aus dem Archiv“, den Belegt bei Bedarf anlegt. Belegt verschickt dabei nichts;
-Mitarbeiter, Steuerberatung und API-Tokens können es nicht. Postfächer, die Belegt nur lesen darf, stehen nicht zur Wahl.
+Google. Vorgegeben ist der Ordner „Aus dem Archiv“, den Belegt bei Bedarf anlegt. Belegt verschickt dabei nichts.
+Mitarbeiter, Steuerberatung und API-Tokens können es nicht. Postfächer, die Belegt nur lesen darf, stehen nicht zur
+Wahl.
 
 - **Was ankommt:** das Original, Byte für Byte, als gelesen und mit dem Datum der Mail. Vorher prüft Belegt seinen
   SHA-256; fehlt es oder passt er nicht, geht nichts ins Postfach. Aus einem [Journalbericht](#journalberichte) kommt
   nur die enthaltene Mail zurück, denn der Bericht nennt auch Blindkopien. Mails aus einer PST sind aus Feldern
   nachgebaut und kommen so zurück.
+- **Blindkopien:** Nennt das Original selbst welche (Zeile `Bcc`) oder lässt es sich nicht sicher lesen, warnt der
+  Dialog und legt es erst nach deiner Bestätigung ab, unverändert. Wer das Postfach liest, kann sie dann sehen. Die
+  Bestätigung steht im Audit-Log.
 - **Umgeschrieben:** Exchange speichert Mails in einem eigenen Format und kann die Kopie dabei ändern. Belegt liest sie
-  nach dem Ablegen zurück und sagt es dir, wenn sie abweicht.
-- **Nur einmal:** Liegt die Mail schon im Ordner, legt Belegt keine zweite ab, auch wenn der letzte Versuch mittendrin
-  abbrach. Wurde Belegt selbst dabei beendet, geht der nächste Versuch nach zehn Minuten.
-- **Kein zweites Dokument:** Der Abruf erkennt eine zurückgelegte Mail wieder, gleich in welchem Ordner sie liegt, auch
-  die von Exchange umgeschriebene. Nur wenn Exchange sie umschreibt und Belegt genau zwischen Ablegen und Protokoll
-  abstürzt, kann sie ein zweites Mal ins Archiv kommen. Gelöscht oder verschoben wird sie auch dann nicht.
+  nach dem Ablegen zurück und sagt es dir, wenn es das sicher weiß.
+- **Nur einmal:** Liegt die Mail mit gleichem Inhalt schon im Ordner, legt Belegt keine zweite ab, auch wenn der letzte
+  Versuch mittendrin abbrach. Eine andere Mail mit derselben Message-ID zählt nicht. Wurde Belegt selbst dabei beendet,
+  geht der nächste Versuch nach fünf Minuten.
+- **JMAP:** Hat der Server die Mail schon in einem anderen Ordner, kommt sie zusätzlich in den gewählten. Lag sie im
+  Papierkorb oder Spam, holt Belegt sie dort heraus, sonst nähme das Leeren sie mit.
+- **Der Abruf lässt nichts aus:** Er erkennt eine zurückgelegte Mail an ihren Rohdaten wieder und legt kein zweites
+  Dokument an, gleich in welchem Ordner sie liegt, auch nicht für die Fassung, die Belegt nach dem Ablegen zurückgelesen
+  hat. Ist er nicht sicher, archiviert er lieber doppelt. Das kommt vor, wenn der Mailserver die Mail umschreibt und
+  gerade ein Abruf läuft, Belegt dazwischen abstürzt oder der Server nicht sagt, wo die Mail liegt.
 - **Sicher vor Aktionen:** Ein Ordner, aus dem Belegt [nach dem Abholen](#nach-dem-abholen) löscht oder verschiebt, ist
   als Ziel gesperrt, ebenso ein Papierkorb. Holt ein Eintrag „alle Ordner“ ab, gilt das für jeden davon außer „Aus dem
-  Archiv“: Den holt Belegt zwar mit ab, lässt die zurückgelegte Mail dort aber in Ruhe. Stellst du eine solche Aktion erst später ein oder schiebst du die Mail
-  selbst in den Posteingang, lässt Belegt sie trotzdem in Ruhe: Was einmal zurückgelegt wurde, bekommt keine Aktion
-  mehr, auch keine schon vorgemerkte (im Protokoll als entfallen). Willst du sie dann loswerden, lösche sie im Postfach
-  selbst.
+  Archiv“: Den holt Belegt zwar mit ab, lässt die zurückgelegte Mail dort aber in Ruhe. Stellst du eine solche Aktion
+  erst später ein oder schiebst du die Mail selbst in den Posteingang, bekommt sie trotzdem keine Aktion mehr, auch keine
+  schon vorgemerkte (im Protokoll als entfallen) und auch dann nicht, wenn Belegt sie doppelt archiviert hat. Willst du
+  sie loswerden, lösche sie im Postfach selbst.
 - **Protokoll:** Person, Mail, Postfach, Ordner, Zeit und Ergebnis stehen im Audit-Log, auch wenn der Mailserver
-  ablehnt; der Verlauf der Mail nennt jedes Ablegen. In wessen Postfach sie ging, sehen Mitarbeiter und Prüfer dort nicht.
+  ablehnt; der Verlauf der Mail nennt jedes Ablegen. In wessen Postfach sie ging, sieht nur der Inhaber: Verlauf,
+  Nachweis und [Z3-Export](pruefung.md) nennen es anderen Zugängen und API-Tokens nicht.
 
 Lehnt der Mailserver ab, nennt Belegt den Grund, etwa ein volles Postfach oder fehlende Schreibrechte. Die Rechte aus
 den Anleitungen oben reichen.

@@ -31,8 +31,13 @@ export interface MailboxStore {
   /** Gilt für die folgenden Aufrufe */
   open(folder: Ordner): Promise<void>;
   find(query: MailQuery): Promise<StoredAddress[]>;
-  /** null: Der Server nennt die Adresse der neuen Mail nicht */
-  append(raw: Uint8Array, receivedAt: Date | null): Promise<StoredAddress | null>;
+  /**
+   * address null: Der Server nennt die Adresse der neuen Mail nicht sicher. existed: Er hat sie nicht angenommen, weil er
+   * die Mail unter address für dieselbe hält; ob das stimmt, prüft der Aufrufer, und erst keep ändert daran etwas
+   */
+  append(raw: Uint8Array, receivedAt: Date | null): Promise<{ address: StoredAddress | null; existed: boolean }>;
+  /** Sorgt dafür, dass eine vorgefundene Mail im geöffneten Ordner liegt und das Leeren des Papierkorbs sie nicht mitnimmt */
+  keep(address: StoredAddress): Promise<void>;
   load(address: StoredAddress): Promise<Uint8Array | null>;
   close(): Promise<void>;
 }
@@ -43,13 +48,23 @@ export interface ImapStore {
   ensureFolder(name: string): Promise<string>;
   open(path: string): Promise<{ uidValidity: number }>;
   find(query: MailQuery): Promise<number[]>;
+  /** null: Der Server nennt die UID nicht, und die Mail ließ sich nicht Byte für Byte wiederfinden */
   append(raw: Uint8Array, receivedAt: Date | null): Promise<number | null>;
   load(uid: number): Promise<Uint8Array | null>;
 }
 
-/** imapflow: APPEND wirft, wenn der Server ablehnt; die UID kommt mit UIDPLUS oder aus einer Suche danach */
+/**
+ * imapflow: APPEND wirft, wenn der Server ablehnt. Ohne UIDPLUS (RFC 4315) rät imapflow die UID aus der Zahl der Mails, und
+ * eine zugleich eintreffende wäre dann die falsche; Belegt sucht die Mail in diesem Fall selbst
+ */
 export function imapStore(client: ImapFlow): ImapStore {
   const target = () => (client.mailbox ? client.mailbox.path : "");
+  const findSize = async (size: number) =>
+    (await client.search({ larger: size - 1, smaller: size + 1 }, { uid: true })) || [];
+  const load = async (uid: number) => {
+    const n = await client.fetchOne(String(uid), { uid: true, source: true }, { uid: true });
+    return n && n.uid === uid && n.source ? new Uint8Array(n.source) : null;
+  };
   return {
     async ensureFolder(name) {
       const path = `${client.namespace?.prefix ?? ""}${name}`;
@@ -61,21 +76,23 @@ export function imapStore(client: ImapFlow): ImapStore {
       return { uidValidity: Number((await client.mailboxOpen(path)).uidValidity) };
     },
     async find({ messageId, size }) {
-      const found = await client.search(
-        messageId ? { header: { "message-id": messageId } } : { larger: size - 1, smaller: size + 1 },
-        { uid: true },
-      );
-      return found || [];
+      if (!messageId) return findSize(size);
+      return (await client.search({ header: { "message-id": messageId } }, { uid: true })) || [];
     },
     async append(raw, receivedAt) {
       const r = await client.append(target(), Buffer.from(raw), ["\\Seen"], receivedAt ?? undefined);
       if (!r) throw new Error("IMAP: Ablegen abgelehnt");
-      return r.uid ?? null;
+      // uidValidity steht nur da, wenn der Server die UID selbst genannt hat
+      if (r.uid && r.uidValidity) return r.uid;
+      // Ab hier liegt sie im Postfach: Scheitert die Suche, ist nur die UID unbekannt
+      const same = await findSize(raw.byteLength).catch(() => []);
+      for (const uid of same.toReversed().slice(0, 5)) {
+        const stored = await load(uid).catch(() => null);
+        if (stored && Buffer.from(stored).equals(raw)) return uid;
+      }
+      return null;
     },
-    async load(uid) {
-      const n = await client.fetchOne(String(uid), { uid: true, source: true }, { uid: true });
-      return n && n.uid === uid && n.source ? new Uint8Array(n.source) : null;
-    },
+    load,
   };
 }
 
@@ -104,8 +121,9 @@ export async function openImapStore(access: Zugang, openMailbox: Oeffnen): Promi
     find: async (query) => (await store.find(query)).map((uid) => ({ ...opened, uid })),
     async append(raw, receivedAt) {
       const uid = await store.append(raw, receivedAt);
-      return uid === null ? null : { ...opened, uid };
+      return { address: uid === null ? null : { ...opened, uid }, existed: false };
     },
+    keep: async () => {},
     load: (address) => store.load(uidOf(address)),
     close: () => mailbox.schliessen(),
   };

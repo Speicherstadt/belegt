@@ -263,6 +263,8 @@
   "mail_return_folder": "Folder",
   "mail_return_folder_default": "{ordner} (default)",
   "mail_return_folders_failed": "The other folders could not be loaded: {meldung}",
+  "mail_return_bcc_warning": "Blind copies (BCC): the original names some, or it cannot be read reliably. Belegt stores it unchanged. Anyone who reads this mailbox can see them there.",
+  "mail_return_bcc_confirm": "I understand, put it back anyway",
   "mail_return_submit": "Put back",
   "mail_return_running": "Putting back …",
   "mail_return_close": "Close",

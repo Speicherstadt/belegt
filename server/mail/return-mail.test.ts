@@ -206,15 +206,16 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen gegen Postgres", () => {
     // Das Protokoll sagt, dass Belegt sie beim ersten Versuch abgelegt hat
     expect((await rows(id)).map((r) => r.ergebnis)).toEqual(["fehler", "abgelegt"]);
 
-    // Belegt selbst stürzt dazwischen ab: Der Vorgang bleibt offen, erst nach der Frist geht es weiter
+    // Belegt selbst stürzt dazwischen ab: Vorgang und Sperre bleiben offen, erst nach der Frist geht es weiter
     const second = await archive(mailRoh(9, "zurueck"));
     p.konto(user)
       .ordner.get(ZIEL)!
       .mails.set(99, { roh: mailRoh(9, "zurueck"), flaggen: new Set() });
     await t.sql`insert into zurueckgelegte_mails (dokument_id, host, benutzer, ordner, sha256, ergebnis)
                 values (${second}, 'imap.example.org', ${user}, ${ZIEL}, ${sha256Of(mailRoh(9, "zurueck"))}, 'laeuft')`;
+    await t.sql`insert into zuruecklegen_sperren (dokument_id, inhaber) values (${second}, gen_random_uuid())`;
     expect((await giveBack(second, quelle)).status).toBe(409);
-    await t.sql`update zurueckgelegte_mails set begonnen_am = now() - interval '11 minutes' where dokument_id = ${second}`;
+    await t.sql`update zuruecklegen_sperren set seit = now() - interval '6 minutes' where dokument_id = ${second}`;
     expect(await giveBack(second, quelle)).toMatchObject({ status: 200, body: { ergebnis: "vorhanden" } });
     expect((await rows(second)).map((r) => r.ergebnis)).toEqual(["fehler", "abgelegt"]);
   });
@@ -361,7 +362,7 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen gegen Postgres", () => {
     const known = j.add(raw, "projekte");
     j.state.unique = true;
     const id = await archive(raw);
-    expect((await giveBack(id, quelle, "ein")).status).toBe(201);
+    expect(await giveBack(id, quelle, "ein")).toMatchObject({ status: 200, body: { ergebnis: "vorhanden" } });
     expect(j.state.mails.get(known)!.mailboxIds).toEqual({ projekte: true, ein: true });
     j.state.reject = "forbidden";
     expect((await giveBack(await archive(mailRoh(17, "zurueck")), quelle)).body.fehler).toContain("fehlt das Recht");

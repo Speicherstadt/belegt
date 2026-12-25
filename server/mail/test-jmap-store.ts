@@ -1,6 +1,6 @@
 /*
  * Nachgebauter JMAP-Server für Tests des Zurücklegens (RFC 8620, 6.1 und RFC 8621, 2.5, 4.4, 4.8): hochladen, Ordner
- * anlegen, suchen, Email/import. Gleiche Rohdaten nimmt er auf Wunsch nicht doppelt an (alreadyExists).
+ * anlegen, suchen, Email/import. Auf Wunsch lehnt er eine Mail ab, die er schon hat (alreadyExists).
  */
 interface Mailbox {
   id: string;
@@ -19,8 +19,8 @@ export function testJmapStore() {
     ] as Mailbox[],
     blobs: new Map<string, Uint8Array>(),
     mails: new Map<string, Mail>(),
-    /** Eine zweite Mail mit gleichen Rohdaten lehnt der Server ab */
-    unique: false,
+    /** Eine zweite Mail mit gleichen Rohdaten lehnt der Server ab, oder schon mit gleicher Message-ID (RFC 8621, 4.8) */
+    unique: false as boolean | "message-id",
     /** Fehlertyp, mit dem Email/import ablehnt */
     reject: null as string | null,
     log: [] as string[],
@@ -35,7 +35,11 @@ export function testJmapStore() {
   const importMail = (e: Mail) => {
     if (state.reject) return { notCreated: { mail: { type: state.reject } } };
     const raw = Buffer.from(state.blobs.get(e.blobId)!);
-    const same = [...state.mails].find(([, m]) => raw.equals(state.blobs.get(m.blobId)!));
+    const messageId = (b: Uint8Array) => /^Message-ID: (\S+)/im.exec(Buffer.from(b).toString("latin1"))?.[1];
+    const same = [...state.mails].find(([, m]) => {
+      const other = state.blobs.get(m.blobId)!;
+      return state.unique === "message-id" ? messageId(raw) === messageId(other) : raw.equals(other);
+    });
     if (state.unique && same) return { notCreated: { mail: { type: "alreadyExists", existingId: same[0] } } };
     const id = `m${state.mails.size + 1}`;
     state.mails.set(id, e);
