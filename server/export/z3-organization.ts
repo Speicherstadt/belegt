@@ -38,11 +38,8 @@ export const FIELDS: BeschriebeneTabelle = {
   ],
 };
 
-export const idArray = (ids: string[]) =>
-  sql`array[${sql.join(
-    ids.map((id) => sql`${id}`),
-    sql`, `,
-  )}]::uuid[]`;
+/** Ein Parameter für alle: Postgres nimmt je Abfrage höchstens 65 535, und ein Zeitraum kann mehr Dokumente haben */
+export const idArray = (ids: string[]) => sql`${sql.param(ids)}::uuid[]`;
 
 /** Zeilen für tags.csv */
 export async function tagRows(db: Datenbank, ids: string[]): Promise<(string | number)[][]> {
