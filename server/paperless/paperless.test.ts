@@ -197,9 +197,10 @@ describe.skipIf(!testDatenbankUrl)("Import aus Paperless-ngx über die API", { t
     expect(downloads.length).toBe(3);
     expect(downloads.every((a) => a.pfad.endsWith("?original=true"))).toBe(true);
     // Geblättert: zwei Seiten zu je zwei Dokumenten (der Server kürzt page_size)
+    // Zwei Seiten, und noch einmal: Der letzte Durchgang zeigt, dass zwischen den Seiten nichts durchfiel
     expect(
       p.anfragen.filter((a) => a.pfad.startsWith("/api/documents/?page=") && a.pfad.includes("ordering=id")).length,
-    ).toBe(2);
+    ).toBe(4);
 
     const docs = await t.sql<{ id: string; dateiname: string; quelle: string; sha256: string }[]>`
       select id, dateiname, quelle, sha256 from dokumente order by dateiname`;

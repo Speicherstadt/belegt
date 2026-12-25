@@ -178,7 +178,7 @@ describe.skipIf(!da)("Outlook-Datendatei (PST)", { timeout: 60_000 }, () => {
     for (const [path, count] of [
       [BEISPIEL, 71],
       [MIT_PDF, 2],
-      [WITH_SEARCH_FOLDER, 8],
+      [WITH_SEARCH_FOLDER, 14],
     ] as const) {
       const fromTree = hashes(pstMails(read(path)));
       expect(fromTree).toHaveLength(count);
@@ -231,7 +231,7 @@ describe.skipIf(!da)("Outlook-Datendatei (PST)", { timeout: 60_000 }, () => {
     changeTree(() => new Map());
     try {
       const unreadable = vi.fn();
-      expect([...pstMails(read(WITH_SEARCH_FOLDER), unreadable)]).toHaveLength(8);
+      expect([...pstMails(read(WITH_SEARCH_FOLDER), unreadable)]).toHaveLength(14);
       expect(unreadable).not.toHaveBeenCalled();
     } finally {
       vi.restoreAllMocks();
@@ -439,7 +439,7 @@ describe.skipIf(!da || !testDatenbankUrl)("PST-Import gegen Postgres", { timeout
     expect(second.nichtGelesen ?? 0).toBe(0);
     expect(second.pst).toBe(first.pst);
     expect(second.neu.length).toBeGreaterThan(0);
-    expect(second.neu.length + first.neu.length).toBe(8);
+    expect(second.neu.length + first.neu.length).toBe(14);
     expect([...second.doppelt].sort()).toEqual([...first.neu].sort());
   });
 });

@@ -65,6 +65,19 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
     expect(await anzahl("mails")).toBe(3);
   });
 
+  it("zählt auch eine Mail, zu der Google den Zugriff verweigert, solange das Postfach offen ist", async () => {
+    const [, zweite] = await vorbereiten(3);
+    const abfragen = c.google.abfragen;
+    const gesperrt = { alles: false };
+    c.google.abfragen = async (url, init) =>
+      url.includes(`messages/${zweite}`) || (gesperrt.alles && url.includes("gmail.googleapis.com"))
+        ? Response.json({ error: { code: 403, errors: [{ reason: "forbidden" }] } }, { status: 403 })
+        : abfragen(url, init);
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 2, fehler: null, refused: 1 }]);
+    gesperrt.alles = true;
+    expect(Object.values(await abrufen())[0]!.fehler).toMatch(/lässt Belegt nicht in dieses Postfach/);
+  });
+
   it("überspringt, was zwischen Liste und Abholen gelöscht wurde", async () => {
     const [erste] = await vorbereiten(2);
     const abfragen = c.google.abfragen;

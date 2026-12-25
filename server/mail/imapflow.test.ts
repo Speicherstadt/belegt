@@ -23,6 +23,7 @@ vi.mock("imapflow", () => ({
       get capabilities() {
         return client.capabilities;
       },
+      on: () => {},
       connect: async () => {},
       logout: async () => {},
       close: () => client.aufrufe.push("close"),

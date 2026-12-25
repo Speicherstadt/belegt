@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mboxAufteilen } from "./mbox.ts";
+import { istMbox, mboxAufteilen } from "./mbox.ts";
 
 const text = (b: Uint8Array) => Buffer.from(b).toString("latin1");
 
@@ -34,6 +34,33 @@ describe("mboxAufteilen", () => {
       "Subject: X\r\n\r\nFrom hier\r\nText\r\n",
       "Subject: X\r\n\r\nFrom hier\r\nText\r\n",
     ]);
+  });
+
+  it("trennt nicht an einer Zeile im Text, die ein Programm nicht maskiert hat", () => {
+    const eins = "Subject: Eins\n\nHallo\nFrom there on alles gut\n\nFrom now on: auch hier\nweiter\n";
+    const archiv = `From a@x Tue Nov  3 08:12:04 2026\n${eins}\nFrom - Wed Nov  4 09:00:00 2026\nSubject: Zwei\n\nText\n`;
+    expect(mboxAufteilen(Buffer.from(archiv)).map(text)).toEqual([eins, "Subject: Zwei\n\nText\n"]);
+  });
+
+  it("trennt auch ohne Datum in der Zeile und mit Datum ohne Leerzeile davor", () => {
+    const archiv =
+      "From \r\nSubject: Eins\r\n\r\nText\r\n\r\nFrom b@x\r\nSubject: Zwei\r\n\r\nText\r\nFrom c@x Tue Nov  3 08:12:04 2026\r\nSubject: Drei\r\n\r\nText\r\n";
+    expect(mboxAufteilen(Buffer.from(archiv)).map((m) => text(m).split("\r\n")[0])).toEqual([
+      "Subject: Eins",
+      "Subject: Zwei",
+      "Subject: Drei",
+    ]);
+  });
+
+  it.each(["\n", "\r\n\r\n", "\uFEFF", "\uFEFF\n"])("erkennt ein Archiv, vor dem noch etwas steht (%j)", (davor) => {
+    const archiv = Buffer.from(`${davor}From a@x Tue Nov  3 08:12:04 2026\nSubject: Eins\n\nText\n`);
+    expect(istMbox(archiv)).toBe(true);
+    expect(mboxAufteilen(archiv).map(text)).toEqual(["Subject: Eins\n\nText\n"]);
+  });
+
+  it("hält eine Mail, deren Text mit From beginnt, nicht für ein Archiv", () => {
+    expect(istMbox(Buffer.from("\nFrom there on alles gut\n"))).toBe(false);
+    expect(istMbox(Buffer.from("Subject: X\n\nFrom a@x Tue Nov  3 08:12:04 2026\n"))).toBe(false);
   });
 
   it("lässt Bytes außerhalb von ASCII unverändert", () => {

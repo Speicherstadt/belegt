@@ -1,17 +1,21 @@
 import type { Ordner, Zugang } from "./abruf.ts";
-import { isEmptyMail } from "./empty-mail.ts";
 import { isTrashFolderName } from "./trash-folders.ts";
 
 /**
- * Abruf über JMAP (RFC 8620, RFC 8621), etwa von Stalwart. Beim ersten Abruf alle Mails des Ordners, danach nur, was
- * seit dem gemerkten Stand neu in den Ordner kam (Email/changes). Kann der Server das nicht mehr berechnen, holt Belegt
- * den Ordner neu; doppelte erkennt die Aufnahme am Hash. Anmeldung mit Basic (Benutzer und Passwort). Geschrieben wird
- * nur für die Aktionen nach dem Abholen (jmapBearbeiten) und beim Zurücklegen einer Mail (jmap-store.ts).
+ * Verbindung über JMAP (RFC 8620, RFC 8621), etwa zu Stalwart, mit Basic (Benutzer und Passwort). Den Abruf macht
+ * jmap-source.ts. Geschrieben wird nur für die Aktionen nach dem Abholen (jmapBearbeiten) und beim Zurücklegen einer
+ * Mail (jmap-store.ts).
  */
 
 const MAIL = "urn:ietf:params:jmap:mail";
 const KERN = "urn:ietf:params:jmap:core";
-const SEITE = 100;
+/** Antwortet der Server so lange nicht zu Ende, bricht die Anfrage ab; sonst warteten alle übrigen Postfächer mit */
+const TIMEOUT_MS = 30_000;
+/** Für den Inhalt: Eine Mail kann Dutzende MB groß sein */
+const CONTENT_TIMEOUT_MS = 120_000;
+
+/** Fehler des Servers: status bei einer HTTP-Antwort, typ, wenn er einen Aufruf ablehnt (RFC 8620, 3.6.2) */
+export type JmapError = Error & { status?: number; typ?: string };
 
 export type Abfragen = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -38,15 +42,16 @@ export async function verbinden(zugang: Zugang, abfragen: Abfragen) {
   };
   const herkunft = new URL(basis).origin;
   // Zugangsdaten gehen nur an den eingetragenen Server: Eine Sitzung, die auf einen anderen Host zeigt, wird abgelehnt
-  const holen = async (adresse: string, init: RequestInit = {}) => {
+  const holen = async (adresse: string, init: RequestInit = {}, zeit = TIMEOUT_MS) => {
     const url = new URL(adresse, basis);
     if (url.origin !== herkunft) throw new Error(`JMAP: Adresse auf fremdem Host ${url.host} abgelehnt`);
     const res = await abfragen(url.toString(), {
       ...init,
       headers: { ...kopf, ...(init.headers ?? {}) },
       redirect: "error",
+      signal: AbortSignal.timeout(zeit),
     });
-    if (!res.ok) throw new Error(`JMAP: Antwort ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(`JMAP: Antwort ${res.status}`), { status: res.status });
     return res;
   };
   const sitzung = (await (await holen(`${basis}/.well-known/jmap`)).json()) as Sitzung;
@@ -87,93 +92,17 @@ export async function verbinden(zugang: Zugang, abfragen: Abfragen) {
       .replace("{blobId}", encodeURIComponent(blobId))
       .replace("{type}", encodeURIComponent("message/rfc822"))
       .replace("{name}", "mail.eml");
-    return new Uint8Array(await (await holen(url)).arrayBuffer());
+    return new Uint8Array(await (await holen(url, {}, CONTENT_TIMEOUT_MS)).arrayBuffer());
   }
 
   async function hochladen(roh: Uint8Array): Promise<string> {
-    const res = await holen(sitzung.uploadUrl.replace("{accountId}", encodeURIComponent(konto!)), {
-      method: "POST",
-      headers: { "content-type": "message/rfc822" },
-      body: new Uint8Array(roh),
-    });
+    const url = sitzung.uploadUrl.replace("{accountId}", encodeURIComponent(konto!));
+    const init = { method: "POST", headers: { "content-type": "message/rfc822" }, body: new Uint8Array(roh) };
+    const res = await holen(url, init, CONTENT_TIMEOUT_MS);
     return ((await res.json()) as { blobId: string }).blobId;
   }
 
   return { konto, aufrufen, mailboxen, finden, laden, hochladen };
-}
-
-/** Holt neue Mails; aufnehmen bekommt Rohdaten und Email-ID. Gibt den neuen Stand zurück */
-export async function jmapHolen(
-  zugang: Zugang,
-  stand: string | null,
-  aufnehmen: (roh: Uint8Array, id: string) => Promise<void>,
-  abfragen: Abfragen = fetch,
-): Promise<string> {
-  const { konto, aufrufen, mailboxen, finden, laden: blobLaden } = await verbinden(zugang, abfragen);
-  const ordner = finden(await mailboxen(), zugang.ordner);
-  if (!ordner) throw new Error(`JMAP: Ordner ${zugang.ordner} nicht gefunden`);
-
-  // Leer geliefert: Die übrigen kommen, aber der Stand bleibt stehen, und so holt der nächste Abruf auch diese noch einmal
-  const leere = new Set<string>();
-  const fertig = (neu: string) => {
-    if (leere.size) throw new Error(`JMAP: ${leere.size} Mails kamen leer an; der nächste Abruf versucht es wieder`);
-    return neu;
-  };
-
-  async function laden(ids: string[]) {
-    if (!ids.length) return;
-    const { g } = await aufrufen([["Email/get", { accountId: konto, ids, properties: ["blobId", "mailboxIds"] }, "g"]]);
-    for (const e of (g?.list as { id: string; blobId: string; mailboxIds: Record<string, boolean> }[] | undefined) ??
-      []) {
-      if (!e.mailboxIds?.[ordner!.id]) continue;
-      const roh = await blobLaden(e.blobId);
-      if (isEmptyMail(roh)) leere.add(e.id);
-      else await aufnehmen(roh, e.id);
-    }
-  }
-
-  async function alles(): Promise<string> {
-    // Den Stand zuerst: Was während des Abrufs dazukommt, liefert der nächste Abruf über Email/changes
-    const { s } = await aufrufen([["Email/get", { accountId: konto, ids: [] }, "s"]]);
-    const neuerStand = String(s?.state ?? "");
-    for (let position = 0; ; ) {
-      const { q } = await aufrufen([
-        [
-          "Email/query",
-          {
-            accountId: konto,
-            filter: { inMailbox: ordner!.id },
-            sort: [{ property: "receivedAt", isAscending: true }],
-            position,
-            limit: SEITE,
-          },
-          "q",
-        ],
-      ]);
-      const ids = (q?.ids as string[] | undefined) ?? [];
-      await laden(ids);
-      // Der Server darf kürzere Seiten liefern als erbeten (RFC 8620, 5.5); fertig erst ohne weitere Ids
-      position += ids.length;
-      if (!ids.length || (typeof q?.total === "number" && position >= q.total)) return fertig(neuerStand);
-    }
-  }
-
-  if (!stand) return alles();
-  let jetzt = stand;
-  for (;;) {
-    // Höchstens eine Seite Änderungen, damit das folgende Email/get unter maxObjectsInGet des Servers bleibt
-    const { c } = await aufrufen([
-      ["Email/changes", { accountId: konto, sinceState: jetzt, maxChanges: SEITE }, "c"],
-    ]).catch((err: Error & { typ?: string }) => {
-      if (err.typ === "cannotCalculateChanges") return { c: null };
-      throw err;
-    });
-    if (!c) return alles();
-    // Neu angelegt oder in den Ordner verschoben
-    await laden([...((c?.created as string[]) ?? []), ...((c?.updated as string[]) ?? [])]);
-    jetzt = String(c?.newState ?? jetzt);
-    if (!c?.hasMoreChanges) return fertig(jetzt);
-  }
 }
 
 /** Pfad einer Mailbox aus den Namen ihrer Eltern; Namen sind nur unter Geschwistern eindeutig (RFC 8621, 2) */
@@ -203,7 +132,7 @@ export async function jmapOrdner(zugang: Zugang, abfragen: Abfragen = fetch): Pr
   return liste.map(folderOf(liste));
 }
 
-/** Prüft vor dem Speichern: Sitzung und Ordnerliste, und ob es den Ordner gibt (wie jmapHolen ihn findet) */
+/** Prüft vor dem Speichern: Sitzung und Ordnerliste, und ob es den Ordner gibt (wie der Abruf ihn findet) */
 export async function jmapPruefen(zugang: Zugang, abfragen: Abfragen = fetch): Promise<boolean> {
   const { mailboxen, finden } = await verbinden(zugang, abfragen);
   return Boolean(finden(await mailboxen(), zugang.ordner));

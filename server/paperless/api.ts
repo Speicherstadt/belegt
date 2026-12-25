@@ -33,7 +33,7 @@ const DOKUMENTFELDER = [
 ].join(",");
 
 /** Fehler mit einer Meldung für die Oberfläche; nie mit Token oder Antwort des Servers */
-const fehler = (meldung: string) => new Error(meldung);
+const fehler = (meldung: string, status?: number) => Object.assign(new Error(meldung), { status });
 
 /** Liest höchstens max Bytes aus einer Antwort, ohne mehr in den Speicher zu holen */
 async function bytesBis(res: Response, max: number): Promise<Uint8Array> {
@@ -65,8 +65,12 @@ async function bytesBis(res: Response, max: number): Promise<Uint8Array> {
 export interface PaperlessApi {
   /** Alle Felder, Namen von Tags, Korrespondenten und Dokumenttypen und die Zahl der Dokumente */
   bestand(): Promise<{ felder: PaperlessFeld[]; namen: Namen; anzahl: number }>;
-  /** Eine Seite Dokumente (ab 1), aufsteigend nach ID */
-  seite(nummer: number, namen: Namen): Promise<{ dokumente: PaperlessDokument[]; weiter: boolean }>;
+  /** Eine Seite Dokumente (ab 1), aufsteigend nach ID, ohne die schon bekannten */
+  seite(
+    nummer: number,
+    namen: Namen,
+    bekannt: Set<number>,
+  ): Promise<{ dokumente: PaperlessDokument[]; weiter: boolean }>;
   /** Prüfsumme und Original eines Dokuments, nie die Archivversion */
   original(d: PaperlessDokument): Promise<{ pruefsumme: string | null; bytes: Uint8Array }>;
 }
@@ -156,7 +160,7 @@ function abfrager({ url, token, abfragen }: { url: string; token: string; abfrag
       }
       if (!res.ok) await res.body?.cancel();
       if (res.status === 401 || res.status === 403) throw fehler(`Paperless-ngx lehnt das Token ab (${res.status})`);
-      if (!res.ok) throw fehler(`Paperless-ngx antwortet ${res.status} auf ${pfad.split("?")[0]}`);
+      if (!res.ok) throw fehler(`Paperless-ngx antwortet ${res.status} auf ${pfad.split("?")[0]}`, res.status);
       return res;
     }
     throw fehler("Zu viele Weiterleitungen");
@@ -216,18 +220,25 @@ export function paperlessApi({
       return { felder, namen: { tags, korrespondenten, typen }, anzahl: Number(erste.count ?? 0) };
     },
 
-    async seite(nummer, n) {
+    async seite(nummer, n, bekannt) {
       const s = await json<Seite<Roh>>(
         `/api/documents/?page=${nummer}&page_size=${SEITE}&ordering=id&fields=${DOKUMENTFELDER}`,
-      );
+      ).catch((err: { status?: number }): Seite<Roh> => {
+        // Hinter dem Ende: Seit der vorigen Seite sind Dokumente weggefallen
+        if (nummer > 1 && err.status === 404) return {};
+        throw err;
+      });
+      const liste = s.results ?? [];
       const dokumente = await Promise.all(
-        (s.results ?? []).map(async (r) => {
-          // Ohne notes in der Liste (ältere Versionen) die eigene Route der Notizen
-          const notizen = Array.isArray(r.notes) ? r.notes : await json<unknown>(`/api/documents/${r.id}/notes/`);
-          return dokumentAus(r, Array.isArray(notizen) ? notizen : [], n);
-        }),
+        liste
+          .filter((r) => !bekannt.has(r.id))
+          .map(async (r) => {
+            // Ohne notes in der Liste (ältere Versionen) die eigene Route der Notizen
+            const notizen = Array.isArray(r.notes) ? r.notes : await json<unknown>(`/api/documents/${r.id}/notes/`);
+            return dokumentAus(r, Array.isArray(notizen) ? notizen : [], n);
+          }),
       );
-      return { dokumente, weiter: Boolean(s.next) && dokumente.length > 0 };
+      return { dokumente, weiter: Boolean(s.next) && liste.length > 0 };
     },
 
     async original(d) {

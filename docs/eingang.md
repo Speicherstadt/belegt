@@ -112,13 +112,15 @@ Mit `EINGANG_ORDNER` überwacht der Worker einen Ordner, etwa das Ziel eines Sca
 ([Betrieb](betrieb.md#eingangsordner)). Alle 5 Sekunden nimmt er jede Datei auf, die sich seit dem letzten Blick nicht
 verändert hat; was der Scanner noch schreibt, wartet. Die Quelle des Dokuments ist dann „Ordner“. Netzwerkscanner können
 per [FTP oder SMB](scannen.md) in den Ordner schreiben. Erst wenn die Datei im Archiv liegt, auch von früher ([Doppelte
-Dateien](#doppelte-dateien)), entfernt Belegt sie aus dem Ordner. Schreibt der Scanner nach einer Pause weiter, während
+Dateien](#doppelte-dateien)), entfernt Belegt sie aus dem Ordner. Vorher liest und prüft es das Original im Speicher. Fehlt es,
+legt Belegt es aus der Datei neu ab, ein beschädigtes auch; nur im [Bucket](betrieb.md#dateien-in-s3-mit-object-lock) ersetzt es kein beschädigtes,
+dann kommt die Datei nach `fehler/`, und das Log nennt den Grund. Schreibt der Scanner nach einer Pause weiter, während
 Belegt die Datei aufnimmt, bleibt sie liegen und kommt vollständig ins Archiv, sobald sie sich nicht mehr ändert; der
 zuerst aufgenommene Teil bleibt als eigenes Dokument.
 
 Unterordner liest der Worker mit, versteckte Dateien (mit Punkt am Anfang) und temporäre (`.tmp`, `.part`, `~$…`) lässt
-er liegen, und Verknüpfungen (Symlinks) folgt er nicht; einen Unterordner, den er nicht lesen darf, überspringt er und
-meldet ihn einmal im Log. Dateien über 100 MB verschiebt er nach `fehler/` im Ordner, leere erst, wenn sie 10 Minuten
+er liegen, und Verknüpfungen (Symlinks) folgt er nicht; einen Unterordner, den er nicht lesen darf, und eine Datei, deren
+Name nicht in UTF-8 geschrieben ist, überspringt er und meldet sie einmal im Log. Dateien über 100 MB verschiebt er nach `fehler/` im Ordner, leere erst, wenn sie 10 Minuten
 lang leer geblieben sind (mancher Scanner legt die Datei zuerst an); dort bleiben sie liegen, bis du sie klärst. Sind
 Datenbank oder Speicher nicht erreichbar, bleibt die Datei im Ordner, und der Worker versucht es wieder.
 
@@ -146,7 +148,7 @@ und die Anhänge; Anhänge bekommen ihren eigenen SHA-256. Antworten hängen üb
 ihrer Unterhaltung.
 
 Mails importierst du im Eingang oder Archiv mit „Mails importieren“, als `.eml` oder als MBOX (Export aus Thunderbird
-oder Google Takeout); Belegt teilt ein Archiv in einzelne Mails. Jede Mail wird ein Dokument (`message/rfc822`), jeder
+oder Google Takeout); Belegt teilt ein Archiv an den Trennzeilen („From …“) in einzelne Mails. Jede Mail wird ein Dokument (`message/rfc822`), jeder
 Anhang ein eigenes Dokument mit Verweis auf seine Mail; beides ist versiegelt. Zu einem Anhang, der schon im Archiv
 liegt, siehe [Doppelte Dateien](#doppelte-dateien). Eine Mail mit denselben Rohdaten nimmt Belegt nicht zweimal auf, ein
 wiederholter Import ist also harmlos. Auf der Seite einer Mail stehen Kopf, Text, Anhänge und die Unterhaltung. Hat
@@ -155,7 +157,8 @@ Belegt eine Mail archiviert, bevor es Cc gespeichert hat, steht dort „nicht er
 Maßgeblich ist immer das Original. Auch eine Mail, die sich nicht zerlegen lässt, kommt Byte für Byte ins Archiv; auf
 ihrer Seite steht nur, was sich lesen ließ, etwa Absender und Betreff ohne Text und Anhänge. Dasselbe gilt für Angaben,
 die nicht in die Datenbank passen, etwa eine überlange Message-ID; von sehr viel Text zeigt und durchsucht Belegt den
-Anfang. Im Log steht dazu die ID des Dokuments.
+Anfang. Hat eine Mail mehr als 1.000 Anhänge, werden 1.000 davon eigene Dokumente, Dateien vor Bildern aus dem Text; wie
+viele nur im Original stehen, sagt ein Hinweis über ihrem Text. Im Log steht zu all dem die ID des Dokuments.
 
 ## Postfächer { #postfaecher }
 
@@ -191,18 +194,20 @@ Mit der Art **JMAP** (etwa bei Stalwart) holt Belegt die Sitzung unter `https://
 meldet sich mit Benutzer und Passwort an. Zeigt die Sitzung für API oder Download auf einen anderen Host oder Port,
 bricht der Abruf ab, damit die Zugangsdaten nur an diesen Server gehen. Als Ordner gilt Name oder Rolle (`INBOX` für den
 Posteingang). Beim ersten Abruf kommt der ganze Ordner, danach nur, was neu hineinkam oder hineinverschoben wurde
-(`Email/changes`). Kennt der Server den alten Stand nicht mehr, holt Belegt den Ordner neu.
+(`Email/changes`). Kennt der Server den alten Stand nicht mehr, holt Belegt den Ordner neu. Ein großer Ordner kommt in
+Abschnitten von fünf Minuten, damit die übrigen Postfächer dazwischen drankommen; ein Server, der nicht antwortet, hält
+sie nicht auf.
 
 ### Fehlende Mails { #fehlende-mails }
 
-Gibt ein IMAP-Server (auch Microsoft 365) eine Mail nicht heraus oder liefert er sie leer, macht Belegt mit den übrigen
+Gibt ein IMAP-Server (auch Microsoft 365) oder JMAP-Server eine Mail nicht heraus oder liefert er sie leer, macht Belegt mit den übrigen
 weiter. Die Zahl der fehlenden Mails steht am Postfach, und jeder Abruf versucht sie wieder. Ist eine im Postfach
 gelöscht, zählt sie nicht mehr.
 
-Kommt gar nichts an, fragt Belegt nach einer Mail, die der Server schon einmal herausgab. Kommt auch die nicht, steht am
+Kommt über IMAP gar nichts an, fragt Belegt nach einer Mail, die der Server schon einmal herausgab. Kommt auch die nicht, steht am
 Postfach ein Fehler, bis der Server wieder liefert; dann holt der nächste Abruf das Fehlende nach. Liegt keine solche Mail
-mehr im Ordner, steht der Fehler nur da, wenn aus diesem Postfach noch nie etwas ankam, sonst nur die Zahl. Für Google
-Workspace gilt [das hier](#firmenpostfaecher-google).
+mehr im Ordner, steht der Fehler nur da, wenn aus diesem Postfach noch nie etwas ankam, sonst nur die Zahl. Bei JMAP
+steht er da, wenn der Server mit Fehlern antwortet und sonst nichts ankommt. Für Google Workspace gilt [das hier](#firmenpostfaecher-google).
 
 Das hilft nicht in diesen Fällen:
 
@@ -214,8 +219,8 @@ Das hilft nicht in diesen Fällen:
 - **Zwei Einträge für denselben Ordner:** Hat ein älterer Eintrag die Mail geholt, zählt der neuere sie weiter.
 - **Was vorher war:** Belegt merkt sich fehlende Mails erst seit der Version nach 0.1.4. Was ein Abruf davor überging,
   kommt nur, wenn du das Postfach neu anbindest: Dann holt Belegt es von vorn ab und erkennt, was schon im Archiv liegt.
-- **JMAP:** Eine leer gelieferte Mail ist ein Fehler am Postfach, die übrigen kommen. Bis sie ankommt, holt jeder Abruf
-  alles seit dem letzten Stand noch einmal.
+- **JMAP bis Version 0.1.4:** Verschwanden Mails aus dem Ordner, während Belegt ihn zum ersten Mal las, konnten andere
+  still fehlen. Binde ein solches Postfach einmal neu an, dann kommt der ganze Ordner.
 
 **Leere Mails** nimmt Belegt auf keinem Weg auf, auch keine nur aus Leerzeichen und Zeilenenden. Beim Hochladen steht
 dort ein Fehler, in einem Archiv (MBOX, PST) überspringt Belegt sie und nennt die Zahl, das SMTP-Journal lehnt sie ab.
@@ -250,7 +255,8 @@ Workspace](#firmenpostfaecher-google) kennt Labels statt Ordner.
 - **Alle Ordner:** auch Unterordner, selbst angelegte und solche, in die eine Regel in Outlook Mails verschiebt. Belegt
   liest die Ordnerliste bei jedem Abruf neu, ein neuer Ordner kommt also ohne Klick dazu. Das Postfach bleibt ein
   Eintrag; „Welche Ordner?“ zeigt dem Inhaber, was abgerufen wird, was nicht, und Fehler einzelner Ordner, die die
-  übrigen nicht aufhalten.
+  übrigen nicht aufhalten. Reißt die Verbindung zweimal hintereinander ab, macht der nächste Abruf mit den übrigen
+  weiter.
 - **Ausgenommen:** Entwürfe, Papierkorb, Spam, Postausgang, Kalender, Kontakte, Aufgaben und Notizen, je mit
   Unterordnern. Exchange kennzeichnet sie nicht, Belegt erkennt sie am Namen auf der obersten Ebene, in den verbreiteten
   Sprachen. Kennt es einen Namen nicht, ruft es den Ordner ab. Heißt ein selbst angelegter Ordner ganz oben genauso, etwa
@@ -413,7 +419,8 @@ unberührt. Bei einem Postfach mit allen Ordnern gilt die Aktion in jedem abgeru
 Zielordner selbst. Jede Mail bekommt die Aktion einmal: Ist sie inzwischen weg oder hat der Server den Ordner neu
 nummeriert (UIDVALIDITY), entfällt sie, und der nächste Abruf ordnet die Mail neu zu. Einen Fehler (Zielordner fehlt,
 Verbindung bricht ab) hält Belegt fest und versucht es höchstens fünfmal, nach 15, 30, 60 und 120 Minuten. Schaltest du
-die Aktion ab, entfällt, was noch offen war. Jedes Ergebnis steht unter „Protokoll der Aktionen“ am Postfach, in einem
+die Aktion ab, hört ein laufender Durchgang vor der nächsten Mail auf, und was noch offen war, entfällt; änderst du sie,
+gilt für den Rest die neue Einstellung. Jedes Ergebnis steht unter „Protokoll der Aktionen“ am Postfach, in einem
 Protokoll, das sich nicht ändern lässt, und im Audit-Log. Eine Mail, die du aus dem Archiv [zurückgelegt](#zuruecklegen)
 hast, bekommt keine Aktion mehr, ebenso nichts im Ordner „Aus dem Archiv“.
 
@@ -519,9 +526,10 @@ Anhang einer Mail suchst du mit `von:`, `an:`, `betreff:` und `anhang:ja` oder d
 „Mails importieren“ nimmt auch eine PST oder OST aus Outlook. Die Datei selbst kommt unverändert als eigenes Dokument
 ins Archiv; sie ist das Original. Outlook speichert Mails als Felder, nicht als MIME; Belegt baut aus jeder eine .eml
 mit den Kopfzeilen, wie sie beim Empfang ankamen (sonst aus Absender, Empfängern, Betreff und Datum), mit Text, HTML und
-Anhängen, und nimmt sie wie jede andere Mail auf. Termine, Kontakte und Aufgaben übernimmt Belegt nicht. Lässt sich eine
-Mail oder ein Ordner darin nicht lesen, kommen die übrigen Mails trotzdem ins Archiv, und das Ergebnis nennt, wie viele
-fehlen. Stehen in der Datei mehr Mails, als ihr Ordner angibt, können Reste gelöschter Mails darunter sein; auch diese
+Anhängen, und nimmt sie wie jede andere Mail auf. Eine angehängte Nachricht wird eine .eml. Unzustellbar-Meldungen,
+Lesebestätigungen und Besprechungsanfragen kommen auch als Mails; Termine, Kontakte, Aufgaben, Notizen und Feeds nicht.
+Lässt sich eine Mail, ein Ordner oder ein Anhang nicht übernehmen, etwa ein eingebettetes OLE-Objekt, kommt der Rest
+trotzdem ins Archiv, und das Ergebnis nennt, wie viele fehlen. Stehen in der Datei mehr Mails, als ihr Ordner angibt, können Reste gelöschter Mails darunter sein; auch diese
 übernimmt Belegt nicht und zählt sie mit. Größer als 100 MB darf die Datei nicht sein; eine größere teilst du in Outlook
 auf.
 
@@ -530,8 +538,16 @@ oder braucht das Lesen mehr als 3 GiB Arbeitsspeicher, bricht es ab. Die Mails b
 archiviert, und das Ergebnis sagt, dass der Import unvollständig ist, aber nicht, wie viele Mails fehlen. Outlook kann
 solche Dateien reparieren (`SCANPST.EXE`); importiere sie danach noch einmal.
 
-Ein zweiter Import derselben Datei ergänzt nur, was beim ersten Mal gefehlt hat. Das lohnt sich für OST-Dateien, die du
-mit Belegt 0.1.4 oder älter importiert hast: Aus langen Ordnern las es nur den Anfang.
+Ein zweiter Import derselben Datei ergänzt, was beim ersten Mal gefehlt hat; unveränderte Mails erkennt Belegt als
+vorhanden. Das lohnt sich für OST-Dateien, die du mit Belegt 0.1.4 oder älter importiert hast: Aus langen Ordnern las es
+nur den Anfang. Mails, die Belegt heute vollständiger liest, kommen dabei als neue Dokumente dazu, neben den alten: solche
+mit einer angehängten Nachricht, die früher fehlte, und solche ohne Kopfzeilen, aber mit Kopie oder Blindkopie.
+
+**Kopie und Blindkopie:** Hatte eine Mail in der Datei keine Kopfzeilen, etwa eine gesendete, stellte Belegt bis Version
+0.1.4 alle Empfänger unter „An“, auch die aus CC und BCC. Solche Mails bleiben, wie sie sind, denn ihr Original ist
+gesperrt, und Belegt kann sie nicht sicher erkennen. Ein neuer Import derselben Datei legt sie richtig als eigene
+Dokumente an; für diese gilt die [Regel zu Blindkopien](zugaenge.md#blindkopien). Die alten kann der Inhaber danach mit
+einem Tag vor Mitarbeitern verbergen.
 
 ## Vorschläge eines Sprachmodells
 

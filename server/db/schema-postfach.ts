@@ -99,8 +99,8 @@ export const postfachAktionen = pgTable(
 );
 
 /**
- * Mails eines Postfachs aus Google Workspace: geholte und die Warteschlange der übrigen (server/mail/gmail-source.ts). Kein
- * Audit-Log, nur Kennungen
+ * Warteschlange für Postfächer mit festen Kennungen (server/mail/mail-queue.ts): bei Google Workspace die geholten und die
+ * übrigen, bei JMAP nur, was noch fehlt; gmail_id ist dann die Email-ID. Kein Audit-Log, nur Kennungen
  */
 export const gmailMessages = pgTable(
   "quellen_gmail_mails",

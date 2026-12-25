@@ -248,7 +248,7 @@ async function archiveCopyLoop() {
 async function inboxFolderLoop(folder: string) {
   let state: Zustand = new Map();
   let lastError = "";
-  // Ein unlesbarer Unterordner steht einmal im Log, nicht alle 5 Sekunden
+  // Was sich nicht lesen lässt, steht einmal im Log, nicht alle 5 Sekunden
   let lastSkipped = "";
   const splitScan = (bytes: Uint8Array, name: string) =>
     dateiTeilen(bytes, name, { code: env.TRENNBLATT_CODE }).catch((err) => {
@@ -269,9 +269,8 @@ async function inboxFolderLoop(folder: string) {
         console.log(`Eingangsordner: ${t.datei} liegt schon als ASN ${t.asn} im Archiv, nicht neu aufgenommen`);
       for (const f of errors) console.error(`Eingangsordner: ${f.datei} nach fehler/ verschoben: ${f.meldung}`);
       for (const f of retryLater) console.error(`Eingangsordner: ${f.datei} später noch einmal: ${f.meldung}`);
-      const skipped = r.ergebnis.uebersprungen.map((u) => `${u.ordner} (${u.meldung})`).join(", ");
-      if (skipped && skipped !== lastSkipped)
-        console.error(`Eingangsordner: Unterordner übersprungen, nicht lesbar: ${skipped}`);
+      const skipped = r.ergebnis.uebersprungen.map((u) => `${u.pfad} (${u.meldung})`).join(", ");
+      if (skipped && skipped !== lastSkipped) console.error(`Eingangsordner: übersprungen, nicht lesbar: ${skipped}`);
       lastSkipped = skipped;
     } catch (err) {
       // Fehlt der Ordner etwa, steht das einmal im Log, nicht alle 5 Sekunden
