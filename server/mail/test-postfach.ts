@@ -41,9 +41,26 @@ export const mailRoh = (n: number, kennung = "imap") =>
     ].join("\r\n"),
   );
 
+const neuerOrdner = (uidValidity = 1): Ordner => ({ uidValidity, naechste: 1, mails: new Map() });
+
+/** Die Ordner eines Kontos, einmal wie imapflow.ts sie für die Wahl des Zielordners nennt, einmal für „alle Ordner“ */
+const zielordner = (k: Konto) =>
+  [...k.ordner.keys()].map((name) => ({
+    id: name,
+    pfad: name,
+    papierkorb: isTrashFolderName(name),
+    ...(/^(Sent|Gesendet)/.test(name) ? { gesendet: true as const } : {}),
+  }));
+const alleMailordner = (k: Konto) =>
+  mailFolders(
+    [...k.ordner.keys()].map((path) => {
+      const parent = path.split("/");
+      return { path, name: parent.pop()!, parent, flags: new Set<string>() };
+    }),
+  );
+
 export function testPostfaecher() {
   const konten = new Map<string, Konto>();
-  const neuerOrdner = (uidValidity = 1): Ordner => ({ uidValidity, naechste: 1, mails: new Map() });
   const konto = (benutzer: string) => {
     let k = konten.get(benutzer);
     if (!k) {
@@ -105,23 +122,9 @@ export function testPostfaecher() {
       async *neue(seit) {
         for (const [uid, m] of [...o.mails].sort(([a], [b]) => a - b)) if (uid > seit) yield { uid, roh: m.roh };
       },
-      async ordner() {
-        return [...k.ordner.keys()].map((name) => ({
-          id: name,
-          pfad: name,
-          papierkorb: isTrashFolderName(name),
-          ...(/^(Sent|Gesendet)/.test(name) ? { gesendet: true as const } : {}),
-        }));
-      },
+      ordner: async () => zielordner(k),
       alleOrdner: {
-        async auflisten() {
-          return mailFolders(
-            [...k.ordner.keys()].map((path) => {
-              const parent = path.split("/");
-              return { path, name: parent.pop()!, parent, flags: new Set<string>() };
-            }),
-          );
-        },
+        auflisten: async () => alleMailordner(k),
         async oeffnen(pfad) {
           o = holen(pfad);
           return { uidValidity: o.uidValidity };
