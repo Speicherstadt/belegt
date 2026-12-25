@@ -1,7 +1,7 @@
 ---
 title: "Alle Funktionen"
 description: >-
-  Was Belegt kann, Bereich für Bereich: Eingang und Suche, Umzug, Ordnung, E-Rechnungen, Fristen, Unveränderbarkeit,
+  Was Belegt kann, Bereich für Bereich: Eingang und Suche, Umzug, Tags und Felder, E-Rechnungen, Fristen, Unveränderbarkeit,
   Betriebsprüfung, Zugänge, Verfahrensdokumentation, Schnittstellen und Workflows.
 ---
 
@@ -21,7 +21,7 @@ Belegt kennt drei Arten der Aufbewahrung:
 | [Eingang und Suche](eingang.md) | Hochladen, Mails per IMAP, JMAP, Microsoft 365, Google, SMTP-Journal, MBOX, EML und PST; Volltext mit Text aus PDFs, Office-Dateien und Texterkennung für Scans |
 | [Scannen](scannen.md) | Eingangsordner für Netzwerkscanner, FTP- und SMB-Dienst, Trennblätter für Stapel |
 | [Umzug](umzug.md) | Dokumente aus Paperless-ngx über die API oder aus einem Export, mit Tags, Dokumenttypen, Feldern und Notizen, jedes Original gegen seine Prüfsumme geprüft |
-| [Ordnung](ordnung.md) | Tags, Dokumenttypen und eigene Felder (Betrag, Datum, Auswahl …) mit Filter, Suche und gespeicherten Ansichten, jede Änderung im Verlauf |
+| [Tags und Felder](ordnung.md) | Tags, Korrespondenten, Dokumenttypen und eigene Felder (Betrag, Datum, Auswahl …) mit Filter, Suche und gespeicherten Ansichten, jede Änderung im Verlauf |
 | [Dokument](dokument.md) | Vorschaubilder, durchsuchbares PDF für Scans, Seiten drehen, entfernen und teilen als neues Dokument, Notizen, ähnliche Dokumente |
 | [E-Rechnungen](eingang.md#text-und-e-rechnungen) | XRechnung und ZUGFeRD erkannt, Nummer, Datum, Verkäufer und Betrag als Vorschlag zur Einordnung, auf Wunsch [geprüft mit dem KoSIT-Validator](betrieb.md#erechnung-pruefen) |
 | [Fristen und Löschen](fristen.md) | Fristen nach § 147 AO, Sperren bei Außenprüfung oder Rechtsstreit, Löschen erst nach Fristende und mit zweiter Person |

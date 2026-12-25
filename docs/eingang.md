@@ -19,7 +19,7 @@ So sieht man, warum ein Dokument gefunden wurde, auch wenn das Wort nicht im Nam
 ## Stand der Verarbeitung
 
 Nach dem Eingang liest der Worker den Text jedes Dokuments (bei Scans mit Texterkennung). Die Glocke oben neben der
-Suche zeigt, wie viele noch warten; bis dahin findet die Volltextsuche sie nur über Name und Ordnung. Ist alles
+Suche zeigt, wie viele noch warten; bis dahin findet die Volltextsuche sie nur über Name, Tags und Felder. Ist alles
 gelesen, laden die Listen von selbst neu. Die Glocke sehen Inhaber und Steuerberatung.
 
 ## Ziehen und ablegen
@@ -482,14 +482,14 @@ den Anleitungen oben reichen.
 
 ## Regeln
 
-Regeln (Seite Quellen) schlagen eine Art vor, etwa „Mails von `telekom.de` mit PDF sind Belege“. Für einen Anhang
+Regeln (Seite Workflows) schlagen eine Art vor, etwa „Mails von `telekom.de` mit PDF sind Belege“. Für einen Anhang
 gelten die Merkmale seiner Mail. Eine Regel kann auf Absender,
 Domain (auch Subdomains), einen Teil des Betreffs und den Typ eines Anhangs prüfen; alle Bedingungen müssen
 zutreffen, die erste passende Regel gewinnt. Eine Regel ohne Bedingung trifft nichts.
 
 Eine Regel kann zusätzlich Tags, einen Korrespondenten, einen Dokumenttyp und Feldwerte vorschlagen
-([Ordnung](ordnung.md)), oder nur diese:
-Mit „Keine Art, nur Ordnung“ taggt sie, ohne eine Art vorzuschlagen. Was seitdem gelöscht wurde, schlägt sie nicht mehr
+([Tags und Felder](ordnung.md)), oder mit „Keine Art, nur Tags und Felder“
+nur diese. Was seitdem gelöscht wurde, schlägt sie nicht mehr
 vor.
 
 Ein Vorschlag setzt noch keine Frist. „Übernehmen“ setzt Tags, Korrespondent, Dokumenttyp und Feldwerte sofort und
@@ -500,7 +500,7 @@ gesperrt. Was ohne Klick geschehen soll, erledigt ein [Workflow](workflows.md).
 
 Auf der Seite eines Dokuments im Eingang stehen die Vorschläge in dieser Reihenfolge:
 
-1. [Regel](#regeln): Art und Ordnung nach Absender, Domain, Betreff und Anhang.
+1. [Regel](#regeln): Art, Tags und Felder nach Absender, Domain, Betreff und Anhang.
 2. [Zuordnungsregel](ordnung.md#zuordnungsregeln) an Korrespondenten, Dokumenttypen und Tags.
 3. [Gelernt](ordnung.md#gelernte-vorschläge) aus den eigenen Einordnungen; ohne, was Regel und Zuordnungsregel schon
    vorschlagen, denn die hast du selbst festgelegt.
@@ -514,10 +514,10 @@ Jeder Vorschlag hat sein eigenes „Übernehmen“; keiner ordnet von selbst ein
 Die Suche im Archiv geht über den Volltext: Dateiname, Titel und Korrespondent der Einordnung, der Korrespondent aus
 der Liste, bei Mails Absender,
 Betreff und Text, bei Anhängen dazu Absender und Betreff ihrer Mail, dazu der Text aus PDFs, Office- und Textdateien
-Nummer und Verkäufer einer E-Rechnung, Tags, Dokumenttyp und Textfelder ([Ordnung](ordnung.md)) und Notizen ([Dokument](dokument.md#notizen)). Sie versteht deutsche Wortformen („Rechnungen“ findet „Rechnung“), Wortgruppen in Anführungszeichen
+Nummer und Verkäufer einer E-Rechnung, Tags, Dokumenttyp und Textfelder und Notizen ([Dokument](dokument.md#notizen)). Sie versteht deutsche Wortformen („Rechnungen“ findet „Rechnung“), Wortgruppen in Anführungszeichen
 und Ausschlüsse mit Minus. `ASN 123` oder nur `123` findet das Dokument mit dieser Archivnummer.
 Nach Absender, Empfänger, Betreff und Anhang einer Mail suchst du mit `von:`, `an:`, `betreff:` und `anhang:ja` oder dem
-Filter „Mail“ ([Ordnung](ordnung.md#mails)).
+Filter „Mail“ ([mehr](ordnung.md#mails)).
 
 ## Outlook-Datendateien (PST, OST)
 

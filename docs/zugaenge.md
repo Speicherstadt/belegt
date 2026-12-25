@@ -81,7 +81,7 @@ Für Mitarbeiter wählst du beim Einladen ein Recht und einen Sichtbereich; beid
 **Sichtbereich ändern** anpassen und gilt sofort. Jede Änderung steht mit dir als Akteur im Protokoll.
 
 Der Sichtbereich besteht aus erlaubten Tags, Dokumenttypen und Korrespondenten, dazu [Mailadressen](#eigene-mails)
-([Ordnung](ordnung.md)). Innerhalb einer Art genügt einer davon, zwischen den Arten müssen alle passen; eine Art ohne
+([Tags und Felder](ordnung.md)). Innerhalb einer Art genügt einer davon, zwischen den Arten müssen alle passen; eine Art ohne
 Auswahl schränkt nicht ein. Dazu kommen:
 
 - **Ausgeschlossene Tags**: Ein Dokument mit einem davon sieht der Mitarbeiter nie, auch wenn es sonst passt, und auch
@@ -109,7 +109,7 @@ Adressen, und jede Änderung steht im Protokoll.
 
 - **Zusätzlich oder nur**: Die Mails kommen zum übrigen Sichtbereich dazu. Ein leerer Sichtbereich zeigt aber schon alle
   Dokumente. Soll der Mitarbeiter nur seine Mails sehen, schalte **Nur diese Mails zeigen** ein. Dann sieht er außer ihnen
-  nur, was er selbst hochlädt, bis es eine Ordnung bekommt, und von Tags, Typen und Korrespondenten nur die an seinen
+  nur, was er selbst hochlädt, bis es einen Tag, Typ oder Korrespondenten bekommt, und von Tags, Typen und Korrespondenten nur die an seinen
   Dokumenten.
 - **Ausgeschlossene Tags gehen vor**: Trägt die Mail oder einer ihrer Anhänge einen davon, sieht er sie nicht, auch nicht
   ihre übrigen Anhänge.
@@ -163,7 +163,7 @@ Mit dem Recht **lesen** öffnet und lädt er Dokumente herunter und liest Notize
 zusätzlich Dokumente auf, ordnet sie ein, setzt Tags, Typ, Korrespondent und Felder (auch für mehrere zugleich) und
 schreibt Notizen. Eine Änderung, nach der das Dokument außerhalb seines Sichtbereichs läge, lehnt Belegt ab und ändert
 nichts; das darf nur der Inhaber. Ebenso, wenn er danach eine Mail sähe, die er bisher nicht sieht, weil ihr Anhang nun in
-seinen Sichtbereich fiele. Was er selbst hochlädt, sieht er, bis es eine Ordnung bekommt; danach gilt sein
+seinen Sichtbereich fiele. Was er selbst hochlädt, sieht er, bis es einen Tag, Typ oder Korrespondenten bekommt; danach gilt sein
 Sichtbereich wie für alle anderen Dokumente. Lädt er eine Datei hoch, die schon im Archiv liegt, erfährt er bei einem Dokument
 außerhalb seines Sichtbereichs nur, dass sie vorliegt, ohne Archivnummer.
 

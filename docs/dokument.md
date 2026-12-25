@@ -9,7 +9,8 @@ description: >-
 ## Aufbau der Seite
 
 Links steht die Vorschau, groß und beim Scrollen stehend. Rechts teilen Reiter den Rest auf: **Einordnung** (Art,
-Frist, Tags, Korrespondent, Felder, Mail, E-Rechnung, Angaben mit ASN), **Notizen**, **Weiteres** (Teilen, Weitergaben, Ableitungen,
+Frist, Tags, Korrespondent, Felder, Mail, E-Rechnung; zugeklappt darunter Verlängerte Aufbewahrung, Angaben mit ASN und
+Seiten), **Notizen**, **Weiteres** (Teilen, Weitergaben, Ableitungen,
 ähnliche Dokumente, Löschung) und **Verlauf** (Verlauf und Nachweis). Der Reiter steht in der Adresse.
 
 Kommst du aus dem Eingang oder dem Archiv, blätterst du mit ← und → (Knöpfe oder Pfeiltasten, solange du nicht tippst)
@@ -74,7 +75,7 @@ versucht es nicht noch einmal. Ein Scan, an dem Tesseract länger als zehn Minut
 
 ## Seiten bearbeiten
 
-Auf der Seite eines PDFs zeigt der Bereich **Seiten** jede Seite als kleines Bild. Dort drehst du einzelne Seiten,
+Auf der Seite eines PDFs zeigt die zugeklappte Karte **Seiten** im Reiter Einordnung jede Seite als kleines Bild. Dort drehst du einzelne Seiten,
 entfernst ausgewählte oder teilst das PDF nach einer Seite in zwei. Mehrere PDFs fügst du über die Mehrfachauswahl in
 Eingang oder Archiv zusammen: „Zusammenfügen“ in der Leiste öffnet darüber ein Panel, darin stehen sie in der
 Reihenfolge deiner Klicks, die du mit den Pfeilen änderst.
@@ -82,7 +83,7 @@ Reihenfolge deiner Klicks, die du mit den Pfeilen änderst.
 Das Original bleibt dabei Byte für Byte, wie es ist. Jede Änderung legt ein **neues Dokument** an, mit eigener
 Archivnummer und der Quelle „abgeleitet“; es kommt in den Eingang und wird wie jedes andere eingeordnet. Beim Teilen
 entstehen zwei. Tags, Dokumenttyp und Felder der Quelle übernimmt es nicht von selbst, denn es kann etwas anderes
-sein; „Ordnung der Quelle übernehmen“ setzt sie auf Wunsch.
+sein; „Tags und Felder der Quelle übernehmen“ setzt sie auf Wunsch.
 
 Auf beiden Seiten steht die Verknüpfung unter **Ableitungen**: „Abgeleitet aus …“ und „Daraus abgeleitet …“, mit
 Operation, Person und Zeitpunkt. Sie ist wie das Dokument versiegelt und steht im Verlauf und im Audit-Log, samt den

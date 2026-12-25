@@ -16,7 +16,7 @@ Steuerberatung sieht sie, der Prüfer nicht.
 
 [Regeln](eingang.md#regeln) schlagen vor, Workflows handeln. Eine Regel ändert nichts, bis jemand „Übernehmen“
 klickt; ein Workflow setzt Tags, Korrespondent, Dokumenttyp und Feldwerte sofort. Beides bleibt getrennt, damit klar ist, was nur ein
-Vorschlag ist und was Belegt selbst getan hat.
+Vorschlag ist und was Belegt selbst getan hat. Regeln stehen auf derselben Seite im Reiter **Vorschläge**.
 
 ## Anlegen
 

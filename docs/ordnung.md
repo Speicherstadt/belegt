@@ -4,15 +4,14 @@ description: >-
   Das Archiv in Belegt ordnen: Korrespondenten, Tags, Dokumenttypen und eigene Felder neben der Art, die die Frist bestimmt, mit Zuordnungsregeln, gelernten Vorschlägen, Filter, Suche und Verlauf.
 ---
 
-# Ordnung
+# Tags und Felder
 
 Neben der Art, die die Frist bestimmt ([Fristen](fristen.md)), ordnest du Dokumente mit Korrespondenten, Tags,
 Dokumenttypen und eigenen Feldern. Das sind Metadaten, nicht das Original: Sie lassen sich ändern, aber jede Änderung steht mit Person und
 Zeitpunkt im Audit-Log und im Verlauf des Dokuments. Anlegen darf nur der Inhaber, zuweisen auch
-[Mitarbeiter](zugaenge.md#mitarbeiter) mit dem Recht „bearbeiten“ in ihrem Sichtbereich; Steuerberatung und Prüfer sehen sie. Verwaltet werden sie auf der Seite Ordnung.
+[Mitarbeiter](zugaenge.md#mitarbeiter) mit dem Recht „bearbeiten“ in ihrem Sichtbereich; Steuerberatung und Prüfer sehen sie. Verwaltet werden sie auf der Seite **Tags und Felder**.
 
-
-Die Seite Ordnung hat vier Reiter: Korrespondenten, Tags, Dokumenttypen und eigene Felder. Der Reiter steht in der
+Sie hat vier Reiter: Korrespondenten, Tags, Dokumenttypen und eigene Felder. Der Reiter steht in der
 Adresse (`?bereich=tags`), ein Feld filtert die Liste nach Namen.
 
 ## Korrespondenten
@@ -65,6 +64,10 @@ Eigene Felder halten Werte je Dokument, etwa eine Vertragsnummer oder eine Summe
 Belegt prüft jeden Wert auf dem Server. Ein leerer Wert entfernt ihn. Ein Feld zu löschen löscht seine Werte, jeden
 einzeln im Audit-Log.
 
+Im Dokument speichert sich ein Feld selbst, sobald du es verlässt oder Enter drückst, und nur, wenn sich der Wert
+geändert hat. Passt eine Eingabe nicht, steht der Grund am Feld, und Belegt fragt, bevor sie beim Weiterblättern
+verloren geht.
+
 ## Zuordnungsregeln
 
 Jeder Korrespondent, Tag und Dokumenttyp kann eine Zuordnungsregel haben, wie in Paperless-ngx. Sie prüft, wenn ein
@@ -115,11 +118,14 @@ Dokumenttyp. „Übernehmen“ auf der Seite des Dokuments setzt sie. Die Reihen
 ## Direkt im Dokument anlegen
 
 Fehlt ein Tag, Korrespondent oder Dokumenttyp, legt „+ Neu“ unter der Auswahl im Dokument ihn an und setzt ihn gleich;
-die Seite Ordnung braucht es dafür nicht. Farbe und Zuordnungsregel lassen sich später dort ändern.
+die Seite „Tags und Felder“ braucht es dafür nicht. Farbe und Zuordnungsregel lassen sich später dort ändern.
 
 ## Filter und Suche
 
-Im Archiv filterst du nach Tags (der Knopf „Tags“ öffnet eine durchsuchbare Liste mit der Zahl der Dokumente je Tag; ein zweiter Klick schließt einen Tag aus, „Ohne Tag“ zeigt nur Dokumente ohne Tag; das Dokument hat alle gewählten oder, umgeschaltet, mindestens einen davon), nach
+Der Knopf „Filter“ im Archiv klappt die Filter auf. Was gilt, steht auch zugeklappt als Marke über der Liste; × nimmt
+einen Filter weg, „Filter zurücksetzen“ alle. Die Aufbewahrung (Pflicht, Frei, Im Eingang …) wählst du direkt daneben.
+
+Du filterst nach Tags (der Knopf „Tags“ öffnet eine durchsuchbare Liste mit der Zahl der Dokumente je Tag; ein zweiter Klick schließt einen Tag aus, „Ohne Tag“ zeigt nur Dokumente ohne Tag; das Dokument hat alle gewählten oder, umgeschaltet, mindestens einen davon), nach
 Korrespondent und Dokumenttyp (je ein Knopf mit durchsuchbarer Liste und der Zahl der Dokumente, auch „Ohne …“) und nach einem Feld: gesetzt, Text enthält, oder bei Betrag, Zahl und
 Datum von–bis. Dazu kommt ein Zeitraum nach dem Tag der Entstehung oder des Eingangs: letzte 7 oder 30 Tage,
 dieses oder letztes Jahr oder eigene Tage. Eine gespeicherte Ansicht mit „letzte 30 Tage“ meint immer die letzten 30
@@ -127,7 +133,7 @@ Tage, nicht die am Tag des Speicherns. Die Liste zeigt Korrespondent, Tags und D
 zeigt alle seine Dokumente. Die Suche findet die Namen von Korrespondent, Tags und Dokumenttyp und die Werte der
 Felder vom Typ Text, Auswahl und Link.
 
-Sortiert wird nach Eingang (neueste oder älteste zuerst), Titel, Tag der Entstehung oder Fristende, über die Auswahl „Sortierung“ oder in der Liste per Klick auf die Spaltenköpfe Name, Aufbewahrung und Eingang (ein zweiter Klick auf Eingang kehrt die Reihenfolge um). Suche, Filter,
+Sortiert wird nach Eingang (neueste oder älteste zuerst), Titel, Tag der Entstehung oder Fristende, über die Auswahl „Sortierung“ oder in der Tabelle per Klick auf die Spaltenköpfe Name, Aufbewahrung und Eingang (ein zweiter Klick auf Eingang kehrt die Reihenfolge um). Suche, Filter,
 Sortierung, Liste oder Kacheln und die Zahl je Seite stehen in der Adresse des Archivs; so lässt sich jede Ansicht als
 Link weitergeben oder als Lesezeichen ablegen.
 
@@ -173,7 +179,7 @@ Einstellungen, keine Unterlagen: Löschen geht jederzeit, jede Änderung steht i
 ## Mehrfachauswahl
 
 Eingang und Archiv zeigen 50 Dokumente je Seite (im Archiv auch 25 oder 100), darunter „1–50 von 312“ und die Knöpfe zum Blättern. Du wählst
-Dokumente mit den Kästchen aus, mit dem Kästchen im Kopf der Tabelle alle auf der Seite; beim Blättern beginnt die
+Dokumente mit den Kästchen aus, mit dem Kästchen darüber alle auf der Seite; beim Blättern beginnt die
 Auswahl neu. Sobald etwas gewählt ist, schwebt unten eine Leiste über der Liste: wie viele gewählt sind,
 die Zahl, × zum Aufheben und die Aktionen (Tags, Korrespondent, Typ, Feld, Einordnen, bei PDFs Zusammenfügen, ZIP); Tags, Korrespondent und Typ wählst du in einer durchsuchbaren Liste über dem Knopf, ein Klick setzt sie sofort für alle (bei Tags: ✓ alle, – manche; ein neuer Name legt den Tag an); Feld, Einordnen und Zusammenfügen öffnen ein Formular darüber. Das Ergebnis steht danach an
 derselben Stelle, bis du es schließt. Dann wendest du eine Aktion auf alle an: Tag hinzufügen oder entfernen, Korrespondent oder Dokumenttyp setzen, Feldwert setzen oder
