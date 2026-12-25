@@ -83,12 +83,13 @@ export const eingedeutscht = (err: unknown): unknown =>
   istPdfFehler(err) ? Object.assign(new Error(pdfMeldung(err.code)), { pdfCode: err.code }) : err;
 
 /**
- * Fehler, die nicht am Dokument liegen und beim nächsten Versuch weg sein können (zu viele Aufträge, Herunterfahren):
+ * Fehler, die nicht am Dokument liegen und beim nächsten Versuch weg sein können (zu viele Aufträge, Herunterfahren,
+ * voller Datenträger; ein Kindprozess gibt davon nur die Meldung weiter):
  * Sie werden nicht am Dokument festgehalten
  */
 export const voruebergehend = (err: unknown): boolean => {
   const code = istPdfFehler(err) ? err.code : (err as { pdfCode?: PdfErrorCode } | null)?.pdfCode;
-  return code === "busy" || code === "closed";
+  return code === "busy" || code === "closed" || (err instanceof Error && err.message.startsWith("ENOSPC"));
 };
 
 /** Wirft, wenn die Frist (Zeitpunkt in ms) vorbei ist: Viele kurze Aufträge zusammen haben sonst keine Grenze */
