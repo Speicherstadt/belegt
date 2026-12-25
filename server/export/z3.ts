@@ -167,9 +167,17 @@ const scopedOrganization = ({ von, bis }: ExportDateRange) => sql`
      and coalesce(new_value, old_value) ->> 'dokument_id' in (
        select d.id::text from dokumente d where belegt_dokument_tag(d.id) between ${von}::date and ${bis}::date))`;
 
-/** Die neue Zeile eines Eintrags; der Text einer gelöschten Mail ist durch einen Hinweis ersetzt */
-const auditValue = sql`
-    case when table_name = 'mails' and exists (select 1 from loeschungen l
+const HIDDEN = "[nur für den Inhaber]";
+
+/**
+ * Die neue Zeile eines Eintrags; der Text einer gelöschten Mail ist durch einen Hinweis ersetzt, ohne mailboxes auch, in
+ * welches Postfach eine Mail zurückging
+ */
+const auditValue = (mailboxes: boolean) => sql`
+    case when table_name = 'zurueckgelegte_mails' and not ${mailboxes}::boolean
+         then new_value || jsonb_build_object('host', ${HIDDEN}::text, 'benutzer', ${HIDDEN}::text, 'ordner', ${HIDDEN}::text,
+                                              'meldung', ${HIDDEN}::text)
+         when table_name = 'mails' and exists (select 1 from loeschungen l
                 where l.dokument_id::text = new_value ->> 'dokument_id' and l.bestaetigt_am is not null)
          then jsonb_set(new_value, '{text}', '"[mit der Löschung entfernt]"')
          else new_value end`;
@@ -177,7 +185,7 @@ const auditValue = sql`
 async function auditLogCsv(
   { db }: Umgebung,
   { von, bis }: ExportDateRange,
-  onlyPeriodDocuments: boolean,
+  { onlyPeriodDocuments, mailboxes }: Required<ExportScope>,
 ): Promise<string> {
   const rows = await db.execute<{
     seq: string;
@@ -190,7 +198,7 @@ async function auditLogCsv(
     prev_hash: string;
     row_hash: string;
   }>(sql`
-    select seq, at, actor, table_name, row_id, action, ${auditValue} as new_value,
+    select seq, at, actor, table_name, row_id, action, ${auditValue(mailboxes)} as new_value,
            encode(prev_hash, 'hex') as prev_hash, encode(row_hash, 'hex') as row_hash
       from audit_log
      where (at at time zone 'Europe/Berlin')::date between ${von}::date and ${bis}::date
@@ -228,6 +236,13 @@ async function auditCheckValue({ db }: Umgebung): Promise<string> {
   return head ? `${formatPruefwert({ seq: Number(head.seq), hash: head.hash })}\n` : "Das Audit-Log ist leer.\n";
 }
 
+interface ExportScope {
+  /** Prüferzugang: im Protokoll nur Einträge zu Dokumenten des Zeitraums, keine Sperren, Regeln oder Zugänge */
+  onlyPeriodDocuments?: boolean;
+  /** In welches Postfach eine Mail zurückging: nur für den Inhaber mit Sitzung */
+  mailboxes?: boolean;
+}
+
 /**
  * Baut das ZIP als Stream: Jedes Original wird erst gelesen, wenn das ZIP bei ihm ankommt, und nach seinem Hash
  * geprüft (der Speicher lehnt eine veränderte Datei ab). Fehlt eine Datei oder passt sie nicht, bricht der Export ab,
@@ -236,8 +251,7 @@ async function auditCheckValue({ db }: Umgebung): Promise<string> {
 export async function exportZ3(
   environment: Umgebung,
   dateRange: ExportDateRange,
-  /** Prüferzugang: im Protokoll nur Einträge zu Dokumenten des Zeitraums, keine Sperren, Regeln oder Zugänge */
-  { onlyPeriodDocuments = false }: { onlyPeriodDocuments?: boolean } = {},
+  { onlyPeriodDocuments = false, mailboxes = false }: ExportScope = {},
 ): Promise<ReadableStream<Uint8Array>> {
   const documents = await loadDocumentsInRange(environment, dateRange);
   const ids = documents.map((d) => d.id);
@@ -276,7 +290,7 @@ export async function exportZ3(
     { name: DELIVERIES.path, content: csv(columnNames(DELIVERIES), await deliveryRows(environment.db, ids)) },
     { name: TAGS.path, content: csv(columnNames(TAGS), await tagRows(environment.db, ids)) },
     { name: FIELDS.path, content: csv(columnNames(FIELDS), await fieldRows(environment.db, ids)) },
-    { name: AUDIT_LOG.path, content: await auditLogCsv(environment, dateRange, onlyPeriodDocuments) },
+    { name: AUDIT_LOG.path, content: await auditLogCsv(environment, dateRange, { onlyPeriodDocuments, mailboxes }) },
     {
       name: "index.xml",
       content: beschreibungXml({

@@ -6,6 +6,7 @@ import { zeitpunkt } from "../lib/format.ts";
 import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { MailDeliveries } from "./MailDeliveries.tsx";
+import { MailReturnButton } from "./MailReturn.tsx";
 
 /**
  * Kopf, Text, Anhänge, Unterhaltung und Zustellungen einer Mail; bei einem Anhang der Verweis auf seine Mail.
@@ -73,6 +74,9 @@ export function MailSection({
             m.mail_report_unreadable()
           )}
         </p>
+      )}
+      {role === "inhaber" && !deleted && d.journalbericht !== "unlesbarer_bericht" && (
+        <MailReturnButton dokumentId={dokumentId} mail={d} />
       )}
       {d.text && (
         <p className="m-0 max-h-80 overflow-auto whitespace-pre-wrap rounded-md bg-subtle p-3 text-sm">{d.text}</p>

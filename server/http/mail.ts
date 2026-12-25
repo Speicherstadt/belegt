@@ -1,5 +1,5 @@
 import { bodyLimit } from "hono/body-limit";
-import type { MailView, Suggestions } from "../../shared/api/documents.ts";
+import type { MailReturn, MailView, Suggestions } from "../../shared/api/documents.ts";
 import { canSeeEnvelopes } from "../../shared/roles.ts";
 import { aiSuggestionFor } from "../ai/suggestions.ts";
 import { laden } from "../dokumente/dokumente.ts";
@@ -18,12 +18,13 @@ import {
   listenMitOrdnung as regelnListen,
   vorschlag,
 } from "../mail/regeln.ts";
+import { MailReturnError, MailReturnInput, returnMail } from "../mail/return-mail.ts";
 import { matchingSuggestionFor } from "../matching/suggestions.ts";
 import { istKonflikt, vorschlagImSichtbereich } from "../ordnung/ordnung.ts";
 import { importVorschlagZu } from "../paperless/kern.ts";
 import { sichtbareIds, sichtVon } from "../zugang/sicht.ts";
 
-import { type App, type AppUmgebung, akteur, dateinameKodiert, Id, MAX_UPLOAD } from "./gemeinsam.ts";
+import { type App, type AppUmgebung, akteur, dateinameKodiert, Id, MAX_UPLOAD, nurInhaber } from "./gemeinsam.ts";
 
 const KEIN_VORSCHLAG: Suggestions = {
   vorschlag: null,
@@ -106,8 +107,30 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
     });
   });
 
+  returnRoute(app, umgebung);
   suggestionRoute(app, umgebung);
   ruleRoutes(app, umgebung);
+}
+
+/** Legt eine archivierte Mail in ein eingerichtetes Postfach zurück: nur der Inhaber mit Sitzung */
+function returnRoute(app: App, umgebung: AppUmgebung) {
+  app.post("/api/dokumente/:id/zuruecklegen", async (c) => {
+    if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
+    const id = Id.safeParse(c.req.param("id"));
+    if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
+    const { schluessel, oeffnen, oauth, abfragen } = umgebung;
+    if (!schluessel || !oeffnen) return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
+    const input = MailReturnInput.safeParse(await c.req.json().catch(() => null));
+    if (!input.success) return c.json({ fehler: "Postfach fehlt", details: input.error.issues }, 400);
+    try {
+      const actor = akteur(c.get("nutzer"));
+      const result = await returnMail(umgebung, schluessel, id.data, input.data, actor, oeffnen, { oauth, abfragen });
+      return c.json(result satisfies MailReturn, result.ergebnis === "abgelegt" ? 201 : 200);
+    } catch (err) {
+      if (!(err instanceof MailReturnError)) throw err;
+      return c.json({ fehler: err.message, ...(err.reason ? { grund: err.reason } : {}) }, err.status);
+    }
+  });
 }
 
 /** Alle Vorschläge zu einem Dokument, soweit der Zugang sie sieht */

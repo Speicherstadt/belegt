@@ -292,3 +292,30 @@ export interface DerivedDocuments {
 
 /** 409 beim Hochladen: das vorhandene Dokument; id und asn null, wenn der Zugang es nicht sehen darf */
 export type ExistingDocument = { id: string; asn: number } | { id: null; asn: null };
+
+/** Ordner, den Belegt fürs Zurücklegen von Mails vorschlägt und bei Bedarf anlegt */
+export const RETURN_FOLDER = "Aus dem Archiv";
+
+/** Viele Mailserver unterscheiden bei Ordnern keine Groß- und Kleinschreibung */
+export const sameFolderName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * Der Ordner fürs Zurücklegen auf der obersten Ebene. Manche IMAP-Server legen Ordner nur unter INBOX an, andere unter
+ * einem eigenen Präfix wie „Mail/“, das nur kennt, wer verbunden ist
+ */
+export const isReturnFolder = (path: string, prefix = "") =>
+  sameFolderName(
+    prefix && path.startsWith(prefix) ? path.slice(prefix.length) : path.replace(/^INBOX[./]/i, ""),
+    RETURN_FOLDER,
+  );
+
+/** POST /api/dokumente/:id/zuruecklegen */
+export interface MailReturn {
+  /** vorhanden: Das Postfach hatte die Mail schon, Belegt hat keine zweite abgelegt; bei JMAP kam sie nur in den Ordner */
+  ergebnis: "abgelegt" | "vorhanden";
+  /** Benutzer des Postfachs */
+  postfach: string;
+  ordner: string;
+  /** Liefert das Postfach die Mail Byte für Byte wie abgelegt? null: ließ sich nicht prüfen */
+  unveraendert: boolean | null;
+}

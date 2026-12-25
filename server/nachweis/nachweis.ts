@@ -1,7 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Datenbank } from "../db/client.ts";
 import { type Ereignis, laden, verlauf } from "../dokumente/dokumente.ts";
-import type { Sicht } from "../zugang/sicht.ts";
 
 /*
  * Nachweis eines Dokuments (docs/pruefung.md#nachweis): was Belegt über ein Original belegen kann, an einer Stelle.
@@ -30,11 +29,11 @@ export interface Nachweis {
 export async function nachweisZu(
   db: Datenbank,
   id: string,
-  { notizen = true, sicht }: { notizen?: boolean; sicht?: Sicht } = {},
+  options: Parameters<typeof verlauf>[2] = {},
 ): Promise<Nachweis | null> {
   const d = await laden(db, id);
   if (!d) return null;
-  const v = await verlauf(db, id, { notizen, sicht });
+  const v = await verlauf(db, id, options);
   const eingang = v.ereignisse.find((e) => e.tabelle === "dokumente" && e.aktion === "INSERT");
   const eingangSeq = eingang?.seq ?? 0;
   const [z] = await db.execute<{ dienst: string; zeit: Date; seq: string; hash: string; seriennummer: string }>(
