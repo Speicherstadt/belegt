@@ -4,6 +4,7 @@ import type { AccessDateRange } from "../access/invitations.ts";
 import type { Angemeldet } from "../auth.ts";
 import { lockAuditLog, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
+import { isArchiveReference, isArchiveRow } from "../documents/mail-archive.ts";
 
 /*
  * Die eine Stelle, die entscheidet, welche Dokumente ein Zugang sieht (docs/zugaenge.md). Der Prüfer sieht die
@@ -22,6 +23,12 @@ export function sichtVon(n: Pick<Angemeldet, "id" | "zeitraum" | "sichtbereich">
   if (n.sichtbereich) return { bereich: n.sichtbereich, nutzerId: n.id };
   return undefined;
 }
+
+/** Ob die Sicht etwas ausschließt; ein leerer Sichtbereich zeigt alle Dokumente (docs/zugaenge.md#mitarbeiter) */
+export const isRestricted = ({ bereich }: Sicht): boolean =>
+  !bereich ||
+  bereich.nurEigeneMails ||
+  [bereich.tags, bereich.ohneTags, bereich.dokumenttypen, bereich.korrespondenten].some((ids) => ids.length > 0);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -50,22 +57,17 @@ type Rows = "many" | "few";
  * - ohneOrdnung und das Dokument hat weder Tag noch Typ noch Korrespondenten, oder
  * - er hat es selbst hochgeladen und es hat noch keine Ordnung (sonst verschwände es nach dem Hochladen), oder
  * - es ist eine Mail mit einer seiner Mailadressen oder ein Anhang einer solchen Mail (ownMail).
+ * Eine Mail zählt nur als passend, wenn auch alles darin passt (contentsVisible); dasselbe gilt für den Zeitraum.
+ * Ganze Mailarchive und Mails, in denen eines steckt, sieht keine eingeschränkte Sicht (hasMailArchive).
  * rows ändert nur den Rechenweg, nie das Ergebnis.
  */
 export function sichtBedingung(spalte: string, sicht?: Sicht, rows: Rows = "many"): SQL {
   if (!sicht) return sql`true`;
-  // Mail und Anhänge nur gemeinsam: Die Datei einer Mail (.eml) enthält ihre Anhänge, also sieht eine eingeschränkte
-  // Sicht die Mail nur, wenn sie jeden ihrer Anhänge sieht (docs/zugaenge.md), auch die, die schon vorher als Dokument
-  // im Archiv lagen (mail_verweise, server/dokumente/doppelt.ts). Ein Anhang, den er nur über eine eigene Mail sieht,
-  // zählt hier nicht: Er macht eine fremde Mail nicht sichtbar
-  const basis = sql`(${basisBedingung(spalte, sicht)}
-    and not exists (select 1 from mail_anhaenge sb_ma where sb_ma.mail_dokument_id = ${sql.raw(spalte)}
-                     and not ${basisBedingung("sb_ma.anhang_dokument_id", sicht)})
-    and not exists (select 1 from mail_verweise sb_mv where sb_mv.mail_dokument_id = ${sql.raw(spalte)}
-                     and not ${basisBedingung("sb_mv.dokument_id", sicht)}))`;
+  const basis = sql`(${basisBedingung(spalte, sicht)} and ${contentsVisible(spalte, sicht, rows)})`;
   const { mailadressen = [], ohneTags = [] } = sicht.bereich ?? {};
   const visible = mailadressen.length ? sql`(${basis} or ${ownMail(spalte, mailadressen, ohneTags, rows)})` : basis;
-  return ohneTags.length ? sql`(not ${hiddenBy(spalte, ohneTags, rows)} and ${visible})` : visible;
+  const allowed = ohneTags.length ? sql`not ${hiddenBy(spalte, ohneTags, rows)} and ${visible}` : visible;
+  return isRestricted(sicht) ? sql`(not ${hasMailArchive(spalte, rows)} and ${allowed})` : allowed;
 }
 
 const hasTag = (spalte: string, ids: string[]) =>
@@ -83,18 +85,68 @@ const LINKS = sql`(select mail_dokument_id as mail, anhang_dokument_id as file f
 const once = (query: SQL) => sql`(select unnest(array(${query})))`;
 
 /**
- * Das Dokument hat einen der Tags oder ist eine Mail, in der ein solches steckt, auch in einer Mail als Anhang einer
- * Mail; union nimmt jede nur einmal, darum endet es auch bei einem Kreis
+ * Wahr, wenn die Sicht alles sieht, was in der Mail steckt, über alle Ebenen: Die Datei einer Mail (.eml) enthält ihre
+ * Anhänge, auch die einer angehängten Mail und die, die schon vorher als Dokument im Archiv lagen (mail_verweise,
+ * server/dokumente/doppelt.ts; docs/zugaenge.md). Ein Anhang, den die Sicht nur über eine eigene Mail sieht, zählt
+ * hier nicht: Er macht eine fremde Mail nicht sichtbar. union nimmt jedes nur einmal, darum endet es auch bei einem Kreis.
+ *
+ * Für viele Zeilen prüft es die direkten Anhänge je Zeile; tiefer geht es nur bei Mails, die selbst an einer Mail
+ * hängen: Das sind wenige, und alle, in denen etwas Unsichtbares steckt, rechnet Postgres einmal aus (once)
  */
-function hiddenBy(spalte: string, tags: string[], rows: Rows): SQL {
+function contentsVisible(spalte: string, sicht: Sicht, rows: Rows): SQL {
   const d = sql.raw(spalte);
-  const tagged = sql`sb_t.tag_id = any(${uuids(tags)})`;
+  if (rows === "few")
+    return sql`not exists (select 1 from ${once(sql`with recursive sb_c (id) as (
+          select sb_l.file from ${LINKS} sb_l where sb_l.mail = ${d}
+          union select sb_l.file from sb_c join ${LINKS} sb_l on sb_l.mail = sb_c.id)
+        select id from sb_c`)} sb_x (id) where not ${basisBedingung("sb_x.id", sicht)})`;
+  return sql`(not exists (select 1 from mail_anhaenge sb_ma where sb_ma.mail_dokument_id = ${d}
+                     and not ${basisBedingung("sb_ma.anhang_dokument_id", sicht)})
+    and not exists (select 1 from mail_verweise sb_mv where sb_mv.mail_dokument_id = ${d}
+                     and not ${basisBedingung("sb_mv.dokument_id", sicht)})
+    and ${d} not in ${once(sql`with recursive sb_n (mail, file) as materialized (
+          select sb_l.mail, sb_l.file from ${LINKS} sb_l where sb_l.mail in ${once(sql`select sb_f.file from ${LINKS} sb_f`)}),
+        sb_i (id) as (select sb_n.mail from sb_n where not ${basisBedingung("sb_n.file", sicht)}
+          union select sb_l.mail from sb_i join ${LINKS} sb_l on sb_l.file = sb_i.id)
+        select id from sb_i`)})`;
+}
+
+/** Welche Dokumente gemeint sind: Zeilen sb_t einer Tabelle, deren Spalte id das Dokument nennt */
+interface Marked {
+  table: SQL;
+  id: SQL;
+  where: SQL;
+}
+
+/**
+ * Das Dokument ist ein ganzes Mailarchiv (PST, OST, MBOX) oder eine Mail, in der eines steckt: Darin liegen Mails aller
+ * Personen, darum sehen es nur Zugänge ohne Einschränkung. Die Mails daraus sind einzeln archiviert
+ */
+export const hasMailArchive = (spalte: string, rows: Rows = "many") =>
+  // Zwei Abfragen statt einer mit union: So findet Postgres ein einzelnes Dokument über die Indizes
+  sql`(${contains(spalte, { table: sql`dokumente`, id: sql`sb_t.id`, where: isArchiveRow }, rows)}
+    or ${contains(spalte, { table: sql`mail_verweise`, id: sql`sb_t.mail_dokument_id`, where: isArchiveReference }, rows)})`;
+
+/** Das Dokument hat einen der Tags oder ist eine Mail, in der ein solches steckt (contains) */
+const hiddenBy = (spalte: string, tags: string[], rows: Rows) =>
+  contains(
+    spalte,
+    { table: sql`dokument_tags`, id: sql`sb_t.dokument_id`, where: sql`sb_t.tag_id = any(${uuids(tags)})` },
+    rows,
+  );
+
+/**
+ * Das Dokument ist eines der gemeinten oder eine Mail, in der eines steckt, auch in einer Mail als Anhang einer Mail;
+ * union nimmt jede nur einmal, darum endet es auch bei einem Kreis
+ */
+function contains(spalte: string, { table, id, where }: Marked, rows: Rows): SQL {
+  const d = sql.raw(spalte);
   return rows === "few"
     ? sql`exists (select 1 from ${once(sql`with recursive sb_h (id) as (
             select ${d} union select sb_l.file from sb_h join ${LINKS} sb_l on sb_l.mail = sb_h.id)
-          select id from sb_h`)} sb_x (id) join dokument_tags sb_t on sb_t.dokument_id = sb_x.id and ${tagged})`
+          select id from sb_h`)} sb_x (id) join ${table} sb_t on ${id} = sb_x.id and ${where})`
     : sql`(${d} in ${once(sql`with recursive sb_h (id) as (
-          select sb_t.dokument_id from dokument_tags sb_t where ${tagged}
+          select ${id} from ${table} sb_t where ${where}
           union select sb_l.mail from sb_h join ${LINKS} sb_l on sb_l.file = sb_h.id)
         select id from sb_h`)})`;
 }
@@ -135,6 +187,15 @@ export function fremdeMail(spalte: string, sicht?: Sicht, rows: Rows = "many"): 
                       and not ${sichtBedingung("sb_pm.mail_dokument_id", sicht, rows)})`;
 }
 
+/** Ob das Dokument ein Anhang einer Mail ist, die die Sicht nicht sieht (fremdeMail) */
+export async function hasHiddenMail(db: Datenbank | Tx, id: string, sicht?: Sicht): Promise<boolean> {
+  if (!sicht) return false;
+  const [row] = await db.execute<{ hidden: boolean }>(
+    sql`select ${fremdeMail("d.id", sicht, "few")} as hidden from dokumente d where d.id = ${id}`,
+  );
+  return row?.hidden ?? false;
+}
+
 /** Die Bedingung für ein einzelnes Dokument, ohne Mail, Anhänge, Mailadressen und ausgeschlossene Tags */
 function basisBedingung(spalte: string, sicht: Sicht): SQL {
   const d = sql.raw(spalte);
@@ -173,8 +234,8 @@ export async function sichtbareIds(db: Datenbank | Tx, ids: string[], sicht?: Si
 export const AUS_DEM_SICHTBEREICH =
   "Danach läge das Dokument außerhalb deines Sichtbereichs; diese Änderung kann nur der Inhaber vornehmen.";
 
-/** Meldung, wenn ein Mitarbeiter beim Einordnen einen Korrespondenten nennt, den es in der Liste nicht gibt */
-export const NEUER_KORRESPONDENT = "Diesen Korrespondenten gibt es nicht; neue legt nur der Inhaber an.";
+/** Meldung, wenn ein Mitarbeiter beim Einordnen einen Korrespondenten nennt, der nicht in seiner Liste steht */
+export const NEUER_KORRESPONDENT = "Dieser Korrespondent steht nicht in deiner Liste; neue legt nur der Inhaber an.";
 
 /** Fehler, den die Routen als 409 melden: Die Änderung darf nur der Inhaber vornehmen */
 export const nurFuerInhaber = (meldung: string) => Object.assign(new Error(meldung), { sichtbereich: true });

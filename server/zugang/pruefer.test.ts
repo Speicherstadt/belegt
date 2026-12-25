@@ -197,4 +197,29 @@ describe.skipIf(!testDatenbankUrl)("Prüferzugang gegen Postgres", () => {
     expect(protokoll).not.toContain('anna@example.org"');
     expect(protokoll).not.toContain("pruefer@example.org");
   });
+
+  it("nennt Tags, Dokumenttypen und Korrespondenten, die an Dokumenten seines Zeitraums vorkommen", async () => {
+    for (const [name, id] of [
+      ["Innen", drin.id],
+      ["Vorher", draussen.id],
+    ] as const) {
+      const neu = async (pfad: string) => (await (await als(inhaber)(pfad, json({ name }))).json()).id as string;
+      const [tag, dokumenttyp, korrespondent] = [
+        await neu("/api/tags"),
+        await neu("/api/dokumenttypen"),
+        await neu("/api/korrespondenten"),
+      ];
+      const res = await als(inhaber)(
+        `/api/dokumente/${id}/ordnung`,
+        json({ tagsHinzu: [tag], dokumenttyp, korrespondent }),
+      );
+      expect(res.status).toBe(200);
+    }
+    const namen = async (cookie: string, pfad: string) =>
+      (await (await als(cookie)(pfad)).json()).map((e: { name: string }) => e.name);
+    for (const pfad of ["/api/tags", "/api/dokumenttypen", "/api/korrespondenten"]) {
+      expect(await namen(pruefer, pfad)).toEqual(["Innen"]);
+      expect(await namen(inhaber, pfad)).toEqual(["Innen", "Vorher"]);
+    }
+  });
 });

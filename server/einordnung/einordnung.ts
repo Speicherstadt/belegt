@@ -7,7 +7,7 @@ import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { einordnungen, sperren } from "../db/schema.ts";
 import { changeWithinScope, NEUER_KORRESPONDENT, nurFuerInhaber, type Sicht } from "../zugang/sicht.ts";
-import { korrespondentMitNamen, korrespondentSetzen, korrespondentVorhanden } from "./korrespondent-setzen.ts";
+import { korrespondentMitNamen, korrespondentSetzen, listedCorrespondent } from "./korrespondent-setzen.ts";
 import { extensionOver } from "./retention-extension.ts";
 
 export { RETENTION_KINDS as ARTEN };
@@ -54,7 +54,7 @@ export function einordnen(
 
 /**
  * Wie einordnen, in einer laufenden Transaktion mit Akteur (Sammelbearbeitung). Mit dem Sichtbereich eines Mitarbeiters
- * nur Korrespondenten aus der Liste: Listen ändert nur der Inhaber (docs/zugaenge.md).
+ * nur Korrespondenten aus seiner Liste: Listen ändert nur der Inhaber (docs/zugaenge.md).
  */
 export async function einordnenIn(
   tx: Tx,
@@ -72,9 +72,11 @@ export async function einordnenIn(
   const korrespondent = !name
     ? null
     : sicht?.bereich
-      ? await korrespondentVorhanden(tx, name)
+      ? await listedCorrespondent(tx, name, sicht, dokumentId)
       : await korrespondentMitNamen(tx, name);
-  if (name && !korrespondent) throw nurFuerInhaber(NEUER_KORRESPONDENT);
+  // Das Formular schickt den Namen aus der letzten Einordnung mit, auch wenn ihn das Dokument nicht mehr hat: Er bleibt
+  const kept = name && !korrespondent ? ((await aktuelle(tx, dokumentId))?.korrespondent ?? null) : null;
+  if (name && !korrespondent && kept?.toLowerCase() !== name.toLowerCase()) throw nurFuerInhaber(NEUER_KORRESPONDENT);
   const [neu] = await tx
     .insert(einordnungen)
     .values({
@@ -83,7 +85,7 @@ export async function einordnenIn(
       entstanden: eingabe.entstanden,
       fristBis: frist.bis,
       titel: eingabe.titel || null,
-      korrespondent: korrespondent?.name ?? null,
+      korrespondent: korrespondent?.name ?? kept,
     })
     .returning();
   if (korrespondent) await korrespondentSetzen(tx, dokumentId, korrespondent.id);

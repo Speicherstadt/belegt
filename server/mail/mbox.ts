@@ -1,3 +1,5 @@
+import { ANFANG, MIT_DATUM } from "../documents/mbox-start.ts";
+
 /*
  * Teilt ein MBOX-Archiv (Export aus Thunderbird, Google Takeout und anderen) in einzelne Mails. Eine Mail beginnt mit
  * einer Zeile „From “ am Zeilenanfang (RFC 4155). Zeilen im Text, die selbst mit „From “ beginnen, sind beim
@@ -5,11 +7,7 @@
  * gehört nicht zur Mail. Manche Programme maskieren nicht; deshalb trennt eine Zeile nur, wenn sie danach aussieht.
  */
 
-/** Vor der ersten Trennzeile dürfen eine Bytefolge-Marke (UTF-8) und Leerzeilen stehen */
-const ANFANG = /^(?:\xEF\xBB\xBF)?(?:[ \t]*\r?\n)*(?=From )/;
 const FROM_ZEILE = /^From [^\r\n]*\r?\n/gm;
-/** Wochentag, Uhrzeit und Jahr wie in „From a@example.com Tue Nov  3 08:12:04 2026“ */
-const MIT_DATUM = /\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b.*\b\d{1,2}:\d{2}\b.*\b\d{4}\b/;
 const KOPFZEILE = /[!-9;-~]+[ \t]*:/y;
 const MASKIERT = /^>(>*From )/gm;
 

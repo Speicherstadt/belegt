@@ -133,6 +133,26 @@ test("geteilte Dateien kommen erst nach dem Klick in den Eingang", async ({ page
   await expect(page.getByRole("link", { name })).toBeVisible();
 });
 
+test("eine abgelehnte geteilte Datei bleibt mit Grund liegen und geht nicht noch einmal hinaus", async ({ page }) => {
+  await page.goto("/");
+  await workerBereit(page);
+  await teilen(page, { name: "gross.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%gross\n") });
+  await page.route("**/api/dokumente", (route) =>
+    route.fulfill({ status: 413, contentType: "application/json", body: JSON.stringify({ fehler: "Datei zu groß" }) }),
+  );
+  const upload = page.getByRole("button", { name: "In den Eingang" });
+  await upload.click();
+  const list = page.getByRole("list", { name: "Geteilte Dateien" });
+  await expect(list).toContainText("gross.pdf");
+  await expect(list.getByRole("alert")).toContainText("Datei zu groß");
+  await expect(upload).toHaveCount(0);
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(axe.violations).toEqual([]);
+  await page.getByRole("button", { name: "Verwerfen" }).click();
+  await expect(page.getByRole("heading", { name: "Geteilte Dateien" })).toBeVisible();
+  await expect(list).toHaveCount(0);
+});
+
 test("verworfen oder von einer fremden Seite geteilt, kommt nichts in den Eingang", async ({ page, context }, info) => {
   const name = `verworfen-${info.project.name}.pdf`;
   await page.goto("/");

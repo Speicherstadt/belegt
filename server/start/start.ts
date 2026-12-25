@@ -4,6 +4,7 @@ import type { DeadlineEntry, Start } from "../../shared/api/start.ts";
 import type { Angemeldet } from "../auth.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
+import { runWithoutJit } from "../db/run-without-jit.ts";
 import { quellen, startKacheln } from "../db/schema.ts";
 import { underHold } from "../einordnung/einordnung.ts";
 import { keptUntil } from "../einordnung/retention-extension.ts";
@@ -32,14 +33,16 @@ export async function startCounts(
   }: { today: string; inboxFolder?: boolean; disk?: { gesamt: number; frei: number } },
 ): Promise<Start> {
   const scope = scopeOf(user);
-  const [counts] = await db.execute<{
+  const [counts] = await runWithoutJit<{
     gesamt: string;
     eingang: string;
     dieses_jahr: string;
     vorjahr: string;
     fristen: string;
     verlauf: string[];
-  }>(sql`
+  }>(
+    db,
+    sql`
     with aktiv as (
       select d.id, d.eingegangen_am, e.id as einordnung, ${keptUntil} as frist_bis
         from dokumente d
@@ -61,7 +64,8 @@ export async function startCounts(
                 left join aktiv a on date_trunc('month', a.eingegangen_am at time zone 'Europe/Berlin') = m.monat
                group by m.monat) v) as verlauf,
            count(*) filter (where frist_bis between ${today}::date and ${today}::date + 90) as fristen
-      from aktiv`);
+      from aktiv`,
+  );
   const base: Start = {
     eingang: Number(counts?.eingang ?? 0),
     gesamt: Number(counts?.gesamt ?? 0),

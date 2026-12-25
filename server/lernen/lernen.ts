@@ -4,7 +4,7 @@ import type { RetentionKind } from "../../shared/retention.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumenttypen, klassifikator, korrespondenten, tags } from "../db/schema.ts";
 import { attributeJoins, attributeText, textFor } from "../matching/attributes.ts";
-import { fremdeMail, type Sicht, sichtBedingung } from "../zugang/sicht.ts";
+import { hasHiddenMail, type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { type Beispiel, lernen, type Modell, type Treffer, vorhersagen, woerterAus } from "./klassifikator.ts";
 
 /*
@@ -175,13 +175,11 @@ export async function gelerntInSicht(
         and ${sichtBedingung("x.id", sicht)}`)
       )[0]?.n ?? 0,
     );
-  const [fremd] = await db.execute<{ ja: boolean }>(
-    sql`select ${fremdeMail("d.id", sicht, "few")} as ja from dokumente d where d.id = ${dokumentId}`,
-  );
+  const fremd = await hasHiddenMail(db, dokumentId, sicht);
   const anpassen = async <T extends Erklaerung>(e: T, von: ReturnType<typeof sql>): Promise<T> => ({
     ...e,
     anzahl: await zahl(von),
-    woerter: fremd?.ja ? [] : e.woerter,
+    woerter: fremd ? [] : e.woerter,
   });
   return {
     art: v.art

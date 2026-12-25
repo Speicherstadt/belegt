@@ -27,23 +27,38 @@ async function eintraege(): Promise<{ anfrage: Request; datei: File }[]> {
   return liste;
 }
 
+/** Eine geteilte Datei; id ist ihre Adresse in der Zwischenablage */
+export interface SharedFile {
+  id: string;
+  file: File;
+}
+
 /** Die geteilten Dateien in der Reihenfolge, in der sie kamen */
-export async function geteilteDateien(): Promise<File[]> {
-  return (await eintraege()).map((e) => e.datei);
+export async function geteilteDateien(): Promise<SharedFile[]> {
+  return (await eintraege()).map((e) => ({ id: e.anfrage.url, file: e.datei }));
 }
 
 /**
- * Lädt die geteilten Dateien nacheinander hoch und entfernt jede, sobald sie angekommen ist: Scheitert eine, lädt ein
- * zweiter Versuch nur den Rest hoch, ohne doppelte Dokumente. Gibt die Zahl der hochgeladenen zurück.
+ * Lädt die geteilten Dateien nacheinander hoch und entfernt jede, sobald sie angekommen ist. Eine gescheiterte bleibt
+ * liegen und hält die übrigen nicht auf; ein zweiter Versuch lädt nur den Rest hoch, ohne doppelte Dokumente und ohne
+ * die aus skip.
  */
-export async function geteiltHochladen(hochladen: (datei: File) => Promise<unknown>): Promise<number> {
-  const liste = await eintraege();
+export async function geteiltHochladen(
+  hochladen: (datei: File) => Promise<unknown>,
+  skip: ReadonlySet<string> = new Set(),
+): Promise<{ uploaded: number; failed: { id: string; name: string; error: unknown }[] }> {
+  const failed: { id: string; name: string; error: unknown }[] = [];
+  const liste = (await eintraege()).filter((e) => !skip.has(e.anfrage.url));
   for (const { anfrage, datei } of liste) {
-    await hochladen(datei);
-    await (await caches.open(TEILEN_CACHE)).delete(anfrage);
+    try {
+      await hochladen(datei);
+      await (await caches.open(TEILEN_CACHE)).delete(anfrage);
+    } catch (error) {
+      failed.push({ id: anfrage.url, name: datei.name, error });
+    }
   }
-  await geteilteVerwerfen();
-  return liste.length;
+  if (!(await eintraege()).length) await geteilteVerwerfen();
+  return { uploaded: liste.length - failed.length, failed };
 }
 
 export async function hatGeteilteDateien(): Promise<boolean> {

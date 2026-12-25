@@ -6,15 +6,8 @@ import type { Datenbank } from "../db/client.ts";
 import { dokumentKorrespondenten, korrespondenten, regeln, workflows } from "../db/schema.ts";
 import type { Korrespondent } from "../einordnung/korrespondent-setzen.ts";
 import type { Sicht } from "../zugang/sicht.ts";
-import {
-  Abgleich,
-  aendertAbgleich,
-  eindeutig,
-  imSichtbereich,
-  inSicht,
-  konflikt,
-  UNSCHARF_ZU_LANG,
-} from "./ordnung.ts";
+import { documentCounts } from "./document-counts.ts";
+import { Abgleich, aendertAbgleich, eindeutig, imSichtbereich, konflikt, UNSCHARF_ZU_LANG } from "./ordnung.ts";
 
 export { korrespondentMitNamen, korrespondentSetzen } from "../einordnung/korrespondent-setzen.ts";
 
@@ -51,20 +44,18 @@ export async function korrespondentenListen(
   db: Datenbank,
   sicht?: Sicht,
 ): Promise<(Korrespondent & { anzahl: number })[]> {
-  const zeilen = await db
-    .select({
-      k: korrespondenten,
-      anzahl: sql<string>`(select count(*) from dokument_korrespondenten dk
-                            where dk.korrespondent_id = "korrespondenten"."id"
-                              and not exists (select 1 from loeschungen l
-                                               where l.dokument_id = dk.dokument_id and l.bestaetigt_am is not null)
-                              ${inSicht("dk.dokument_id", sicht)})`,
-    })
+  const rows = await db
+    .select()
     .from(korrespondenten)
     .orderBy(asc(sql`lower(${korrespondenten.name})`));
-  const alle = zeilen.map((z) => ({ ...z.k, anzahl: Number(z.anzahl) }));
-  // Namen von Geschäftspartnern außerhalb seines Zeitraums sieht der Prüfer nicht
-  return sicht?.zeitraum ? alle.filter((k) => k.anzahl > 0) : imSichtbereich(alle, sicht, "korrespondenten");
+  const notDeleted = sql`not exists (select 1 from loeschungen l
+    where l.dokument_id = x.dokument_id and l.bestaetigt_am is not null)`;
+  const count = await documentCounts(db, "korrespondenten", sicht, notDeleted);
+  return imSichtbereich(
+    rows.map((k) => ({ ...k, anzahl: count(k.id) })),
+    sicht,
+    "korrespondenten",
+  );
 }
 
 const sauber = <T extends { abgleichText?: string }>(e: T): T =>

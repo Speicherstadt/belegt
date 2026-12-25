@@ -151,11 +151,14 @@ nicht für den Inhaber. Im ZIP steht sie in `nicht-enthalten.txt`.
 Ein Dokument außerhalb gibt es für den Mitarbeiter nicht: Er findet es weder in Liste, Suche und Startseite noch über
 seine Adresse (`404`), Zahlen bei Tags, Typen und Korrespondenten zählen nur seine Dokumente, ähnliche Dokumente,
 Ableitungen und Mails zeigen nur, was in seinem Sichtbereich liegt. Von Tags, Typen und Korrespondenten sieht er die
-erlaubten, oder alle außer den ausgeschlossenen Tags, wenn für die Art nichts gewählt ist; Vorschläge nennen nur diese.
+erlaubten, oder alle außer den ausgeschlossenen Tags, wenn für die Art nichts gewählt ist; Vorschläge nennen nur diese. Eine
+[Regel](eingang.md#regeln) schlägt ihm zu einem Anhang nur etwas vor, wenn er auch dessen Mail sieht; Titel und Begründung
+des Sprachmodells ebenso.
 
 Mail und Anhänge gibt es nur gemeinsam: Die Datei einer Mail (`.eml`) enthält ihre Anhänge, deshalb sieht er eine Mail
-nur, wenn auch jeder ihrer Anhänge in seinem Sichtbereich liegt, auch einer, der als schon vorhandenes Dokument
-[verweist](eingang.md#doppelte-dateien); bei [eigenen Mails](#eigene-mails) genügt die Mailadresse. Einen sichtbaren Anhang einer Mail außerhalb findet die
+nur, wenn auch alles darin in seinem Sichtbereich liegt, über alle Ebenen: jeder Anhang, auch ein schon
+[vorhandenes Dokument](eingang.md#doppelte-dateien), und was in einer angehängten Mail steckt. Bei
+[eigenen Mails](#eigene-mails) genügt die Mailadresse. Einen sichtbaren Anhang einer Mail außerhalb findet die
 Suche nur über seinen eigenen Text, nicht über Absender und Betreff der Mail. Für Prüfer gilt dasselbe mit ihrem
 Zeitraum.
 
@@ -163,7 +166,8 @@ Mit dem Recht **lesen** öffnet und lädt er Dokumente herunter und liest Notize
 zusätzlich Dokumente auf, ordnet sie ein, setzt Tags, Typ, Korrespondent und Felder (auch für mehrere zugleich) und
 schreibt Notizen. Eine Änderung, nach der das Dokument außerhalb seines Sichtbereichs läge, lehnt Belegt ab und ändert
 nichts; das darf nur der Inhaber. Ebenso, wenn er danach eine Mail sähe, die er bisher nicht sieht, weil ihr Anhang nun in
-seinen Sichtbereich fiele. Was er selbst hochlädt, sieht er, bis es einen Tag, Typ oder Korrespondenten bekommt; danach gilt sein
+seinen Sichtbereich fiele. Einen Korrespondenten setzt er nur aus seiner Liste; den, den das Dokument schon hat, darf er stehen
+lassen. Was er selbst hochlädt, sieht er, bis es einen Tag, Typ oder Korrespondenten bekommt; danach gilt sein
 Sichtbereich wie für alle anderen Dokumente. Lädt er eine Datei hoch, die schon im Archiv liegt, erfährt er bei einem Dokument
 außerhalb seines Sichtbereichs nur, dass sie vorliegt, ohne Archivnummer.
 
@@ -173,6 +177,17 @@ Workflows, Quellen, Import aus Paperless-ngx, Einstellungen, Zugänge, API-Token
 aus dem [Umschlag einer Mail](eingang.md#umschlag) sieht und findet er nie, denn dort stehen Blindkopien (BCC); Cc sieht er. Statt eines [Journalberichts von Exchange](eingang.md#journalberichte) lädt er die enthaltene Mail herunter, und für Originale mit einer Zeile `Bcc` gilt [eine eigene Regel](#blindkopien). Das eigene Konto
 (zweiter Faktor) pflegt jede Rolle. API-Tokens gehören dem Inhaber und sehen alle Dokumente, finden und sehen aber ebenfalls keine Umschlagempfänger: Wer die
 Ausgabe des Programms dahinter liest, weiß Belegt nicht. Mitarbeiter bekommen keine Tokens.
+
+## Ganze Mailarchive { #mailarchive }
+
+Eine Outlook-Datei (PST, OST) oder MBOX-Datei, die als Dokument im Archiv liegt, enthält Mails vieler Personen und Jahre. Sie
+und eine Mail, an der eine solche Datei hängt, sehen nur Zugänge ohne Einschränkung: Inhaber, Steuerberatung und API-Tokens,
+nicht Prüfer mit Zeitraum und nicht Mitarbeiter, deren Sichtbereich etwas ausschließt. Die einzelnen Mails daraus sieht jeder wie sonst nach seiner Sicht, sobald
+der Inhaber sie [importiert](eingang.md) hat. Braucht jemand die ganze Datei, gibt der Inhaber sie heraus. Lädt ein
+solcher Mitarbeiter eine hoch, nimmt Belegt sie nicht auf und sagt ihm das. Belegt erkennt beide am
+Inhalt, dazu an der Endung (`.pst`, `.ost`, `.mbox`), auch am Namen, unter dem eine Mail sie anhängt. Für Dateien, die schon
+länger im Archiv liegen, zählt nur der Name. In andere Dateien schaut Belegt dafür nicht hinein, etwa in ein ZIP oder in eine
+Mail, die als Datei (`.eml`) an einer anderen hängt; solche Dokumente schließt du mit einem ausgeschlossenen Tag aus.
 
 ## Zugriffsprotokoll { #zugriffsprotokoll }
 

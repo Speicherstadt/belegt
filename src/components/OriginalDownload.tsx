@@ -6,7 +6,7 @@ import { accessKeys, documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
 /** Was eine Mail sein kann; eine hochgeladene .eml steht als Text im Archiv (server/documents/mime-type.ts) */
-const MAYBE_MAIL = ["message/rfc822", "text/plain", "application/octet-stream"];
+const MAYBE_MAIL = ["message/rfc822", "text/plain", "application/mbox", "application/octet-stream"];
 
 /**
  * Herunterladen des Originals, auf der Seite des Dokuments und in den Kacheln. Einen Journalbericht von Exchange bekommt

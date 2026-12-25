@@ -14,8 +14,8 @@ import {
   tags,
 } from "../db/schema.ts";
 import { aktuelle, EinordnungEingabe, einordnenIn } from "../einordnung/einordnung.ts";
-import { korrespondentSetzen } from "../einordnung/korrespondent-setzen.ts";
-import { changeWithinScope, type Sicht } from "../zugang/sicht.ts";
+import { isListed, korrespondentSetzen } from "../einordnung/korrespondent-setzen.ts";
+import { changeWithinScope, NEUER_KORRESPONDENT, nurFuerInhaber, type Sicht } from "../zugang/sicht.ts";
 import { type Feld, felderListen, feldwertAus, feldwertSpalten, konflikt } from "./ordnung.ts";
 
 /*
@@ -177,6 +177,7 @@ async function anwenden(
         // Gleicher Typ: keine Änderung, kein Eintrag im Audit-Log
         setWhere: sql`${dokumentDokumenttypen.dokumenttypId} is distinct from excluded.dokumenttyp_id`,
       });
+  if (a.korrespondent && !(await isListed(tx, a.korrespondent, sicht, id))) throw nurFuerInhaber(NEUER_KORRESPONDENT);
   if (a.korrespondent !== undefined) await korrespondentSetzen(tx, id, a.korrespondent);
   for (const { feldId, spalten } of werte) {
     const wo = and(eq(feldwerte.dokumentId, id), eq(feldwerte.feldId, feldId));

@@ -3,6 +3,7 @@ import { extractEmbeddedXml } from "@speicherstadt/einvoice/read-pdf";
 import type { PdfReader } from "@speicherstadt/pdf";
 import { eq, sql } from "drizzle-orm";
 import { inhalte, vorschaubilder } from "../db/schema.ts";
+import { MBOX_MIME_TYPE } from "../documents/mail-archive.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import { OFFICE_MIME_TYPES, officeText } from "../documents/office.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
@@ -16,7 +17,14 @@ import { ausfuehren, bildText, MAX_SEITEN, ocrVerfuegbar, pdfScanText } from "./
 
 const OFFICE: string[] = Object.values(OFFICE_MIME_TYPES);
 /** Was der Worker immer liest (ohne Texterkennung); unbekannte Dateien prüft er auf Office oder Text */
-export const LESBAR = ["application/pdf", "application/xml", "text/plain", "application/octet-stream", ...OFFICE];
+export const LESBAR = [
+  "application/pdf",
+  "application/xml",
+  "text/plain",
+  MBOX_MIME_TYPE,
+  "application/octet-stream",
+  ...OFFICE,
+];
 
 /** So viel Text wird höchstens gespeichert; für die Suche reicht das, das Original bleibt vollständig */
 const MAX_TEXT = 1_000_000;
@@ -75,7 +83,7 @@ export async function lesen(bytes: Uint8Array, gespeichert: string, { ocr = fals
     return pdfTextLesen(bytes, xml ? eRechnungLesen(xml) : null, { ocr });
   }
   if (OFFICE.includes(mimeType)) return { text: fuerDatenbank(officeText(bytes, mimeType)), erechnung: null };
-  if (mimeType === "text/plain")
+  if (mimeType === "text/plain" || mimeType === MBOX_MIME_TYPE)
     return { text: withoutBcc(fuerDatenbank(new TextDecoder().decode(bytes))), erechnung: null };
   if (ocr && BILDER.includes(mimeType))
     return { text: fuerDatenbank(await bildText(bytes)), erechnung: null, ocr: true };
@@ -138,7 +146,8 @@ export async function eRechnungXmlImKind(bytes: Uint8Array, mimeType: string, ze
 
 /** Ob ein Dokument der Text einer Mail ist, die als Datei im Archiv liegt; PDFs und Office-Dateien nie */
 const isMailFile = (d: { mime_type: string; dateiname: string | null }) =>
-  ["text/plain", "application/octet-stream"].includes(d.mime_type) && looksLikeMail(d.mime_type, d.dateiname);
+  ["text/plain", MBOX_MIME_TYPE, "application/octet-stream"].includes(d.mime_type) &&
+  looksLikeMail(d.mime_type, d.dateiname);
 
 /**
  * Liest die Inhalte der Dokumente, die noch keine haben (PDF und XML, mit Texterkennung auch Bilder; nicht gelöscht).

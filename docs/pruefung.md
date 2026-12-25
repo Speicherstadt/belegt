@@ -53,10 +53,12 @@ Unter **[Zugänge](zugaenge.md)** lädst du einen Prüfer mit einem Zeitraum ein
 Der Prüfer liest nur: Eingang, Archiv und Prüfung, und von den Dokumenten nur die, deren Tag (Entstanden, sonst
 Eingang) im Zeitraum liegt. Mail und Anhänge sieht er nur gemeinsam: die Mail nur, wenn auch jeder Anhang darin liegt
 (ihre Datei enthält die Anhänge), und einen Anhang findet die Suche nicht über Absender und Betreff einer Mail außerhalb
-(Regel wie bei [Mitarbeitern](zugaenge.md#mitarbeiter)). Seinen Z3-Export schneidet
+(Regel wie bei [Mitarbeitern](zugaenge.md#mitarbeiter)). Von Tags, Dokumenttypen und Korrespondenten sieht
+er die, die an diesen Dokumenten vorkommen. Seinen Z3-Export schneidet
 Belegt auf diesen Zeitraum zu, im Protokoll stehen nur die Einträge zu diesen Dokumenten. Eine Mail im Zeitraum geht dabei
 vollständig als Original mit allen Anhängen in den Export, auch wenn ein Anhang einem anderen Tag zugeordnet ist: Sie ist
-ein Geschäftsbrief, und das Original wird unverändert übergeben. Fristen, Sperren, Löschungen,
+ein Geschäftsbrief, und das Original wird unverändert übergeben. Nur [ganze Mailarchive](zugaenge.md#mailarchive) (PST, OST,
+MBOX) und Mails, in denen eines steckt, gehen nicht mit: Sie stehen in `dokumente.csv` ohne Pfad und mit Archivnummer in `nicht-enthalten.txt`. Fristen, Sperren, Löschungen,
 Regeln, Postfächer und Notizen sieht er nicht. An einer Mail aus dem SMTP-Journal sieht er auch die
 [Empfänger des Umschlags](eingang.md#umschlag) samt BCC. Den Zeitraum ändern geht nicht; für einen anderen lädst du neu ein und entziehst den alten Zugang.
 
@@ -77,6 +79,7 @@ Dokumente fehlen, ihr Löschnachweis steht im Protokoll. Steuerberatung und Prü
 | `protokoll.csv` | Einträge des Audit-Logs zu den Dokumenten des Zeitraums, auch spätere wie ihre Löschung, und (außer für Prüfer) alle, die im Zeitraum entstanden, je mit dem Hash des Vorgängers und dem eigenen. Der Text einer gelöschten Mail ist durch einen Hinweis ersetzt. Die Hashes der Einträge rechnet Belegt nach, aus der CSV allein geht das nicht. In welches Postfach eine Mail [zurückging](eingang.md#zuruecklegen), steht nur im Export des Inhabers; sonst steht dort „[nur für den Inhaber]“ |
 | `index.xml` | Beschreibung der Tabellen nach dem Beschreibungsstandard, mit dem Typ jeder Spalte |
 | `pruefwert.txt` | Nummer und Hash des letzten Eintrags im Audit-Log beim Export |
+| `nicht-enthalten.txt` | nur im Export eines Prüfers und nur, wenn etwas fehlt: je [ganzem Mailarchiv](zugaenge.md#mailarchive) die Archivnummer und der Grund |
 | `pruefsummen.sha256` | SHA-256 jeder Datei im ZIP, prüfbar mit `sha256sum -c pruefsummen.sha256` |
 
 Die Tabellen sind UTF-8 mit BOM, Semikolon als Trenner und CRLF als Zeilenende. Fehlt ein Original oder passt es

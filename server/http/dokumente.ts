@@ -7,6 +7,7 @@ import { canSeeEnvelopes } from "../../shared/roles.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
 import type { Angemeldet } from "../auth.ts";
+import { MAIL_ARCHIVE_UPLOAD } from "../documents/mail-archive.ts";
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, sha256Von, type Vorhanden, vorhandenes } from "../dokumente/doppelt.ts";
 import {
@@ -43,6 +44,7 @@ import { bildTyp } from "../vorschaubild/raster.ts";
 import { vorschaubildZu } from "../vorschaubild/vorschaubild.ts";
 import { istSichtbereichsFehler, sichtVon } from "../zugang/sicht.ts";
 import { accessReporter } from "./access-log.ts";
+import { isHiddenArchive } from "./archive-upload.ts";
 
 import {
   type App,
@@ -53,6 +55,7 @@ import {
   Id,
   MAX_UPLOAD,
   nurInhaber,
+  readForm,
 } from "./gemeinsam.ts";
 import { originalRoute } from "./original.ts";
 
@@ -123,11 +126,13 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     "/api/dokumente",
     bodyLimit({ maxSize: MAX_UPLOAD, onError: (c) => c.json({ fehler: "Datei zu groß" }, 413) }),
     async (c) => {
-      const form = await c.req.formData();
+      const form = await readForm(c);
       const datei = form.get("datei");
       if (!(datei instanceof File)) return c.json({ fehler: "Feld „datei“ fehlt" }, 400);
       const bytes = new Uint8Array(await datei.arrayBuffer());
       const nutzer = c.get("nutzer");
+      const sicht = sichtVon(nutzer);
+      if (isHiddenArchive(sicht, bytes, datei.name)) return c.json({ fehler: MAIL_ARCHIVE_UPLOAD }, 403);
       // Was ein Mitarbeiter hochlädt, sieht er, bis es eine Ordnung hat (server/zugang/sicht.ts)
       const eingang = {
         quelle: "upload" as const,
@@ -136,7 +141,6 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       };
       // Dieselbe Datei liegt schon im Archiv: nichts Neues, 409 mit dem vorhandenen Dokument; sieht der Zugang es
       // nicht, ohne ID und Archivnummer (server/dokumente/doppelt.ts)
-      const sicht = sichtVon(nutzer);
       const doppelt = (vorhanden: Vorhanden) => c.json({ fehler: "Diese Datei liegt schon im Archiv", vorhanden }, 409);
       if (c.req.query("trennen") !== "1") {
         const r = await aufnehmenEinmal(umgebung, { ...eingang, bytes, dateiname: datei.name || null }, sicht);

@@ -1,0 +1,52 @@
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Datenbank } from "../db/client.ts";
+import { testApp } from "../test-app.ts";
+import { testDatenbankUrl } from "../test-db.ts";
+import { type Sicht, sichtBedingung } from "./sicht.ts";
+
+/*
+ * Ob ein Zugang ein einzelnes Dokument sieht, fragt jedes Vorschaubild. Der Weg „few“ sucht darum vom Dokument aus über
+ * die Indizes; der Test liest den Plan, statt die Zeit zu messen.
+ */
+describe.skipIf(!testDatenbankUrl)("Sicht auf ein einzelnes Dokument", () => {
+  let t: Awaited<ReturnType<typeof testApp>>;
+  let db: Datenbank;
+  const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
+
+  beforeAll(async () => {
+    t = await testApp();
+    db = drizzle(t.sql) as unknown as Datenbank;
+    await t.sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const id = (n: string) => tx.unsafe(`('00000000-0000-4000-8000-' || lpad(to_hex(${n}), 12, '0'))::uuid`);
+      await tx`insert into dokumente (id, sha256, groesse, mime_type, dateiname, quelle)
+        select ${id("i")}, lpad(to_hex(i), 64, '0'), 1, 'text/plain', 'd' || i, 'mail' from generate_series(1, 20000) i`;
+      await tx`insert into mail_verweise (mail_dokument_id, dokument_id, dateiname, eingebettet)
+        select ${id("i")}, ${id("i + 10000")}, 'a' || i, false from generate_series(1, 10000) i`;
+    });
+    await t.sql`analyze`;
+  }, 120_000);
+  afterAll(() => t?.aufraeumen());
+
+  const scope = {
+    tags: [],
+    dokumenttypen: [],
+    korrespondenten: [],
+    ohneTags: [uuid(1)],
+    ohneOrdnung: false,
+    mailadressen: [],
+    nurEigeneMails: false,
+  };
+  it.each<[string, Sicht]>([
+    ["Mitarbeiter", { nutzerId: "x", bereich: scope }],
+    ["Prüfer", { zeitraum: { von: "2020-01-01", bis: "2030-12-31" } }],
+  ])("liest für %s keine große Tabelle ganz", async (_name, sicht) => {
+    const plan = await db.execute<{ "QUERY PLAN": string }>(
+      sql`explain (costs off) select d.id from dokumente d where d.id = ${uuid(7)} and ${sichtBedingung("d.id", sicht, "few")}`,
+    );
+    const scans = [...plan].map((r) => r["QUERY PLAN"].trim()).filter((line) => line.includes("Seq Scan"));
+    expect(scans.filter((line) => /dokumente|mail_verweise/.test(line))).toEqual([]);
+  });
+});
