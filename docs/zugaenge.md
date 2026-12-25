@@ -177,6 +177,15 @@ aus dem [Umschlag einer Mail](eingang.md#umschlag) sieht und findet er nie, denn
 (zweiter Faktor) pflegt jede Rolle. API-Tokens gehören dem Inhaber und sehen alle Dokumente, finden und sehen aber ebenfalls keine Umschlagempfänger: Wer die
 Ausgabe des Programms dahinter liest, weiß Belegt nicht. Mitarbeiter bekommen keine Tokens.
 
+## Ganze Mailarchive { #mailarchive }
+
+Eine Outlook-Datei (PST, OST) oder MBOX-Datei, die als Dokument im Archiv liegt, enthält Mails vieler Personen und Jahre. Sie
+und eine Mail, an der eine solche Datei hängt, sehen nur Zugänge ohne Einschränkung: Inhaber, Steuerberatung und API-Tokens,
+nicht Prüfer mit Zeitraum und nicht Mitarbeiter, deren Sichtbereich etwas ausschließt. Die einzelnen Mails daraus sieht jeder wie sonst nach seiner Sicht, sobald
+der Inhaber sie [importiert](eingang.md) hat. Braucht jemand die ganze Datei, gibt der Inhaber sie heraus. Lädt ein
+solcher Mitarbeiter eine hoch, nimmt Belegt sie nicht auf und sagt ihm das. Belegt erkennt Outlook-Dateien am Inhalt,
+sonst an der Endung (`.pst`, `.ost`, `.mbox`).
+
 ## Zugriffsprotokoll { #zugriffsprotokoll }
 
 Das Protokoll im Audit-Log enthält nur Änderungen. Wer ein Dokument öffnet oder herunterlädt, hält Belegt erst fest, wenn

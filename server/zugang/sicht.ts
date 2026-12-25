@@ -4,6 +4,7 @@ import type { AccessDateRange } from "../access/invitations.ts";
 import type { Angemeldet } from "../auth.ts";
 import { lockAuditLog, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
+import { mailArchiveRow } from "../documents/mail-archive.ts";
 
 /*
  * Die eine Stelle, die entscheidet, welche Dokumente ein Zugang sieht (docs/zugaenge.md). Der Prüfer sieht die
@@ -22,6 +23,12 @@ export function sichtVon(n: Pick<Angemeldet, "id" | "zeitraum" | "sichtbereich">
   if (n.sichtbereich) return { bereich: n.sichtbereich, nutzerId: n.id };
   return undefined;
 }
+
+/** Ob die Sicht etwas ausschließt; ein leerer Sichtbereich zeigt alle Dokumente (docs/zugaenge.md#mitarbeiter) */
+export const isRestricted = ({ bereich }: Sicht): boolean =>
+  !bereich ||
+  bereich.nurEigeneMails ||
+  [bereich.tags, bereich.ohneTags, bereich.dokumenttypen, bereich.korrespondenten].some((ids) => ids.length > 0);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -51,6 +58,7 @@ type Rows = "many" | "few";
  * - er hat es selbst hochgeladen und es hat noch keine Ordnung (sonst verschwände es nach dem Hochladen), oder
  * - es ist eine Mail mit einer seiner Mailadressen oder ein Anhang einer solchen Mail (ownMail).
  * Eine Mail zählt nur als passend, wenn auch alles darin passt (contentsVisible); dasselbe gilt für den Zeitraum.
+ * Ganze Mailarchive und Mails, in denen eines steckt, sieht keine eingeschränkte Sicht (hasMailArchive).
  * rows ändert nur den Rechenweg, nie das Ergebnis.
  */
 export function sichtBedingung(spalte: string, sicht?: Sicht, rows: Rows = "many"): SQL {
@@ -58,7 +66,8 @@ export function sichtBedingung(spalte: string, sicht?: Sicht, rows: Rows = "many
   const basis = sql`(${basisBedingung(spalte, sicht)} and ${contentsVisible(spalte, sicht, rows)})`;
   const { mailadressen = [], ohneTags = [] } = sicht.bereich ?? {};
   const visible = mailadressen.length ? sql`(${basis} or ${ownMail(spalte, mailadressen, ohneTags, rows)})` : basis;
-  return ohneTags.length ? sql`(not ${hiddenBy(spalte, ohneTags, rows)} and ${visible})` : visible;
+  const allowed = ohneTags.length ? sql`not ${hiddenBy(spalte, ohneTags, rows)} and ${visible}` : visible;
+  return isRestricted(sicht) ? sql`(not ${hasMailArchive(spalte, rows)} and ${allowed})` : allowed;
 }
 
 const hasTag = (spalte: string, ids: string[]) =>
@@ -102,19 +111,40 @@ function contentsVisible(spalte: string, sicht: Sicht, rows: Rows): SQL {
         select id from sb_i`)})`;
 }
 
+/** Welche Dokumente gemeint sind: Zeilen sb_t einer Tabelle, deren Spalte id das Dokument nennt */
+interface Marked {
+  table: SQL;
+  id: SQL;
+  where: SQL;
+}
+
 /**
- * Das Dokument hat einen der Tags oder ist eine Mail, in der ein solches steckt, auch in einer Mail als Anhang einer
- * Mail; union nimmt jede nur einmal, darum endet es auch bei einem Kreis
+ * Das Dokument ist ein ganzes Mailarchiv (PST, OST, MBOX) oder eine Mail, in der eines steckt: Darin liegen Mails aller
+ * Personen, darum sehen es nur Zugänge ohne Einschränkung. Die Mails daraus sind einzeln archiviert
  */
-function hiddenBy(spalte: string, tags: string[], rows: Rows): SQL {
+export const hasMailArchive = (spalte: string, rows: Rows = "many") =>
+  contains(spalte, { table: sql`dokumente`, id: sql`sb_t.id`, where: mailArchiveRow }, rows);
+
+/** Das Dokument hat einen der Tags oder ist eine Mail, in der ein solches steckt (contains) */
+const hiddenBy = (spalte: string, tags: string[], rows: Rows) =>
+  contains(
+    spalte,
+    { table: sql`dokument_tags`, id: sql`sb_t.dokument_id`, where: sql`sb_t.tag_id = any(${uuids(tags)})` },
+    rows,
+  );
+
+/**
+ * Das Dokument ist eines der gemeinten oder eine Mail, in der eines steckt, auch in einer Mail als Anhang einer Mail;
+ * union nimmt jede nur einmal, darum endet es auch bei einem Kreis
+ */
+function contains(spalte: string, { table, id, where }: Marked, rows: Rows): SQL {
   const d = sql.raw(spalte);
-  const tagged = sql`sb_t.tag_id = any(${uuids(tags)})`;
   return rows === "few"
     ? sql`exists (select 1 from ${once(sql`with recursive sb_h (id) as (
             select ${d} union select sb_l.file from sb_h join ${LINKS} sb_l on sb_l.mail = sb_h.id)
-          select id from sb_h`)} sb_x (id) join dokument_tags sb_t on sb_t.dokument_id = sb_x.id and ${tagged})`
+          select id from sb_h`)} sb_x (id) join ${table} sb_t on ${id} = sb_x.id and ${where})`
     : sql`(${d} in ${once(sql`with recursive sb_h (id) as (
-          select sb_t.dokument_id from dokument_tags sb_t where ${tagged}
+          select ${id} from ${table} sb_t where ${where}
           union select sb_l.mail from sb_h join ${LINKS} sb_l on sb_l.file = sb_h.id)
         select id from sb_h`)})`;
 }

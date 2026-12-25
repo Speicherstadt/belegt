@@ -6,6 +6,7 @@ import { sql } from "drizzle-orm";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { loadSettings } from "../settings/settings.ts";
 import { listen as zeitstempelListen, token as zeitstempelToken } from "../zeitstempel/zeitstempel.ts";
+import { hasMailArchive } from "../zugang/sicht.ts";
 import { AUDIT_LOG, auditLogCsv, selectAuditLog } from "./z3-audit.ts";
 import { columnNames, csv } from "./z3-csv.ts";
 import { DELIVERIES, deliveryRows, MAILS, mailRows } from "./z3-mails.ts";
@@ -89,6 +90,7 @@ type DocumentRow = {
   titel: string | null;
   korrespondent: string | null;
   korrespondent_liste: string | null;
+  has_archive: boolean;
   asn: string;
   dokumenttyp: string | null;
   tags: string | null;
@@ -99,7 +101,7 @@ async function loadDocumentsInRange({ db }: Umgebung, { von, bis }: ExportDateRa
     ...(await db.execute<DocumentRow>(sql`
     select d.id, d.dateiname, d.mime_type, d.groesse, d.sha256, d.eingegangen_am, d.quelle,
            e.art, e.entstanden::text as entstanden, e.frist_bis::text as frist_bis, e.titel, e.korrespondent,
-           a.nummer as asn,
+           a.nummer as asn, ${hasMailArchive("d.id")} as has_archive,
            (select k.name from dokument_korrespondenten dk join korrespondenten k on k.id = dk.korrespondent_id
              where dk.dokument_id = d.id) as korrespondent_liste,
            (select ty.name from dokument_dokumenttypen dd join dokumenttypen ty on ty.id = dd.dokumenttyp_id
@@ -138,6 +140,10 @@ const documentRows = (documents: DocumentRow[], paths: Map<string, string>) =>
     d.korrespondent_liste,
   ]);
 
+/** Zeile in nicht-enthalten.txt: die Archivnummer, unter der der Inhaber das Dokument findet, und warum es fehlt */
+const withheldLine = (d: DocumentRow) =>
+  `ASN ${d.asn}, ${d.dateiname ?? d.id}: ganzes Mailarchiv (PST, OST, MBOX) oder Mail mit einem solchen im Anhang; der Inhaber gibt die Datei bei Bedarf heraus\n`;
+
 /** Der Stand der Kette: letzte Nummer und Hash; null, solange das Audit-Log leer ist */
 async function loadChainHead({ db }: Umgebung): Promise<{ seq: number; hash: string } | null> {
   const [head] = await db.execute<{ seq: string; hash: string }>(
@@ -147,7 +153,10 @@ async function loadChainHead({ db }: Umgebung): Promise<{ seq: number; hash: str
 }
 
 interface ExportScope {
-  /** Prüferzugang: im Protokoll nur Einträge zu Dokumenten des Zeitraums, keine Sperren, Regeln oder Zugänge */
+  /**
+   * Prüferzugang: im Protokoll nur Einträge zu Dokumenten des Zeitraums, keine Sperren, Regeln oder Zugänge, und statt
+   * ganzer Mailarchive ein Hinweis (nicht-enthalten.txt)
+   */
   onlyPeriodDocuments?: boolean;
   /** In welches Postfach eine Mail zurückging: nur für den Inhaber mit Sitzung */
   mailboxes?: boolean;
@@ -170,8 +179,11 @@ export async function exportZ3(
   const ids = documents.map((d) => d.id);
   const companySettings = await loadSettings(environment.db);
   const timestamps = await zeitstempelListen(environment.db);
+  // Dem Prüfer fehlen die Dateien, die er auch sonst nicht bekommt; ihre Zeile bleibt, ohne Pfad
+  const withheld = documents.filter((d) => onlyPeriodDocuments && d.has_archive);
+  const included = documents.filter((d) => !(onlyPeriodDocuments && d.has_archive));
   const paths = new Map(
-    documents.map((d) => [d.id, `dokumente/${d.id}/${safeFileName(d.dateiname, d.sha256)}`] as const),
+    included.map((d) => [d.id, `dokumente/${d.id}/${safeFileName(d.dateiname, d.sha256)}`] as const),
   );
   const mails = await mailRows(environment.db, ids);
   const deliveries = await deliveryRows(environment.db, ids);
@@ -207,6 +219,7 @@ export async function exportZ3(
         tabellen: [DOCUMENTS, MAILS, DELIVERIES, TAGS, FIELDS, AUDIT_LOG],
       }),
     },
+    ...(withheld.length ? [{ name: "nicht-enthalten.txt", content: withheld.map(withheldLine).join("") }] : []),
     { name: "pruefwert.txt", content: head ? `${formatPruefwert(head)}\n` : "Das Audit-Log ist leer.\n" },
     {
       name: "zeitstempel.csv",
@@ -247,7 +260,7 @@ export async function exportZ3(
       checksums.push(`${sha256Hex(bytes)}  zeitstempel/${z.seq}.tst`);
       yield { name: `zeitstempel/${z.seq}.tst`, input: bytes, lastModified: z.zeit };
     }
-    for (const d of documents) {
+    for (const d of included) {
       const bytes = await environment.speicher.laden(d.sha256);
       const name = paths.get(d.id)!;
       // Der Hash steht schon versiegelt in der Datenbank; laden hat ihn eben geprüft

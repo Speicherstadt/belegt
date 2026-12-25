@@ -216,8 +216,7 @@ function* ordnerDurchgehen(
   }
 }
 
-export const istPst = (b: Uint8Array) =>
-  b.length > 4 && b[0] === 0x21 && b[1] === 0x42 && b[2] === 0x44 && b[3] === 0x4e;
+export { isPst as istPst } from "../documents/mail-archive.ts";
 
 /**
  * Jede Mail der PST als .eml; was sich nicht lesen lässt, meldet unlesbar, die übrigen Mails kommen trotzdem. progress

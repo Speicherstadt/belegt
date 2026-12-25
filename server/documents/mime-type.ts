@@ -1,5 +1,6 @@
 import { sniff } from "@speicherstadt/gobd-kern/dateityp";
 import { cfbRootEntryNames } from "./cfb.ts";
+import { isPst, PST_MIME_TYPE } from "./mail-archive.ts";
 import { detectOfficeMimeType } from "./office.ts";
 
 /** Ältere Office-Formate: Word, Excel und PowerPoint bis 2003 (Compound File) und RTF */
@@ -27,11 +28,12 @@ function detectLegacyOfficeMimeType(bytes: Uint8Array): string | null {
 
 /**
  * Typ einer Datei an ihrem Inhalt: zuerst, was der GoBD-Kern kennt (PDF, Bilder, XML), dann Office-Dateien (neu und
- * alt), dann reiner Text (gültiges UTF-8 ohne Steuerzeichen). Die Endung zählt nicht, sie lässt sich frei wählen.
+ * alt) und Outlook-Dateien, dann reiner Text (gültiges UTF-8 ohne Steuerzeichen). Die Endung zählt nicht, sie lässt sich frei wählen.
  */
 export function detectMimeType(bytes: Uint8Array, fallback = "application/octet-stream"): string {
   const detected = sniff(bytes)?.mimeType;
   if (detected) return detected;
+  if (isPst(bytes)) return PST_MIME_TYPE;
   const office = detectOfficeMimeType(bytes);
   if (office) return office;
   const legacy = detectLegacyOfficeMimeType(bytes);
