@@ -23,12 +23,11 @@ import { backupState } from "../operations/backup.ts";
 import { laeufeFuerVerfahrensdoku } from "../paperless/laeufe.ts";
 import { letztePruefung } from "../pruefung/kette.ts";
 import { loadSettings as einstellungenLaden } from "../settings/settings.ts";
-import { describeVersionCheck } from "../version-check/version-check.ts";
 import { workflowsBeschreiben } from "../workflows/beschreibung.ts";
 import { listen as zeitstempelListen } from "../zeitstempel/zeitstempel.ts";
 import { listen as tokensListen } from "../zugang/tokens.ts";
 import { rechteBeschreiben } from "./datenbank.ts";
-import { benachrichtigungenBeschreiben } from "./meldungen.ts";
+import { describeNotices } from "./meldungen.ts";
 import { describeMailboxes } from "./postfach.ts";
 import { sicherungBeschreiben } from "./sicherung.ts";
 import { unveraenderbarkeit } from "./unveraenderbarkeit.ts";
@@ -156,7 +155,6 @@ export async function verfahrensdoku(
     zugriffTexte,
     meldungen,
     letzterLauf,
-    versionCheck,
   ] = await Promise.all([
     einstellungenLaden(db),
     zugaengeBeschreiben(db),
@@ -175,9 +173,8 @@ export async function verfahrensdoku(
     zugriffLesen(db.$client),
     backupState(db, jetzt),
     zugriffBeschreiben(db),
-    benachrichtigungenBeschreiben(db, mail),
+    describeNotices(db, mail),
     letztePruefung(db),
-    describeVersionCheck(db),
   ]);
   const rechte = rechteBeschreiben(zugriff);
   const allgemein = angabenAbsaetze(e, ["rechtsform", "anschrift", "verantwortlich", "aufbewahrungsort"]);
@@ -288,8 +285,7 @@ export async function verfahrensdoku(
         "Belegt läuft als Server mit PostgreSQL-Datenbank und einem Verzeichnis für die Dateien; der Abruf der Postfächer läuft in einem eigenen Prozess.",
         ...betrieb.absaetze,
         ...sicherungBeschreiben(sicherung),
-        meldungen,
-        ...versionCheck,
+        ...meldungen,
       ],
       luecken: betrieb.luecken,
     }),
