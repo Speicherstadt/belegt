@@ -71,11 +71,35 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Po
     const raw = mailRoh(1, art);
     const id = await archive(raw);
     expect((await giveBack(id, quelle)).status).toBe(201);
-    // Eine andere Mail im selben Ordner bekommt die Aktion weiter
+    // Auch eine andere Mail in diesem Ordner archiviert Belegt nur; im Posteingang läuft die Aktion weiter
     p.einliefern(user, mailRoh(2, art), ZIEL);
-    expect(await poll(quelle)).toMatchObject({ neu: 1, doppelt: 1, fehler: null });
+    p.einliefern(user, mailRoh(3, art));
+    expect(await poll(quelle)).toMatchObject({ neu: 2, doppelt: 1, fehler: null });
     expect(await later(quelle)).toEqual({ ausgefuehrt: 1, entfallen: 0, fehler: 0 });
-    expect(folder(user).map((m) => sha256Of(m.roh))).toEqual([sha256Of(raw)]);
+    expect(folder(user).map((m) => sha256Of(m.roh))).toEqual([sha256Of(raw), sha256Of(mailRoh(2, art))]);
+    expect(folder(user, "INBOX")).toHaveLength(0);
+  });
+
+  it("lässt in „Aus dem Archiv“ auch entfallen, was dort schon vorgemerkt war", async () => {
+    const user = "alle-vorgemerkt@example.org";
+    const quelle = await source(user, [ZIEL], LOESCHEN);
+    p.einliefern(user, mailRoh(6, "vorgemerkt"));
+    await poll(quelle);
+    p.einliefern(user, mailRoh(6, "vorgemerkt"), ZIEL);
+    await t.sql`update postfach_mails set ordner = ${ZIEL} where quelle_id = ${quelle}`;
+    expect(await later(quelle)).toEqual({ ausgefuehrt: 0, entfallen: 1, fehler: 0 });
+    expect(folder(user)).toHaveLength(1);
+  });
+
+  it("rührt eine zurückgelegte Mail nicht an, die der Server ganz umschreibt, solange sie in „Aus dem Archiv“ liegt", async () => {
+    const user = "alle-umgeschrieben@example.org";
+    const quelle = await source(user, [], LOESCHEN);
+    const id = await archive(mailRoh(7, "ganz"));
+    p.konto(user).umschreiben = () => Buffer.from("Message-ID: <neu@server>\r\nSubject: anders\r\n\r\nanderer Text");
+    expect((await giveBack(id, quelle)).body).toMatchObject({ ergebnis: "abgelegt", unveraendert: null });
+    expect(await poll(quelle)).toMatchObject({ neu: 1, fehler: null });
+    expect(await later(quelle)).toEqual({ ausgefuehrt: 0, entfallen: 0, fehler: 0 });
+    expect(folder(user)).toHaveLength(1);
   });
 
   it("sperrt jeden anderen Ordner, den die Quelle abholt, auch einen neuen; ausgenommene und der Zielordner sind frei", async () => {

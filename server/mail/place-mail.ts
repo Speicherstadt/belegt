@@ -14,6 +14,8 @@ export interface MailToPlace {
   sentAt: Date | null;
   /** Hashes, unter denen frühere Versuche diese Mail geprüft zurückgelesen haben */
   knownVersions: string[];
+  /** Wo frühere Versuche sie in diesem Ordner geprüft gefunden haben */
+  knownAddresses: StoredAddress[];
 }
 
 export interface PlacedMail {
@@ -26,9 +28,14 @@ export interface PlacedMail {
 /** So viele gleich aussehende Mails liest Belegt im Zielordner höchstens */
 const MAX_CANDIDATES = 10;
 
+const collapse = (text: string) => text.replace(/\s+/g, " ").trim();
+/** Ohne die Angabe des Zeichensatzes und mit einheitlichen Umbrüchen: Beides ändert ein Mailserver beim Speichern */
+const htmlEssence = (html: string) => collapse(html.replace(/<meta\b[^<>]*>/gi, " "));
+
 /**
- * Dieselbe Mail in anderen Bytes, etwa nach dem Umschreiben durch Exchange? Kopf, Text und Anhänge müssen gleich sein; eine
- * gleiche Message-ID reicht nicht. Was sich nicht ganz lesen lässt, gilt als verschieden
+ * Dieselbe Mail in anderen Bytes, etwa nach dem Umschreiben durch Exchange? Absender, Empfänger, Reply-To, Betreff, Datum,
+ * Message-ID, Text, HTML und Anhänge müssen gleich sein; eine gleiche Message-ID reicht nicht. Was sich nicht ganz lesen
+ * lässt, gilt als verschieden
  */
 export async function sameContent(a: Uint8Array, b: Uint8Array): Promise<boolean> {
   const [x, y] = [await emlLesen(a), await emlLesen(b)];
@@ -41,7 +48,9 @@ export async function sameContent(a: Uint8Array, b: Uint8Array): Promise<boolean
       m.von?.adresse,
       m.an.map((p) => p.adresse),
       m.kopie.map((p) => p.adresse),
-      m.text.replace(/\s+/g, " ").trim(),
+      m.antwortAn.map((p) => p.adresse),
+      collapse(m.text),
+      htmlEssence(m.html),
       m.anhaenge.map((f) => f.sha256),
     ]);
   return essence(x) === essence(y);
@@ -49,11 +58,15 @@ export async function sameContent(a: Uint8Array, b: Uint8Array): Promise<boolean
 
 const isKnown = (mail: MailToPlace, sha256: string) => sha256 === mail.sha256 || mail.knownVersions.includes(sha256);
 
-/** Die Mail im geöffneten Ordner; ungeprüft, wenn nur ihr Inhalt gleich ist */
+/**
+ * Die Mail im geöffneten Ordner; ungeprüft, wenn nur ihr Inhalt gleich ist. Zuerst dort, wo sie nach einem früheren Versuch
+ * lag: Umgeschrieben und ohne Message-ID fände die Suche sie nicht
+ */
 async function findStored(store: MailboxStore, mail: MailToPlace) {
   const { messageId } = await emlLesen(mail.raw);
   const similar: StoredAddress[] = [];
-  for (const address of (await store.find({ messageId, size: mail.raw.byteLength })).slice(-MAX_CANDIDATES)) {
+  const found = await store.find({ messageId, size: mail.raw.byteLength });
+  for (const address of [...mail.knownAddresses, ...found.slice(-MAX_CANDIDATES)]) {
     const raw = await store.load(address);
     if (!raw) continue;
     const sha256 = sha256Of(raw);
@@ -72,12 +85,18 @@ async function readBack(store: MailboxStore, mail: MailToPlace, address: StoredA
   return matches ? { address, sha256 } : null;
 }
 
-export async function placeMail(store: MailboxStore, mail: MailToPlace): Promise<PlacedMail> {
+/** beforeAppend läuft unmittelbar vor dem Ablegen und wirft, wenn dieser Vorgang es nicht mehr darf */
+export async function placeMail(
+  store: MailboxStore,
+  mail: MailToPlace,
+  beforeAppend: () => Promise<void>,
+): Promise<PlacedMail> {
   const found = await findStored(store, mail);
   if (found) {
     await store.keep(found.address);
     return { placed: false, verified: found.verified };
   }
+  await beforeAppend();
   const { address, existed } = await store.append(mail.raw, mail.sentAt);
   if (!existed) return { placed: true, verified: address && (await readBack(store, mail, address)) };
   // Nur JMAP: Der Server hat sie nicht angenommen, weil er schon eine hat, die er für dieselbe hält

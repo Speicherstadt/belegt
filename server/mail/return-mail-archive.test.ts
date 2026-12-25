@@ -167,6 +167,133 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
     expect(p.konto(user).ordner.get("INBOX")!.mails.size).toBe(1);
   });
 
+  describe("nach dem Zurücklegen in den Posteingang gezogen, der Server liefert andere Bytes", () => {
+    const DATE = "Date: Tue, 03 Nov 2026 08:12:04 +0100";
+    const text = (...lines: string[]) => Buffer.from([...lines, "", "Text"].join("\r\n"));
+    const full = (n: string, subject = `Angebot ${n}`, id = `<${n}@kunde.de>`) =>
+      text("From: kunde@kunde.de", `Subject: ${subject}`, `Message-ID: ${id}`, DATE);
+    const bare = (n: string, ...more: string[]) => text(...more, "From: kunde@kunde.de", `Subject: Angebot ${n}`);
+    it.each([
+      ["eine Zeile im Kopf", full("m-kopf"), rewrite(full("m-kopf")), 1],
+      ["den Text", full("m-text"), withText(full("m-text"), "Fußzeile"), 1],
+      ["den Betreff", full("m-betreff"), full("m-betreff", "[EXTERN] Angebot"), 1],
+      ["die Message-ID", full("m-id"), full("m-id", undefined, "<neu@server>"), 1],
+      ["Message-ID und Betreff", full("m-beide"), full("m-beide", "[EXTERN] Angebot", "<neu2@server>"), 1],
+      ["die fehlende Message-ID", bare("m-ohne"), bare("m-ohne", "Message-ID: <neu3@server>"), 1],
+      ["Message-ID und Datum, die fehlten", bare("m-leer"), bare("m-leer", "Message-ID: <neu4@server>", DATE), 1],
+      // Die Grenze, die docs/eingang.md nennt: Nichts verbindet sie mehr mit der zurückgelegten
+      [
+        "Message-ID, Betreff und Datum",
+        full("m-alles"),
+        text("From: kunde@kunde.de", "Subject: x", "Message-ID: <y@z>"),
+        0,
+      ],
+    ])("geändert: %s", async (was, raw, changed, left) => {
+      const user = `spaeter-${was.length}-${left}@example.org`;
+      const quelle = await source(user);
+      const id = await archive(raw);
+      expect((await giveBack(id, quelle)).body).toMatchObject({ ergebnis: "abgelegt", unveraendert: true });
+      await deleteAfterFetch(quelle);
+      p.einliefern(user, changed);
+      // Archiviert wird sie in jedem Fall
+      expect(await poll(quelle)).toMatchObject({ neu: 1, fehler: null });
+      await later(quelle);
+      expect(p.konto(user).ordner.get("INBOX")!.mails.size).toBe(left);
+    });
+  });
+
+  it("JMAP: lässt die Aktion auch entfallen, wenn der Server eine schon vorgemerkte Mail als dieselbe nimmt", async () => {
+    const user = "jmap-vorgemerkt@example.org";
+    const raw = mailRoh(20, "jvor");
+    const quelle = await source(user, { art: "jmap", host: "jmap.example.org" });
+    await deleteAfterFetch(quelle);
+    const known = j.add(rewrite(raw), "ein");
+    await poll(quelle);
+    j.state.unique = "message-id";
+    expect((await giveBack(await archive(raw), quelle)).body).toMatchObject({ ergebnis: "vorhanden" });
+    const done = await runMailboxActions({ db: t.db, speicher: t.speicher }, t.schluessel, quelle, p.oeffnen, {
+      now: new Date(Date.now() + 100 * 3_600_000),
+      abfragen: j.abfragen,
+    });
+    expect(done).toEqual({ ausgefuehrt: 0, entfallen: 1, fehler: 0 });
+    expect(j.state.mails.has(known)).toBe(true);
+  });
+
+  const alternative = (html: string, replyTo = "a@example.com") =>
+    [
+      "From: a@example.com",
+      `Reply-To: ${replyTo}`,
+      "To: b@example.org",
+      "Subject: Konto",
+      `Message-ID: <konto@example.com>`,
+      "MIME-Version: 1.0",
+      'Content-Type: multipart/alternative; boundary="q"',
+      "",
+      "--q",
+      "Content-Type: text/plain",
+      "",
+      "Siehe HTML",
+      "--q",
+      "Content-Type: text/html",
+      "",
+      html,
+      "--q--",
+    ].join("\r\n");
+  it.each([
+    ["HTML", alternative("<p>Konto 2</p>"), 2],
+    ["Reply-To", alternative("<p>Konto 1</p>", "andere@example.net"), 2],
+    ["nichts als Zeichensatz und Umbrüchen", alternative('<meta charset="utf-8">\r\n<p>Konto  1</p>'), 1],
+  ])("vergleicht auch HTML und Reply-To: unterscheidet sich die Mail im Ordner in %s", async (was, other, left) => {
+    const user = `vergleich-${was.length}@example.org`;
+    const quelle = await source(user);
+    const [known] = await t.sql`select dokument_id from mails where message_id = '<konto@example.com>'`;
+    const id = known?.dokument_id ?? (await archive(Buffer.from(alternative("<p>Konto 1</p>"))));
+    p.einliefern(user, Buffer.from(other));
+    await giveBack(id, quelle, "INBOX");
+    expect(p.konto(user).ordner.get("INBOX")!.mails.size).toBe(left);
+  });
+
+  it("legt eine umgeschriebene Mail ohne Message-ID beim zweiten Klick nicht noch einmal ab", async () => {
+    const user = "ohne-id-um@example.org";
+    const quelle = await source(user);
+    const id = await archive(Buffer.from("From: a@example.org\r\nSubject: ohne um\r\n\r\nText"));
+    p.konto(user).umschreiben = rewrite;
+    expect((await giveBack(id, quelle)).status).toBe(201);
+    expect(await giveBack(id, quelle)).toMatchObject({ status: 200, body: { ergebnis: "vorhanden" } });
+    expect(p.konto(user).ordner.get(ZIEL)!.mails.size).toBe(1);
+    // Gelöscht: Die alte Adresse hilft nicht mehr, sie kommt wieder an
+    p.konto(user).ordner.get(ZIEL)!.mails.clear();
+    expect((await giveBack(id, quelle)).status).toBe(201);
+    // Neu nummeriert: Unter derselben UID liegt eine fremde
+    p.konto(user).ordner.set(ZIEL, p.neuerOrdner(2));
+    p.einliefern(user, mailRoh(21, "fremd"), ZIEL);
+    expect((await giveBack(id, quelle)).status).toBe(201);
+    expect(p.konto(user).ordner.get(ZIEL)!.mails.size).toBe(2);
+  });
+
+  it("legt nichts mehr ab, wenn ein anderer Vorgang seine Sperre übernommen hat", async () => {
+    const user = "sperre-weg@example.org";
+    const quelle = await source(user);
+    const id = await archive(mailRoh(22, "weg"));
+    p.konto(user).ordner.set(ZIEL, p.neuerOrdner());
+    p.einliefern(user, withText(mailRoh(22, "weg"), "ANDERE"), ZIEL);
+    const running = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    hook.load = async () => {
+      delete hook.load;
+      running.resolve();
+      await gate.promise;
+    };
+    const first = giveBack(id, quelle);
+    await running.promise;
+    await t.sql`update zuruecklegen_sperren set seit = now() - interval '6 minutes' where dokument_id = ${id}`;
+    expect((await giveBack(id, quelle)).status).toBe(201);
+    gate.resolve();
+    expect((await first).status).toBe(409);
+    expect(p.konto(user).ordner.get(ZIEL)!.mails.size).toBe(2);
+    expect((await rows(id)).map((r) => r.ergebnis)).toEqual(["fehler", "abgelegt"]);
+  });
+
   it("JMAP: hält der Server eine andere Mail mit gleicher Message-ID für dieselbe, bleibt sie unberührt", async () => {
     const raw = mailRoh(9, "jmap");
     const id = await archive(raw);

@@ -333,7 +333,8 @@ Server den Ordner neu nummeriert (UIDVALIDITY), entfällt sie, und der nächste 
 Fehler (Zielordner fehlt, Verbindung bricht ab) hält Belegt fest und versucht es höchstens fünfmal, nach 15, 30, 60 und
 120 Minuten. Schaltest du die Aktion ab, entfällt, was noch offen war. Jedes Ergebnis steht unter „Protokoll der
 Aktionen“ am Postfach, in einem Protokoll, das sich nicht ändern lässt, und im Audit-Log. Eine Mail,
-die du aus dem Archiv [zurückgelegt](#zuruecklegen) hast, bekommt keine Aktion mehr.
+die du aus dem Archiv [zurückgelegt](#zuruecklegen) hast, bekommt keine Aktion mehr, ebenso nichts im Ordner „Aus dem
+Archiv“.
 
 **Löschen** musst du beim Einstellen ausdrücklich bestätigen; wer und wann, steht am Postfach und in der
 Verfahrensdokumentation. Gelöscht wird frühestens nach einer Wartezeit ab der Archivierung (Vorgabe 24 Stunden, 1 bis
@@ -367,7 +368,9 @@ Wahl.
 - **Umgeschrieben:** Exchange speichert Mails in einem eigenen Format und kann die Kopie dabei ändern. Belegt liest sie
   nach dem Ablegen zurück und sagt es dir, wenn es das sicher weiß.
 - **Nur einmal:** Liegt die Mail mit gleichem Inhalt schon im Ordner, legt Belegt keine zweite ab, auch wenn der letzte
-  Versuch mittendrin abbrach. Eine andere Mail mit derselben Message-ID zählt nicht. Wurde Belegt selbst dabei beendet,
+  Versuch mittendrin abbrach. Verglichen sind Message-ID, Absender, Empfänger, Reply-To, Betreff, Datum, Text, HTML und
+  Anhänge; eine andere Mail mit derselben Message-ID zählt nicht. Schreibt der Mailserver mehr um als Kopfzeilen,
+  Umbrüche und Zeichensatz, erkennt Belegt seine eigene Kopie nicht, und ein weiterer Klick legt noch eine ab. Wurde Belegt selbst dabei beendet,
   geht der nächste Versuch nach fünf Minuten.
 - **JMAP:** Hat der Server die Mail schon in einem anderen Ordner, kommt sie zusätzlich in den gewählten. Lag sie im
   Papierkorb oder Spam, holt Belegt sie dort heraus, sonst nähme das Leeren sie mit.
@@ -377,12 +380,17 @@ Wahl.
   gerade ein Abruf läuft, Belegt dazwischen abstürzt oder der Server nicht sagt, wo die Mail liegt.
 - **Sicher vor Aktionen:** Ein Ordner, aus dem Belegt [nach dem Abholen](#nach-dem-abholen) löscht oder verschiebt, ist
   als Ziel gesperrt, ebenso ein Papierkorb. Holt ein Eintrag „alle Ordner“ ab, gilt das für jeden davon außer „Aus dem
-  Archiv“: Den holt Belegt zwar mit ab, lässt die zurückgelegte Mail dort aber in Ruhe. Stellst du eine solche Aktion
-  erst später ein oder schiebst du die Mail selbst in den Posteingang, bekommt sie trotzdem keine Aktion mehr, auch keine
-  schon vorgemerkte (im Protokoll als entfallen) und auch dann nicht, wenn Belegt sie doppelt archiviert hat. Willst du
-  sie loswerden, lösche sie im Postfach selbst.
+  Archiv“: Was dort liegt, archiviert Belegt, führt aber nie eine Aktion daran aus, auch nicht an Mails, die du selbst
+  hineinlegst. Stellst du eine solche Aktion erst später ein oder schiebst du die Mail selbst in den Posteingang, bekommt
+  sie keine Aktion mehr, auch keine schon vorgemerkte (im Protokoll als entfallen). Hat der Mailserver sie verändert,
+  erkennt Belegt sie dort an der Message-ID, am Datum zusammen mit Betreff oder Absender, oder, wenn Datum und Message-ID
+  fehlen, am Betreff. **Grenze:** Hat er alle diese Angaben so verändert, dass keine Regel mehr passt, etwa Message-ID und
+  Datum zugleich, ist sie außerhalb von „Aus dem Archiv“ für Belegt eine neue Mail: Es archiviert sie, und danach greift
+  die eingestellte Aktion. Umgekehrt kann eine andere Mail mit solchen gleichen Angaben im Postfach liegen bleiben. Willst
+  du die Mail loswerden, lösche sie im Postfach selbst.
 - **Protokoll:** Person, Mail, Postfach, Ordner, Zeit und Ergebnis stehen im Audit-Log, auch wenn der Mailserver
-  ablehnt; der Verlauf der Mail nennt jedes Ablegen. In wessen Postfach sie ging, sieht nur der Inhaber: Verlauf,
+  die Mail ablehnt. Scheitert schon die Verbindung oder ist der Ordner gesperrt, ging nichts ins Postfach, und es gibt
+  keinen Eintrag. Der Verlauf der Mail nennt jedes Ablegen. In wessen Postfach sie ging, sieht nur der Inhaber: Verlauf,
   Nachweis und [Z3-Export](pruefung.md) nennen es anderen Zugängen und API-Tokens nicht.
 
 Lehnt der Mailserver ab, nennt Belegt den Grund, etwa ein volles Postfach oder fehlende Schreibrechte. Die Rechte aus

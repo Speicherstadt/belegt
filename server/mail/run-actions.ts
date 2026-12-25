@@ -1,12 +1,14 @@
 import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { and, asc, eq, lte, sql } from "drizzle-orm";
+import { isReturnFolder, RETURN_FOLDER } from "../../shared/api/documents.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import { dokumente, mails, postfachAktionen, postfachMails, quellen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { type AbrufOptionen, type Oeffnen, type Ordner, quellenAkteur, type Zugang, zugangZu } from "./abruf.ts";
+import type { MailboxMessageAddress } from "./actions.ts";
 import { jmapBearbeiten } from "./jmap.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
-import { wasReturned } from "./returned-mails.ts";
+import { returnedMail, wasReturned } from "./returned-mails.ts";
 
 /*
  * Führt die Aktionen nach dem Abholen aus (Einstellung in actions.ts). Wie bei Paperless-ngx (src/paperless_mail/
@@ -82,7 +84,7 @@ async function loadDueMessages({ db }: Umgebung, q: MailboxSourceRow, now: Date)
  * gleich. Nach einer bestätigten Löschung bleibt die Zeile in dokumente als Nachweis, und die Datei kann noch im
  * Speicher liegen (Entfernen gescheitert oder nachgeholt, server/loeschung/loeschung.ts); im Archiv ist die Mail nicht.
  */
-async function verifyArchivedMail({ db, speicher }: Umgebung, e: QueuedMail) {
+async function verifyArchivedMail({ db, speicher }: Umgebung, e: QueuedMail): Promise<Uint8Array> {
   const [d] = await db
     .select({ sha256: dokumente.sha256 })
     .from(dokumente)
@@ -98,7 +100,13 @@ async function verifyArchivedMail({ db, speicher }: Umgebung, e: QueuedMail) {
     throw new Error(`Original im Speicher nicht lesbar: ${errorMessage(err)}`);
   });
   if (sha256Of(bytes) !== e.sha256) throw new Error("Original im Speicher weicht vom Hash ab");
+  return new Uint8Array(bytes);
 }
+
+const addressOf = (e: QueuedMail): MailboxMessageAddress => ({
+  folder: e.ordner,
+  ...(e.jmapId ? { jmapId: e.jmapId } : { uidValidity: e.uidValidity!, uid: e.uid! }),
+});
 
 /** Protokolliert ein Ergebnis und schreibt den Eintrag fort, in einer Transaktion */
 async function recordActionOutcome(
@@ -280,14 +288,21 @@ export async function runMailboxActions(
   if (requiresDeletionChecks(q) && !q.loeschenBestaetigtAm) return result;
 
   const verified: QueuedMail[] = [];
+  const RETURNED = "Die Mail wurde aus dem Archiv in ein Postfach zurückgelegt; keine Aktion mehr";
   for (const e of await loadDueMessages(environment, q, now)) {
+    if (isReturnFolder(e.ordner)) {
+      await record(e, "entfallen", `In „${RETURN_FOLDER}“ führt Belegt keine Aktion aus`);
+      continue;
+    }
     if (await wasReturned(environment.db, e.dokumentId)) {
-      await record(e, "entfallen", "Die Mail wurde aus dem Archiv in ein Postfach zurückgelegt; keine Aktion mehr");
+      await record(e, "entfallen", RETURNED);
       continue;
     }
     try {
-      await verifyArchivedMail(environment, e);
-      verified.push(e);
+      const raw = await verifyArchivedMail(environment, e);
+      // Vorgemerkt, bevor eine andere Fassung derselben Mail zurückging: Der Server kann beide für eine halten
+      if (await returnedMail(environment.db, q, raw, addressOf(e))) await record(e, "entfallen", RETURNED);
+      else verified.push(e);
     } catch (err) {
       await record(e, "fehler", errorMessage(err));
     }

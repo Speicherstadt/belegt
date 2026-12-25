@@ -38,6 +38,7 @@ export interface MailboxStore {
   append(raw: Uint8Array, receivedAt: Date | null): Promise<{ address: StoredAddress | null; existed: boolean }>;
   /** Sorgt dafür, dass eine vorgefundene Mail im geöffneten Ordner liegt und das Leeren des Papierkorbs sie nicht mitnimmt */
   keep(address: StoredAddress): Promise<void>;
+  /** null: Unter dieser Adresse liegt nichts, auch wenn der Server den Ordner neu nummeriert hat */
   load(address: StoredAddress): Promise<Uint8Array | null>;
   close(): Promise<void>;
 }
@@ -105,7 +106,6 @@ export async function openImapStore(access: Zugang, openMailbox: Oeffnen): Promi
     throw new Error("Das Postfach lässt sich nicht zum Schreiben öffnen");
   }
   const opened = { uidValidity: 0 };
-  const uidOf = (a: StoredAddress) => ("uid" in a ? a.uid : 0);
   return {
     folders,
     async ensureFolder(name) {
@@ -124,7 +124,8 @@ export async function openImapStore(access: Zugang, openMailbox: Oeffnen): Promi
       return { address: uid === null ? null : { ...opened, uid }, existed: false };
     },
     keep: async () => {},
-    load: (address) => store.load(uidOf(address)),
+    load: async (address) =>
+      "uid" in address && address.uidValidity === opened.uidValidity ? store.load(address.uid) : null,
     close: () => mailbox.schliessen(),
   };
 }

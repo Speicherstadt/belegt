@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { isReturnFolder } from "../../shared/api/documents.ts";
 import type { FetchResult, MailboxFolder, MailSource } from "../../shared/api/operations.ts";
 import { decrypt, encrypt } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
@@ -312,7 +313,7 @@ async function abrufDurchfuehren(
     ergebnis.anhaengeVorhanden += anhaengeVorhanden;
     if (neu) ergebnis.neu++;
     else ergebnis.doppelt++;
-    if (q.aktion === "keine" || returned) return;
+    if (q.aktion === "keine" || returned || isReturnFolder(adresse.folder)) return;
     // Was schon im Zielordner liegt, bekäme dort bei jedem Verschieben eine neue UID und käme endlos wieder
     if (q.aktion === "verschieben" && adresse.folder === q.aktionZiel) return;
     // Nach einem Wechsel der Adresse gelten UID und Benutzer nicht mehr: nichts vormerken, was dem alten Postfach gehörte.

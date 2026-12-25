@@ -1,5 +1,5 @@
 import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { isReturnFolder, type MailReturn, RETURN_FOLDER } from "../../shared/api/documents.ts";
 import { mitAkteur } from "../db/akteur.ts";
@@ -16,7 +16,7 @@ import { journalReportOf } from "./deliveries.ts";
 import { openJmapStore } from "./jmap-store.ts";
 import { readJournalReport } from "./journal-report.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
-import { canStoreMail, type MailboxStore, openImapStore } from "./mailbox-store.ts";
+import { canStoreMail, type MailboxStore, openImapStore, type StoredAddress } from "./mailbox-store.ts";
 import { type MailToPlace, placeMail } from "./place-mail.ts";
 import { bereinigen, fehlerGrund, GRUND_MELDUNG } from "./pruefen.ts";
 import { withReturnLock } from "./return-lock.ts";
@@ -48,7 +48,7 @@ export class MailReturnError extends Error {
   }
 }
 
-interface MailToReturn extends MailToPlace {
+interface MailToReturn extends Omit<MailToPlace, "knownAddresses"> {
   documentId: string;
   /** Nennt Blindkopien, oder ihr Kopf lässt sich nicht sicher lesen */
   mayNameBcc: boolean;
@@ -94,13 +94,14 @@ type MailboxRow = typeof quellen.$inferSelect;
 
 /**
  * Löscht oder verschiebt diese Quelle Mails aus dem Ordner? Holt sie alle Ordner ab, gilt das für jeden, auch einen, den
- * sie noch nicht kennt. Frei sind dann der Zielordner ihrer Aktion, was sie auslässt und „Aus dem Archiv“, sonst gäbe es
- * kein Ziel; dort schützt das Wiedererkennen (returned-mails.ts)
+ * sie noch nicht kennt; frei sind dann der Zielordner ihrer Aktion und was sie auslässt. „Aus dem Archiv“ ist immer frei:
+ * Dort läuft keine Aktion (abruf.ts, run-actions.ts)
  */
 async function clearsFolder(db: Datenbank, store: MailboxStore, c: MailboxRow, folder: Ordner): Promise<boolean> {
+  if (isReturnFolder(folder.pfad)) return false;
   // Über JMAP und IMAP heißt derselbe Ordner gleich, seine ID ist aber eine andere
   if (!c.alleOrdner) return store.isConfigured(folder, c.ordner) || folder.pfad === c.ordner;
-  if (isReturnFolder(folder.pfad) || [folder.id, folder.pfad].includes(c.aktionZiel ?? "")) return false;
+  if ([folder.id, folder.pfad].includes(c.aktionZiel ?? "")) return false;
   const known = (await listFetchedFolders(db, c.id))?.find((o) => o.ordner === folder.pfad);
   return !known || known.stand === "abgerufen";
 }
@@ -124,7 +125,7 @@ async function targetFolder(db: Datenbank, store: MailboxStore, q: MailboxRow, w
     if (await clearsFolder(db, store, c, folder))
       throw new MailReturnError(
         409,
-        `Aus „${folder.pfad}“ löscht oder verschiebt Belegt abgeholte Mails. Wähle ${isReturnFolder(folder.pfad) ? "einen anderen Ordner" : `„${RETURN_FOLDER}“`} oder schalte unter Quellen die Aktion nach dem Abholen ab.`,
+        `Aus „${folder.pfad}“ löscht oder verschiebt Belegt abgeholte Mails. Wähle „${RETURN_FOLDER}“ oder schalte unter Quellen die Aktion nach dem Abholen ab.`,
       );
   return folder;
 }
@@ -168,10 +169,10 @@ export function describeStoreError(err: unknown, secrets: string[]): string {
   return `Der Mailserver hat die Mail nicht angenommen: ${bereinigen(err, secrets)}.`;
 }
 
-/** Ob ein früherer Versuch mit demselben Ziel ohne Ergebnis endete: Liegt das Original dort, ist es wohl von ihm */
-async function failedBefore(db: Datenbank, mail: MailToReturn, q: MailboxRow, folder: Ordner): Promise<boolean> {
+/** Frühere Versuche mit demselben Ziel: wo die Mail danach lag, und ob einer ohne Ergebnis endete */
+async function earlierAttempts(db: Datenbank, mail: MailToReturn, q: MailboxRow, folder: Ordner) {
   const earlier = await db
-    .select({ ergebnis: returnedMails.ergebnis })
+    .select()
     .from(returnedMails)
     .where(
       and(
@@ -180,8 +181,15 @@ async function failedBefore(db: Datenbank, mail: MailToReturn, q: MailboxRow, fo
         eq(returnedMails.benutzer, q.benutzer),
         eq(returnedMails.ordner, folder.pfad),
       ),
-    );
-  return earlier.some((e) => e.ergebnis === "fehler") && !earlier.some((e) => e.ergebnis === "abgelegt");
+    )
+    .orderBy(desc(returnedMails.begonnenAm));
+  return {
+    addresses: earlier.flatMap(({ uid, uidValidity, jmapId }): StoredAddress[] =>
+      jmapId ? [{ jmapId }] : uid !== null && uidValidity !== null ? [{ uid, uidValidity }] : [],
+    ),
+    // Liegt das Original dort, ist es wohl von diesem Versuch
+    onlyFailed: earlier.some((e) => e.ergebnis === "fehler") && !earlier.some((e) => e.ergebnis === "abgelegt"),
+  };
 }
 
 /** Alles, was die offene Verbindung braucht: Ziel prüfen, Versuch festhalten, ablegen, Ergebnis festhalten */
@@ -205,7 +213,10 @@ async function returnTo(
   },
 ): Promise<MailReturn> {
   const folder = await targetFolder(db, store, q, wanted);
-  if (!(await isHeld())) throw new MailReturnError(409, RUNNING);
+  const assertHeld = async () => {
+    if (!(await isHeld())) throw new MailReturnError(409, RUNNING);
+  };
+  await assertHeld();
   const id = await beginReturn(db, actor, mail, q, folder);
   const finish = (values: Partial<typeof returnedMails.$inferInsert>) =>
     mitAkteur(db, actor, (tx) =>
@@ -214,17 +225,20 @@ async function returnTo(
         .set({ ...values, beendetAm: new Date() })
         .where(and(eq(returnedMails.id, id), isNull(returnedMails.beendetAm))),
     );
+  const { addresses, onlyFailed } = await earlierAttempts(db, mail, q, folder);
   const placed = await store
     .open(folder)
-    .then(() => placeMail(store, mail))
+    .then(() => placeMail(store, { ...mail, knownAddresses: addresses }, assertHeld))
     .catch(async (err: unknown) => {
+      // Ein anderer Vorgang hat übernommen und diesen Versuch schon als abgebrochen festgehalten
+      if (err instanceof MailReturnError) throw err;
       // Bricht die Verbindung ab, kann die Mail schon angekommen sein; der nächste Versuch sieht zuerst nach
       const message = `${describeStoreError(err, secrets)} Ein neuer Versuch legt die Mail nicht doppelt ab.`;
       await finish({ ergebnis: "fehler", meldung: message });
       throw new MailReturnError(502, message);
     });
   const { verified } = placed;
-  const earlier = !placed.placed && verified !== null && (await failedBefore(db, mail, q, folder));
+  const earlier = !placed.placed && verified !== null && onlyFailed;
   await finish({
     ergebnis: placed.placed || earlier ? "abgelegt" : "vorhanden",
     // Nur Geprüftes: Was hier steht, nimmt der Abruf nicht noch einmal auf

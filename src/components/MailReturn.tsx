@@ -26,13 +26,16 @@ export function suggestedTarget(targets: Quelle[], mail: MailView): string {
 }
 
 /** Was nach dem Zurücklegen dasteht */
-function ReturnResult({ result }: { result: MailReturn }) {
+export function ReturnResult({ result }: { result: MailReturn }) {
   const target = { ordner: result.ordner, postfach: result.postfach };
   return (
     <div role="status" className="flex flex-col gap-2 text-sm [overflow-wrap:anywhere]">
       <p className="m-0">
         {result.ergebnis === "abgelegt" ? m.mail_return_done(target) : m.mail_return_existing(target)}
       </p>
+      {result.ergebnis === "vorhanden" && result.unveraendert === null && (
+        <p className="m-0 text-muted">{m.mail_return_compared()}</p>
+      )}
       {result.unveraendert === false && <p className="m-0 text-muted">{m.mail_return_rewritten()}</p>}
     </div>
   );

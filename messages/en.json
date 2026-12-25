@@ -270,6 +270,7 @@
   "mail_return_close": "Close",
   "mail_return_done": "The mail is now in “{ordner}” in the mailbox {postfach}.",
   "mail_return_existing": "The mail was already in “{ordner}” in the mailbox {postfach}. Belegt did not add a second one.",
+  "mail_return_compared": "It is not byte for byte identical. Compared are sender, recipients, Reply-To, subject, date, text, HTML and attachments.",
   "mail_return_rewritten": "The mail server rewrote the copy when storing it. The original in the archive is unchanged.",
   "mail_deliveries": "Deliveries",
   "mail_deliveries_hint": "Sender and recipients the mail server named on delivery, including Bcc. Employees do not see this.",

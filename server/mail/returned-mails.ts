@@ -1,5 +1,5 @@
 import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
-import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Datenbank } from "../db/client.ts";
 import { mails } from "../db/schema.ts";
@@ -32,22 +32,41 @@ export const sameMailbox = (
     mailbox.benutzer.includes("@") ? eq(sql`lower(${table.benutzer})`, mailbox.benutzer.toLowerCase()) : undefined,
   );
 
+interface MailTraits {
+  messageId: string | null;
+  subject: string;
+  sender: string | null;
+  sentAt: number | null;
+}
+
 /**
- * Könnte es die Mail eines Versuchs sein, von dem Belegt nicht sicher weiß, wie das Postfach sie gespeichert hat? Etwa
- * nach einem Absturz vor dem Protokoll oder während des Speicherns: gleiche Message-ID, gleicher Betreff und Datum
+ * Könnten es zwei Fassungen derselben Mail sein? Weit gefasst, denn davon hängt nur die Aktion ab, nie das Archivieren: Ein
+ * Mailserver ergänzt etwa eine fehlende Message-ID, ersetzt sie oder ändert den Betreff
  */
+function mayBeSame(a: MailTraits, b: MailTraits): boolean {
+  if (a.messageId && a.messageId === b.messageId) return true;
+  const sameSubject = a.subject === b.subject;
+  if (a.sentAt !== null && b.sentAt !== null)
+    return a.sentAt === b.sentAt && (sameSubject || (a.sender !== null && a.sender === b.sender));
+  return sameSubject && !(a.messageId && b.messageId);
+}
+
+/** Könnte es eine Mail sein, die Belegt in dieses Postfach zurückgelegt hat, auch nur versucht? */
 async function mayBeReturned(db: Datenbank, mailbox: { host: string; benutzer: string }, raw: Uint8Array) {
-  const unclear = await db
-    .select({ messageId: mails.messageId, subject: mails.betreff, sentAt: mails.gesendetAm })
+  const attempts = await db
+    .select({ messageId: mails.messageId, subject: mails.betreff, sender: mails.von, sentAt: mails.gesendetAm })
     .from(returnedMails)
     .innerJoin(mails, eq(mails.dokumentId, returnedMails.dokumentId))
-    .where(and(sameMailbox(returnedMails, mailbox), isNull(returnedMails.sha256Postfach)));
-  if (!unclear.length) return false;
-  const mail = await emlLesen(raw);
-  const sentAt = mail.datum ? new Date(mail.datum).getTime() : null;
-  return unclear.some(
-    (u) => u.messageId === mail.messageId && u.subject === mail.betreff && (u.sentAt?.getTime() ?? null) === sentAt,
-  );
+    .where(sameMailbox(returnedMails, mailbox));
+  if (!attempts.length) return false;
+  const { messageId, betreff, von, datum } = await emlLesen(raw);
+  const mail = {
+    messageId,
+    subject: betreff,
+    sender: von?.adresse ?? null,
+    sentAt: datum ? new Date(datum).getTime() : null,
+  };
+  return attempts.some((a) => mayBeSame({ ...a, sentAt: a.sentAt?.getTime() ?? null }, mail));
 }
 
 /**
