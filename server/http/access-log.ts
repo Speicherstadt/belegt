@@ -11,14 +11,16 @@ import {
   saveAccessLogSettings,
 } from "../access-log/access-log.ts";
 import { ROUTE_RULES } from "../access-log/routes.ts";
-import { type App, type AppContext, type AppUmgebung, akteur, nurInhaber } from "./gemeinsam.ts";
+import { gibtEs } from "../ordnung/zuordnung.ts";
+import { type App, type AppContext, type AppUmgebung, akteur, Id, nurInhaber } from "./gemeinsam.ts";
 
 /** Ohne die fertige Antwort: Ihre Kopfzeilen (Dateiname) gehen nicht mit hinaus, ihr Strom endet */
-async function withhold(c: Context): Promise<void> {
+async function replaceResponse(c: Context, fehler: string, status: 404 | 503): Promise<void> {
   await c.res.body?.cancel().catch(() => {});
   c.res = undefined;
-  c.res = c.json({ fehler: NOT_LOGGED }, 503);
+  c.res = c.json({ fehler }, status);
 }
+const withhold = (c: Context) => replaceResponse(c, NOT_LOGGED, 503);
 
 /** Das Muster der Route, die geantwortet hat: die erste passende, die keine Middleware ist (zip steht vor :id) */
 const handledBy = (c: Context) => matchedRoutes(c).find((r) => r.method !== "ALL")?.path;
@@ -33,6 +35,8 @@ const shownInline = (c: Context) => c.res.headers.get("content-disposition")?.st
 export function accessLogMiddleware(app: App, { db }: AppUmgebung) {
   app.use("/api/*", async (c, next) => {
     await next();
+    // Ein Export trägt ein, bevor sein Strom beginnt; gelingt das nicht, gibt es ihn nicht
+    if (c.error?.message === NOT_LOGGED) return withhold(c);
     if (!c.res.ok || c.req.method === "HEAD") return;
     const rule = ROUTE_RULES[`${c.req.method} ${handledBy(c)}`];
     if (!rule || "not" in rule) return;
@@ -40,9 +44,11 @@ export function accessLogMiddleware(app: App, { db }: AppUmgebung) {
       if (!c.get("accessReported")) await withhold(c);
       return;
     }
-    const id = /^\/api\/dokumente\/([^/]+)/.exec(c.req.path)![1]!;
+    // Gilt für jede Route zu einem Dokument, auch eine, die selbst nicht nachsieht: Was es nicht gibt, ist 404
+    const id = Id.safeParse(/^\/api\/dokumente\/([^/]+)/.exec(c.req.path)?.[1]);
+    if (!id.success || !(await gibtEs(db, id.data))) return replaceResponse(c, "Nicht gefunden", 404);
     const kind = rule.kind === "original" && shownInline(c) ? "geoeffnet" : rule.kind;
-    await recordAccesses(db, accessorOf(c.get("nutzer")), kind, [id]).catch(() => withhold(c));
+    await recordAccesses(db, accessorOf(c.get("nutzer")), kind, [id.data]).catch(() => withhold(c));
   });
 }
 

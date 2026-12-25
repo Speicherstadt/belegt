@@ -152,9 +152,14 @@ describe("Zugriffsprotokoll und Routen", () => {
       if ("documents" in rule && rule.documents === "path") expect(route).toMatch(/ \/api\/dokumente\/:id(\/|$)/);
   });
 
-  it("zählt bei MCP nur Werkzeuge, die ein Dokument über seine id lesen", () => {
+  it("zählt bei MCP nur Werkzeuge, die etwas aus dem Dokument ihrer id herausgeben", () => {
     const counting = WERKZEUGE.filter((w) => w.accesses);
-    expect(counting.map((w) => w.name)).toEqual(["dokument_lesen", "dokument_text", "notizen_lesen"]);
+    expect(counting.map((w) => w.name)).toEqual([
+      "dokument_lesen",
+      "dokument_text",
+      "notizen_lesen",
+      "dokument_ordnen",
+    ]);
     for (const w of WERKZEUGE) {
       if (w.accesses) expect(w.eingabe.shape).toHaveProperty("id");
       // Lesende Werkzeuge mit id geben immer etwas aus dem Dokument heraus

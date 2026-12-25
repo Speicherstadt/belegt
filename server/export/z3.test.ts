@@ -6,7 +6,7 @@ import { mailAufnehmen } from "../mail/import.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { zugangAnlegen } from "../test-zugaenge.ts";
-import { csv } from "./z3.ts";
+import { csv } from "./z3-csv.ts";
 
 // Ohne ignoreBOM würde der Decoder das BOM still entfernen, das die Tabellen tragen sollen
 const strFromU8 = (bytes: Uint8Array) => new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);

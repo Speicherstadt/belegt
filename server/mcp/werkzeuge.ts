@@ -27,7 +27,7 @@ export interface Werkzeug {
   description: string;
   annotations: { readOnlyHint: boolean; destructiveHint: false; idempotentHint: boolean; openWorldHint: false };
   schreibt: boolean;
-  /** Gibt den Inhalt des Dokuments id heraus und zählt im Zugriffsprotokoll (docs/zugaenge.md#zugriffsprotokoll) */
+  /** Gibt etwas aus dem Dokument id heraus, das nicht gerade geschrieben wurde, und zählt im Zugriffsprotokoll (docs/zugaenge.md#zugriffsprotokoll) */
   accesses: boolean;
   eingabe: z.ZodObject<z.ZodRawShape>;
   ausfuehren: (umgebung: Umgebung, nutzer: Angemeldet, eingabe: never) => Promise<unknown>;
@@ -283,7 +283,7 @@ export const WERKZEUGE: Werkzeug[] = [
       "Setzt an einem Dokument Tags (tagsHinzu, tagsWeg), den Dokumenttyp und den Korrespondenten (ID, null entfernt) und Feldwerte (felder: feldId und wert; null entfernt, Betrag in Cent oder als „1.234,56“). Nur vorhandene Tags, Typen, Korrespondenten und Felder (ordnung_listen); anlegen kann das Werkzeug nichts. Jede Änderung steht im Audit-Log. Antwort: der neue Stand. Braucht ein Token mit dem Recht schreiben.",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     schreibt: true,
-    accesses: false,
+    accesses: true,
     eingabe: OrdnungEingabe,
     ausfuehren: async (umgebung, nutzer, e: z.infer<typeof OrdnungEingabe>) => {
       const { id, ...aenderung } = e;

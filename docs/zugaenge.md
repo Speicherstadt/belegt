@@ -190,12 +190,13 @@ Personen sehen auf jeder Seite, dass und wie lange protokolliert wird, also auch
 
 | Zugriff | Eintrag |
 | --- | --- |
-| Dokument, Mail, Text, Notizen, Verlauf, Nachweis oder Vorschau öffnen, auch einzelne Seiten, die Suche im Dokument und Vorschläge zum Einordnen | „Geöffnet“, einer in zehn Minuten je Person und Dokument |
+| Dokument, Mail, Text, Notizen, Verlauf, Nachweis oder Vorschau öffnen, auch einzelne Seiten, die Suche im Dokument und Vorschläge zum Einordnen; Tags, Dokumenttyp, Korrespondent oder eigene Felder setzen, denn die Antwort nennt alle Werte | „Geöffnet“, einer in zehn Minuten je Person und Dokument |
 | Original, enthaltene Mail, durchsuchbares PDF, Ansicht als PDF | einer je Download |
-| [ZIP](ordnung.md#zip) und [Z3-Export](pruefung.md) | einer je Dokument, dessen Datei darin liegt |
+| [ZIP](ordnung.md#zip) | einer je Dokument, dessen Datei darin liegt |
+| [Z3-Export](pruefung.md) | einer je Dokument, dessen Datei darin liegt oder dessen Mail, Zustellung oder eigene Felder in den Tabellen stehen. `protokoll.csv` enthält auch Mails, deren Dokument nicht im Zeitraum liegt |
 | [„Öffnen mit …“](schnittstelle.md#öffnen-mit-einer-anderen-app) | einer beim Anlegen des Links, denn danach ist die Person nicht mehr bekannt |
 | API-Token | wie eine Person, unter dem Namen des Tokens |
-| [MCP](schnittstelle.md#ki-assistenten-mcp) | „Über MCP gelesen“, einer in zehn Minuten je Token und Dokument |
+| [MCP](schnittstelle.md#ki-assistenten-mcp) | „Über MCP gelesen“, einer in zehn Minuten je Token und Dokument, auch wenn `dokument_ordnen` die Werte zurückgibt |
 | [Workflow](workflows.md#original-an-adresse-senden), der das Original sendet | einer je Weitergabe, auch wenn sie erst beim zweiten Versuch gelingt. „Senden versucht, noch ohne Antwort des Empfängers“ heißt: Belegt weiß nicht, ob das Original ankam |
 
 - **Zehn Minuten**: Eine Seite lädt Angaben, Mail, Text und Verlauf einzeln und beim Zurückkehren in den Tab noch einmal.
@@ -203,7 +204,10 @@ Personen sehen auf jeder Seite, dass und wie lange protokolliert wird, also auch
 - **Kein Eintrag**: abgelehnte Anfragen (`403`, `404`), Originale, die Belegt [nicht herausgibt](#blindkopien), auch im ZIP, Listen,
   die Suche im Archiv samt Ausschnitt und Vorschaubilder. Abrufe [geteilter Links](teilen.md) stehen ohnehin im Audit-Log.
 - **Ohne Eintrag keine Datei**: Lässt sich ein Zugriff nicht eintragen, gibt Belegt nichts heraus und antwortet mit `503`;
-  ein ZIP oder Z3-Export bricht ab, ein Workflow versucht es später noch einmal. So hat das Protokoll keine unbemerkten Lücken.
+  ein ZIP bricht ab, ein Workflow versucht es später noch einmal. Der Z3-Export trägt alles ein, was in den Tabellen steht, bevor
+  er das erste Byte sendet, und antwortet sonst ebenfalls mit `503`; bei den Dateien danach trägt er jede einzeln ein und bricht
+  notfalls ab. Wer einen Export abbricht, hat deshalb womöglich Einträge zu Mails, die nicht mehr ankamen, aber nie Inhalt ohne
+  Eintrag. Beim Setzen von Tags und Feldern ist die Änderung trotz `503` gespeichert; sie steht im Audit-Log.
 - **Löschen**: Der Worker löscht jeden Eintrag nach der Frist, auch wenn das Protokoll inzwischen aus ist. Eine kürzere Frist
   löscht Älteres gleich beim Speichern, eine längere auch für vorhandene Einträge. Das Protokoll steht in einer eigenen Tabelle neben der Hash-Kette, die
   Kette bleibt beim Löschen gültig.

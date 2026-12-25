@@ -69,6 +69,9 @@ export async function saveAccessLogSettings(
   return input;
 }
 
+/** So viele Dokumente trägt eine Anweisung höchstens ein; ein Export kann alle Mails des Archivs enthalten */
+const BLOCK = 1000;
+
 type Execute = Pick<Datenbank, "execute">;
 
 /** Trägt die Dokumente ein, wenn das Protokoll in diesem Moment noch an ist */
@@ -82,6 +85,13 @@ const insertAccesses = (db: Execute, who: Accessor, kind: AccessKind, ids: strin
     on conflict (weitergabe_id) do nothing`);
 };
 
+/** Trägt alle ein oder keins, in Blöcken */
+const insertAll = (db: Datenbank, who: Accessor, kind: AccessKind, ids: string[]) =>
+  db.transaction(async (tx) => {
+    const starts = Array.from({ length: Math.ceil(ids.length / BLOCK) }, (_, i) => i * BLOCK);
+    for (const start of starts) await insertAccesses(tx, who, kind, ids.slice(start, start + BLOCK));
+  });
+
 /** Ob dieselbe Person das Dokument gerade schon geöffnet hat */
 async function recentlyOpened(db: Execute, who: Accessor, kind: AccessKind, id: string): Promise<boolean> {
   const { userId, tokenId } = columnsOf(who);
@@ -94,7 +104,9 @@ async function recentlyOpened(db: Execute, who: Accessor, kind: AccessKind, id: 
 }
 
 /** Ein Öffnen: Von gleichzeitigen Anfragen trägt nur eine ein, die anderen warten kurz auf sie */
-async function recordOpening(db: Datenbank, who: Accessor, kind: AccessKind, id: string): Promise<void> {
+async function recordOpening(db: Datenbank, who: Accessor, kind: AccessKind, documentId: string): Promise<void> {
+  // Eine UUID gilt auch groß geschrieben; die Sperre braucht für dasselbe Dokument denselben Schlüssel
+  const id = documentId.toLowerCase();
   if (await recentlyOpened(db, who, kind, id)) return;
   await db.transaction(async (tx) => {
     const key = [kind, id, ...Object.values(who)].join(":");
@@ -110,7 +122,7 @@ async function recordOpening(db: Datenbank, who: Accessor, kind: AccessKind, id:
 export async function recordAccesses(db: Datenbank, who: Accessor, kind: AccessKind, ids: string[]): Promise<void> {
   try {
     if (!ids.length || !(await loadAccessLogSettings(db)).an) return;
-    if (!MERGED.has(kind)) await insertAccesses(db, who, kind, ids);
+    if (!MERGED.has(kind)) await insertAll(db, who, kind, ids);
     else for (const id of ids) await recordOpening(db, who, kind, id);
   } catch (err) {
     console.error("Zugriffsprotokoll: Eintrag gescheitert:", err instanceof Error ? (err.cause ?? err) : err);

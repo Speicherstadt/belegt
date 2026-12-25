@@ -379,9 +379,11 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll gegen Postgres", { timeout
       expect(await link.text()).not.toContain("office.example");
       const text = await (await mcp("dokument_text", { id: a })).json();
       expect(text.result.isError).toBe(true);
-      // ZIP und Z3-Export tragen ein, was sie gerade einpacken: Sie brechen ab, statt ohne Eintrag weiterzumachen
-      for (const pfad of [`/api/dokumente/zip?ids=${a}`, "/api/export?von=2020-01-01&bis=2099-12-31"])
-        await expect((await t.anfrage(pfad, {}, inhaber)).arrayBuffer()).rejects.toThrow();
+      // Das ZIP trägt ein, was es gerade einpackt: Es bricht ab, statt ohne Eintrag weiterzumachen
+      await expect((await t.anfrage(`/api/dokumente/zip?ids=${a}`, {}, inhaber)).arrayBuffer()).rejects.toThrow();
+      // Der Z3-Export beginnt mit den Texten der Mails; ohne deren Einträge gibt es ihn nicht
+      const z3 = await t.anfrage("/api/export?von=2020-01-01&bis=2099-12-31", {}, inhaber);
+      expect([z3.status, z3.headers.get("content-disposition")]).toEqual([503, null]);
       // Was kein Zugriff ist, geht weiter
       expect((await holen("/api/dokumente")).status).toBe(200);
     } finally {

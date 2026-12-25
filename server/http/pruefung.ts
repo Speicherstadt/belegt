@@ -52,7 +52,7 @@ export function pruefungRouten(app: App, umgebung: AppUmgebung) {
     // Für den Prüfer nur die Einträge des Audit-Logs zu Dokumenten seiner Freigabe
     const stream = await exportZ3(umgebung, teil, {
       onlyPeriodDocuments: !!freigabe,
-      onDocument: accessReporter(c, umgebung.db, "z3"),
+      onDocuments: accessReporter(c, umgebung.db, "z3"),
     });
     return c.body(stream, 200, {
       "Content-Type": "application/zip",

@@ -25,15 +25,6 @@ import { sichtbareIds, sichtVon } from "../zugang/sicht.ts";
 
 import { type App, type AppUmgebung, akteur, dateinameKodiert, Id, MAX_UPLOAD } from "./gemeinsam.ts";
 
-const KEIN_VORSCHLAG: Suggestions = {
-  vorschlag: null,
-  zuordnung: null,
-  gelernt: null,
-  erechnung: null,
-  ki: null,
-  import: null,
-};
-
 function mailImportRoute(app: App, umgebung: AppUmgebung) {
   app.post(
     "/api/mails",
@@ -114,7 +105,7 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
 function suggestionRoute(app: App, umgebung: AppUmgebung) {
   app.get("/api/dokumente/:id/vorschlag", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    if (!id.success) return c.json(KEIN_VORSCHLAG);
+    if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
     // Dazu die Kopfdaten einer erkannten E-Rechnung: Datum, Nummer und Verkäufer für die Einordnung
     const [regelRoh, zuordnungRoh, gelerntRoh, inhalt, kiRoh, aus] = await Promise.all([
       vorschlag(umgebung.db, id.data),

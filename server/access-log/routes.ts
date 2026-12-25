@@ -16,7 +16,7 @@ export type RouteRule =
 const opened: RouteRule = { kind: "geoeffnet", documents: "path" };
 const download = (kind: AccessKind): RouteRule => ({ kind, documents: "path" });
 const LIST = { not: "nennt andere Dokumente wie eine Liste" };
-const WRITES = { not: "ändert etwas; das steht mit Person im Audit-Log" };
+const WRITES = { not: "antwortet nur mit dem Geschriebenen; das steht mit Person im Audit-Log" };
 
 export const ROUTE_RULES: Record<string, RouteRule> = {
   // Was die Dokumentseite lädt, ergibt zusammen ein Öffnen (OPENING_MINUTES)
@@ -68,7 +68,8 @@ export const ROUTE_RULES: Record<string, RouteRule> = {
   "POST /api/dokumente/:id/seiten": WRITES,
   "POST /api/dokumente/:id/notizen": WRITES,
   "POST /api/dokumente/:id/notizen/:notiz/zurueckziehen": WRITES,
-  "POST /api/dokumente/:id/ordnung": WRITES,
+  // Antwortet mit allen Tags und Feldwerten, auch wenn sich nichts geändert hat
+  "POST /api/dokumente/:id/ordnung": opened,
   "POST /api/dokumente/:id/links": WRITES,
   "POST /api/dokumente/:id/links/:link/widerrufen": WRITES,
 };
