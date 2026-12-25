@@ -41,6 +41,11 @@ Die Art legt beim Einordnen fest, wie lange ein Dokument bleiben muss:
 
 Die Fristen stehen unter [Fristen und Löschen](fristen.md).
 
+## Tags und Felder { #tags-und-felder }
+
+Womit du Dokumente neben der Art ordnest: Tags, Korrespondenten, Dokumenttypen und eigene Felder. Sie lassen sich jederzeit
+ändern und bestimmen keine Frist. Mehr unter [Tags und Felder](ordnung.md).
+
 ## GoBD { #gobd }
 
 Die „Grundsätze zur ordnungsmäßigen Führung und Aufbewahrung von Büchern, Aufzeichnungen und Unterlagen in

@@ -19,8 +19,8 @@ warum ein Dokument gefunden wurde.
 ## Stand der Verarbeitung
 
 Nach dem Eingang liest der Worker den Text jedes Dokuments (bei Scans mit Texterkennung). Die Glocke oben neben der
-Suche zeigt, wie viele noch warten; bis dahin findet die Volltextsuche sie nur über Name und Ordnung. Ist alles gelesen,
-laden die Listen von selbst neu. Die Glocke sehen nur Inhaber und Steuerberatung.
+Suche zeigt, wie viele noch warten; bis dahin findet die Volltextsuche sie nur über Name, Tags und Felder. Ist alles
+gelesen, laden die Listen von selbst neu. Die Glocke sehen nur Inhaber und Steuerberatung.
 
 ## Ziehen und ablegen
 
@@ -56,8 +56,9 @@ Zahlen seines Sichtbereichs. Der Eingang selbst liegt unter `/eingang`.
 
 „Schnell einordnen“ im Eingang öffnet das erste Dokument im Schnellmodus: Die Tasten 1 bis 7 wählen die Art (in der
 Reihenfolge der Auswahl), Enter ordnet ein und öffnet das nächste, ← und → blättern. Titel und Korrespondent lassen sich
-weiter tippen; nach dem letzten Dokument geht es zurück in den Eingang. Ein zweites Enter, während noch gespeichert
-wird, und ein gehaltenes Enter tun nichts, damit kein Dokument ungesehen eingeordnet wird.
+weiter tippen; in eigenen Feldern, der Tagsuche und auf Karten ordnet Enter nichts ein. Nach dem letzten Dokument geht es
+zurück in den Eingang. Ein zweites Enter, während noch gespeichert wird, und ein gehaltenes Enter tun nichts, damit kein
+Dokument ungesehen eingeordnet wird.
 
 ## Archivnummer
 
@@ -479,13 +480,13 @@ Lehnt der Mailserver ab, nennt Belegt den Grund, etwa ein volles Postfach. Die R
 
 ## Regeln
 
-Regeln (Seite Quellen) schlagen eine Art vor, etwa „Mails von `telekom.de` mit PDF sind Belege“. Für einen Anhang
+Regeln (Seite Workflows) schlagen eine Art vor, etwa „Mails von `telekom.de` mit PDF sind Belege“. Für einen Anhang
 gelten die Merkmale seiner Mail. Eine Regel kann auf Absender,
 Domain (auch Subdomains), einen Teil des Betreffs und den Typ eines Anhangs prüfen; alle Bedingungen müssen
 zutreffen, die erste passende Regel gewinnt. Eine Regel ohne Bedingung trifft nichts.
 
-Zusätzlich oder, mit „Keine Art, nur Ordnung“, stattdessen schlägt sie Tags, einen Korrespondenten, einen Dokumenttyp
-und Feldwerte vor ([Ordnung](ordnung.md)). Was seitdem gelöscht wurde, schlägt sie nicht mehr vor.
+Zusätzlich oder, mit „Keine Art, nur Tags und Felder“, stattdessen schlägt sie Tags, einen Korrespondenten, einen
+Dokumenttyp und Feldwerte vor ([Tags und Felder](ordnung.md)). Was seitdem gelöscht wurde, schlägt sie nicht mehr vor.
 
 „Übernehmen“ setzt Tags, Korrespondent, Dokumenttyp und Feldwerte sofort und trägt die Art ins Formular; Frist und
 Sperre gelten erst, wenn du einordnest. Was ohne Klick geschehen soll, erledigt ein [Workflow](workflows.md).
@@ -494,7 +495,7 @@ Sperre gelten erst, wenn du einordnest. Was ohne Klick geschehen soll, erledigt 
 
 Auf der Seite eines Dokuments im Eingang stehen die Vorschläge in dieser Reihenfolge:
 
-1. [Regel](#regeln): Art und Ordnung nach Absender, Domain, Betreff und Anhang.
+1. [Regel](#regeln): Art, Tags und Felder nach Absender, Domain, Betreff und Anhang.
 2. [Zuordnungsregel](ordnung.md#zuordnungsregeln) an Korrespondenten, Dokumenttypen und Tags.
 3. [Gelernt](ordnung.md#gelernte-vorschläge) aus den eigenen Einordnungen; ohne, was Regel und Zuordnungsregel schon
    vorschlagen.
@@ -507,11 +508,11 @@ Jeder hat sein eigenes „Übernehmen“; keiner ordnet von selbst ein.
 
 Die Suche im Archiv geht über den Volltext: Dateiname, Titel und Korrespondent, bei Mails Absender, Betreff und Text,
 bei Anhängen Absender und Betreff ihrer Mail, Text aus PDFs, Office- und Textdateien, Nummer und Verkäufer einer
-E-Rechnung, Tags, Dokumenttyp und Textfelder ([Ordnung](ordnung.md)) und Notizen ([Dokument](dokument.md#notizen)). Sie
+E-Rechnung, Tags, Dokumenttyp und Textfelder ([Tags und Felder](ordnung.md)) und Notizen ([Dokument](dokument.md#notizen)). Sie
 versteht deutsche Wortformen („Rechnungen“ findet „Rechnung“), Wortgruppen in Anführungszeichen und Ausschlüsse mit
 Minus. `ASN 123` oder nur `123` findet das Dokument mit dieser Archivnummer. Nach Absender, Empfänger, Betreff und
 Anhang einer Mail suchst du mit `von:`, `an:`, `betreff:` und `anhang:ja` oder dem Filter „Mail“
-([Ordnung](ordnung.md#mails)).
+([mehr](ordnung.md#mails)).
 
 ## Outlook-Datendateien (PST, OST)
 

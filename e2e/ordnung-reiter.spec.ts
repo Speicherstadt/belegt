@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("Ordnung in Reitern mit Filter nach Namen", async ({ page }, info) => {
+test("Tags und Felder in Reitern mit Filter nach Namen", async ({ page }, info) => {
   const p = info.project.name;
   await page.request.post("/api/tags", { data: { name: `Reiter Apfel ${p}`, farbe: "gruen" } });
   await page.request.post("/api/tags", { data: { name: `Reiter Birne ${p}`, farbe: "gelb" } });

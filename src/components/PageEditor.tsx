@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, type Dokument, type SeitenOperation, seiteUrl } from "../lib/api.ts";
 import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
+import { CollapsibleCard } from "./CollapsibleCard.tsx";
 
 const KNOPF = "h-9 rounded-md border border-border px-3 font-medium text-sm hover:bg-subtle disabled:opacity-60";
 
@@ -44,10 +45,7 @@ export function PageEditor({ dokumentId }: { dokumentId: string }) {
     });
 
   return (
-    <section aria-labelledby="seiten" className="flex flex-col gap-3 rounded-lg border border-border p-4">
-      <h2 id="seiten" className="m-0 font-semibold text-base">
-        {m.pages_title()}
-      </h2>
+    <CollapsibleCard title={m.pages_title()} hint={anzahl}>
       <p className="m-0 text-muted text-sm">{m.pages_hint()}</p>
       <ol className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3 p-0">
         {nummern.map((nr) => (
@@ -155,6 +153,6 @@ export function PageEditor({ dokumentId }: { dokumentId: string }) {
           </ul>
         </div>
       )}
-    </section>
+    </CollapsibleCard>
   );
 }

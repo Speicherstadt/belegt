@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { karteOeffnen } from "./liste.ts";
 
 /*
  * Verlängerte Aufbewahrung (docs/fristen.md) am Beispiel eines Darlehensvertrags von 2023: Die gesetzliche Frist endet
@@ -28,6 +29,8 @@ test("Darlehensvertrag: bis auf Weiteres aufbewahren, später einen Tag festlege
   await expect(page).not.toHaveURL(url);
   await page.goto(url);
 
+  await expect(verlaengerung.getByRole("button", { name: "Aufbewahrung verlängern" })).toBeHidden();
+  await karteOeffnen(page, "Verlängerte Aufbewahrung");
   await expect(verlaengerung).toContainText("Aufbewahrt wird bis zum Fristende am 31.12.2031.");
   // Der Fokus bleibt beim Wechsel zwischen Stand und Formular in der Karte, statt auf <body> zu fallen
   await verlaengerung.getByRole("button", { name: "Aufbewahrung verlängern" }).focus();
@@ -51,7 +54,7 @@ test("Darlehensvertrag: bis auf Weiteres aufbewahren, später einen Tag festlege
   await verlaengerung.getByLabel("Bis auf Weiteres").check();
   await verlaengerung.getByRole("button", { name: "Verlängerung speichern" }).click();
   await expect(verlaengerung).toContainText("Bis auf Weiteres.");
-  await expect(verlaengerung.getByText("Bis auf Weiteres.")).toBeFocused();
+  await expect(verlaengerung.locator("p", { hasText: "Bis auf Weiteres." })).toBeFocused();
   await expect(einordnung).toContainText("bis 31.12.2031");
 
   // Nach Vertragsende ein Tag
@@ -68,6 +71,9 @@ test("Darlehensvertrag: bis auf Weiteres aufbewahren, später einen Tag festlege
   await expect(verlauf).toContainText("Aufbewahrung verlängert bis 31.12.2041");
 
   await page.getByRole("tab", { name: "Einordnung" }).click();
+  // Zugeklappt sagt der Kopf der Karte, was gilt
+  await expect(verlaengerung.locator("summary")).toContainText("bis 31.12.2041");
+  await karteOeffnen(page, "Verlängerte Aufbewahrung");
   await verlaengerung.getByRole("button", { name: "Verlängerung entfernen" }).click();
   await expect(verlaengerung).toContainText("Aufbewahrt wird bis zum Fristende am 31.12.2031.");
 });
@@ -93,6 +99,7 @@ test("nach Fristende: Mit Verlängerung gibt es keine Löschung zu beantragen, o
     has: page.getByRole("heading", { name: "Verlängerte Aufbewahrung" }),
   });
   const loeschung = page.locator("section", { has: page.getByRole("heading", { name: "Löschung", exact: true }) });
+  await karteOeffnen(page, "Verlängerte Aufbewahrung");
   await verlaengerung.getByRole("button", { name: "Aufbewahrung verlängern" }).click();
   await verlaengerung.getByLabel("Bis auf Weiteres").check();
   await verlaengerung.getByRole("button", { name: "Verlängerung speichern" }).click();
@@ -102,6 +109,7 @@ test("nach Fristende: Mit Verlängerung gibt es keine Löschung zu beantragen, o
   await expect(loeschung).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Einordnung" }).click();
+  await karteOeffnen(page, "Verlängerte Aufbewahrung");
   await verlaengerung.getByRole("button", { name: "Verlängerung entfernen" }).click();
   await expect(verlaengerung).toContainText("Aufbewahrt wird bis zum Fristende am 31.12.2020.");
   await page.getByRole("tab", { name: "Weiteres" }).click();

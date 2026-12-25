@@ -5,6 +5,7 @@ import { api, type Einordnung, type Verlaengerung } from "../lib/api.ts";
 import { tag } from "../lib/format.ts";
 import { accessKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
+import { CollapsibleCard } from "./CollapsibleCard.tsx";
 
 const heute = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
 
@@ -12,6 +13,10 @@ const heute = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin"
 export function extensionActive(v: Verlaengerung | null | undefined): boolean {
   return !!v && (v.unbefristet || (v.bis !== null && v.bis >= heute()));
 }
+
+/** Stand für den Kopf der zugeklappten Karte */
+const extensionShort = (v: Verlaengerung) =>
+  v.bis ? m.retention_until({ datum: tag(v.bis) }) : m.extension_option_open();
 
 const knopf = "h-9 rounded-md border border-border px-3 font-medium text-sm hover:bg-subtle";
 const feld = "h-9 rounded-md border border-border bg-bg px-3 font-normal aria-invalid:border-danger";
@@ -54,7 +59,6 @@ export function RetentionExtension({
   const [zuFrueh, setZuFrueh] = useState(false);
   const datum = useRef<HTMLInputElement>(null);
   const { stand, einstieg, gewaehlt, fokusNach } = useFokusNach();
-  const id = useId();
   const speichern = useMutation({
     mutationFn: (eingabe: Parameters<typeof api.verlaengern>[1]) => api.verlaengern(dokumentId, eingabe),
     onSuccess: async (neu) => {
@@ -82,10 +86,7 @@ export function RetentionExtension({
   }
 
   return (
-    <section aria-labelledby={`${id}-titel`} className="flex flex-col gap-3 rounded-lg border border-border p-4">
-      <h2 id={`${id}-titel`} className="m-0 font-semibold text-base">
-        {m.extension_title()}
-      </h2>
+    <CollapsibleCard title={m.extension_title()} hint={verlaengerung ? extensionShort(verlaengerung) : undefined}>
       <p ref={stand} tabIndex={-1} className={`m-0 text-sm ${verlaengerung ? "" : "text-muted"}`}>
         {verlaengerung?.unbefristet
           ? m.extension_open()
@@ -162,7 +163,7 @@ export function RetentionExtension({
           {m.extension_failed({ meldung: speichern.error.message })}
         </p>
       )}
-    </section>
+    </CollapsibleCard>
   );
 }
 

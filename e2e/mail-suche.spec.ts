@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { filterOeffnen } from "./liste.ts";
 
 const SEARCH = "Volltext in Dokumenten, Mails und Anhängen oder ASN";
 
@@ -46,6 +47,7 @@ test("Mails nach Von, An und Anhang filtern, mit der Tastatur, als Kürzel und a
 
   await page.goto("/archiv");
   await expect(link("Antwort")).toBeVisible();
+  await filterOeffnen(page);
   const button = page.getByRole("button", { name: /^Mail(:|$)/ });
   await button.focus();
   await page.keyboard.press("Enter");
@@ -55,7 +57,6 @@ test("Mails nach Von, An und Anhang filtern, mit der Tastatur, als Kürzel und a
   expect(panel!.x).toBeGreaterThanOrEqual(0);
   expect(panel!.x + panel!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.keyboard.type(`mueller@${project}`);
-  // Sobald etwas gilt, steht × zwischen Knopf und Feldern; der Fokus bleibt im Feld
   await page.keyboard.press("Tab");
   await page.keyboard.type("schmidt");
   await page.keyboard.press("Tab");
@@ -82,11 +83,21 @@ test("Mails nach Von, An und Anhang filtern, mit der Tastatur, als Kürzel und a
   await expect(page.getByRole("status").filter({ hasText: `Gespeicherte Ansicht: Pläne ${project}` })).toBeVisible();
   await page.reload();
   await onlyPlan();
+  // Zugeklappt sagen die Marken, was gilt
+  const filter = page.getByRole("button", { name: /^Filter 3 aktiv/ });
+  await expect(filter).toHaveAttribute("aria-expanded", "false");
+  await filter.click();
   await expect(button).toHaveAccessibleName(`Mail: Von mueller@${project}, An schmidt, Mit Anhang`);
 
-  await page.getByRole("button", { name: "Filter Mail aufheben" }).click();
+  const marken = page.getByRole("list", { name: "Aktive Filter" });
+  await expect(marken.getByRole("listitem")).toHaveCount(3);
+  await marken.getByRole("button", { name: "Filter Mail mit Anhang aufheben" }).click();
   await expect(link("Termin")).toBeVisible();
-  await expect(button).toBeFocused();
+  await expect(marken.getByRole("button", { name: "Filter Mail an: schmidt aufheben" })).toBeFocused();
+  await page.getByRole("button", { name: "Filter zurücksetzen" }).click();
+  await expect(marken).toHaveCount(0);
+  await expect(link("Antwort")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Filter", exact: true })).toBeFocused();
 
   await page.getByRole("searchbox", { name: SEARCH }).fill(`von:mueller@${project} an:schmidt anhang:ja`);
   await onlyPlan();

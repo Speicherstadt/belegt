@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { begrenzt } from "./begrenzt.ts";
+import { eintraege } from "./liste.ts";
 import { menueOeffnen } from "./menue.ts";
 
 test("der Inhaber lädt die Steuerberatung ein; sie liest, lädt aber nichts hoch", async ({ page, browser }, info) => {
@@ -26,6 +27,11 @@ test("der Inhaber lädt die Steuerberatung ein; sie liest, lädt aber nichts hoc
     await expect(kanzlei.getByRole("heading", { level: 1, name: "Start" })).toBeVisible();
     // Die Steuerberatung sieht die Startseite mit Löschanträgen und Quellen, lädt aber nichts hoch
     await expect(kanzlei.getByText("Offene Löschanträge")).toBeVisible();
+    // Unter Quellen führt ein Satz zu den Regeln, die jetzt bei den Workflows stehen
+    await kanzlei.goto("/quellen");
+    await kanzlei.getByRole("link", { name: "Workflows › Vorschläge" }).click();
+    await expect(kanzlei.getByRole("tab", { name: "Vorschläge" })).toHaveAttribute("aria-selected", "true");
+    await expect(kanzlei.getByRole("heading", { name: "Regeln" })).toBeVisible();
     await kanzlei.goto("/eingang");
     await expect(kanzlei.getByRole("heading", { level: 1, name: "Eingang" })).toBeVisible();
     await expect(kanzlei.getByRole("button", { name: "Hochladen" })).toHaveCount(0);
@@ -68,6 +74,11 @@ test("ein Prüfer sieht nur Archiv und Prüfung und nur Dokumente seines Zeitrau
     );
     await expect(pruefer.getByRole("heading", { level: 1, name: "Start" })).toBeVisible();
     // Auf der Startseite nur Zahlen seines Zeitraums und die Kette, nichts zu Löschanträgen, Sperren und Quellen
+    // Wer die Seite Workflows nicht sieht, bekommt auch keinen Verweis darauf
+    await pruefer.goto("/quellen");
+    await expect(pruefer.getByRole("heading", { level: 1, name: "Quellen" })).toBeVisible();
+    await expect(pruefer.getByRole("link", { name: "Workflows › Vorschläge" })).toHaveCount(0);
+    await pruefer.goto("/");
     const ueberblick = pruefer.getByRole("region", { name: "Überblick" });
     await expect(ueberblick).toContainText("Dokumente im Archiv");
     await expect(pruefer.getByText("Offene Löschanträge")).toHaveCount(0);
@@ -82,8 +93,8 @@ test("ein Prüfer sieht nur Archiv und Prüfung und nur Dokumente seines Zeitrau
     await menueOeffnen(pruefer);
     await nav.getByRole("link", { name: "Archiv" }).click();
     await expect(pruefer.getByRole("link", { name })).toBeVisible();
-    // Was andere Tests heute hochladen, liegt außerhalb von 2001; übrig bleibt nur die Kopfzeile
-    await expect(pruefer.getByRole("row").filter({ hasNotText: "pruefung-2001-" })).toHaveCount(1);
+    // Was andere Tests heute hochladen, liegt außerhalb von 2001; übrig bleibt nichts
+    await expect(eintraege(pruefer).filter({ hasNotText: "pruefung-2001-" })).toHaveCount(0);
 
     await menueOeffnen(pruefer);
     await nav.getByRole("link", { name: "Prüfung" }).click();
@@ -152,8 +163,8 @@ test("ein Mitarbeiter sieht nur die Dokumente seines Sichtbereichs und bearbeite
     await nav.getByRole("link", { name: "Archiv" }).click();
     await expect(kollege.getByRole("link", { name: sichtbar })).toBeVisible();
     await expect(kollege.getByRole("link", { name: geheim })).toHaveCount(0);
-    // Was andere Tests hochladen, hat nicht seinen Tag; übrig bleiben Kopfzeile und sein Dokument
-    await expect(kollege.getByRole("row")).toHaveCount(2);
+    // Was andere Tests hochladen, hat nicht seinen Tag; übrig bleibt sein Dokument
+    await expect(eintraege(kollege)).toHaveCount(1);
     for (const colorScheme of ["light", "dark"] as const) {
       await kollege.emulateMedia({ colorScheme });
       const axe = await new AxeBuilder({ page: kollege })
@@ -251,7 +262,7 @@ test("ein Mitarbeiter sieht über seine Mailadresse nur die eigenen Mails", asyn
 
     await employee.reload();
     await expect(employee.getByRole("link", { name: `Eigene ${info.project.name}` })).toBeVisible();
-    await expect(employee.getByRole("row")).toHaveCount(4);
+    await expect(eintraege(employee)).toHaveCount(3);
 
     // Das Original gibt es, nur nicht das mit einer Zeile Bcc
     const original = employee.getByRole("link", { name: "Original herunterladen" });

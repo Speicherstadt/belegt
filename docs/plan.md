@@ -94,7 +94,7 @@ Vorlage für Einbetten und Anmeldung ist Schreibzeug (`docs/kontext.de.md` dort)
 
 ## Noch offen gegenüber Paperless-ngx
 
-Stand nach den Etappen Scannen, Ordnung, Dokument, Unterwegs, Umzug, Alltag und F1 bis F3. Belegt zu Hause mit einem VPS davor: [Zu Hause betreiben](zuhause.md).
+Stand nach den Etappen Scannen, Tags und Felder, Dokument, Unterwegs, Umzug, Alltag und F1 bis F3. Belegt zu Hause mit einem VPS davor: [Zu Hause betreiben](zuhause.md).
 
 | Funktion | Wichtig | Stand |
 | --- | --- | --- |
@@ -122,7 +122,7 @@ Stand nach den Etappen Scannen, Ordnung, Dokument, Unterwegs, Umzug, Alltag und 
 | Bedienung: Handy mit Menü-Leiste, Textausschnitt mit Treffern in der Suche | hoch | erledigt |
 | Abheben: Schnellmodus zum Einordnen mit Tasten, Nachweis über ein Original (PDF und JSON) | hoch | erledigt |
 | Abheben: Erinnerungen an Garantie- und Kündigungsfristen, Teilen vom Handy, Einstieg für Neue | mittel | erledigt |
-| Bedienung: Tabelle per Spaltenkopf sortieren, Spalten wählen; Seite Ordnung als Tabelle mit „zuletzt genutzt“; Seitenleiste einklappen; verschachtelte Tags | mittel | offen |
+| Bedienung: Tabelle per Spaltenkopf sortieren, Spalten wählen; Seite „Tags und Felder“ als Tabelle mit „zuletzt genutzt“; Seitenleiste einklappen; verschachtelte Tags | mittel | offen |
 | Eigene Apps fürs Handy (heute installierbare Web-App) | niedrig | offen |
 | Prüfung der Kette auf der Startseite aus dem letzten Lauf statt bei jedem Aufruf ([Tägliche Prüfung](pruefung.md#taegliche-pruefung)) | niedrig | erledigt |
 

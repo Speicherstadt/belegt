@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { filterOeffnen } from "./liste.ts";
 
 test("der Zeitraum filtert das Archiv und steht in der Adresse", async ({ page }, info) => {
   const name = `zeitraum-${info.project.name}.txt`;
@@ -7,6 +8,7 @@ test("der Zeitraum filtert das Archiv und steht in der Adresse", async ({ page }
   await expect(page.getByRole("link", { name })).toBeVisible();
 
   await page.goto("/archiv");
+  await filterOeffnen(page);
   await page.getByRole("combobox", { name: "Zeitraum" }).selectOption({ label: "Letzte 7 Tage" });
   await page.getByRole("combobox", { name: "Datum", exact: true }).selectOption({ label: "Eingegangen" });
   await expect(page).toHaveURL(/datum=eingegangen&zeitraum=7t/);

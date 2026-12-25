@@ -30,7 +30,7 @@ function rechnungsmail(projekt: string): Buffer {
 }
 
 test("Regel anlegen, Mail mit Anhang importieren, Vorschlag übernehmen", async ({ page }, info) => {
-  await page.goto("/quellen");
+  await page.goto("/workflows?bereich=vorschlaege");
   const regeln = page.locator("section", { has: page.getByRole("heading", { name: "Regeln" }) });
   await regeln.getByRole("button", { name: "+ Regel anlegen" }).click();
   await regeln.getByLabel("Name").fill(`Telekom ${info.project.name}`);
@@ -105,7 +105,7 @@ test("Regel ohne Art: schlägt Tag und zwei Feldwerte vor, die Einordnung bleibt
   await r.post("/api/felder", { data: { name: `Ort ${projekt}`, typ: "text" } });
   await r.post("/api/felder", { data: { name: `Kilometer ${projekt}`, typ: "zahl" } });
 
-  await page.goto("/quellen");
+  await page.goto("/workflows?bereich=vorschlaege");
   const regeln = page.locator("section", { has: page.getByRole("heading", { name: "Regeln" }) });
   await regeln.getByRole("button", { name: "+ Regel anlegen" }).click();
   await regeln.getByLabel("Name").fill(`Bahn ${projekt}`);
@@ -123,7 +123,7 @@ test("Regel ohne Art: schlägt Tag und zwei Feldwerte vor, die Einordnung bleibt
   ).toEqual([]);
   await regeln.getByRole("button", { name: "Regel anlegen" }).click();
   await expect(regeln.getByRole("listitem").filter({ hasText: `Bahn ${projekt}` })).toContainText(
-    "Keine Art, nur Ordnung",
+    "Keine Art, nur Tags und Felder",
   );
 
   await page.goto("/eingang");
@@ -141,10 +141,10 @@ test("Regel ohne Art: schlägt Tag und zwei Feldwerte vor, die Einordnung bleibt
     .setInputFiles({ name: "ticket.eml", mimeType: "message/rfc822", buffer: Buffer.from(eml) });
   await page.getByRole("link", { name: `Ihr Ticket ${projekt}.eml` }).click();
   const einordnung = page.locator("section", { has: page.getByRole("heading", { name: "Einordnung" }) });
-  await expect(einordnung).toContainText(`Vorschlag: nur Ordnung, keine Art (Regel „Bahn ${projekt}“)`);
+  await expect(einordnung).toContainText(`Vorschlag: nur Tags und Felder, keine Art (Regel „Bahn ${projekt}“)`);
   await einordnung.getByLabel("Art").selectOption("frei");
   await einordnung.getByRole("button", { name: "Übernehmen" }).click();
-  const ordnung = page.locator("section", { has: page.getByRole("heading", { name: "Ordnung", exact: true }) });
+  const ordnung = page.locator("section", { has: page.getByRole("heading", { name: "Tags und Felder", exact: true }) });
   await expect(ordnung.getByRole("button", { name: `Tag ${tag} entfernen` })).toBeVisible();
   await expect(ordnung.getByRole("textbox", { name: `Ort ${projekt}`, exact: true })).toHaveValue("Berlin");
   await expect(ordnung.getByRole("textbox", { name: `Kilometer ${projekt}`, exact: true })).toHaveValue("600");

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { karteOeffnen } from "./liste.ts";
 
 /** Ein eingeordnetes Dokument; seine Seite zeigt ASN, Art und Siegel */
 async function eingeordnetesDokument(page: Page, name: string) {
@@ -49,6 +50,7 @@ test("ASN und Art auf der Dokumentseite klappen auf, ohne die Begriffsspalte zu 
   page,
 }, info) => {
   await eingeordnetesDokument(page, `Erklaerung-${info.project.name}.pdf`);
+  await karteOeffnen(page, "Angaben");
   // Breite der Begriffsspalte: Abstand des Werts vom linken Rand der Liste (unabhängig von einer Scrollleiste)
   const spalte = () =>
     page

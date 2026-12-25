@@ -7,7 +7,7 @@ import { Classification } from "../components/Classification.tsx";
 import { Deletion } from "../components/Deletion.tsx";
 import { Derivations } from "../components/Derivations.tsx";
 import { DocumentDetails, DocumentFacts } from "../components/DocumentDetails.tsx";
-import { DocumentError } from "../components/DocumentError.tsx";
+import { DocumentError, hidesDocument, RefreshFailed } from "../components/DocumentError.tsx";
 import { DocumentOrdnung } from "../components/DocumentOrdnung.tsx";
 import { EInvoice } from "../components/EInvoice.tsx";
 import { Forwardings } from "../components/Forwardings.tsx";
@@ -18,13 +18,16 @@ import { OriginalDownload } from "../components/OriginalDownload.tsx";
 import { PageEditor } from "../components/PageEditor.tsx";
 import { PageHeader } from "../components/PageHeader.tsx";
 import { PdfPages } from "../components/PdfPages.tsx";
+import { TAB, TAB_LIST } from "../components/Reiter.tsx";
 import { extensionActive, RetentionExtension } from "../components/RetentionExtension.tsx";
 import { SealBadge } from "../components/SealBadge.tsx";
 import { ShareLinks } from "../components/ShareLinks.tsx";
 import { Similar } from "../components/Similar.tsx";
 import { api, archivfassungUrl, dateiUrl, nachweisUrl } from "../lib/api.ts";
 import { ausEingang, listeLesen, nachbarn } from "../lib/blaettern.ts";
+import { isTyping } from "../lib/keyboard.ts";
 import { accessKeys, documentKeys } from "../lib/keys.ts";
+import { useScrollToActive } from "../lib/scroll-active.ts";
 import { vorschauVon } from "../lib/vorschau.ts";
 import { m } from "../paraglide/messages.js";
 
@@ -38,25 +41,66 @@ const REITER_LABEL: Record<Reiter, () => string> = {
 };
 
 /** Tasten zum Blättern gelten nicht, solange jemand tippt */
-const tipptGerade = (e: KeyboardEvent) =>
-  e.altKey ||
-  e.ctrlKey ||
-  e.metaKey ||
-  (e.target instanceof HTMLElement && !!e.target.closest("input, textarea, select, [contenteditable]"));
+const tipptGerade = (e: KeyboardEvent) => e.altKey || e.ctrlKey || e.metaKey || isTyping(e);
 
 const knopf = "flex h-9 items-center rounded-md border border-border px-3 font-medium text-sm hover:bg-subtle";
 
 type Doc = Awaited<ReturnType<typeof api.dokument>>;
 
-/** Verlängerte Aufbewahrung im Reiter „Einordnung“; neu eingehängt nur für ein anderes Dokument, damit der Fokus bleibt */
-function Extension({ d }: { d: Doc }) {
+/** Tags und Felder; je Dokument neu eingehängt, damit beim Blättern keine Eingabe stehen bleibt */
+function TagsAndFields({ d, geloescht }: { d: Doc; geloescht: boolean }) {
   return (
-    <RetentionExtension
+    <DocumentOrdnung
       key={d.id}
       dokumentId={d.id}
-      einordnung={d.einordnung}
-      verlaengerung={d.verlaengerung ?? null}
+      ordnung={{ tags: d.tags, dokumenttyp: d.dokumenttyp, korrespondent: d.korrespondent, felder: d.felder }}
+      geloescht={geloescht}
     />
+  );
+}
+
+/** Die Reiter der rechten Spalte; der gewählte steht in der Adresse */
+function DocumentTabs({ id, tabs, active }: { id: string; tabs: Reiter[]; active: Reiter }) {
+  const row = useScrollToActive<HTMLDivElement>(active);
+  return (
+    <div className="flex border-border border-b">
+      <div ref={row} role="tablist" aria-label={m.doc_tabs_label()} className={TAB_LIST}>
+        {tabs.map((r) => (
+          <Link
+            key={r}
+            role="tab"
+            aria-selected={active === r}
+            to="/dokumente/$id"
+            params={{ id }}
+            search={r === "einordnung" ? {} : { reiter: r }}
+            replace
+            className={TAB}
+          >
+            {REITER_LABEL[r]()}
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Was man seltener braucht, zugeklappt am Ende des Reiters „Einordnung“; je Dokument neu eingehängt */
+function CollapsedCards({ d, role, geloescht }: { d: Doc; role: Role | undefined; geloescht: boolean }) {
+  return (
+    <>
+      {!geloescht && (
+        <RetentionExtension
+          key={d.id}
+          dokumentId={d.id}
+          einordnung={d.einordnung}
+          verlaengerung={d.verlaengerung ?? null}
+        />
+      )}
+      <DocumentFacts key={`angaben-${d.id}`} d={d} />
+      {!geloescht && d.mimeType === "application/pdf" && canWrite(role) && (
+        <PageEditor key={`seiten-${d.id}`} dokumentId={d.id} />
+      )}
+    </>
   );
 }
 
@@ -174,7 +218,8 @@ export function DocumentPage() {
     return () => window.removeEventListener("keydown", taste);
   }, [vorher, weiter, folge, navigate]);
 
-  if (dok.error) return <DocumentError error={dok.error} retry={() => void dok.refetch()} />;
+  if (dok.error && (!dok.data || hidesDocument(dok.error)))
+    return <DocumentError error={dok.error} retry={() => void dok.refetch()} />;
   if (!dok.data) return <p className="text-muted text-sm">{m.loading()}</p>;
   const d = dok.data;
   const geloescht = !!d.loeschung?.bestaetigtAm;
@@ -202,12 +247,7 @@ export function DocumentPage() {
             schnell={schnell && offen}
           />
         )}
-        {!geloescht && <Extension d={d} />}
-        <DocumentOrdnung
-          dokumentId={d.id}
-          ordnung={{ tags: d.tags, dokumenttyp: d.dokumenttyp, korrespondent: d.korrespondent, felder: d.felder }}
-          geloescht={geloescht}
-        />
+        <TagsAndFields d={d} geloescht={geloescht} />
         <MailSection
           dokumentId={d.id}
           isMail={d.mimeType === "message/rfc822"}
@@ -215,7 +255,7 @@ export function DocumentPage() {
           deleted={geloescht}
         />
         <EInvoice dokumentId={d.id} />
-        <DocumentFacts d={d} />
+        <CollapsedCards d={d} role={ich.data?.role} geloescht={geloescht} />
       </>
     ),
     notizen: ich.data && ich.data.role !== "pruefer" && (
@@ -267,6 +307,7 @@ export function DocumentPage() {
           </nav>
         )}
       </div>
+      <RefreshFailed error={dok.error} retry={() => void dok.refetch()} />
       <PageHeader title={d.einordnung?.titel ?? d.dateiname ?? m.unnamed()} intro={m.doc_unchanged()} />
       {/* Der Zustand der Siegel; Mitarbeiter fragen die Prüfung nicht ab (der Server lehnt sie ab) */}
       {ich.data && ich.data.role !== "mitarbeiter" && <SealBadge />}
@@ -274,28 +315,12 @@ export function DocumentPage() {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(20rem,2fr)]">
         <Preview d={d} geloescht={geloescht} />
         <div className="flex min-w-0 flex-col gap-4">
-          <div role="tablist" aria-label={m.doc_tabs_label()} className="flex gap-1 border-border border-b">
-            {reiterSichtbar.map((r) => (
-              <Link
-                key={r}
-                role="tab"
-                aria-selected={reiter === r}
-                to="/dokumente/$id"
-                params={{ id: d.id }}
-                search={r === "einordnung" ? {} : { reiter: r }}
-                replace
-                className="-mb-px border-transparent border-b-2 px-3 py-2 font-medium text-muted text-sm hover:text-fg aria-selected:border-fg aria-selected:text-fg"
-              >
-                {REITER_LABEL[r]()}
-              </Link>
-            ))}
-          </div>
+          <DocumentTabs id={d.id} tabs={reiterSichtbar} active={reiter} />
           <div role="tabpanel" aria-label={REITER_LABEL[reiter]()} className="flex flex-col gap-5">
             {inhalt[reiter]}
           </div>
         </div>
       </div>
-      {!geloescht && d.mimeType === "application/pdf" && canWrite(ich.data?.role) && <PageEditor dokumentId={d.id} />}
     </div>
   );
 }

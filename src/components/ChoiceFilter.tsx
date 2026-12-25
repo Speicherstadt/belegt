@@ -3,6 +3,10 @@ import { usePopover } from "../lib/popover.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse } from "./FieldInput.tsx";
 
+/** Knopf eines Filters mit aufklappbarer Fläche; am Handy so breit wie die Felder darunter */
+export const FILTER_BUTTON =
+  "flex h-9 min-w-0 items-center gap-2 rounded-md border border-border px-3 font-medium hover:bg-subtle aria-expanded:bg-subtle max-md:w-full max-md:justify-between";
+
 export interface Wahl {
   id: string;
   name: string;
@@ -11,7 +15,7 @@ export interface Wahl {
 
 /**
  * Ein Filter mit genau einer Wahl (Korrespondent, Dokumenttyp) als Knopf mit Liste: Suche, „Alle“, „Ohne …“ und die
- * Einträge mit der Zahl ihrer Dokumente. Der Knopf zeigt, was gewählt ist; × daneben hebt die Wahl auf
+ * Einträge mit der Zahl ihrer Dokumente. Der Knopf zeigt, was gewählt ist; aufheben lässt es sich mit „Alle“ oder an der Marke unter den Filtern
  */
 export function ChoiceFilter({
   label,
@@ -46,30 +50,18 @@ export function ChoiceFilter({
   );
 
   return (
-    <div ref={rahmen} className="relative flex items-center gap-1 text-sm">
+    <div ref={rahmen} className="relative text-sm">
       <button
         type="button"
         aria-expanded={offen}
         aria-label={gewaehlt ? `${label}: ${gewaehlt}` : label}
         onClick={() => setOffen(!offen)}
-        className={`flex h-9 items-center gap-2 rounded-md border px-3 font-medium hover:bg-subtle aria-expanded:bg-subtle ${
-          wert ? "border-primary" : "border-border"
-        }`}
+        className={`${FILTER_BUTTON} ${wert ? "border-primary" : ""}`}
       >
         {label}
         {gewaehlt && <span className="max-w-48 truncate font-normal">: {gewaehlt}</span>}
         <span aria-hidden="true">▾</span>
       </button>
-      {wert && (
-        <button
-          type="button"
-          onClick={() => onChange("")}
-          aria-label={m.filter_choice_clear({ name: label })}
-          className="flex size-9 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-fg"
-        >
-          <span aria-hidden="true">×</span>
-        </button>
-      )}
       {offen && (
         <div className="absolute top-10 left-0 z-20 flex w-72 flex-col gap-2 rounded-lg border border-border bg-bg p-2 shadow-lg">
           <input
