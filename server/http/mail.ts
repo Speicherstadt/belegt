@@ -24,6 +24,7 @@ import { istKonflikt, vorschlagImSichtbereich } from "../ordnung/ordnung.ts";
 import { importVorschlagZu } from "../paperless/kern.ts";
 import { sichtbareIds, sichtVon } from "../zugang/sicht.ts";
 
+import { accessReporter } from "./access-log.ts";
 import { type App, type AppUmgebung, akteur, dateinameKodiert, Id, MAX_UPLOAD, nurInhaber } from "./gemeinsam.ts";
 
 function mailImportRoute(app: App, umgebung: AppUmgebung) {
@@ -115,7 +116,11 @@ function returnRoute(app: App, umgebung: AppUmgebung) {
     if (!input.success) return c.json({ fehler: "Postfach fehlt", details: input.error.issues }, 400);
     try {
       const actor = akteur(c.get("nutzer"));
-      const result = await returnMail(umgebung, schluessel, id.data, input.data, actor, oeffnen, { oauth, abfragen });
+      const result = await returnMail(umgebung, schluessel, id.data, input.data, actor, oeffnen, {
+        oauth,
+        abfragen,
+        onSend: accessReporter(c, umgebung.db, "zurueckgelegt"),
+      });
       return c.json(result satisfies MailReturn, result.ergebnis === "abgelegt" ? 201 : 200);
     } catch (err) {
       if (!(err instanceof MailReturnError)) throw err;

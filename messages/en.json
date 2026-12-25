@@ -1919,6 +1919,7 @@
   "accesses_kind_zip": "Downloaded in a ZIP",
   "accesses_kind_z3": "In the Z3 export",
   "accesses_kind_open_with": "Opened with another program",
+  "accesses_kind_returned": "Sent to a mailbox to put it back",
   "accesses_kind_mcp": "Read through MCP",
   "accesses_kind_workflow": "Original sent",
   "accesses_kind_workflow_unanswered": "Sending attempted, no reply from the recipient yet"

@@ -13,6 +13,7 @@ const KIND_LABEL: Record<AccessKind, () => string> = {
   zip: m.accesses_kind_zip,
   z3: m.accesses_kind_z3,
   oeffnen_mit: m.accesses_kind_open_with,
+  zurueckgelegt: m.accesses_kind_returned,
   mcp: m.accesses_kind_mcp,
   workflow: m.accesses_kind_workflow,
 };

@@ -10,6 +10,7 @@ export const ACCESS_KINDS = [
   "zip",
   "z3",
   "oeffnen_mit",
+  "zurueckgelegt",
   "mcp",
   "workflow",
 ] as const;

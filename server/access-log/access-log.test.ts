@@ -512,7 +512,7 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll gegen Postgres", { timeout
   it("nennt in der Verfahrensdokumentation, ob und wie lange protokolliert wird", async () => {
     const doku = async () => JSON.stringify(await (await t.anfrage("/api/verfahrensdoku", {}, inhaber)).json());
     expect(await doku()).toContain(
-      "hält Belegt fest, wer ein Dokument öffnet oder herunterlädt; die Einträge löscht Belegt nach 30 Tagen",
+      "hält Belegt fest, wer ein Dokument öffnet, herunterlädt oder in ein Postfach zurücklegt; die Einträge löscht Belegt nach 30 Tagen",
     );
     const sicherung = "Die Sicherung durch den Backup-Container enthält diese Einträge nicht";
     expect(await doku()).toContain(sicherung);

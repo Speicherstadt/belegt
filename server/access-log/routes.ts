@@ -8,7 +8,7 @@ import type { AccessKind } from "../../shared/access-log.ts";
 export type RouteRule =
   /** Ein Zugriff auf das Dokument :id */
   | { kind: AccessKind; documents: "path" /** Schreibt, bevor der Eintrag entsteht */; saves?: true }
-  /** Mehrere Dokumente: Die Route meldet sie selbst (accessReporter), sonst gibt es keine Antwort */
+  /** Die Route meldet selbst, was hinausgeht (accessReporter), sonst gibt es keine Antwort */
   | { kind: AccessKind; documents: "reported" }
   /** Kein eigener Eintrag, mit Grund */
   | { not: string };
@@ -43,6 +43,8 @@ export const ROUTE_RULES: Record<string, RouteRule> = {
   "GET /api/dokumente/:id/ansicht": download("ansicht"),
   // Eingetragen wird, wer den Link bekommt; danach ist keine Person mehr bekannt
   "POST /api/dokumente/:id/freigabe": download("oeffnen_mit"),
+  // Eingetragen, unmittelbar bevor die Mail ans Postfach geht; lag sie schon dort, geht nichts hinaus
+  "POST /api/dokumente/:id/zuruecklegen": { kind: "zurueckgelegt", documents: "reported" },
   "GET /api/freigabe/:token": { not: "schon beim Anlegen des Links eingetragen" },
   "GET /api/geteilt/:token": { not: "jeder Abruf eines geteilten Links steht schon im Audit-Log" },
 

@@ -1841,6 +1841,7 @@
   "accesses_kind_zip": "Im ZIP heruntergeladen",
   "accesses_kind_z3": "Im Z3-Export",
   "accesses_kind_open_with": "Mit anderem Programm geöffnet",
+  "accesses_kind_returned": "Zum Zurücklegen an ein Postfach gesendet",
   "accesses_kind_mcp": "Über MCP gelesen",
   "accesses_kind_workflow": "Original gesendet",
   "accesses_kind_workflow_unanswered": "Senden versucht, noch ohne Antwort des Empfängers"

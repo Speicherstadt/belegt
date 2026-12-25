@@ -55,8 +55,8 @@ export function accessLogMiddleware(app: App, { db }: AppUmgebung) {
   });
 }
 
-/** Für Routen mit mehreren Dokumenten (documents: "reported"): trägt ein, was gleich hinausgeht; bei HEAD ist das nichts */
-export function accessReporter(c: AppContext, db: AppUmgebung["db"], kind: "zip" | "z3") {
+/** Für Routen, die selbst wissen, was gleich hinausgeht (documents: "reported"); bei HEAD ist das nichts */
+export function accessReporter(c: AppContext, db: AppUmgebung["db"], kind: "zip" | "z3" | "zurueckgelegt") {
   c.set("accessReported", true);
   const who = accessorOf(c.get("nutzer"));
   return async (ids: string[]) => {

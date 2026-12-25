@@ -39,7 +39,7 @@ export const MailReturnInput = z.object({
 /** Nichts ging ins Postfach; die Meldung geht an den Inhaber */
 export class MailReturnError extends Error {
   constructor(
-    readonly status: 400 | 404 | 409 | 410 | 502,
+    readonly status: 400 | 404 | 409 | 410 | 502 | 503,
     message: string,
     /** blindkopien: geht erst mit blindkopienBestaetigt weiter */
     readonly reason?: "blindkopien",
@@ -194,6 +194,9 @@ async function earlierAttempts(db: Datenbank, mail: MailToReturn, q: MailboxRow,
   };
 }
 
+/** Läuft, unmittelbar bevor die Mail das Archiv verlässt; wirft es, geht nichts ins Postfach */
+type OnSend = (documentIds: string[]) => Promise<void>;
+
 /** Alles, was die offene Verbindung braucht: Ziel prüfen, Versuch festhalten, ablegen, Ergebnis festhalten */
 async function returnTo(
   store: MailboxStore,
@@ -205,6 +208,7 @@ async function returnTo(
     actor,
     secrets,
     isHeld,
+    onSend,
   }: {
     mail: MailToReturn;
     q: MailboxRow;
@@ -212,6 +216,7 @@ async function returnTo(
     actor: string;
     secrets: string[];
     isHeld: () => Promise<boolean>;
+    onSend: OnSend;
   },
 ): Promise<MailReturn> {
   const folder = await targetFolder(db, store, q, wanted);
@@ -227,12 +232,19 @@ async function returnTo(
         .set({ ...values, beendetAm: new Date() })
         .where(and(eq(returnedMails.id, id), isNull(returnedMails.beendetAm))),
     );
+  const beforeAppend = async () => {
+    await onSend([mail.documentId]).catch(async (err: Error) => {
+      await finish({ ergebnis: "fehler", meldung: err.message });
+      throw new MailReturnError(503, err.message);
+    });
+    await assertHeld();
+  };
   const { addresses, onlyFailed } = await earlierAttempts(db, mail, q, folder);
   const placed = await store
     .open(folder)
-    .then(() => placeMail(store, { ...mail, knownAddresses: addresses }, assertHeld))
+    .then(() => placeMail(store, { ...mail, knownAddresses: addresses }, beforeAppend))
     .catch(async (err: unknown) => {
-      // Ein anderer Vorgang hat übernommen und diesen Versuch schon als abgebrochen festgehalten
+      // Schon festgehalten: vor dem Ablegen abgelehnt, oder ein anderer Vorgang hat übernommen
       if (err instanceof MailReturnError) throw err;
       // Bricht die Verbindung ab, kann die Mail schon angekommen sein; der nächste Versuch sieht zuerst nach
       const message = `${describeStoreError(err, secrets)} Ein neuer Versuch legt die Mail nicht doppelt ab.`;
@@ -266,7 +278,7 @@ export async function returnMail(
   input: z.infer<typeof MailReturnInput>,
   actor: string,
   openMailbox: Oeffnen,
-  options: AbrufOptionen = {},
+  { onSend = async () => {}, ...options }: AbrufOptionen & { onSend?: OnSend } = {},
 ): Promise<MailReturn> {
   const { db } = environment;
   const mail = await loadMail(environment, documentId);
@@ -307,6 +319,7 @@ export async function returnMail(
         actor,
         secrets,
         isHeld,
+        onSend,
       }).catch(explain);
     } finally {
       await store.close().catch(() => {});
