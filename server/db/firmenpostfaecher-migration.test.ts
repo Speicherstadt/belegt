@@ -61,7 +61,7 @@ describe.skipIf(!testDatenbankUrl)("Migration der Firmenpostfächer", () => {
       const kette = await sql`select * from belegt_integrity_problems(100)`;
       await migrieren(ziel);
       expect([...(await sql`select * from quellen order by name`)]).toEqual(
-        vorher.map((q) => ({ ...q, firmenpostfach_id: null })),
+        vorher.map((q) => ({ ...q, firmenpostfach_id: null, alle_ordner: false })),
       );
       expect([...(await sql`select * from belegt_integrity_problems(100)`)]).toEqual([...kette]);
 

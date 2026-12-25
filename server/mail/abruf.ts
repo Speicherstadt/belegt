@@ -8,6 +8,7 @@ import { quellen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { freigeben, herzschlag, sperren, TAKT_MS } from "./abruf-sperre.ts";
 import { type MailboxMessageAddress, queueMailboxAction } from "./actions.ts";
+import { fetchAllFolders } from "./all-folders.ts";
 import {
   assertCompanyMailbox,
   CompanyAccessError,
@@ -15,8 +16,10 @@ import {
   loadCompanyApp,
   NO_COMPANY_ACCESS,
 } from "./company-access.ts";
+import { fetchFolder } from "./fetch-folder.ts";
 import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
+import type { MailFolder } from "./mail-folders.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
 import { accessToken, type OAuthKonfig } from "./oauth.ts";
 import { abrufFehler } from "./pruefen.ts";
@@ -30,6 +33,8 @@ export interface Postfach {
   schliessen(): Promise<void>;
   /** Alle Ordner des Kontos, für die Wahl des Zielordners */
   ordner?(): Promise<Ordner[]>;
+  /** Für Quellen mit allen Ordnern: die Ordner mit Mails, und einen davon statt des bisherigen öffnen, nur lesend */
+  alleOrdner?: { auflisten(): Promise<MailFolder[]>; oeffnen(pfad: string): Promise<{ uidValidity: number }> };
   /** Nur mit schreiben geöffnet: Aktionen nach dem Abholen (server/mail/run-actions.ts), je Mail über die UID */
   bearbeiten?: Bearbeiten;
 }
@@ -253,8 +258,7 @@ export async function abrufen(
 }
 
 /**
- * Holt neue Mails einer Quelle: jede für sich aufgenommen, letzte_uid nach jeder Mail fortgeschrieben, damit ein Abbruch
- * nichts doppelt holt und nichts auslässt. Ein Fehler steht in letzter_fehler; das Passwort steht nirgends im Klartext.
+ * Holt neue Mails einer Quelle, jede für sich aufgenommen (fetch-folder.ts, all-folders.ts). Ein Fehler steht in letzter_fehler; das Passwort steht nirgends im Klartext.
  * Ist eine Aktion eingestellt, kommt jede Mail erst nach ihrer Aufnahme in die Warteschlange (queueMailboxAction).
  */
 async function abrufDurchfuehren(
@@ -296,6 +300,8 @@ async function abrufDurchfuehren(
     if (neu) ergebnis.neu++;
     else ergebnis.doppelt++;
     if (q.aktion === "keine") return;
+    // Was schon im Zielordner liegt, bekäme dort bei jedem Verschieben eine neue UID und käme endlos wieder
+    if (q.aktion === "verschieben" && adresse.folder === q.aktionZiel) return;
     // Nach einem Wechsel der Adresse gelten UID und Benutzer nicht mehr: nichts vormerken, was dem alten Postfach gehörte.
     // Die Zeile bleibt bis zum Ende gesperrt (for share), ein gleichzeitiges Ändern (for update) wartet darauf.
     await mitAkteur(db, akteur, async (tx) => {
@@ -321,16 +327,12 @@ async function abrufDurchfuehren(
       return ergebnis;
     }
     postfach = await oeffnen(zugang);
-    const uidValidity = postfach.uidValidity;
-    let seit = q.uidValidity === uidValidity ? q.letzteUid : 0;
-    if (seit !== q.letzteUid || q.uidValidity !== uidValidity) {
-      await mitAkteur(db, akteur, (tx) => tx.update(quellen).set({ letzteUid: 0, uidValidity }).where(unveraendert));
-    }
-    for await (const nachricht of postfach.neue(seit)) {
-      await aufnehmen(nachricht.roh, { folder: q.ordner, uidValidity, uid: nachricht.uid });
-      seit = Math.max(seit, nachricht.uid);
-      await mitAkteur(db, akteur, (tx) => tx.update(quellen).set({ letzteUid: seit }).where(unveraendert));
-    }
+    if (q.alleOrdner) await fetchAllFolders({ db, q, inhaber, geheimnisse }, postfach, aufnehmen);
+    else
+      await fetchFolder(postfach.neue, q.ordner, postfach.uidValidity, q, {
+        aufnehmen,
+        speichern: (stand) => mitAkteur(db, akteur, (tx) => tx.update(quellen).set(stand).where(unveraendert)),
+      });
   } catch (err) {
     if (err instanceof MailboxInactiveError) ergebnis.deaktiviert = true;
     // Nie das Objekt, nie die Rohantwort des Servers: bei erkanntem Grund ein fester Satz

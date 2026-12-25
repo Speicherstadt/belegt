@@ -1,5 +1,5 @@
 {
-  "id": "c85b82ee-2990-4067-8a05-0d58d6b5b06c",
+  "id": "eefb8a7e-74b1-46fe-8a7e-a72cfeeaf582",
   "prevId": "f1cf19d8-af34-41a9-9794-c3038eb74c39",
   "version": "7",
   "dialect": "postgresql",
@@ -73,37 +73,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "ableitungen_dokument_id_dokumente_id_fk": {
           "name": "ableitungen_dokument_id_dokumente_id_fk",
           "tableFrom": "ableitungen",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "ableitungen_quelle_id_dokumente_id_fk": {
           "name": "ableitungen_quelle_id_dokumente_id_fk",
           "tableFrom": "ableitungen",
-          "columnsFrom": ["quelle_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["quelle_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "ableitungen_eindeutig": {
           "name": "ableitungen_eindeutig",
-          "columns": ["dokument_id", "position"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["dokument_id", "position"]
         }
       },
       "policies": {},
@@ -151,11 +151,11 @@
         "abruf_sperren_quelle_id_quellen_id_fk": {
           "name": "abruf_sperren_quelle_id_quellen_id_fk",
           "tableFrom": "abruf_sperren",
-          "columnsFrom": ["quelle_id"],
           "tableTo": "quellen",
+          "columnsFrom": ["quelle_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -261,20 +261,20 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "account_user_id_user_id_fk": {
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
-          "columnsFrom": ["user_id"],
           "tableTo": "user",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -361,11 +361,11 @@
         "ansichten_dokument_id_dokumente_id_fk": {
           "name": "ansichten_dokument_id_dokumente_id_fk",
           "tableFrom": "ansichten",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -423,8 +423,8 @@
       "uniqueConstraints": {
         "api_tokens_token_hash_unique": {
           "name": "api_tokens_token_hash_unique",
-          "columns": ["token_hash"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -481,11 +481,11 @@
         "archivfassungen_dokument_id_dokumente_id_fk": {
           "name": "archivfassungen_dokument_id_dokumente_id_fk",
           "tableFrom": "archivfassungen",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -517,15 +517,15 @@
           "primaryKey": false,
           "notNull": true,
           "identity": {
+            "type": "always",
             "name": "archivnummern_nummer_seq",
+            "schema": "public",
             "increment": "1",
+            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
-            "startWith": "1",
             "cache": "1",
-            "cycle": false,
-            "schema": "public",
-            "type": "always"
+            "cycle": false
           }
         }
       },
@@ -534,24 +534,24 @@
         "archivnummern_dokument_id_dokumente_id_fk": {
           "name": "archivnummern_dokument_id_dokumente_id_fk",
           "tableFrom": "archivnummern",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "archivnummern_id_unique": {
           "name": "archivnummern_id_unique",
-          "columns": ["id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["id"]
         },
         "archivnummern_nummer_unique": {
           "name": "archivnummern_nummer_unique",
-          "columns": ["nummer"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["nummer"]
         }
       },
       "policies": {},
@@ -637,9 +637,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -785,9 +785,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -864,8 +864,8 @@
       "uniqueConstraints": {
         "firmenzugaenge_anbieter_unique": {
           "name": "firmenzugaenge_anbieter_unique",
-          "columns": ["anbieter"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["anbieter"]
         }
       },
       "policies": {},
@@ -937,19 +937,19 @@
         "firmenpostfaecher_zugang_id_firmenzugaenge_id_fk": {
           "name": "firmenpostfaecher_zugang_id_firmenzugaenge_id_fk",
           "tableFrom": "firmenpostfaecher",
-          "columnsFrom": ["zugang_id"],
           "tableTo": "firmenzugaenge",
+          "columnsFrom": ["zugang_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "firmenpostfaecher_externe_id": {
           "name": "firmenpostfaecher_externe_id",
-          "columns": ["zugang_id", "externe_id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["zugang_id", "externe_id"]
         }
       },
       "policies": {},
@@ -999,37 +999,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "dokument_dokumenttypen_dokument_id_dokumente_id_fk": {
           "name": "dokument_dokumenttypen_dokument_id_dokumente_id_fk",
           "tableFrom": "dokument_dokumenttypen",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "dokument_dokumenttypen_dokumenttyp_id_dokumenttypen_id_fk": {
           "name": "dokument_dokumenttypen_dokumenttyp_id_dokumenttypen_id_fk",
           "tableFrom": "dokument_dokumenttypen",
-          "columnsFrom": ["dokumenttyp_id"],
           "tableTo": "dokumenttypen",
+          "columnsFrom": ["dokumenttyp_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "dokument_dokumenttypen_id_unique": {
           "name": "dokument_dokumenttypen_id_unique",
-          "columns": ["id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["id"]
         }
       },
       "policies": {},
@@ -1079,37 +1079,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "dokument_korrespondenten_dokument_id_dokumente_id_fk": {
           "name": "dokument_korrespondenten_dokument_id_dokumente_id_fk",
           "tableFrom": "dokument_korrespondenten",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "dokument_korrespondenten_korrespondent_id_korrespondenten_id_fk": {
           "name": "dokument_korrespondenten_korrespondent_id_korrespondenten_id_fk",
           "tableFrom": "dokument_korrespondenten",
-          "columnsFrom": ["korrespondent_id"],
           "tableTo": "korrespondenten",
+          "columnsFrom": ["korrespondent_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "dokument_korrespondenten_id_unique": {
           "name": "dokument_korrespondenten_id_unique",
-          "columns": ["id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["id"]
         }
       },
       "policies": {},
@@ -1159,37 +1159,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "dokument_tags_dokument_id_dokumente_id_fk": {
           "name": "dokument_tags_dokument_id_dokumente_id_fk",
           "tableFrom": "dokument_tags",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "dokument_tags_tag_id_tags_id_fk": {
           "name": "dokument_tags_tag_id_tags_id_fk",
           "tableFrom": "dokument_tags",
-          "columnsFrom": ["tag_id"],
           "tableTo": "tags",
+          "columnsFrom": ["tag_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "dokument_tags_eindeutig": {
           "name": "dokument_tags_eindeutig",
-          "columns": ["dokument_id", "tag_id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["dokument_id", "tag_id"]
         }
       },
       "policies": {},
@@ -1257,9 +1257,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "dokumente_sha256_idx": {
           "name": "dokumente_sha256_idx",
@@ -1272,9 +1272,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -1351,15 +1351,15 @@
           "columns": [
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -1471,8 +1471,8 @@
       "uniqueConstraints": {
         "einladungen_token_hash_unique": {
           "name": "einladungen_token_hash_unique",
-          "columns": ["token_hash"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -1521,20 +1521,20 @@
         "einlieferungen_dokument_id_dokumente_id_fk": {
           "name": "einlieferungen_dokument_id_dokumente_id_fk",
           "tableFrom": "einlieferungen",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "einlieferungen_nutzer_id_user_id_fk": {
           "name": "einlieferungen_nutzer_id_user_id_fk",
           "tableFrom": "einlieferungen",
-          "columnsFrom": ["nutzer_id"],
           "tableTo": "user",
+          "columnsFrom": ["nutzer_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1616,20 +1616,20 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "einordnungen_dokument_id_dokumente_id_fk": {
           "name": "einordnungen_dokument_id_dokumente_id_fk",
           "tableFrom": "einordnungen",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1810,11 +1810,11 @@
         "erechnung_pruefungen_dokument_id_dokumente_id_fk": {
           "name": "erechnung_pruefungen_dokument_id_dokumente_id_fk",
           "tableFrom": "erechnung_pruefungen",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1872,15 +1872,15 @@
           "columns": [
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -1970,37 +1970,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "feldwerte_dokument_id_dokumente_id_fk": {
           "name": "feldwerte_dokument_id_dokumente_id_fk",
           "tableFrom": "feldwerte",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "feldwerte_feld_id_felder_id_fk": {
           "name": "feldwerte_feld_id_felder_id_fk",
           "tableFrom": "feldwerte",
-          "columnsFrom": ["feld_id"],
           "tableTo": "felder",
+          "columnsFrom": ["feld_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "feldwerte_eindeutig": {
           "name": "feldwerte_eindeutig",
-          "columns": ["dokument_id", "feld_id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["dokument_id", "feld_id"]
         }
       },
       "policies": {},
@@ -2049,20 +2049,20 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "freigabe_abrufe_freigabe_id_freigaben_id_fk": {
           "name": "freigabe_abrufe_freigabe_id_freigaben_id_fk",
           "tableFrom": "freigabe_abrufe",
-          "columnsFrom": ["freigabe_id"],
           "tableTo": "freigaben",
+          "columnsFrom": ["freigabe_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2100,11 +2100,11 @@
         "freigabe_widerrufe_freigabe_id_freigaben_id_fk": {
           "name": "freigabe_widerrufe_freigabe_id_freigaben_id_fk",
           "tableFrom": "freigabe_widerrufe",
-          "columnsFrom": ["freigabe_id"],
           "tableTo": "freigaben",
+          "columnsFrom": ["freigabe_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2168,19 +2168,19 @@
         "freigaben_dokument_id_dokumente_id_fk": {
           "name": "freigaben_dokument_id_dokumente_id_fk",
           "tableFrom": "freigaben",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "freigaben_token_hash_unique": {
           "name": "freigaben_token_hash_unique",
-          "columns": ["token_hash"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -2233,15 +2233,15 @@
           "columns": [
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2330,15 +2330,15 @@
             },
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "gespeicherte_ansichten_fuer_alle": {
           "name": "gespeicherte_ansichten_fuer_alle",
@@ -2351,9 +2351,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2463,37 +2463,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "import_eintraege_import_id_importe_id_fk": {
           "name": "import_eintraege_import_id_importe_id_fk",
           "tableFrom": "import_eintraege",
-          "columnsFrom": ["import_id"],
           "tableTo": "importe",
+          "columnsFrom": ["import_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "import_eintraege_dokument_id_dokumente_id_fk": {
           "name": "import_eintraege_dokument_id_dokumente_id_fk",
           "tableFrom": "import_eintraege",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "import_eintraege_eindeutig": {
           "name": "import_eintraege_eindeutig",
-          "columns": ["import_id", "paperless_id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["import_id", "paperless_id"]
         }
       },
       "policies": {},
@@ -2562,15 +2562,15 @@
             },
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2692,20 +2692,20 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "importe_quelle_id_paperless_quellen_id_fk": {
           "name": "importe_quelle_id_paperless_quellen_id_fk",
           "tableFrom": "importe",
-          "columnsFrom": ["quelle_id"],
           "tableTo": "paperless_quellen",
+          "columnsFrom": ["quelle_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2776,11 +2776,11 @@
         "inhalte_dokument_id_dokumente_id_fk": {
           "name": "inhalte_dokument_id_dokumente_id_fk",
           "tableFrom": "inhalte",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2856,9 +2856,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2914,11 +2914,11 @@
         "ki_vorschlaege_dokument_id_dokumente_id_fk": {
           "name": "ki_vorschlaege_dokument_id_dokumente_id_fk",
           "tableFrom": "ki_vorschlaege",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3035,15 +3035,15 @@
           "columns": [
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -3114,19 +3114,19 @@
         "loeschungen_dokument_id_dokumente_id_fk": {
           "name": "loeschungen_dokument_id_dokumente_id_fk",
           "tableFrom": "loeschungen",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "loeschungen_dokument_id_unique": {
           "name": "loeschungen_dokument_id_unique",
-          "columns": ["dokument_id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["dokument_id"]
         }
       },
       "policies": {},
@@ -3180,37 +3180,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "mail_anhaenge_mail_dokument_id_dokumente_id_fk": {
           "name": "mail_anhaenge_mail_dokument_id_dokumente_id_fk",
           "tableFrom": "mail_anhaenge",
-          "columnsFrom": ["mail_dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["mail_dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "mail_anhaenge_anhang_dokument_id_dokumente_id_fk": {
           "name": "mail_anhaenge_anhang_dokument_id_dokumente_id_fk",
           "tableFrom": "mail_anhaenge",
-          "columnsFrom": ["anhang_dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["anhang_dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "mail_anhaenge_anhang_dokument_id_unique": {
           "name": "mail_anhaenge_anhang_dokument_id_unique",
-          "columns": ["anhang_dokument_id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["anhang_dokument_id"]
         }
       },
       "policies": {},
@@ -3279,20 +3279,20 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "mail_zustellungen_dokument_id_dokumente_id_fk": {
           "name": "mail_zustellungen_dokument_id_dokumente_id_fk",
           "tableFrom": "mail_zustellungen",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3358,9 +3358,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "mail_verweise_dokument": {
           "name": "mail_verweise_dokument",
@@ -3373,32 +3373,107 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "mail_verweise_mail_dokument_id_dokumente_id_fk": {
           "name": "mail_verweise_mail_dokument_id_dokumente_id_fk",
           "tableFrom": "mail_verweise",
-          "columnsFrom": ["mail_dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["mail_dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "mail_verweise_dokument_id_dokumente_id_fk": {
           "name": "mail_verweise_dokument_id_dokumente_id_fk",
           "tableFrom": "mail_verweise",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.quellen_ordner": {
+      "name": "quellen_ordner",
+      "schema": "",
+      "columns": {
+        "quelle_id": {
+          "name": "quelle_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordner": {
+          "name": "ordner",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordner_hash": {
+          "name": "ordner_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "as": "md5(ordner)",
+            "type": "stored"
+          }
+        },
+        "ausgenommen": {
+          "name": "ausgenommen",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uid_validity": {
+          "name": "uid_validity",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "letzte_uid": {
+          "name": "letzte_uid",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "fehler": {
+          "name": "fehler",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "quellen_ordner_quelle_id_quellen_id_fk": {
+          "name": "quellen_ordner_quelle_id_quellen_id_fk",
+          "tableFrom": "quellen_ordner",
+          "tableTo": "quellen",
+          "columnsFrom": ["quelle_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "quellen_ordner_quelle_id_ordner_hash_pk": {
+          "name": "quellen_ordner_quelle_id_ordner_hash_pk",
+          "columns": ["quelle_id", "ordner_hash"]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -3488,9 +3563,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "mails_von": {
           "name": "mails_von",
@@ -3503,28 +3578,28 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "mails_dokument_id_dokumente_id_fk": {
           "name": "mails_dokument_id_dokumente_id_fk",
           "tableFrom": "mails",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "mails_id_unique": {
           "name": "mails_id_unique",
-          "columns": ["id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["id"]
         }
       },
       "policies": {},
@@ -3560,11 +3635,11 @@
         "notiz_widerrufe_notiz_id_notizen_id_fk": {
           "name": "notiz_widerrufe_notiz_id_notizen_id_fk",
           "tableFrom": "notiz_widerrufe",
-          "columnsFrom": ["notiz_id"],
           "tableTo": "notizen",
+          "columnsFrom": ["notiz_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3635,35 +3710,35 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "notizen_volltext": {
           "name": "notizen_volltext",
           "columns": [
             {
               "expression": "to_tsvector('german', \"text\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "gin",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "notizen_dokument_id_dokumente_id_fk": {
           "name": "notizen_dokument_id_dokumente_id_fk",
           "tableFrom": "notizen",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3872,9 +3947,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "passkey_credential_id_unique": {
           "name": "passkey_credential_id_unique",
@@ -3887,20 +3962,20 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "passkey_user_id_user_id_fk": {
           "name": "passkey_user_id_user_id_fk",
           "tableFrom": "passkey",
-          "columnsFrom": ["user_id"],
           "tableTo": "user",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3964,28 +4039,28 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "passwort_links_user_id_user_id_fk": {
           "name": "passwort_links_user_id_user_id_fk",
           "tableFrom": "passwort_links",
-          "columnsFrom": ["user_id"],
           "tableTo": "user",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "passwort_links_token_hash_unique": {
           "name": "passwort_links_token_hash_unique",
-          "columns": ["token_hash"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -4095,38 +4170,38 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "postfach_aktionen_postfach_mail_id_postfach_mails_id_fk": {
           "name": "postfach_aktionen_postfach_mail_id_postfach_mails_id_fk",
           "tableFrom": "postfach_aktionen",
-          "columnsFrom": ["postfach_mail_id"],
           "tableTo": "postfach_mails",
+          "columnsFrom": ["postfach_mail_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "postfach_aktionen_quelle_id_quellen_id_fk": {
           "name": "postfach_aktionen_quelle_id_quellen_id_fk",
           "tableFrom": "postfach_aktionen",
-          "columnsFrom": ["quelle_id"],
           "tableTo": "quellen",
+          "columnsFrom": ["quelle_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "postfach_aktionen_dokument_id_dokumente_id_fk": {
           "name": "postfach_aktionen_dokument_id_dokumente_id_fk",
           "tableFrom": "postfach_aktionen",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4268,9 +4343,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "postfach_mails_jmap": {
           "name": "postfach_mails_jmap",
@@ -4289,9 +4364,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "postfach_mails_offen": {
           "name": "postfach_mails_offen",
@@ -4316,29 +4391,29 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "postfach_mails_quelle_id_quellen_id_fk": {
           "name": "postfach_mails_quelle_id_quellen_id_fk",
           "tableFrom": "postfach_mails",
-          "columnsFrom": ["quelle_id"],
           "tableTo": "quellen",
+          "columnsFrom": ["quelle_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "postfach_mails_dokument_id_dokumente_id_fk": {
           "name": "postfach_mails_dokument_id_dokumente_id_fk",
           "tableFrom": "postfach_mails",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4417,6 +4492,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "alle_ordner": {
+          "name": "alle_ordner",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "letzte_uid": {
           "name": "letzte_uid",
@@ -4540,11 +4622,11 @@
         "quellen_firmenpostfach_id_firmenpostfaecher_id_fk": {
           "name": "quellen_firmenpostfach_id_firmenpostfaecher_id_fk",
           "tableFrom": "quellen",
-          "columnsFrom": ["firmenpostfach_id"],
           "tableTo": "firmenpostfaecher",
+          "columnsFrom": ["firmenpostfach_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4554,6 +4636,10 @@
         "quellen_geheimnis": {
           "name": "quellen_geheimnis",
           "value": "case when \"quellen\".\"ciphertext\" is null then \"quellen\".\"firmenpostfach_id\" is not null or not \"quellen\".\"aktiv\" else \"quellen\".\"firmenpostfach_id\" is null end"
+        },
+        "quellen_alle_ordner": {
+          "name": "quellen_alle_ordner",
+          "value": "not \"quellen\".\"alle_ordner\" or \"quellen\".\"art\" = 'imap'"
         },
         "quellen_port": {
           "name": "quellen_port",
@@ -4737,28 +4823,28 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "session_user_id_user_id_fk": {
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
-          "columnsFrom": ["user_id"],
           "tableTo": "user",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "session_token_unique": {
           "name": "session_token_unique",
-          "columns": ["token"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["token"]
         }
       },
       "policies": {},
@@ -4861,20 +4947,20 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "start_kacheln_ansicht_id_gespeicherte_ansichten_id_fk": {
           "name": "start_kacheln_ansicht_id_gespeicherte_ansichten_id_fk",
           "tableFrom": "start_kacheln",
-          "columnsFrom": ["ansicht_id"],
           "tableTo": "gespeicherte_ansichten",
+          "columnsFrom": ["ansicht_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -4947,15 +5033,15 @@
           "columns": [
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -5043,20 +5129,20 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "two_factor_user_id_user_id_fk": {
           "name": "two_factor_user_id_user_id_fk",
           "tableFrom": "two_factor",
-          "columnsFrom": ["user_id"],
           "tableTo": "user",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5171,10 +5257,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"user\".\"role\" = 'inhaber'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -5182,8 +5268,8 @@
       "uniqueConstraints": {
         "user_email_unique": {
           "name": "user_email_unique",
-          "columns": ["email"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -5314,20 +5400,20 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "verlaengerungen_dokument_id_dokumente_id_fk": {
           "name": "verlaengerungen_dokument_id_dokumente_id_fk",
           "tableFrom": "verlaengerungen",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5382,11 +5468,11 @@
         "vorschaubilder_dokument_id_dokumente_id_fk": {
           "name": "vorschaubilder_dokument_id_dokumente_id_fk",
           "tableFrom": "vorschaubilder",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5405,15 +5491,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
+            "type": "always",
             "name": "webhook_ereignisse_id_seq",
+            "schema": "public",
             "increment": "1",
+            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
-            "startWith": "1",
             "cache": "1",
-            "cycle": false,
-            "schema": "public",
-            "type": "always"
+            "cycle": false
           }
         },
         "art": {
@@ -5479,20 +5565,20 @@
         "webhook_zustellungen_webhook_id_webhooks_id_fk": {
           "name": "webhook_zustellungen_webhook_id_webhooks_id_fk",
           "tableFrom": "webhook_zustellungen",
-          "columnsFrom": ["webhook_id"],
           "tableTo": "webhooks",
+          "columnsFrom": ["webhook_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "webhook_zustellungen_ereignis_id_webhook_ereignisse_id_fk": {
           "name": "webhook_zustellungen_ereignis_id_webhook_ereignisse_id_fk",
           "tableFrom": "webhook_zustellungen",
-          "columnsFrom": ["ereignis_id"],
           "tableTo": "webhook_ereignisse",
+          "columnsFrom": ["ereignis_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -5687,9 +5773,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "weitergaben_dokument": {
           "name": "weitergaben_dokument",
@@ -5702,28 +5788,28 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "weitergaben_dokument_id_dokumente_id_fk": {
           "name": "weitergaben_dokument_id_dokumente_id_fk",
           "tableFrom": "weitergaben",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "weitergaben_einmal": {
           "name": "weitergaben_einmal",
-          "columns": ["workflow_id", "position", "dokument_id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["workflow_id", "position", "dokument_id"]
         }
       },
       "policies": {},
@@ -5774,19 +5860,19 @@
         "workflow_geheimnisse_workflow_id_workflows_id_fk": {
           "name": "workflow_geheimnisse_workflow_id_workflows_id_fk",
           "tableFrom": "workflow_geheimnisse",
-          "columnsFrom": ["workflow_id"],
           "tableTo": "workflows",
+          "columnsFrom": ["workflow_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "workflow_geheimnisse_einmal": {
           "name": "workflow_geheimnisse_einmal",
-          "columns": ["workflow_id", "position"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["workflow_id", "position"]
         }
       },
       "policies": {},
@@ -5872,9 +5958,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "workflow_laeufe_dokument": {
           "name": "workflow_laeufe_dokument",
@@ -5887,28 +5973,28 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "workflow_laeufe_dokument_id_dokumente_id_fk": {
           "name": "workflow_laeufe_dokument_id_dokumente_id_fk",
           "tableFrom": "workflow_laeufe",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "workflow_laeufe_einmal": {
           "name": "workflow_laeufe_einmal",
-          "columns": ["workflow_id", "dokument_id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["workflow_id", "dokument_id"]
         }
       },
       "policies": {},
@@ -5995,15 +6081,15 @@
           "columns": [
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -6122,11 +6208,11 @@
         "zuordnung_vorschlaege_dokument_id_dokumente_id_fk": {
           "name": "zuordnung_vorschlaege_dokument_id_dokumente_id_fk",
           "tableFrom": "zuordnung_vorschlaege",
-          "columnsFrom": ["dokument_id"],
           "tableTo": "dokumente",
+          "columnsFrom": ["dokument_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6138,10 +6224,10 @@
   },
   "enums": {},
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

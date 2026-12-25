@@ -68,10 +68,22 @@ export interface OAuthProviders {
   rueckkehr: string;
 }
 
+/** GET /api/quellen/:id/abgerufene-ordner: ein Ordner eines Postfachs, das mit allen Ordnern angebunden ist */
+export interface FetchedFolder {
+  ordner: string;
+  /** eigene_quelle: ruft eine andere Quelle desselben Postfachs ab */
+  stand: "abgerufen" | "ausgenommen" | "eigene_quelle";
+  fehler: string | null;
+}
+
+export interface FetchedFolders {
+  ordner: FetchedFolder[];
+}
+
 /** Zugang als App zu allen Postfächern einer Firma, ohne sein Geheimnis */
 export type CompanyAccess = Omit<typeof companyAccess.$inferSelect, "ciphertext">;
 
-/** Ein Postfach aus der Liste des Anbieters; abgerufen nur, wenn ordner nicht leer ist */
+/** Ein Postfach aus der Liste des Anbieters; abgerufen nur, wenn alleOrdner gilt oder ordner nicht leer ist */
 export interface CompanyMailbox {
   id: string;
   adresse: string;
@@ -80,10 +92,12 @@ export interface CompanyMailbox {
   verschwundenAm: Date | null;
   /** false: neu oder verschwunden, und der Inhaber hat den Hinweis noch nicht bestätigt */
   gesehen: boolean;
-  /** Angebundene Ordner, auch deaktivierte */
+  /** Einzeln angebundene Ordner, auch deaktivierte */
   ordner: string[];
   /** Die davon, die Belegt gerade nicht abruft */
   deaktiviert: string[];
+  /** Mit allen Ordnern angebunden, auch künftigen; null: nicht so angebunden */
+  alleOrdner: "aktiv" | "deaktiviert" | null;
 }
 
 /** GET /api/firmenzugang */
@@ -95,8 +109,9 @@ export interface CompanyMailboxes {
 /** Woran PUT /api/firmenzugang scheitert: Anmeldung der App, Liste der Postfächer oder das Postfach zum Prüfen */
 export type CompanyAccessCheckReason = "app" | "verzeichnis" | "postfach";
 
-/** Welche Ordner POST /api/firmenpostfaecher/:id/verbinden anbindet */
+/** Was POST /api/firmenpostfaecher/:id/verbinden anbindet: alle Ordner mit Mails oder nur diese zwei, ohne Unterordner */
 export const COMPANY_FOLDERS = ["posteingang", "gesendet"] as const;
+export type CompanyFolderChoice = "alle" | CompanyFolder[];
 export type CompanyFolder = (typeof COMPANY_FOLDERS)[number];
 
 /** Ein Webhook ohne sein Geheimnis */

@@ -50,7 +50,6 @@
 1 server/loeschung/loeschung.ts let fehler
 1 server/mail/abruf.ts let geheimnisse
 1 server/mail/abruf.ts let postfach
-1 server/mail/abruf.ts let seit
 1 server/mail/jmap.ts let jetzt
 1 server/mail/jmap.ts let p
 1 server/mail/jmap.ts let position

@@ -467,8 +467,15 @@
     {
       "idx": 66,
       "version": "7",
-      "when": 1798158546256,
-      "tag": "0066_mail_text_ohne_blindkopien",
+      "when": 1798157798331,
+      "tag": "0066_postfach_alle_ordner",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798160202239,
+      "tag": "0067_mail_text_ohne_blindkopien",
       "breakpoints": true
     }
   ]

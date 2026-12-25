@@ -1525,6 +1525,14 @@
   "mailboxes_on": "Aktivieren",
   "mailboxes_on_named": "Postfach „{name}“ aktivieren",
   "mailboxes_inactive": "deaktiviert, kein Abruf",
+  "mailboxes_all_folders": "alle Ordner",
+  "mailboxes_folders_title": "Welche Ordner?",
+  "mailboxes_folders_fetched": "Abgerufen",
+  "mailboxes_folders_other": "Als eigenes Postfach angebunden",
+  "mailboxes_folders_excluded": "Ausgenommen",
+  "mailboxes_folders_none": "Die Ordner stehen hier nach dem ersten Abruf.",
+  "mailbox_action_all_folders": "Gilt für jeden abgerufenen Ordner dieses Postfachs, auch für künftige.",
+  "mailboxes_oauth_note_all": "Dieses Postfach ist über {anbieter} mit allen Ordnern verbunden. Server und Benutzer ändern sich dort; hier lässt sich der Name ändern.",
   "webhooks_edit": "Ändern",
   "webhooks_edit_named": "Webhook „{name}“ ändern",
   "webhooks_remove": "Entfernen",
@@ -1707,7 +1715,10 @@
   "company_mail_status_new": "neu",
   "company_mail_status_gone": "nicht mehr in Microsoft 365",
   "company_mail_folders": "Was archiviert wird",
-  "company_mail_folders_help": "Nur diese Ordner selbst. Unterordner, auch solche, in die eine Outlook-Regel Mails verschiebt, und das Online-Archiv archiviert Belegt nicht.",
+  "company_mail_folders_help": "Nur diese Ordner selbst. Unterordner und Ordner, in die eine Outlook-Regel Mails verschiebt, archiviert Belegt dann nicht, auch nicht das Online-Archiv.",
+  "company_mail_folders_all": "Alle Ordner, auch Unterordner und künftige",
+  "company_mail_folders_some": "Nur Posteingang und Gesendet, ohne Unterordner",
+  "company_mail_folders_all_help": "Auch Ordner, in die eine Outlook-Regel Mails verschiebt, und private. Ausgenommen sind Entwürfe, Papierkorb, Spam, Postausgang, Kalender, Kontakte, Aufgaben und Notizen, dazu das Online-Archiv.",
   "company_mail_inbox": "Posteingang",
   "company_mail_sent": "Gesendet",
   "company_mail_connect": [
@@ -1720,7 +1731,7 @@
       }
     }
   ],
-  "company_mail_connect_none": "Wähle mindestens ein Postfach und einen Ordner.",
+  "company_mail_connect_none": "Wähle mindestens ein Postfach und was archiviert wird.",
   "company_mail_connecting": "Bindet an …",
   "company_mail_progress": "{stand} von {gesamt} geprüft. Lass die Seite so lange offen.",
   "company_mail_connect_ok": [

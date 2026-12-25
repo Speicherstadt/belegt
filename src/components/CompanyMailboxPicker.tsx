@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
-import { COMPANY_FOLDERS, type CompanyFolder } from "../../shared/api/operations.ts";
+import { COMPANY_FOLDERS, type CompanyFolder, type CompanyFolderChoice } from "../../shared/api/operations.ts";
 import { ApiFehler, api, type CompanyMailboxList } from "../lib/api.ts";
 import { m } from "../paraglide/messages.js";
 import { feldKlasse, knopf } from "./MailboxAnlegenTeile.tsx";
@@ -13,12 +13,15 @@ const haken = "flex min-h-10 pointer-coarse:min-h-11 items-center gap-2 text-sm"
 /** Ab so vielen Postfächern gibt es ein Suchfeld */
 const SEARCH_FROM = 10;
 
-/** Auswählbar, solange es noch da ist: Auch ein ganz angebundenes kann einen neuen Ordner für Gesendetes haben */
-export const isSelectable = (p: Eintrag) => !p.verschwundenAm;
+/**
+ * Auswählbar, solange es noch da ist und nicht schon alle Ordner abgerufen werden: Auch ein Postfach mit Posteingang und
+ * Gesendetem kann einen neuen Ordner für Gesendetes haben, und nach dem Deaktivieren von „alle Ordner“ gehen einzelne
+ */
+export const isSelectable = (p: Eintrag) => !p.verschwundenAm && p.alleOrdner !== "aktiv";
 
-/** Frei: Posteingang oder Gesendetes fehlt noch; nur diese nimmt „Alle freien auswählen“ */
-export const isFree = (p: Eintrag) =>
-  isSelectable(p) && !(p.ordner.includes("INBOX") && p.ordner.some((o) => o !== "INBOX"));
+/** Frei: Von der Wahl fehlt sicher etwas; nur diese nimmt „Alle freien auswählen“ */
+export const isFree = (p: Eintrag, alles: boolean) =>
+  isSelectable(p) && (alles ? !p.alleOrdner : !(p.ordner.includes("INBOX") && p.ordner.some((o) => o !== "INBOX")));
 
 function reasonOf(err: unknown): string {
   if (!(err instanceof ApiFehler)) return String(err);
@@ -29,7 +32,7 @@ function reasonOf(err: unknown): string {
 /** Bindet Postfächer nacheinander an; ein Fehler bei einem hält die übrigen nicht auf */
 export async function connectAll(
   wahl: Pick<Eintrag, "id" | "adresse">[],
-  ordner: CompanyFolder[],
+  ordner: CompanyFolderChoice,
   verbinden: typeof api.connectCompanyMailbox,
   fortschritt: (n: number) => void,
 ): Promise<Ergebnis> {
@@ -46,9 +49,25 @@ export async function connectAll(
   return ergebnis;
 }
 
-function MailboxRow({ p, an, gesperrt, setAn }: { p: Eintrag; an: boolean; gesperrt: boolean; setAn: () => void }) {
+function MailboxRow({
+  p,
+  waehlbar,
+  an,
+  gesperrt,
+  setAn,
+}: {
+  p: Eintrag;
+  waehlbar: boolean;
+  an: boolean;
+  gesperrt: boolean;
+  setAn: () => void;
+}) {
   const aktive = p.ordner.filter((o) => !p.deaktiviert.includes(o));
   const stand = [
+    p.alleOrdner &&
+      (p.alleOrdner === "aktiv" ? m.company_mail_connected : m.company_mail_deactivated)({
+        ordner: m.mailboxes_all_folders(),
+      }),
     aktive.length > 0 && m.company_mail_connected({ ordner: aktive.join(", ") }),
     p.deaktiviert.length > 0 && m.company_mail_deactivated({ ordner: p.deaktiviert.join(", ") }),
     p.verschwundenAm ? m.company_mail_status_gone() : !p.gesehen && m.company_mail_status_new(),
@@ -64,7 +83,7 @@ function MailboxRow({ p, an, gesperrt, setAn }: { p: Eintrag; an: boolean; gespe
   );
   return (
     <li className="py-2">
-      {isSelectable(p) ? (
+      {waehlbar ? (
         <label className={haken}>
           <input type="checkbox" className="size-5 shrink-0" checked={an} disabled={gesperrt} onChange={setAn} />
           {text}
@@ -110,6 +129,59 @@ function ConnectResult({ ergebnis }: { ergebnis: Ergebnis }) {
   );
 }
 
+/** Was archiviert wird: alle Ordner (Vorgabe, damit nichts still fehlt) oder nur Posteingang und Gesendet */
+function FolderChoice({
+  alles,
+  setAlles,
+  ordner,
+  setOrdner,
+  gesperrt,
+}: {
+  alles: boolean;
+  setAlles: (ja: boolean) => void;
+  ordner: readonly CompanyFolder[];
+  setOrdner: (o: CompanyFolder[]) => void;
+  gesperrt: boolean;
+}) {
+  const id = useId();
+  return (
+    <fieldset disabled={gesperrt} className="m-0 flex flex-col border-0 p-0">
+      <legend className="p-0 font-medium text-sm">{m.company_mail_folders()}</legend>
+      {[true, false].map((ja) => (
+        <label key={String(ja)} className={haken}>
+          <input
+            type="radio"
+            name={id}
+            className="size-5 shrink-0"
+            checked={alles === ja}
+            onChange={() => setAlles(ja)}
+            aria-describedby={`${id}-hilfe`}
+          />
+          {ja ? m.company_mail_folders_all() : m.company_mail_folders_some()}
+        </label>
+      ))}
+      {!alles && (
+        <div className="flex flex-wrap gap-x-6 pl-7">
+          {COMPANY_FOLDERS.map((o) => (
+            <label key={o} className={haken}>
+              <input
+                type="checkbox"
+                className="size-5"
+                checked={ordner.includes(o)}
+                onChange={() => setOrdner(COMPANY_FOLDERS.filter((x) => ordner.includes(x) !== (x === o)))}
+              />
+              {o === "posteingang" ? m.company_mail_inbox() : m.company_mail_sent()}
+            </label>
+          ))}
+        </div>
+      )}
+      <p id={`${id}-hilfe`} className="m-0 text-muted text-sm">
+        {alles ? m.company_mail_folders_all_help() : m.company_mail_folders_help()}
+      </p>
+    </fieldset>
+  );
+}
+
 /** Postfächer der Firma mit Häkchen, was archiviert wird, und „n Postfächer anbinden“ */
 export function CompanyMailboxPicker({ postfaecher }: { postfaecher: Eintrag[] }) {
   const id = useId();
@@ -117,24 +189,25 @@ export function CompanyMailboxPicker({ postfaecher }: { postfaecher: Eintrag[] }
   const [suche, setSuche] = useState("");
   const [auswahl, setAuswahl] = useState<ReadonlySet<string>>(new Set());
   const [ordner, setOrdner] = useState<readonly CompanyFolder[]>(COMPANY_FOLDERS);
+  const [alles, setAlles] = useState(true);
   const [stand, setStand] = useState(0);
   const wahl = postfaecher.filter((p) => auswahl.has(p.id) && isSelectable(p));
   const anbinden = useMutation({
-    mutationFn: () => connectAll(wahl, [...ordner], api.connectCompanyMailbox, setStand),
+    mutationFn: () => connectAll(wahl, alles ? "alle" : [...ordner], api.connectCompanyMailbox, setStand),
     onSuccess: (r) => setAuswahl(new Set(r.fehler.map((f) => f.id))),
     onSettled: () => queryClient.invalidateQueries(),
   });
   const laeuft = anbinden.isPending;
   const gesucht = suche.trim().toLowerCase();
   const sichtbar = postfaecher.filter((p) => `${p.name} ${p.adresse}`.toLowerCase().includes(gesucht));
-  const freie = sichtbar.filter(isFree);
+  const freie = sichtbar.filter((p) => isFree(p, alles));
   const alle = freie.length > 0 && freie.every((p) => auswahl.has(p.id));
   const umschalten = (ids: string[], an: boolean) => {
     const neu = new Set(auswahl);
     for (const x of ids) an ? neu.add(x) : neu.delete(x);
     setAuswahl(neu);
   };
-  const bereit = wahl.length > 0 && ordner.length > 0;
+  const bereit = wahl.length > 0 && (alles || ordner.length > 0);
 
   return (
     <div className="flex flex-col gap-3">
@@ -177,27 +250,14 @@ export function CompanyMailboxPicker({ postfaecher }: { postfaecher: Eintrag[] }
           <MailboxRow
             key={p.id}
             p={p}
+            waehlbar={isSelectable(p)}
             an={auswahl.has(p.id)}
             gesperrt={laeuft}
             setAn={() => umschalten([p.id], !auswahl.has(p.id))}
           />
         ))}
       </ul>
-      <fieldset disabled={laeuft} className="m-0 flex flex-wrap gap-x-6 border-0 p-0">
-        <legend className="p-0 font-medium text-sm">{m.company_mail_folders()}</legend>
-        {COMPANY_FOLDERS.map((o) => (
-          <label key={o} className={haken}>
-            <input
-              type="checkbox"
-              className="size-5"
-              checked={ordner.includes(o)}
-              onChange={() => setOrdner(COMPANY_FOLDERS.filter((x) => ordner.includes(x) !== (x === o)))}
-            />
-            {o === "posteingang" ? m.company_mail_inbox() : m.company_mail_sent()}
-          </label>
-        ))}
-        <p className="m-0 basis-full text-muted text-sm">{m.company_mail_folders_help()}</p>
-      </fieldset>
+      <FolderChoice alles={alles} setAlles={setAlles} ordner={ordner} setOrdner={setOrdner} gesperrt={laeuft} />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <button
           type="button"
