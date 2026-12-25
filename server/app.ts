@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Status } from "../shared/api/access.ts";
 import { loadOpenInvitation } from "./access/invitations.ts";
@@ -29,9 +29,16 @@ import { startRoutes } from "./http/start.ts";
 import { statischRouten } from "./http/statisch.ts";
 import { teilenRouten } from "./http/teilen.ts";
 import { workflowsRouten } from "./http/workflows.ts";
-import { zugangRouten } from "./http/zugang.ts";
+import { zugangPruefen, zugangRouten } from "./http/zugang.ts";
 
 export { MAX_UPLOAD } from "./http/gemeinsam.ts";
+
+/** Ohne Anmeldung nimmt Belegt nur kleine Anfragen an: Anmelden, Einrichten, Passkeys, ein neues Passwort */
+const MAX_PUBLIC_BODY = 256 * 1024;
+
+const tooLarge = (c: Context) => c.json({ fehler: "Anfrage zu groß" }, 413);
+const publicLimit = bodyLimit({ maxSize: MAX_PUBLIC_BODY, onError: tooLarge });
+const uploadLimit = bodyLimit({ maxSize: MAX_UPLOAD + 1024 * 1024, onError: tooLarge });
 
 /**
  * Die HTTP-Schnittstelle; ohne Bun.serve, damit Tests sie direkt mit app.request aufrufen. Ohne Umgebung (Datenbank,
@@ -47,7 +54,12 @@ export function createApp(umgebung?: AppUmgebung) {
   if (umgebung) {
     const { auth } = umgebung;
     // Better Auth bekommt die Adresse aus der Verbindung, nie aus einem Header des Clients (server/http/client-ip.ts)
-    app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(mitClientIp(c.req.raw, umgebung.clientIp?.(c.req.raw))));
+    app.on(["GET", "POST"], "/api/auth/*", async (c) => {
+      // Vor der Grenze: Sie ersetzt eine Anfrage ohne Längenangabe durch eine neue, und deren Adresse kennt niemand
+      const address = umgebung.clientIp?.(c.req.raw);
+      const rejected = await publicLimit(c, async () => {});
+      return rejected ?? auth.handler(mitClientIp(c.req.raw, address));
+    });
 
     /** Öffentlich: Beschreibung der Schnittstelle für Programme */
     app.get("/api/openapi.json", (c) => c.json(openapi));
@@ -70,15 +82,16 @@ export function createApp(umgebung?: AppUmgebung) {
       return e ? c.json(e) : c.json({ fehler: "Die Einladung ist ungültig, abgelaufen oder schon eingelöst." }, 404);
     });
 
-    // Bun nimmt für den Export aus Paperless-ngx große Anfragen an (server/index.ts); alle anderen bleiben bei der Grenze
-    // für Uploads, auch die, die selbst keine setzen
-    const grenze = bodyLimit({
-      maxSize: MAX_UPLOAD + 1024 * 1024,
-      onError: (c) => c.json({ fehler: "Anfrage zu groß" }, 413),
-    });
-    app.use("/api/*", (c, next) => (c.req.path === EXPORT_PFAD ? next() : grenze(c, next)));
+    // Zuerst die Anmeldung, dann die Größe, dann die Bereiche: Die Grenze liest eine Anfrage ohne Längenangabe ganz ein
+    zugangPruefen(app, umgebung);
 
-    // Zuerst die Anmeldung (Middleware), dann die Bereiche
+    // Bun nimmt für den Export aus Paperless-ngx große Anfragen an (server/index.ts); alle anderen bleiben bei der Grenze
+    // für Uploads, auch die, die selbst keine setzen. Öffentliche Wege kommen ohne Nutzer hier an
+    app.use("/api/*", (c, next) => {
+      if (!c.get("nutzer")) return publicLimit(c, next);
+      return c.req.path === EXPORT_PFAD ? next() : uploadLimit(c, next);
+    });
+
     zugangRouten(app, umgebung);
     kontoRouten(app, umgebung);
     dokumenteRouten(app, umgebung);

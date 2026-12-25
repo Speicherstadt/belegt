@@ -160,6 +160,8 @@ jobs:
           docker compose exec -T server tesseract --list-langs | grep -qx deu
           # Der Leser für PDFs startet im Image seinen Arbeitsprozess und liest ein PDF
           docker compose exec -T server bun server/pdf/selbsttest.ts
+          # Der Prozess für Outlook-Dateien startet im Image und meldet: ein Teil nicht lesbar (01), dann fertig (03)
+          printf '!BDN' | docker compose exec -T server bun server/mail/pst-child.ts | od -An -tx1 | grep -q '01 01 00 00 00 03 00 00 00 00'
       - name: Umgebung der Bun-Prozesse ist für andere Prozesse desselben Benutzers gesperrt
         run: |
           docker compose exec -T server sh -ec '

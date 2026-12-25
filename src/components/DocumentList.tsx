@@ -4,6 +4,7 @@ import { type ArchiveView, EMPTY_VIEW } from "../../shared/archive-view.ts";
 import { parseMailSearch } from "../../shared/mail-search.ts";
 import { canEdit, canWrite } from "../../shared/roles.ts";
 import { api, type Doppelt, type Gruppe } from "../lib/api.ts";
+import type { MailImportErgebnis } from "../lib/api-dokumente.ts";
 import { listeMerken } from "../lib/blaettern.ts";
 import { accessKeys, documentKeys, organizationKeys } from "../lib/keys.ts";
 import { filterParameter } from "../lib/ordnung.ts";
@@ -29,6 +30,19 @@ function gemerkteDarstellung(): Darstellung {
   } catch {
     return "liste";
   }
+}
+
+/** Was der Import von Mails ergeben hat, über alle gewählten Dateien */
+function MailImportResult({ results }: { results: MailImportErgebnis[] }) {
+  const count = (of: (r: MailImportErgebnis) => number) => results.reduce((n, r) => n + of(r), 0);
+  const unread = count((r) => r.nichtGelesen ?? 0);
+  return (
+    <p role="status" className="m-0 text-sm">
+      {m.import_result({ neu: String(count((r) => r.neu.length)), doppelt: String(count((r) => r.doppelt.length)) })}
+      {unread > 0 && ` ${m.import_unread({ anzahl: String(unread) })}`}
+      {results.some((r) => r.unvollstaendig) && <span className="block"> {m.import_incomplete()}</span>}
+    </p>
+  );
 }
 
 /**
@@ -133,13 +147,9 @@ export function DocumentList({
   const mailEingabe = useRef<HTMLInputElement>(null);
   const mailImport = useMutation({
     mutationFn: async (dateien: File[]) => {
-      const ergebnisse: Awaited<ReturnType<typeof api.mailsImportieren>>[] = [];
+      const ergebnisse: MailImportErgebnis[] = [];
       for (const datei of dateien) ergebnisse.push(await api.mailsImportieren(datei));
-      return {
-        neu: ergebnisse.reduce((n, r) => n + r.neu.length, 0),
-        doppelt: ergebnisse.reduce((n, r) => n + r.doppelt.length, 0),
-        nichtGelesen: ergebnisse.reduce((n, r) => n + (r.nichtGelesen ?? 0), 0),
-      };
+      return ergebnisse;
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: documentKeys.lists }),
   });
@@ -249,12 +259,7 @@ export function DocumentList({
           {searchErrorText(liste.error)}
         </p>
       )}
-      {mailImport.data && (
-        <p role="status" className="m-0 text-sm">
-          {m.import_result({ neu: String(mailImport.data.neu), doppelt: String(mailImport.data.doppelt) })}
-          {mailImport.data.nichtGelesen > 0 && ` ${m.import_unread({ anzahl: String(mailImport.data.nichtGelesen) })}`}
-        </p>
-      )}
+      {mailImport.data && <MailImportResult results={mailImport.data} />}
       {mailImport.error && (
         <p role="alert" className="m-0 text-red-700 text-sm dark:text-red-400">
           {m.upload_failed({ meldung: mailImport.error.message })}

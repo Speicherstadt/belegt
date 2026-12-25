@@ -37,7 +37,8 @@ import {
 /** Der Inhaber mit seiner Sitzung, kein Programm mit Token */
 const nurInhaber = (n: Angemeldet) => n.role === "inhaber" && !n.token;
 
-export function zugangRouten(app: App, umgebung: AppUmgebung) {
+/** Prüft vor jeder Route unter /api Anmeldung, Recht und Herkunft; öffentliche Wege gehen ohne Nutzer weiter */
+export function zugangPruefen(app: App, umgebung: AppUmgebung) {
   const { auth } = umgebung;
   const pruefeHerkunft = createOriginCheck({ allowed: [auth.options.baseURL as string] });
 
@@ -132,7 +133,9 @@ export function zugangRouten(app: App, umgebung: AppUmgebung) {
     c.set("nutzer", nutzer);
     return next();
   });
+}
 
+export function zugangRouten(app: App, umgebung: AppUmgebung) {
   app.get("/api/ich", (c) => c.json(c.get("nutzer")));
 
   // Zugänge verwaltet nur der Inhaber; die Liste zeigt keine Tokens

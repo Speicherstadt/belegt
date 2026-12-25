@@ -5,7 +5,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { emlLesen } from "./eml.ts";
+import { importieren } from "./import.ts";
 import { folderItems, istPst, pstMails } from "./pst.ts";
+import type { PstReading } from "./pst-process.ts";
 
 // Die Beispieldatei, die pst-extractor mitbringt (öffentliche Enron-Daten); geprüft wird nur die Struktur
 const BEISPIEL = new URL("../../node_modules/pst-extractor/example/testdata/enron.pst", import.meta.url);
@@ -86,6 +88,89 @@ describe.skipIf(!da)("Outlook-Datendatei (PST)", { timeout: 60_000 }, () => {
       expect(new Set(items.map((m) => m.descriptorNodeId.toNumber())).size).toBe(160);
       expect(new Set(items.map((m) => m.messageClass))).toEqual(new Set(["IPM.Appointment"]));
       pst.close();
+    }
+  });
+
+  it("übernimmt aus der Tabelle eines Ordners keinen Knoten, der keine Mail und kein anderer Eintrag ist (OST)", () => {
+    const pst = new PSTFile(Buffer.from(read(WITH_SEARCH_FOLDER)));
+    const root = pst.getRootFolder();
+    const folder = findFolder(root, "United States holidays")!;
+    const next = PSTFolder.prototype.getNextChild;
+    const calls: number[] = [];
+    vi.spyOn(PSTFolder.prototype, "getNextChild").mockImplementation(function (this: PSTFolder) {
+      return calls.push(1) === 25 ? root : calls.length > 25 ? null : next.call(this);
+    });
+    try {
+      const unreadable = vi.fn();
+      const items = [...folderItems(pst, folder, unreadable)];
+      expect(items).toHaveLength(160);
+      expect(items).not.toContain(root);
+      expect(unreadable).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+      pst.close();
+    }
+  });
+
+  it("zählt eine Mail aus einem anderen Ordner nicht als eigene, übernimmt sie aber", () => {
+    const pst = new PSTFile(Buffer.from(read(BEISPIEL)));
+    const all = (f: PSTFolder): PSTFolder[] => [f, ...(f.hasSubfolders ? f.getSubFolders().flatMap(all) : [])];
+    const folders = all(pst.getRootFolder());
+    const folder = folders.find((f) => f.contentCount === 47)!;
+    const other = folders.find((f) => f.contentCount === 14)!.getNextChild() as PSTMessage;
+    const next = PSTFolder.prototype.getNextChild;
+    const replaced: number[] = [];
+    const calls: number[] = [];
+    vi.spyOn(PSTFolder.prototype, "getNextChild").mockImplementation(function (this: PSTFolder) {
+      const item = next.call(this);
+      if (calls.push(1) !== 5) return item;
+      replaced.push(item.descriptorNodeId.toNumber());
+      return other;
+    });
+    const items = () => {
+      calls.length = 0;
+      folder.moveChildCursorTo(0);
+      const unreadable = vi.fn();
+      const ids = [...folderItems(pst, folder, unreadable)].map((m) => m.descriptorNodeId.toNumber());
+      return { ids, unread: unreadable.mock.calls.flat() };
+    };
+    try {
+      // Das Verzeichnis nennt die verdrängte Mail noch: Sie kommt, und nichts fehlt
+      const known = items();
+      expect(known.ids).toHaveLength(48);
+      expect(known.ids).toContain(replaced[0]);
+      expect(known.ids).toContain(other.descriptorNodeId.toNumber());
+      expect(known.unread).toEqual([]);
+      // Es nennt sie nicht mehr: Sie fehlt, und das Ergebnis sagt es
+      changeTree(
+        (tree) => new Map([...tree].map(([id, n]) => [id, n.filter((x) => x.descriptorIdentifier !== replaced[0])])),
+      );
+      const lost = items();
+      expect(lost.ids).toHaveLength(47);
+      expect(lost.unread).toEqual([1]);
+    } finally {
+      vi.restoreAllMocks();
+      pst.close();
+    }
+  });
+
+  it("meldet nichts als nicht gelesen, wenn der Ordner zu einer Mail falsch oder unbekannt ist", () => {
+    const lookup = PSTFile.prototype.getDescriptorIndexNode;
+    const expected = [...pstMails(read(BEISPIEL))].length;
+    for (const parent of [0, 0x7fffe2]) {
+      const spy = vi.spyOn(PSTFile.prototype, "getDescriptorIndexNode").mockImplementation(function (
+        this: PSTFile,
+        id,
+      ) {
+        const node = lookup.call(this, id);
+        return (id.toNumber() & 31) === 4
+          ? Object.create(node, { parentDescriptorIndexIdentifier: { value: parent } })
+          : node;
+      });
+      const unreadable = vi.fn();
+      expect([...pstMails(read(BEISPIEL), unreadable)]).toHaveLength(expected);
+      expect(unreadable).not.toHaveBeenCalled();
+      spy.mockRestore();
     }
   });
 
@@ -335,11 +420,6 @@ describe.skipIf(!da || !testDatenbankUrl)("PST-Import gegen Postgres", { timeout
   });
 
   it("holt beim erneuten Import nach, was beim ersten Mal gefehlt hat, und erkennt die übrigen als doppelt", async () => {
-    const upload = async () => {
-      const f = new FormData();
-      f.append("datei", new File([read(WITH_SEARCH_FOLDER)], "postfach.ost"));
-      return (await t.anfrage("/api/mails", { method: "POST", body: f }, cookie)).json();
-    };
     // So endete die Liste bisher: Die Tabelle hört nach dem dritten Eintrag auf
     changeTree(() => new Map());
     const next = PSTFolder.prototype.getNextChild;
@@ -348,9 +428,14 @@ describe.skipIf(!da || !testDatenbankUrl)("PST-Import gegen Postgres", { timeout
       calls.set(this, (calls.get(this) ?? 0) + 1);
       return calls.get(this)! > 3 ? null : next.call(this);
     });
-    const first = await upload().finally(() => vi.restoreAllMocks());
+    // Im selben Prozess gelesen, sonst wirkten die Änderungen oben nicht
+    async function* here(bytes: Uint8Array, { unlesbar }: PstReading) {
+      yield* pstMails(bytes, unlesbar);
+    }
+    const file = read(WITH_SEARCH_FOLDER);
+    const first = await importieren(t, file, "test", "postfach.ost", here).finally(() => vi.restoreAllMocks());
     expect(first.nichtGelesen).toBeGreaterThan(0);
-    const second = await upload();
+    const second = await importieren(t, file, "test", "postfach.ost");
     expect(second.nichtGelesen ?? 0).toBe(0);
     expect(second.pst).toBe(first.pst);
     expect(second.neu.length).toBeGreaterThan(0);
