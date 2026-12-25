@@ -1,10 +1,17 @@
 import type { ImapFlow } from "imapflow";
+import type { quellen } from "../db/schema.ts";
 import type { Oeffnen, Ordner, Zugang } from "./abruf.ts";
 
 /*
  * Eine Mail in ein Postfach legen, für das Zurücklegen aus dem Archiv (return-mail.ts): hier die gemeinsame
  * Schnittstelle und IMAP, JMAP in jmap-store.ts.
  */
+
+type MailboxKind = (typeof quellen.$inferSelect)["art"];
+
+/** Arten von Postfächern, in die Belegt Mails legen darf; eine Art mit reinem Leserecht steht hier mit false */
+const CAN_STORE: Record<MailboxKind, boolean> = { imap: true, jmap: true };
+export const canStoreMail = (q: { art: MailboxKind }) => CAN_STORE[q.art] ?? false;
 
 /** Woran der Mailserver eine schon abgelegte Mail finden soll; ohne Message-ID über die Größe */
 export interface MailQuery {

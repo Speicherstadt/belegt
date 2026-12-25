@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { type MailReturn, type MailView, RETURN_FOLDER } from "../../shared/api/documents.ts";
+import { isReturnFolder, type MailReturn, type MailView, RETURN_FOLDER } from "../../shared/api/documents.ts";
 import { api, type Quelle } from "../lib/api.ts";
 import { documentKeys, mailboxKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
@@ -8,9 +8,9 @@ import { m } from "../paraglide/messages.js";
 const FIELD = "h-10 pointer-coarse:h-11 w-full min-w-0 rounded-md border border-border bg-bg px-3 font-normal";
 const BUTTON = "h-10 pointer-coarse:h-11 rounded-md border border-border px-3 font-medium text-sm hover:bg-subtle";
 
-/** Aktive Postfächer, jedes einmal: Je abgeholtem Ordner gibt es eine Quelle */
+/** Aktive Postfächer, in die Belegt schreiben darf, jedes einmal: Je Postfach kann es mehrere Quellen geben */
 export function returnTargets(sources: Quelle[]): Quelle[] {
-  const active = sources.filter((q) => q.aktiv);
+  const active = sources.filter((q) => q.aktiv && q.ablage);
   return active.filter((q, i) => active.findIndex((o) => o.benutzer === q.benutzer && o.host === q.host) === i);
 }
 
@@ -80,7 +80,7 @@ function ReturnFields({
         >
           <option value="">{m.mail_return_folder_default({ ordner: RETURN_FOLDER })}</option>
           {folders.data?.ordner
-            .filter((o) => !o.papierkorb && o.pfad !== RETURN_FOLDER)
+            .filter((o) => !o.papierkorb && !isReturnFolder(o.pfad))
             .map((o) => (
               <option key={o.id} value={o.id}>
                 {o.pfad}

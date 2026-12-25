@@ -1,8 +1,10 @@
 import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import type { Datenbank } from "../db/client.ts";
+import { mails } from "../db/schema.ts";
 import { returnedMails } from "../db/schema-mail.ts";
 import type { MailboxMessageAddress } from "./actions.ts";
+import { emlLesen } from "./eml.ts";
 
 /* Zurückgelegte Mails wiedererkennen (return-mail.ts), für Abruf und Aktionen nach dem Abholen */
 
@@ -17,8 +19,35 @@ export async function wasReturned(db: Datenbank, dokumentId: string): Promise<bo
 }
 
 /**
+ * Könnte es die Mail eines Versuchs sein, von dem Belegt nicht weiß, wie das Postfach sie gespeichert hat? Etwa nach
+ * einem Absturz vor dem Protokoll, wenn Exchange sie umgeschrieben hat: gleiche Message-ID, gleicher Betreff und Datum.
+ * Sicher ist das nicht, auch die Kopie in „Gesendet“ sieht so aus: archivieren ja, Aktionen nein
+ */
+async function mayBeReturned(db: Datenbank, mailbox: { host: string; benutzer: string }, raw: Uint8Array) {
+  const unclear = await db
+    .select({ messageId: mails.messageId, subject: mails.betreff, sentAt: mails.gesendetAm })
+    .from(returnedMails)
+    .innerJoin(mails, eq(mails.dokumentId, returnedMails.dokumentId))
+    .where(
+      and(
+        eq(returnedMails.host, mailbox.host),
+        eq(returnedMails.benutzer, mailbox.benutzer),
+        isNull(returnedMails.sha256Postfach),
+        ne(returnedMails.ergebnis, "vorhanden"),
+      ),
+    );
+  if (!unclear.length) return false;
+  const mail = await emlLesen(raw);
+  const sentAt = mail.datum ? new Date(mail.datum).getTime() : null;
+  return unclear.some(
+    (u) => u.messageId === mail.messageId && u.subject === mail.betreff && (u.sentAt?.getTime() ?? null) === sentAt,
+  );
+}
+
+/**
  * Erkennt eine abgeholte Mail als zurückgelegt: an ihren Rohdaten, wie Belegt sie abgelegt hat oder das Postfach sie
- * danach geliefert hat, gleich in welchem Ordner; sonst an ihrer Adresse. archived: Das Dokument ist noch im Archiv
+ * danach geliefert hat, gleich in welchem Ordner; sonst an ihrer Adresse. archived: Die Mail ist sicher
+ * noch im Archiv; bei false muss der Abruf sie aufnehmen, eine Aktion bekommt sie in keinem Fall
  */
 export async function returnedMail(
   db: Datenbank,
@@ -50,5 +79,6 @@ export async function returnedMail(
     )
     .orderBy(desc(archived))
     .limit(1);
-  return found ?? null;
+  if (found) return found;
+  return (await mayBeReturned(db, mailbox, raw)) ? { archived: false } : null;
 }

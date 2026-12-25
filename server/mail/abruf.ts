@@ -21,7 +21,7 @@ import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
 import type { MailFolder } from "./mail-folders.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
-import type { ImapStore } from "./mailbox-store.ts";
+import { canStoreMail, type ImapStore } from "./mailbox-store.ts";
 import { accessToken, type OAuthKonfig } from "./oauth.ts";
 import { abrufFehler } from "./pruefen.ts";
 import { returnedMail } from "./returned-mails.ts";
@@ -96,7 +96,10 @@ export const QuelleEingabe = z.object({
 
 /** Quelle ohne Chiffrat, für Antworten an die Oberfläche */
 export type QuelleOhneGeheimnis = MailSource;
-export const ohneGeheimnis = ({ ciphertext: _, ...q }: typeof quellen.$inferSelect): QuelleOhneGeheimnis => q;
+export const ohneGeheimnis = ({ ciphertext: _, ...q }: typeof quellen.$inferSelect): QuelleOhneGeheimnis => ({
+  ...q,
+  ablage: canStoreMail(q),
+});
 
 export async function anlegen(
   db: Datenbank,

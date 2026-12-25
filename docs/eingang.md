@@ -354,7 +354,7 @@ entfernen würde, die als gelöscht markiert sind; das Protokoll nennt den Fehle
 Jemand hat eine Mail gelöscht, im Archiv liegt sie noch: Auf ihrer Seite legt der Inhaber sie mit **Ins Postfach
 zurücklegen** in eines der eingerichteten, aktiven Postfächer, auch bei Microsoft 365 (samt Firmenpostfächern) und
 Google. Vorgegeben ist der Ordner „Aus dem Archiv“, den Belegt bei Bedarf anlegt. Belegt verschickt dabei nichts;
-Mitarbeiter, Steuerberatung und API-Tokens können es nicht.
+Mitarbeiter, Steuerberatung und API-Tokens können es nicht. Postfächer, die Belegt nur lesen darf, stehen nicht zur Wahl.
 
 - **Was ankommt:** das Original, Byte für Byte, als gelesen und mit dem Datum der Mail. Vorher prüft Belegt seinen
   SHA-256; fehlt es oder passt er nicht, geht nichts ins Postfach. Aus einem [Journalbericht](#journalberichte) kommt
@@ -365,9 +365,11 @@ Mitarbeiter, Steuerberatung und API-Tokens können es nicht.
 - **Nur einmal:** Liegt die Mail schon im Ordner, legt Belegt keine zweite ab, auch wenn der letzte Versuch mittendrin
   abbrach. Wurde Belegt selbst dabei beendet, geht der nächste Versuch nach zehn Minuten.
 - **Kein zweites Dokument:** Der Abruf erkennt eine zurückgelegte Mail wieder, gleich in welchem Ordner sie liegt, auch
-  die von Exchange umgeschriebene.
+  die von Exchange umgeschriebene. Nur wenn Exchange sie umschreibt und Belegt genau zwischen Ablegen und Protokoll
+  abstürzt, kann sie ein zweites Mal ins Archiv kommen. Gelöscht oder verschoben wird sie auch dann nicht.
 - **Sicher vor Aktionen:** Ein Ordner, aus dem Belegt [nach dem Abholen](#nach-dem-abholen) löscht oder verschiebt, ist
-  als Ziel gesperrt, ebenso ein Papierkorb. Stellst du eine solche Aktion erst später ein oder schiebst du die Mail
+  als Ziel gesperrt, ebenso ein Papierkorb. Holt ein Eintrag „alle Ordner“ ab, gilt das für jeden davon außer „Aus dem
+  Archiv“: Den holt Belegt zwar mit ab, lässt die zurückgelegte Mail dort aber in Ruhe. Stellst du eine solche Aktion erst später ein oder schiebst du die Mail
   selbst in den Posteingang, lässt Belegt sie trotzdem in Ruhe: Was einmal zurückgelegt wurde, bekommt keine Aktion
   mehr, auch keine schon vorgemerkte (im Protokoll als entfallen). Willst du sie dann loswerden, lösche sie im Postfach
   selbst.

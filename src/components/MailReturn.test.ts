@@ -4,15 +4,17 @@ import type { Quelle } from "../lib/api.ts";
 import { returnTargets, suggestedTarget } from "./MailReturn.tsx";
 
 const source = (id: string, benutzer: string, more: Partial<Quelle> = {}) =>
-  ({ id, benutzer, host: "imap.example.org", aktiv: true, ...more }) as Quelle;
+  ({ id, benutzer, host: "imap.example.org", aktiv: true, ablage: true, ...more }) as Quelle;
 const mail = (an: string[]) => ({ von: "kunde@example.com", an, kopie: null }) as unknown as MailView;
 
-it("bietet jedes aktive Postfach einmal an, auch wenn mehrere Ordner abgeholt werden", () => {
+it("bietet jedes aktive Postfach einmal an, auch bei mehreren Quellen, und keins, in das Belegt nicht schreiben darf", () => {
   const list = [
     source("1", "anna@example.org"),
     source("2", "anna@example.org"),
     source("3", "ben@example.org", { aktiv: false }),
     source("4", "anna@example.org", { host: "imap.example.com" }),
+    source("5", "anna@example.org", { alleOrdner: true }),
+    source("6", "nur-lesend@example.org", { ablage: false }),
   ];
   expect(returnTargets(list).map((q) => q.id)).toEqual(["1", "4"]);
 });

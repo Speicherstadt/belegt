@@ -1,0 +1,114 @@
+import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { testApp } from "../test-app.ts";
+import { testDatenbankUrl } from "../test-db.ts";
+import { canStoreMail } from "./mailbox-store.ts";
+import { runMailboxActions } from "./run-actions.ts";
+import { mailRoh, testPostfaecher } from "./test-postfach.ts";
+
+it("legt nur in Arten von Postfächern ab, in die Belegt schreiben darf", () => {
+  expect(canStoreMail({ art: "imap" })).toBe(true);
+  expect(canStoreMail({ art: "jmap" })).toBe(true);
+  expect(canStoreMail({ art: "nur-lesend" as "imap" })).toBe(false);
+});
+
+/* Zurücklegen in ein Postfach, aus dem Belegt alle Ordner abholt, auch „Aus dem Archiv“, und danach löscht oder verschiebt */
+describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Postgres", () => {
+  const p = testPostfaecher();
+  const ZIEL = "Aus dem Archiv";
+  const LOESCHEN = { aktion: "loeschen", loeschenBestaetigt: true };
+  let t: Awaited<ReturnType<typeof testApp>>;
+  let cookie: string;
+  const request = async (path: string, body?: unknown) => {
+    const res = await t.anfrage(
+      path,
+      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) },
+      cookie,
+    );
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  };
+  async function source(benutzer: string, folders: string[], action: Record<string, unknown>) {
+    for (const f of folders) p.konto(benutzer).ordner.set(f, p.neuerOrdner());
+    const { body } = await request("/api/quellen", {
+      name: benutzer,
+      host: "imap.example.org",
+      benutzer,
+      passwort: "geheim-123",
+    });
+    const id = body.id as string;
+    await t.abrufeAbwarten(id);
+    await t.sql`update quellen set alle_ordner = true where id = ${id}`;
+    expect((await request(`/api/quellen/${id}/aktion`, action)).status).toBe(200);
+    return id;
+  }
+  async function archive(raw: Uint8Array): Promise<string> {
+    const form = new FormData();
+    form.set("datei", new File([new Uint8Array(raw)], "mail.eml"));
+    const res = await t.anfrage("/api/mails", { method: "POST", body: form }, cookie);
+    return ((await res.json()) as { neu: string[] }).neu[0]!;
+  }
+  const giveBack = (id: string, quelleId: string, ordner?: string) =>
+    request(`/api/dokumente/${id}/zuruecklegen`, { quelleId, ordner });
+  const poll = async (id: string) => (await request(`/api/quellen/${id}/abrufen`)).body;
+  const later = (id: string) =>
+    runMailboxActions({ db: t.db, speicher: t.speicher }, t.schluessel, id, p.oeffnen, {
+      now: new Date(Date.now() + 100 * 3_600_000),
+    });
+  const folder = (user: string, name = ZIEL) => [...(p.konto(user).ordner.get(name)?.mails.values() ?? [])];
+
+  beforeAll(async () => {
+    t = await testApp({ oeffnen: p.oeffnen });
+    cookie = (await t.registrieren("anna@example.org")).cookie;
+  });
+  afterAll(() => t?.aufraeumen());
+
+  it.each([
+    ["löscht", LOESCHEN],
+    ["verschiebt", { aktion: "verschieben", ziel: "Erledigt" }],
+  ])("holt „Aus dem Archiv“ mit ab, nimmt die Mail nicht neu auf und %s sie nicht", async (art, action) => {
+    const user = `alle-${art}@example.org`;
+    const quelle = await source(user, ["Erledigt"], action);
+    const raw = mailRoh(1, art);
+    const id = await archive(raw);
+    expect((await giveBack(id, quelle)).status).toBe(201);
+    // Eine andere Mail im selben Ordner bekommt die Aktion weiter
+    p.einliefern(user, mailRoh(2, art), ZIEL);
+    expect(await poll(quelle)).toMatchObject({ neu: 1, doppelt: 1, fehler: null });
+    expect(await later(quelle)).toEqual({ ausgefuehrt: 1, entfallen: 0, fehler: 0 });
+    expect(folder(user).map((m) => sha256Of(m.roh))).toEqual([sha256Of(raw)]);
+  });
+
+  it("sperrt jeden anderen Ordner, den die Quelle abholt, auch einen neuen; ausgenommene und der Zielordner sind frei", async () => {
+    const user = "alle-sperre@example.org";
+    const quelle = await source(user, ["Projekte", "Notizen", "Erledigt"], { aktion: "verschieben", ziel: "Erledigt" });
+    await poll(quelle);
+    p.konto(user).ordner.set("Neu angelegt", p.neuerOrdner());
+    const id = await archive(mailRoh(3, "sperre"));
+    for (const name of ["INBOX", "Projekte", "Neu angelegt"]) {
+      const { status, body } = await giveBack(id, quelle, name);
+      expect(status, name).toBe(409);
+      expect(body.fehler).toContain(name);
+      expect(body.fehler).toContain(ZIEL);
+    }
+    expect((await giveBack(id, quelle, "Notizen")).status).toBe(201);
+    expect((await giveBack(id, quelle, "Erledigt")).status).toBe(201);
+    expect((await giveBack(id, quelle)).status).toBe(201);
+  });
+
+  it("rührt eine umgeschriebene Mail nicht an, wenn Belegt vor dem Protokoll abstürzt", async () => {
+    const user = "alle-absturz@example.org";
+    const quelle = await source(user, [ZIEL], LOESCHEN);
+    const raw = mailRoh(4, "absturz");
+    const rewritten = Buffer.concat([Buffer.from("X-Server: umgeschrieben\r\n"), raw]);
+    const id = await archive(raw);
+    p.einliefern(user, rewritten, ZIEL);
+    await t.sql`insert into zurueckgelegte_mails (dokument_id, host, benutzer, ordner, sha256, ergebnis)
+                values (${id}, 'imap.example.org', ${user}, ${ZIEL}, ${sha256Of(raw)}, 'laeuft')`;
+    // Ob es dieselbe ist, steht nicht fest: Belegt archiviert sie lieber noch einmal, als sie auszulassen
+    p.einliefern(user, mailRoh(5, "absturz"));
+    expect(await poll(quelle)).toMatchObject({ neu: 2, fehler: null });
+    expect(await later(quelle)).toEqual({ ausgefuehrt: 1, entfallen: 0, fehler: 0 });
+    expect(folder(user)).toHaveLength(1);
+    expect(folder(user, "INBOX")).toHaveLength(0);
+  });
+});

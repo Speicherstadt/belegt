@@ -1,7 +1,7 @@
 import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { type MailReturn, RETURN_FOLDER } from "../../shared/api/documents.ts";
+import { isReturnFolder, type MailReturn, RETURN_FOLDER } from "../../shared/api/documents.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { mails, quellen } from "../db/schema.ts";
@@ -9,13 +9,14 @@ import { returnedMails } from "../db/schema-mail.ts";
 import { laden, type Umgebung } from "../dokumente/dokumente.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
 import { type AbrufOptionen, type Oeffnen, type Ordner, type Zugang, zugangZu } from "./abruf.ts";
+import { listFetchedFolders } from "./all-folders.ts";
 import { CompanyAccessError } from "./company-access.ts";
 import { journalReportOf } from "./deliveries.ts";
 import { emlLesen } from "./eml.ts";
 import { openJmapStore } from "./jmap-store.ts";
 import { readJournalReport } from "./journal-report.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
-import { type MailboxStore, openImapStore, type StoredAddress } from "./mailbox-store.ts";
+import { canStoreMail, type MailboxStore, openImapStore, type StoredAddress } from "./mailbox-store.ts";
 import { bereinigen, fehlerGrund, GRUND_MELDUNG } from "./pruefen.ts";
 
 /*
@@ -79,6 +80,18 @@ async function loadMail({ db, speicher }: Umgebung, documentId: string): Promise
 
 type MailboxRow = typeof quellen.$inferSelect;
 
+/**
+ * Löscht oder verschiebt diese Quelle Mails aus dem Ordner? Holt sie alle Ordner ab, gilt das für jeden, auch einen, den
+ * sie noch nicht kennt. Frei sind dann der Zielordner ihrer Aktion, was sie auslässt und „Aus dem Archiv“, sonst gäbe es
+ * kein Ziel; dort schützt das Wiedererkennen (returned-mails.ts)
+ */
+async function clearsFolder(db: Datenbank, store: MailboxStore, c: MailboxRow, folder: Ordner): Promise<boolean> {
+  if (!c.alleOrdner) return store.isConfigured(folder, c.ordner);
+  if (isReturnFolder(folder.pfad) || folder.id === c.aktionZiel) return false;
+  const known = (await listFetchedFolders(db, c.id))?.find((o) => o.ordner === folder.id);
+  return !known || known.stand === "abgerufen";
+}
+
 /** Der Zielordner; gesperrt, solange eine Quelle desselben Postfachs dort abholt und danach löscht oder verschiebt */
 async function targetFolder(db: Datenbank, store: MailboxStore, q: MailboxRow, wanted: string | null) {
   const folder: Ordner | undefined = wanted
@@ -91,7 +104,7 @@ async function targetFolder(db: Datenbank, store: MailboxStore, q: MailboxRow, w
       `„${folder.pfad}“ ist ein Papierkorb und leert sich von selbst. Wähle einen anderen.`,
     );
   const clearing = await db
-    .select({ ordner: quellen.ordner })
+    .select()
     .from(quellen)
     .where(
       and(
@@ -101,11 +114,12 @@ async function targetFolder(db: Datenbank, store: MailboxStore, q: MailboxRow, w
         inArray(quellen.aktion, ["loeschen", "verschieben"]),
       ),
     );
-  if (clearing.some((c) => store.isConfigured(folder, c.ordner)))
-    throw new MailReturnError(
-      409,
-      `Aus „${folder.pfad}“ löscht oder verschiebt Belegt abgeholte Mails. Wähle einen anderen Ordner oder schalte unter Quellen die Aktion nach dem Abholen ab.`,
-    );
+  for (const c of clearing)
+    if (await clearsFolder(db, store, c, folder))
+      throw new MailReturnError(
+        409,
+        `Aus „${folder.pfad}“ löscht oder verschiebt Belegt abgeholte Mails. Wähle ${isReturnFolder(folder.pfad) ? "einen anderen Ordner" : `„${RETURN_FOLDER}“`} oder schalte unter Quellen die Aktion nach dem Abholen ab.`,
+      );
   return folder;
 }
 
@@ -277,6 +291,7 @@ export async function returnMail(
   const mail = await loadMail(environment, documentId);
   const [q] = await db.select().from(quellen).where(eq(quellen.id, input.quelleId));
   if (!q) throw new MailReturnError(404, "Das Postfach gibt es nicht");
+  if (!canStoreMail(q)) throw new MailReturnError(409, "Dieses Postfach darf Belegt nur lesen. Wähle ein anderes.");
   await assertActive(db, q.id).catch((err: unknown) => {
     throw err instanceof MailboxInactiveError ? new MailReturnError(409, err.message) : err;
   });

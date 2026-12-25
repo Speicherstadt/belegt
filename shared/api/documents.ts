@@ -295,6 +295,8 @@ export type ExistingDocument = { id: string; asn: number } | { id: null; asn: nu
 
 /** Ordner, den Belegt fürs Zurücklegen von Mails vorschlägt und bei Bedarf anlegt */
 export const RETURN_FOLDER = "Aus dem Archiv";
+/** Manche IMAP-Server legen Ordner nur unter INBOX an */
+export const isReturnFolder = (path: string) => path.replace(/^INBOX[./]/i, "") === RETURN_FOLDER;
 
 /** POST /api/dokumente/:id/zuruecklegen */
 export interface MailReturn {
