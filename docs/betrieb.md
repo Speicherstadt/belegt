@@ -417,12 +417,13 @@ Der Arbeitsprozess braucht `bun` und `/bin/sh`; beides bringt das Image mit.
 
 ### Andere Prozesse für fremde Dateien { #kindprozesse }
 
-Office-Dateien, Bilder, eingebettete E-Rechnungen, Tesseract, das durchsuchbare PDF, das Bearbeiten von Seiten und das
-Teilen an Trennblättern laufen ebenfalls in eigenen Prozessen, je Auftrag einer. Von der Umgebung der App erben sie nur `PATH` und, falls gesetzt, `OCR_SPRACHEN`,
-`TESSDATA_PREFIX` und `OMP_THREAD_LIMIT`; eine `.env` im Ordner der App lesen sie nicht. Jeder darf höchstens 3 GiB
-Arbeitsspeicher belegen, gemessen wie oben alle 100 ms, und wird sonst beendet. Üblich sind 50 bis 200 MiB, bei einem
-Bild mit 50 Millionen Bildpunkten knapp 1 GiB, mit 200 Millionen gut 2 GiB. Die Grenze ist nicht einstellbar. In Log und am Dokument steht nur,
-woran ein Prozess scheiterte, nicht seine Fehlerausgabe, denn sie kann Inhalt der Datei zitieren.
+Office-Dateien, Outlook-Dateien (PST, OST), Bilder, eingebettete E-Rechnungen, Tesseract, das durchsuchbare PDF, das
+Bearbeiten von Seiten und das Teilen an Trennblättern laufen ebenfalls in eigenen Prozessen, je Auftrag einer. Von der
+Umgebung der App erben sie nur `PATH` und, falls gesetzt, `OCR_SPRACHEN`, `TESSDATA_PREFIX` und `OMP_THREAD_LIMIT`; eine
+`.env` im Ordner der App lesen sie nicht. Jeder darf höchstens 3 GiB Arbeitsspeicher belegen, gemessen wie oben alle 100
+ms, und wird sonst beendet. Üblich sind 50 bis 200 MiB, bei einem Bild mit 50 Millionen Bildpunkten knapp 1 GiB, mit 200
+Millionen gut 2 GiB, bei einer Outlook-Datei mit 100 MB rund 700 MiB. Die Grenze ist nicht einstellbar. In Log und am
+Dokument steht nur, woran ein Prozess scheiterte, nicht seine Fehlerausgabe, denn sie kann Inhalt der Datei zitieren.
 
 ## Texterkennung
 
