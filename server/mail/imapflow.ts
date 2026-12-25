@@ -64,9 +64,13 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
       pruefen(await client.messageDelete(String(uid), { uid: true }), "Löschen");
     },
   };
+  const offen = { uidNext: postfach.uidNext };
   return {
     uidValidity: Number(postfach.uidValidity),
     async *neue(seitUid: number) {
+      // Nichts Neues: gar nicht erst fragen, „n:*“ überträgt sonst jedes Mal die letzte Mail. Was seit dem Öffnen ankam,
+      // holt der nächste Abruf, denn der Stand rückt nur mit jeder geholten Mail vor
+      if (offen.uidNext && offen.uidNext <= seitUid + 1) return;
       // Ein UID-Bereich „n:*“ liefert immer die letzte Nachricht, auch wenn ihre UID kleiner ist; deshalb filtern
       for await (const n of client.fetch(`${seitUid + 1}:*`, { uid: true, source: true }, { uid: true })) {
         if (n.uid > seitUid && n.source) yield { uid: n.uid, roh: new Uint8Array(n.source) };
@@ -85,7 +89,9 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
     alleOrdner: {
       auflisten: async () => mailFolders(await client.list()),
       async oeffnen(pfad) {
-        return { uidValidity: Number((await client.mailboxOpen(pfad, { readOnly: true })).uidValidity) };
+        const { uidValidity, uidNext } = await client.mailboxOpen(pfad, { readOnly: true });
+        offen.uidNext = uidNext;
+        return { uidValidity: Number(uidValidity) };
       },
     },
     ...(zugang.schreiben ? { bearbeiten } : {}),
