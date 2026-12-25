@@ -101,9 +101,9 @@ export const openapi = {
           {
             name: "sortierung",
             in: "query",
-            schema: { type: "string", enum: ["neu", "alt", "titel", "entstanden", "frist"], default: "neu" },
+            schema: { type: "string", enum: ["neu", "alt", "titel", "entstanden", "frist", "treffer"], default: "neu" },
             description:
-              "neu: zuletzt eingegangen zuerst; alt: zuerst eingegangen; titel: Titel oder Dateiname; entstanden: Tag der Entstehung, neueste zuerst; frist: Fristende, das nächste zuerst",
+              "neu: zuletzt eingegangen zuerst; alt: zuerst eingegangen; titel: Titel oder Dateiname; entstanden: Tag der Entstehung, neueste zuerst; frist: Fristende, das nächste zuerst; treffer: beste Treffer zuerst (Archivnummer, dann Titel und Dateiname, dann Text), ohne Suchtext wie neu",
           },
           { name: "seite", in: "query", schema: { type: "integer", minimum: 1, default: 1 } },
           { name: "proSeite", in: "query", schema: { type: "integer", minimum: 1, maximum: 200, default: 50 } },

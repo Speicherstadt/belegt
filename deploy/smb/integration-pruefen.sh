@@ -11,7 +11,9 @@ temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 printf 'username = %s\npassword = %s\n' "$SMB_BENUTZER" "$SMB_PASSWORT" > "$temp/zugang"
 printf 'username = %s\npassword = falsch\n' "$SMB_BENUTZER" > "$temp/falsch"
-cp demo/dateien/858a52df11f1c535.pdf "$temp/scan.pdf"
+# Irgendein PDF der Demo: Die Dateinamen wechseln mit jeder Aufnahme (e2e/demo-aufnahme.ts)
+set -- demo/dateien/*.pdf
+cp "$1" "$temp/scan.pdf"
 
 client() { smbclient -p "$SMB_PORT" -t 5 "$@"; }
 smb() { client "$ziel" -A "$temp/zugang" "$@"; }

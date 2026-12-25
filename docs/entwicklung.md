@@ -186,4 +186,5 @@ Was die Aufnahme nicht kennt, ist in der Demo 404. Nach einer Änderung an der O
 starten, dann passen Bilder und Demo wieder zusammen. Die Docs bauen die Demo bei jeder Änderung an der App neu.
 
 Die Sicherungen der GoBD (Sperren, Hash-Kette, Siegel) liegen in Postgres und laufen in der Demo nicht; sie zeigt nur,
-wie die App ihr Ergebnis anzeigt. `e2e/demo.spec.ts` prüft die Demo mit dem Vite-Server im Modus `demo`.
+wie die App ihr Ergebnis anzeigt. `e2e/demo.spec.ts` prüft die Demo mit dem Vite-Server im Modus `demo`,
+`src/demo/aufnahme.test.ts`, ob die Aufnahme zu jedem PDF Bild und Text jeder Seite hat; scheitert er, die Demo neu aufnehmen.

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { type APIResponse, expect, type Page } from "@playwright/test";
-import { type Aufgenommen, type Aufnahme, GRUPPEN, schluessel } from "../src/demo/aufnahme.ts";
+import { type Aufgenommen, type Aufnahme, DEMO_SEITEN, GRUPPEN, schluessel } from "../src/demo/aufnahme.ts";
 import { STANDARD_BREITE, vorschauVon } from "../src/lib/vorschau.ts";
 
 /*
@@ -37,8 +37,6 @@ const SEITEN = [
   "/benachrichtigungen",
 ];
 const DOKUMENT_REITER = ["einordnung", "notizen", "weiteres", "verlauf"];
-/** So viele Seiten je Dokument nimmt die Demo auf */
-const DEMO_SEITEN = 20;
 
 const ENDUNG: Record<string, string> = {
   "application/pdf": "pdf",
@@ -91,15 +89,18 @@ async function seitenAufnehmen(page: Page, id: string, merken: (res: Antwort) =>
   const vorschau = vorschauVon(await (await page.request.get(`/api/dokumente/${id}`)).json());
   if (vorschau?.art !== "seiten") return;
   const fassung = vorschau.fassung === "original" ? "" : `fassung=${vorschau.fassung}`;
-  const info = await page.request.get(`/api/dokumente/${id}/seiten${fassung && `?${fassung}`}`);
-  merken(info);
-  if (!info.ok()) return;
+  // Fehlt ein Bild oder ein Text, scheitert die Aufnahme, statt eine Demo ohne Vorschau zu schreiben
+  const holen = async (pfad: string) => {
+    const res = await page.request.get(pfad);
+    expect(res.ok(), pfad).toBe(true);
+    merken(res);
+    return res;
+  };
+  const info = await holen(`/api/dokumente/${id}/seiten${fassung && `?${fassung}`}`);
   const { anzahl } = (await info.json()) as { anzahl: number };
   for (let nr = 1; nr <= Math.min(anzahl, DEMO_SEITEN); nr++) {
-    merken(
-      await page.request.get(`/api/dokumente/${id}/seiten/${nr}?breite=${STANDARD_BREITE}${fassung && `&${fassung}`}`),
-    );
-    merken(await page.request.get(`/api/dokumente/${id}/seiten/${nr}/text${fassung && `?${fassung}`}`));
+    await holen(`/api/dokumente/${id}/seiten/${nr}?breite=${STANDARD_BREITE}${fassung && `&${fassung}`}`);
+    await holen(`/api/dokumente/${id}/seiten/${nr}/text${fassung && `?${fassung}`}`);
   }
 }
 

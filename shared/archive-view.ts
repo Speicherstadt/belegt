@@ -7,7 +7,7 @@
  */
 
 import { DATE_KINDS, DATE_RANGES, type DateKind, type DateRange } from "./date-range.ts";
-import { MAIL_FILTER_MAX } from "./mail-search.ts";
+import { MAIL_FILTER_MAX, parseMailSearch } from "./mail-search.ts";
 
 export const LIST_GROUPS = [
   "alle",
@@ -22,8 +22,9 @@ export const LIST_GROUPS = [
 export type ListGroup = (typeof LIST_GROUPS)[number];
 
 /** neu: zuletzt eingegangen zuerst (Vorgabe); alt: zuerst eingegangen; titel: nach Titel oder Dateiname; entstanden:
- * Tag der Entstehung, neueste zuerst; frist: Fristende, das nächste zuerst */
-export const SORT_ORDERS = ["neu", "alt", "titel", "entstanden", "frist"] as const;
+ * Tag der Entstehung, neueste zuerst; frist: Fristende, das nächste zuerst; treffer: beste Treffer zuerst (Vorgabe im
+ * Archiv, sobald es einen Suchtext gibt; ohne ihn wie neu) */
+export const SORT_ORDERS = ["neu", "alt", "titel", "entstanden", "frist", "treffer"] as const;
 export type SortOrder = (typeof SORT_ORDERS)[number];
 
 export const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
@@ -63,7 +64,8 @@ export interface ArchiveView {
   mailTo: string;
   mailSubject: string;
   mailAttachment: boolean;
-  sortierung: SortOrder;
+  /** Leer, solange niemand eine gewählt hat: dann gilt defaultSort */
+  sortierung: SortOrder | "";
   /** null: was der Browser sich gemerkt hat */
   darstellung: "liste" | "kacheln" | "kompakt" | null;
   proSeite: number;
@@ -87,10 +89,24 @@ export const EMPTY_VIEW: ArchiveView = {
   mailTo: "",
   mailSubject: "",
   mailAttachment: false,
-  sortierung: "neu",
+  sortierung: "",
   darstellung: null,
   proSeite: DEFAULT_PAGE_SIZE,
 };
+
+/** Ohne Wahl: mit Suchtext die besten Treffer zuerst, sonst zuletzt Eingegangenes; „von:“ und die übrigen Kürzel filtern nur */
+export const defaultSort = ({ suche }: Pick<ArchiveView, "suche">): SortOrder =>
+  parseMailSearch(suche).text.trim() ? "treffer" : "neu";
+
+/** Wonach die Liste sortiert: die Wahl, sonst die Vorgabe; „treffer“ ohne Suchtext ist „neu“ */
+export const sortOf = (a: Pick<ArchiveView, "suche" | "sortierung">): SortOrder =>
+  a.sortierung && a.sortierung !== "treffer" ? a.sortierung : defaultSort(a);
+
+/** Die Ansicht mit dieser Sortierung; wer die Vorgabe wählt, hat keine eigene Wahl mehr */
+export const withSort = (a: ArchiveView, sort: SortOrder): ArchiveView => ({
+  ...a,
+  sortierung: sort === defaultSort(a) ? "" : sort,
+});
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const dateOrEmpty = (value: string | undefined) => (value && ISO_DATE.test(value) ? value : "");
@@ -148,7 +164,7 @@ export function viewFromParams(p: Record<string, string | undefined>): ArchiveVi
     mailTo: truncate(p.mailTo, MAIL_FILTER_MAX),
     mailSubject: truncate(p.mailSubject, MAIL_FILTER_MAX),
     mailAttachment: p.mailAttachment === "1",
-    sortierung: pick(SORT_ORDERS, p.sortierung, "neu"),
+    sortierung: pick<SortOrder | "">(SORT_ORDERS, p.sortierung, ""),
     darstellung:
       p.darstellung === "liste" || p.darstellung === "kacheln" || p.darstellung === "kompakt" ? p.darstellung : null,
     proSeite: PAGE_SIZE_OPTIONS.includes(pageSize as 25) ? pageSize : DEFAULT_PAGE_SIZE,
@@ -185,7 +201,7 @@ export function viewToParams(a: ArchiveView): Record<string, string> {
   }
   for (const name of ["mailFrom", "mailTo", "mailSubject"] as const) if (a[name].trim()) p[name] = a[name].trim();
   if (a.mailAttachment) p.mailAttachment = "1";
-  if (a.sortierung !== "neu") p.sortierung = a.sortierung;
+  if (sortOf(a) !== defaultSort(a)) p.sortierung = sortOf(a);
   if (a.darstellung) p.darstellung = a.darstellung;
   if (a.proSeite !== DEFAULT_PAGE_SIZE) p.proSeite = String(a.proSeite);
   return p;

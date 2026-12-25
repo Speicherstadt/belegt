@@ -61,9 +61,7 @@ export async function withdrawNote(
   });
 }
 
-/** Bedingung für die Suche: das Dokument hat eine Notiz, die nicht zurückgezogen ist und auf die Suche passt */
-export const noteMatches = (search: string) => sql`exists (
-  select 1 from notizen n
-   where n.dokument_id = d.id
-     and not exists (select 1 from notiz_widerrufe w where w.notiz_id = n.id)
-     and to_tsvector('german', n.text) @@ websearch_to_tsquery('german', ${search}))`;
+/** IDs der Dokumente mit einer Notiz, die nicht zurückgezogen ist und auf die Suche passt */
+export const noteMatchIds = (search: string) => sql`select n.dokument_id from notizen n
+   where not exists (select 1 from notiz_widerrufe w where w.notiz_id = n.id)
+     and to_tsvector('german', n.text) @@ websearch_to_tsquery('german', ${search})`;

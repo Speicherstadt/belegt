@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONEN, migrieren } from "../db/migrieren.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { archivnummerAus } from "./dokumente.ts";
+import { archivnummerAus } from "./search.ts";
 
 describe("archivnummerAus", () => {
   it("liest „ASN 123“, „asn123“ und eine bloße Zahl, sonst nichts", () => {

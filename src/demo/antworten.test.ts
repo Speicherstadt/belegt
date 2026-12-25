@@ -72,6 +72,14 @@ describe("Liste der Dokumente in der Demo", () => {
       "Strom Oktober",
     ]);
   });
+
+  it("stellt mit „treffer“ Titel und Dateiname vor Treffer im Tag", async () => {
+    const mitTag: Aufnahme = { ...AUFNAHME, listen: { alle: [eintrag(1, "Miete"), eintrag(2, "Strom", ["miete"])] } };
+    const titel = async (p: string) => (await lesen(liste(mitTag, new URLSearchParams(p)))).titel;
+    expect(await titel("suche=miete&sortierung=treffer")).toEqual(["Miete", "Strom"]);
+    expect(await titel("suche=miete&sortierung=neu")).toEqual(["Strom", "Miete"]);
+    expect(await titel("sortierung=treffer")).toEqual(["Strom", "Miete"]);
+  });
 });
 
 describe("Server der Demo", () => {

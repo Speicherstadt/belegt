@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { type ArchiveView, EMPTY_VIEW } from "../../shared/archive-view.ts";
+import { type ArchiveView, EMPTY_VIEW, sortOf, withSort } from "../../shared/archive-view.ts";
 import { parseMailSearch } from "../../shared/mail-search.ts";
 import { canEdit, canWrite } from "../../shared/roles.ts";
 import { api, type Doppelt, type Gruppe } from "../lib/api.ts";
@@ -47,6 +47,14 @@ function MailImportResult({ results }: { results: MailImportErgebnis[] }) {
   );
 }
 
+/** Merkt die Reihenfolge der Liste für das Blättern auf der Dokumentseite */
+function useRememberedOrder(entries: { id: string }[] | undefined) {
+  useEffect(() => {
+    if (!entries) return;
+    listeMerken({ ids: entries.map((d) => d.id), zurueck: window.location.pathname + window.location.search });
+  }, [entries]);
+}
+
 /**
  * Liste der Dokumente mit Suche, Filter nach Aufbewahrung und, für den Inhaber, Upload. Suche, Filter, Sortierung und
  * Darstellung stehen in ansicht; im Archiv kommt sie aus der Adresse (src/pages/ArchivePage.tsx), im Eingang ist sie
@@ -69,7 +77,8 @@ export function DocumentList({
   ansicht: ArchiveView;
   setAnsicht: (a: ArchiveView) => void;
 }) {
-  const { suche, proSeite, sortierung } = ansicht;
+  const { suche, proSeite } = ansicht;
+  const sortierung = sortOf(ansicht);
   const gruppe = feste ?? ansicht.gruppe;
   // Markiert wird nur, was im Text steht, nicht „von:“ und die übrigen Kürzel
   const suchtext = parseMailSearch(suche).text;
@@ -90,12 +99,8 @@ export function DocumentList({
   const gesamt = abfrageDaten.data?.gesamt ?? 0;
   const seiten = Math.max(1, Math.ceil(gesamt / proSeite));
   const blaettern = (neu: number) => setSeiteWahl({ seite: neu, fuer: abfrage });
+  useRememberedOrder(abfrageDaten.isPlaceholderData ? undefined : liste.data);
   // Ist die Seite leer geworden (etwa nach dem Einordnen im Eingang), zur letzten mit Einträgen
-  // Reihenfolge für das Blättern auf der Dokumentseite
-  useEffect(() => {
-    if (!liste.data || abfrageDaten.isPlaceholderData) return;
-    listeMerken({ ids: liste.data.map((d) => d.id), zurueck: window.location.pathname + window.location.search });
-  }, [liste.data, abfrageDaten.isPlaceholderData]);
   const leereSeite = !abfrageDaten.isPlaceholderData && liste.data?.length === 0 && seite > 1;
   useEffect(() => {
     if (leereSeite) setSeiteWahl({ seite: seiten, fuer: abfrage });
@@ -352,7 +357,7 @@ export function DocumentList({
             auswahl={auswahlFuerListe}
             suche={suchtext}
             sortierung={sortierung}
-            sortieren={feste ? undefined : (s) => setAnsicht({ ...ansicht, sortierung: s })}
+            sortieren={feste ? undefined : (s) => setAnsicht(withSort(ansicht, s))}
           />
         ))}
       <Pagination seite={seite} seiten={seiten} gesamt={gesamt} proSeite={proSeite} blaettern={blaettern} />
