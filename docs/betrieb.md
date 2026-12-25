@@ -15,8 +15,8 @@ siehe [Gehostet oder mit Partner](gehostet.md).
 
 ## Starten
 
-Das Image `tristanteu/belegt` (auch `ghcr.io/speicherstadt/belegt`, für amd64 und arm64) erscheint mit dem ersten Release
-auf Docker Hub und GHCR. Dann reichen ohne den Quellcode zwei Dateien:
+Das Image `tristanteu/belegt` (auch `ghcr.io/speicherstadt/belegt`, für amd64 und arm64) liegt auf
+Docker Hub und GHCR. Ohne den Quellcode reichen zwei Dateien:
 
 ```bash
 mkdir belegt && cd belegt
@@ -317,22 +317,47 @@ bleiben wie sonst.
 
 ## Aktualisieren
 
+Erst [sichern](#sichern): Nur mit dieser Sicherung kommst du [zurück](#zurueck). Dann:
+
 ```bash
+docker compose exec backup backup.sh
 docker compose pull
 docker compose up -d
 ```
+
+Profile gibst du bei `pull` und `up` wieder an (etwa `docker compose --profile backup --profile journal pull`), oder du
+trägst sie einmal in `.env` ein (`COMPOSE_PROFILES=backup,journal`). Sonst bleiben diese Container auf der alten Version.
+Server und Backup-Container brauchen dieselbe Version.
 
 Mit `BELEGT_VERSION` in `.env` bleibt Belegt auf einer Version (etwa `0.1.0`), sonst folgt es `latest`. Aus dem
 Quellcode gebaut (das `compose.yml` im Repository): `git pull` und `docker compose up -d --build`. Welche Version läuft,
 steht unten in der Navigation und in `/api/status`.
 
-Die Migrationen laufen beim Start des Servers; der Worker startet erst, wenn der Server bereit ist.
+`compose.yml` kommt nicht mit dem Image. Neue Einstellungen in `.env` wirken erst, wenn die Datei sie weitergibt: Lade sie
+beim Update neu, nur sie, nicht `.env` (eigene Änderungen gehören in `compose.override.yml`):
+
+```bash
+curl -O https://raw.githubusercontent.com/Speicherstadt/belegt/main/deploy/compose.yml
+```
+
+Die Migrationen laufen beim Start des Servers; der Worker startet erst, wenn der Server bereit ist. Solange ist Belegt
+nicht erreichbar, meist einige Sekunden. Prüft eine Migration das ganze Archiv, dauert es länger: gemessen etwa eine
+Minute bei 50.000 Dokumenten. Bricht sie ab, etwa durch einen Neustart, bleibt die Datenbank auf dem alten Stand, und der
+nächste Start beginnt von vorn. Meldet Compose den Server nach 15 Minuten als ungesund, startet es den Worker nicht: Sieh
+mit `docker compose logs server` nach, warte auf „Belegt läuft“ und ruf `docker compose up -d` noch einmal auf.
 
 **Neue PostgreSQL-Hauptversion** (etwa `postgres:18` auf `postgres:19`): Das neue Image legt im Volume ein eigenes
 Datenverzeichnis an und liest die Daten der Vorgängerversion nicht direkt. Vor dem Wechsel eine Sicherung erstellen
 ([Sichern](#sichern)), Belegt stoppen, das Postgres-Image umstellen, die Datenbank neu starten und die Sicherung mit
 `restore` (oder `pg_restore`) einspielen; das [Zugriffsprotokoll](zugaenge.md#zugriffsprotokoll) ist danach leer. Wer nicht sofort umsteigen will, lässt in `compose.yml` vorerst die bisherige
 Postgres-Version stehen.
+
+### Zurück auf die vorige Version { #zurueck }
+
+Eine ältere Version kann mit der umgestellten Datenbank nicht arbeiten und startet darauf nicht („Die Datenbank gehört zu
+einer neueren Version von Belegt“). Versionen bis 0.1.4 merken das noch nicht: Sie starten, aber ohne die neueren Regeln.
+Zurück geht es nur mit der Sicherung von vor dem Update; was danach ins Archiv kam, ist dann weg. In `.env` die vorige
+Version als `BELEGT_VERSION` eintragen, dann [wiederherstellen](#sichern), mit der Snapshot-ID dieser Sicherung.
 
 ### Hinweis auf neue Versionen { #neue-version }
 

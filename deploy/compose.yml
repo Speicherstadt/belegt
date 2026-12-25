@@ -36,6 +36,8 @@ x-umgebung: &umgebung # Getrennte Rollen (docs/betrieb.md): App-Anmeldung aus .e
   EINGANG_ORDNER: ${EINGANG_ORDNER:-}
   EINGANG_ORDNER_TAGS: ${EINGANG_ORDNER_TAGS:-}
   TRENNBLATT_CODE: ${TRENNBLATT_CODE:-}
+  OCR_SPRACHEN: ${OCR_SPRACHEN:-}
+  ARCHIVFASSUNG: ${ARCHIVFASSUNG:-}
   IMPORT_MAX_GB: ${IMPORT_MAX_GB:-}
   OEFFNEN_MIT_NAME: ${OEFFNEN_MIT_NAME:-}
   OEFFNEN_MIT_URL: ${OEFFNEN_MIT_URL:-}
@@ -144,10 +146,15 @@ services:
       <<: *umgebung
       SMTP_EMPFAENGER: ${SMTP_EMPFAENGER:-}
       SMTP_JOURNALBERICHTE: ${SMTP_JOURNALBERICHTE:-}
+      SMTP_TLS_KEY: ${SMTP_TLS_KEY:-}
+      SMTP_TLS_CERT: ${SMTP_TLS_CERT:-}
     ports:
       - "${SMTP_PORT:-2525}:2525"
     volumes:
       - dokumente:/var/lib/belegt
+      # STARTTLS: Ordner mit Schlüssel und Zertifikat (lesbar für UID 1000) einhängen, SMTP_TLS_KEY=/tls/key.pem und
+      # SMTP_TLS_CERT=/tls/cert.pem in .env und diese Zeile einkommentieren
+      # - ./tls:/tls:ro
     healthcheck:
       disable: true
 

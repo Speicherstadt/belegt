@@ -40,6 +40,8 @@ RUN mkdir -p /var/lib/belegt/dokumente /var/lib/belegt/import && chown -R bun:bu
 USER bun
 VOLUME /var/lib/belegt
 EXPOSE 3000
+# start-period: Der Server antwortet erst nach den Migrationen; bei einem großen Archiv dauern sie Minuten, und Compose
+# startet den Worker nicht, wenn der Server bis dahin als ungesund gilt. Antwortet er früher, gilt er gleich als gesund.
 # Als Liste, nicht über eine Shell: Die trüge die Umgebung des Containers lesbar für Kindprozesse
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD ["bun", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15m CMD ["bun", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 CMD ["sh", "server/start.sh"]
