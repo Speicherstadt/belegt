@@ -54,6 +54,37 @@ describe.skipIf(!testDatenbankUrl)("Löschen im Postfach über IMAP", () => {
     expect(q!.aktion).toBe("keine");
   });
 
+  it.each([
+    ["die Aktion abgeschaltet", { aktion: "keine" }],
+    ["die Wartezeit verlängert", { aktion: "loeschen", warteStunden: 48, loeschenBestaetigt: true }],
+  ])("hört sofort auf zu löschen, wenn jemand währenddessen %s hat", async (_, change) => {
+    const user = `schalter-${change.aktion}@example.org`;
+    const id = await source(user);
+    await configure(id, { aktion: "loeschen", warteStunden: 1, loeschenBestaetigt: true });
+    for (const n of [1, 2, 3]) p.einliefern(user, mailRoh(n, user));
+    await pollMailbox(id);
+    const later = new Date(Date.now() + 2 * HOUR_MS);
+    // Geändert, während Belegt die zweite Mail zum Vergleich holt
+    const openMailbox: typeof p.oeffnen = async (access) => {
+      const mailbox = await p.oeffnen(access);
+      const raw = async (uid: number) => {
+        if (uid === 2) expect((await configure(id, change)).status).toBe(200);
+        return mailbox.bearbeiten!.roh(uid);
+      };
+      return { ...mailbox, bearbeiten: { ...mailbox.bearbeiten!, roh: raw } };
+    };
+    const result = await runMailboxActions(t, t.schluessel, id, openMailbox, { now: later });
+    expect(result).toEqual({ ausgefuehrt: 1, entfallen: 0, fehler: 0 });
+    expect(p.konto(user).aufrufe).toEqual(["loeschen 1"]);
+    // Der nächste Lauf richtet sich nach der neuen Einstellung
+    expect(await runActions(id, later)).toEqual({
+      ausgefuehrt: 0,
+      entfallen: change.aktion === "keine" ? 2 : 0,
+      fehler: 0,
+    });
+    expect(p.konto(user).aufrufe).toEqual(["loeschen 1"]);
+  });
+
   it("löscht erst nach der Wartezeit und hält fest, wer bestätigt hat", async () => {
     const user = "loeschen@example.org";
     const id = await source(user);

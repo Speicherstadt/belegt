@@ -141,7 +141,7 @@ export const mailPaths = {
               nichtGelesen: {
                 type: "integer",
                 description:
-                  "Mails oder Ordner einer Outlook-Datei, die sich nicht lesen ließen; fehlt, wenn alles gelesen ist",
+                  "Mails, Ordner oder Anhänge einer Outlook-Datei, die sich nicht übernehmen ließen; fehlt, wenn alles gelesen ist",
               },
               unvollstaendig: {
                 type: "boolean",

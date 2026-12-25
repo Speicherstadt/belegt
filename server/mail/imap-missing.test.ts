@@ -31,6 +31,7 @@ vi.mock("imapflow", () => ({
     const folder = () => server.folders.get(open.path)!;
     return {
       capabilities: new Map([["UIDPLUS", true]]),
+      on: () => {},
       connect: async () => {},
       logout: async () => {},
       close: () => {},

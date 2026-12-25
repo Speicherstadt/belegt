@@ -37,6 +37,9 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
       ...(zugang.accessToken ? { accessToken: zugang.accessToken } : { password: zugang.passwort }),
     }),
   );
+  // Fällt die Verbindung weg, meldet imapflow das auch als Ereignis; ohne Empfänger beendet es den ganzen Prozess. Hier
+  // ist nichts zu tun: Der laufende und jeder weitere Befehl schlägt fehl, und so steht der Fehler am Postfach
+  client.on("error", () => {});
   // Scheitert Anmeldung oder Ordner, bleibt sonst die Verbindung bis zum Zeitlimit von imapflow offen
   const postfach = await (async () => {
     await client.connect();
