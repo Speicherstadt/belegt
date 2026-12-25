@@ -42,7 +42,8 @@ letzte Lauf höchstens zwei Tage alt ist und nichts gefunden hat; **gelb**, wenn
 **Nachweis (PDF)** auf der Seite eines Dokuments fasst zusammen, was Belegt über dieses Original belegen kann: Dateiname,
 Archivnummer, Eingang mit seiner Nummer im Audit-Log, den SHA-256 des Originals, das Siegel der Zeile, den ersten
 Zeitstempel nach dem Eingang (er geht über den Kopf der Hash-Kette und zeigt, dass das Original spätestens dann so
-vorlag), die letzte Prüfung der Kette und den Verlauf. Gedacht für Streit mit Versicherung, Vermieter oder Finanzamt:
+vorlag), die letzte Prüfung der Kette und den Verlauf; nach einer Löschung auch, wer sie
+wann beantragt und bestätigt hat, mit ihrer Nummer im Audit-Log. Gedacht für Streit mit Versicherung, Vermieter oder Finanzamt:
 Wer den SHA-256 einer Datei berechnet und er gleicht dem im Nachweis, hält dasselbe Original in der Hand. Programme
 bekommen dasselbe als JSON unter `GET /api/dokumente/:id/nachweis`.
 

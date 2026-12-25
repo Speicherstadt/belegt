@@ -1,12 +1,14 @@
 import { sql } from "drizzle-orm";
 import type { Datenbank } from "../db/client.ts";
 import { type Ereignis, laden, verlauf } from "../dokumente/dokumente.ts";
+import { fuerDokument } from "../loeschung/loeschung.ts";
 
 /*
  * Nachweis eines Dokuments (docs/pruefung.md#nachweis): was Belegt über ein Original belegen kann, an einer Stelle.
  * Hash und Siegel zeigen, dass es unverändert ist; der erste Zeitstempel nach seinem Eingang, dass es spätestens zu dieser
  * Zeit so vorlag (er geht über den Kopf der Hash-Kette, die den Eingang enthält); die letzte Prüfung der Kette, dass
- * sie seitdem stimmt. Als JSON für Programme und als PDF (nachweis-pdf.ts) für Menschen.
+ * sie seitdem stimmt. Ist das Dokument gelöscht, nennt er wer, wann und den Eintrag dazu: Eine Datei gibt es dann nicht
+ * mehr. Als JSON für Programme und als PDF (nachweis-pdf.ts) für Menschen.
  */
 
 export interface Nachweis {
@@ -22,8 +24,30 @@ export interface Nachweis {
   eingangSeq: number;
   siegel: string | null;
   ereignisse: Ereignis[];
+  /** Die bestätigte Löschung mit der Nummer ihrer Bestätigung im Audit-Log; null, solange es das Original gibt */
+  loeschung: {
+    beantragtVon: string;
+    beantragtAm: string;
+    bestaetigtVon: string;
+    bestaetigtAm: string;
+    seq: number;
+  } | null;
   zeitstempel: { dienst: string; zeit: string; seq: number; hash: string; seriennummer: string } | null;
   pruefung: { ok: boolean; geprueftAm: string; befunde: number } | null;
+}
+
+async function deletionOf(db: Datenbank, id: string): Promise<Nachweis["loeschung"]> {
+  const l = await fuerDokument(db, id);
+  if (!l?.bestaetigtAm || !l.bestaetigtVon) return null;
+  const [entry] = await db.execute<{ seq: string }>(sql`
+    select seq from audit_log where table_name = 'loeschungen' and row_id = ${l.id} order by seq desc limit 1`);
+  return {
+    beantragtVon: l.beantragtVon,
+    beantragtAm: l.beantragtAm.toISOString(),
+    bestaetigtVon: l.bestaetigtVon,
+    bestaetigtAm: l.bestaetigtAm.toISOString(),
+    seq: Number(entry?.seq ?? 0),
+  };
 }
 
 export async function nachweisZu(
@@ -55,6 +79,7 @@ export async function nachweisZu(
     eingangSeq,
     siegel: v.siegel,
     ereignisse: v.ereignisse,
+    loeschung: await deletionOf(db, id),
     zeitstempel: z
       ? {
           dienst: z.dienst,

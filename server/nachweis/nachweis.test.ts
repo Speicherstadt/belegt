@@ -1,13 +1,18 @@
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { einordnen } from "../einordnung/einordnung.ts";
+import { beantragen } from "../loeschung/loeschung.ts";
+import { pdfText } from "../pdf/leser.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
+import { wrapText } from "./nachweis-pdf.ts";
 
 interface Nachweis {
   dokument: { id: string; dateiname: string; sha256: string; asn: number; eingegangenAm: string };
   eingangSeq: number;
   siegel: string | null;
   ereignisse: { aktion: string; tabelle: string }[];
+  loeschung: Record<string, unknown> | null;
   zeitstempel: { dienst: string; zeit: string; seq: number } | null;
   pruefung: { ok: boolean; geprueftAm: string } | null;
 }
@@ -61,5 +66,36 @@ describe.skipIf(!testDatenbankUrl)("Nachweis eines Dokuments gegen Postgres", ()
     expect(pdf.getPageCount()).toBeGreaterThanOrEqual(1);
     expect(pdf.getKeywords()).toContain(dokument.sha256);
     expect((await anfrage("/api/dokumente/00000000-0000-4000-8000-000000000000/nachweis")).status).toBe(404);
+  });
+
+  it("nennt eine Löschung mit Person, Zeitpunkt und Eintrag, im JSON und im PDF", async () => {
+    expect(((await (await anfrage(`/api/dokumente/${id}/nachweis`)).json()) as Nachweis).loeschung).toBeNull();
+    await einordnen(t.db, id, { art: "frei", entstanden: "2026-05-05" }, "nutzer:anna");
+    const l = await beantragen(t.db, t.speicher, id, "nutzer:anna");
+    const [entry] = await t.sql`select max(seq)::int as seq from audit_log where row_id = ${l.id}`;
+    const n = (await (await anfrage(`/api/dokumente/${id}/nachweis`)).json()) as Nachweis;
+    expect(n.loeschung).toEqual({
+      beantragtVon: "nutzer:anna",
+      beantragtAm: l.beantragtAm.toISOString(),
+      bestaetigtVon: "nutzer:anna",
+      bestaetigtAm: l.bestaetigtAm!.toISOString(),
+      seq: entry!.seq,
+    });
+    const pdf = new Uint8Array(await (await anfrage(`/api/dokumente/${id}/nachweis.pdf`)).arrayBuffer());
+    const text = (await pdfText(pdf)).replace(/\s+/g, " ");
+    expect(text).toContain("Das Original ist nicht mehr im Archiv");
+    expect(text).toContain(`Eintrag Nr. ${entry!.seq} im Audit-Log`);
+  });
+});
+
+describe("Umbruch im Nachweis", () => {
+  it("hält jede Zeile in der Breite, auch ein Wort ohne Leerzeichen, und verliert keinen Text", async () => {
+    const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+    const text = `Dateiname: ${"sehr_langer_dateiname_".repeat(12)}.pdf und danach ${"noch ein paar Worte ".repeat(10)}`;
+    const lines = wrapText(text, font, 10);
+    expect(lines.length).toBeGreaterThan(3);
+    for (const line of lines) expect(font.widthOfTextAtSize(line, 10)).toBeLessThanOrEqual(495);
+    expect(lines.join("").replaceAll(" ", "")).toBe(text.replaceAll(" ", ""));
+    expect(wrapText("kurz", font, 10)).toEqual(["kurz"]);
   });
 });
