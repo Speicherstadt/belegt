@@ -227,4 +227,87 @@ describe.skipIf(!testDatenbankUrl)("Gemeinsame Anhänge gegen Postgres", { timeo
     await organize(b.id, { tagsHinzu: [secret] });
     expect(await status(a.id, mia)).toBe(404);
   });
+
+  /** Eine Mail, an der eine Mail hängt, an der wieder eine mit einer Datei hängt; jede liegt auch einzeln im Archiv */
+  async function nested(name: string) {
+    const inner = message("lea", `innen-${name}`, [pdf(name)]);
+    const middle = message("lea", `mitte-${name}`, [eml("innen", inner)]);
+    const i = await mail(inner);
+    const m = await mail(middle);
+    const o = await mail(message("lea", `aussen-${name}`, [eml("mitte", middle)]));
+    expect([m.files, o.files]).toEqual([[i.id], [m.id]]);
+    return { mails: [i.id, m.id, o.id], file: i.files[0]! };
+  }
+  const listed = async (cookie: string) =>
+    (await (await t.anfrage("/api/dokumente?proSeite=100", {}, cookie)).json()).map((d: { id: string }) => d.id);
+
+  it("zeigt eine Mail nur, wenn auch alles darin im Sichtbereich liegt, über alle Ebenen", async () => {
+    const project = await tag("Ebenen");
+    const n = await nested("ebenen");
+    for (const id of n.mails) await organize(id, { tagsHinzu: [project] });
+    const mia = await employee("mia-ebenen", { tags: [project] });
+    for (const id of n.mails) expect(await status(id, mia)).toBe(404);
+    expect(await listed(mia)).toEqual([]);
+    await organize(n.file, { tagsHinzu: [project] });
+    for (const id of n.mails) expect(await status(id, mia)).toBe(200);
+    expect((await listed(mia)).sort()).toEqual([...n.mails, n.file].sort());
+  });
+
+  it("zeigt dem Prüfer eine Mail nur, wenn auch alles darin im Zeitraum liegt, über alle Ebenen", async () => {
+    const n = await nested("zeitraum");
+    const classify = (id: string, entstanden: string) =>
+      post(`/api/dokumente/${id}/einordnung`, { art: "beleg", entstanden });
+    for (const id of n.mails) await classify(id, "2021-05-01");
+    await classify(n.file, "2019-05-01");
+    const auditor = await zugangAnlegen(t, owner, "pruefer-ebenen@example.org", {
+      rolle: "pruefer",
+      zeitraum: { von: "2021-01-01", bis: "2021-12-31" },
+    });
+    for (const id of n.mails) expect(await status(id, auditor)).toBe(404);
+    expect(await listed(auditor)).toEqual([]);
+    await classify(n.file, "2021-05-02");
+    for (const id of n.mails) expect(await status(id, auditor)).toBe(200);
+  });
+
+  it("entscheidet für Listen und einzelne Dokumente gleich, auch bei Kreisen", async () => {
+    const project = await tag("Zufall");
+    const id = (n: number) => `00000000-0000-4000-9000-${String(n).padStart(12, "0")}`;
+    const all = Array.from({ length: 60 }, (_, i) => id(i));
+    // Fester Zufall, damit ein Fehler wiederkehrt
+    const links = all.flatMap((mail, i) =>
+      i % 3
+        ? [
+            [mail, all[(i * 7 + 5) % 60]!],
+            [mail, all[(i * 11 + 2) % 60]!],
+          ]
+        : [],
+    );
+    const tagged = new Set(all.filter((_, i) => i % 13));
+    await t.sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      for (const [i, d] of all.entries())
+        await tx`insert into dokumente (id, sha256, groesse, mime_type, quelle) values (${d}, ${String(i).padStart(64, "0")}, 1, 'message/rfc822', 'mail')`;
+      for (const [m, f] of links as [string, string][])
+        await tx`insert into mail_verweise (mail_dokument_id, dokument_id, eingebettet) values (${m}, ${f}, false)`;
+      for (const d of tagged) await tx`insert into dokument_tags (dokument_id, tag_id) values (${d}, ${project})`;
+    });
+    const inside = (start: string) => {
+      const seen = new Set([start]);
+      for (const x of seen) for (const [m, f] of links) if (m === x) seen.add(f!);
+      return [...seen];
+    };
+    const expected = all.filter((d) => inside(d).every((x) => tagged.has(x))).sort();
+    expect(expected.length).toBeGreaterThan(5);
+    expect(expected.length).toBeLessThan(tagged.size);
+    const sicht = {
+      nutzerId: "x",
+      bereich: { tags: [project], dokumenttypen: [], korrespondenten: [], ohneTags: [], ohneOrdnung: false },
+    };
+    const db = drizzle(t.sql) as unknown as Datenbank;
+    const many = await db.execute<{ id: string }>(
+      sql`select d.id from dokumente d where ${sichtBedingung("d.id", sicht)}`,
+    );
+    expect([...many].map((r) => r.id).sort()).toEqual(expected);
+    expect([...(await sichtbareIds(db, all, sicht))].sort()).toEqual(expected);
+  });
 });

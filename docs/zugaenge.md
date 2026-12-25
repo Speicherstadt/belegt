@@ -154,8 +154,9 @@ Ableitungen und Mails zeigen nur, was in seinem Sichtbereich liegt. Von Tags, Ty
 erlaubten, oder alle außer den ausgeschlossenen Tags, wenn für die Art nichts gewählt ist; Vorschläge nennen nur diese.
 
 Mail und Anhänge gibt es nur gemeinsam: Die Datei einer Mail (`.eml`) enthält ihre Anhänge, deshalb sieht er eine Mail
-nur, wenn auch jeder ihrer Anhänge in seinem Sichtbereich liegt, auch einer, der als schon vorhandenes Dokument
-[verweist](eingang.md#doppelte-dateien); bei [eigenen Mails](#eigene-mails) genügt die Mailadresse. Einen sichtbaren Anhang einer Mail außerhalb findet die
+nur, wenn auch alles darin in seinem Sichtbereich liegt, über alle Ebenen: jeder Anhang, auch ein schon
+[vorhandenes Dokument](eingang.md#doppelte-dateien), und was in einer angehängten Mail steckt. Bei
+[eigenen Mails](#eigene-mails) genügt die Mailadresse. Einen sichtbaren Anhang einer Mail außerhalb findet die
 Suche nur über seinen eigenen Text, nicht über Absender und Betreff der Mail. Für Prüfer gilt dasselbe mit ihrem
 Zeitraum.
 

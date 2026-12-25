@@ -50,19 +50,12 @@ type Rows = "many" | "few";
  * - ohneOrdnung und das Dokument hat weder Tag noch Typ noch Korrespondenten, oder
  * - er hat es selbst hochgeladen und es hat noch keine Ordnung (sonst verschwände es nach dem Hochladen), oder
  * - es ist eine Mail mit einer seiner Mailadressen oder ein Anhang einer solchen Mail (ownMail).
+ * Eine Mail zählt nur als passend, wenn auch alles darin passt (contentsVisible); dasselbe gilt für den Zeitraum.
  * rows ändert nur den Rechenweg, nie das Ergebnis.
  */
 export function sichtBedingung(spalte: string, sicht?: Sicht, rows: Rows = "many"): SQL {
   if (!sicht) return sql`true`;
-  // Mail und Anhänge nur gemeinsam: Die Datei einer Mail (.eml) enthält ihre Anhänge, also sieht eine eingeschränkte
-  // Sicht die Mail nur, wenn sie jeden ihrer Anhänge sieht (docs/zugaenge.md), auch die, die schon vorher als Dokument
-  // im Archiv lagen (mail_verweise, server/dokumente/doppelt.ts). Ein Anhang, den er nur über eine eigene Mail sieht,
-  // zählt hier nicht: Er macht eine fremde Mail nicht sichtbar
-  const basis = sql`(${basisBedingung(spalte, sicht)}
-    and not exists (select 1 from mail_anhaenge sb_ma where sb_ma.mail_dokument_id = ${sql.raw(spalte)}
-                     and not ${basisBedingung("sb_ma.anhang_dokument_id", sicht)})
-    and not exists (select 1 from mail_verweise sb_mv where sb_mv.mail_dokument_id = ${sql.raw(spalte)}
-                     and not ${basisBedingung("sb_mv.dokument_id", sicht)}))`;
+  const basis = sql`(${basisBedingung(spalte, sicht)} and ${contentsVisible(spalte, sicht, rows)})`;
   const { mailadressen = [], ohneTags = [] } = sicht.bereich ?? {};
   const visible = mailadressen.length ? sql`(${basis} or ${ownMail(spalte, mailadressen, ohneTags, rows)})` : basis;
   return ohneTags.length ? sql`(not ${hiddenBy(spalte, ohneTags, rows)} and ${visible})` : visible;
@@ -81,6 +74,33 @@ const LINKS = sql`(select mail_dokument_id as mail, anhang_dokument_id as file f
  * (Test in server/zugang/own-mails-speed.test.ts)
  */
 const once = (query: SQL) => sql`(select unnest(array(${query})))`;
+
+/**
+ * Wahr, wenn die Sicht alles sieht, was in der Mail steckt, über alle Ebenen: Die Datei einer Mail (.eml) enthält ihre
+ * Anhänge, auch die einer angehängten Mail und die, die schon vorher als Dokument im Archiv lagen (mail_verweise,
+ * server/dokumente/doppelt.ts; docs/zugaenge.md). Ein Anhang, den die Sicht nur über eine eigene Mail sieht, zählt
+ * hier nicht: Er macht eine fremde Mail nicht sichtbar. union nimmt jedes nur einmal, darum endet es auch bei einem Kreis.
+ *
+ * Für viele Zeilen prüft es die direkten Anhänge je Zeile; tiefer geht es nur bei Mails, die selbst an einer Mail
+ * hängen: Das sind wenige, und alle, in denen etwas Unsichtbares steckt, rechnet Postgres einmal aus (once)
+ */
+function contentsVisible(spalte: string, sicht: Sicht, rows: Rows): SQL {
+  const d = sql.raw(spalte);
+  if (rows === "few")
+    return sql`not exists (select 1 from ${once(sql`with recursive sb_c (id) as (
+          select sb_l.file from ${LINKS} sb_l where sb_l.mail = ${d}
+          union select sb_l.file from sb_c join ${LINKS} sb_l on sb_l.mail = sb_c.id)
+        select id from sb_c`)} sb_x (id) where not ${basisBedingung("sb_x.id", sicht)})`;
+  return sql`(not exists (select 1 from mail_anhaenge sb_ma where sb_ma.mail_dokument_id = ${d}
+                     and not ${basisBedingung("sb_ma.anhang_dokument_id", sicht)})
+    and not exists (select 1 from mail_verweise sb_mv where sb_mv.mail_dokument_id = ${d}
+                     and not ${basisBedingung("sb_mv.dokument_id", sicht)})
+    and ${d} not in ${once(sql`with recursive sb_n (mail, file) as materialized (
+          select sb_l.mail, sb_l.file from ${LINKS} sb_l where sb_l.mail in ${once(sql`select sb_f.file from ${LINKS} sb_f`)}),
+        sb_i (id) as (select sb_n.mail from sb_n where not ${basisBedingung("sb_n.file", sicht)}
+          union select sb_l.mail from sb_i join ${LINKS} sb_l on sb_l.file = sb_i.id)
+        select id from sb_i`)})`;
+}
 
 /**
  * Das Dokument hat einen der Tags oder ist eine Mail, in der ein solches steckt, auch in einer Mail als Anhang einer
