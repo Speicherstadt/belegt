@@ -48,6 +48,18 @@ const knopf = "flex h-9 items-center rounded-md border border-border px-3 font-m
 
 type Doc = Awaited<ReturnType<typeof api.dokument>>;
 
+/** Tags und Felder; je Dokument neu eingehängt, damit beim Blättern keine Eingabe stehen bleibt */
+function TagsAndFields({ d, geloescht }: { d: Doc; geloescht: boolean }) {
+  return (
+    <DocumentOrdnung
+      key={d.id}
+      dokumentId={d.id}
+      ordnung={{ tags: d.tags, dokumenttyp: d.dokumenttyp, korrespondent: d.korrespondent, felder: d.felder }}
+      geloescht={geloescht}
+    />
+  );
+}
+
 /** Was man seltener braucht, zugeklappt am Ende des Reiters „Einordnung“; je Dokument neu eingehängt */
 function CollapsedCards({ d, role, geloescht }: { d: Doc; role: Role | undefined; geloescht: boolean }) {
   return (
@@ -210,12 +222,7 @@ export function DocumentPage() {
             schnell={schnell && offen}
           />
         )}
-        <DocumentOrdnung
-          key={d.id}
-          dokumentId={d.id}
-          ordnung={{ tags: d.tags, dokumenttyp: d.dokumenttyp, korrespondent: d.korrespondent, felder: d.felder }}
-          geloescht={geloescht}
-        />
+        <TagsAndFields d={d} geloescht={geloescht} />
         <MailSection
           dokumentId={d.id}
           isMail={d.mimeType === "message/rfc822"}
