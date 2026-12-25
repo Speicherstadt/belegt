@@ -124,6 +124,28 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
     expect(await anzahl("mails")).toBe(4);
   });
 
+  it("zählt eine Mail nicht mehr als fehlend, sobald eine andere Quelle desselben Postfachs sie geholt hat", async () => {
+    await einrichten();
+    await verbinden(anna, ["posteingang"]);
+    const [erste, zweite] = [1, 2].map((n) => c.google.einliefern(anna, c.google.mailRoh(n)));
+    for (const id of [erste!, zweite!]) c.google.stand.kaputt.add(id);
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 0, refused: 2 }]);
+    // Statt des Posteingangs jetzt alle Mails: Die alte Quelle fragt nie wieder nach
+    const quellen = async () =>
+      (await (await c.senden("GET", "/api/quellen")).json()) as { id: string; aktiv: boolean; refusedMails: number }[];
+    await c.senden("POST", `/api/quellen/${(await quellen())[0]!.id}/deaktivieren`);
+    await verbinden(anna, "alle");
+    c.google.stand.kaputt.delete(erste!);
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 1, refused: 1 }]);
+    expect((await quellen()).map((q) => [q.aktiv, q.refusedMails])).toEqual([
+      [false, 1],
+      [true, 1],
+    ]);
+    c.google.stand.kaputt.clear();
+    await abrufen();
+    expect((await quellen()).map((q) => q.refusedMails)).toEqual([0, 0]);
+  });
+
   it("nimmt Gescheiterte zuletzt dran: Auch wenn sie den ganzen Abschnitt füllen, kommen die übrigen", async () => {
     const ids = await vorbereiten(5);
     c.abschnittMs = 0;
