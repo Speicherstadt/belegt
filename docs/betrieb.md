@@ -360,8 +360,8 @@ bleiben wie sonst.
     docker compose exec postgres postgres --version
     ```
 
-    Steht dort 18, trag **vor** dem nächsten Schritt `POSTGRES_VERSION=18` in `.env` ein, oder
-    [zieh um](#postgres-version).
+    Steht dort 18, trag **vor** dem nächsten Schritt `POSTGRES_VERSION=18` in `.env` ein. [Umziehen](#postgres-version)
+    kannst du nach dem Update.
 
 3. `compose.yml` neu laden, denn sie kommt nicht mit dem Image, und neue Einstellungen in `.env` wirken erst, wenn die
    Datei sie weitergibt. Das überschreibt sie: Hast du sie geändert, etwa ein Volume einkommentiert, übertrag das erst
@@ -396,7 +396,8 @@ mit `docker compose logs server` nach, warte auf „Belegt läuft“ und ruf `do
 
 Jede Hauptversion hat im Volume ein eigenes Datenverzeichnis und liest das der vorigen nicht. Liegen dort nur Daten einer
 anderen Version, startet der Container `postgres` nicht und nennt im Log die Zeile für `.env`. Mit `POSTGRES_VERSION=18`
-bleibt alles, wie es ist. Der Umzug von 18 auf 19 geht über die [Sicherung](#sichern):
+bleibt alles, wie es ist. Der Umzug von 18 auf 19 geht nach dem [Update](#aktualisieren), mit dem
+neuen `compose.yml`, über die [Sicherung](#sichern):
 
 ```bash
 docker compose exec backup backup.sh

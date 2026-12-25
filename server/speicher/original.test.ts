@@ -143,3 +143,19 @@ it.skipIf(!testDatenbankUrl)("viele unlesbare Dateien stehen nicht dauerhaft vor
     await t.aufraeumen();
   }
 });
+
+/** Drosselt S3 nur einen Teil der Anfragen, ist keine Datei schuld */
+it.skipIf(!testDatenbankUrl)("ein Speicher, der drosselt, steht nicht am Dokument", { timeout: 60_000 }, async () => {
+  const t = await testApp();
+  try {
+    for (let n = 0; n < 12; n++) await aufnehmen(t, { ...(await text(n)), quelle: "upload", akteur: "system:test" });
+    const calls = { n: 0 };
+    const laden = (sha256: string) =>
+      calls.n++ % 3 ? Promise.reject(new Error("S3 Lesen: 503 SlowDown")) : t.speicher.laden(sha256);
+    const pruefen = () => Promise.reject(new Error("S3 Prüfen: 503 SlowDown"));
+    await inhalteErzeugen({ ...t, speicher: { ...t.speicher, laden, pruefen } }, { ocr: false });
+    expect(await t.sql`select count(*)::int as n from inhalte where fehler is null`).toEqual([{ n: 12 }]);
+  } finally {
+    await t.aufraeumen();
+  }
+});
