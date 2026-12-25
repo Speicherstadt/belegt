@@ -4,6 +4,7 @@ import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { AwsClient } from "aws4fetch";
 import { XMLParser } from "fast-xml-parser";
 import { s3Entschluesseln, s3PfadHash, s3PruefenStream, s3Verschluesseln } from "./s3-krypto.ts";
+import { shortRequestLimit } from "./s3-time-limit.ts";
 
 /**
  * Dateien in einem S3-Bucket mit Object Lock (AWS S3, Ceph, Garage, MinIO …): Schlüssel wie im Dateisystem
@@ -14,6 +15,8 @@ import { s3Entschluesseln, s3PfadHash, s3PruefenStream, s3Verschluesseln } from 
  */
 
 export interface S3Konfig {
+  /** Zeitgrenze für kurze Anfragen (s3-time-limit.ts); nur Tests setzen sie */
+  shortLimitMs?: number;
   /** Basis-Adresse, etwa https://s3.eu-central-1.amazonaws.com oder http://garage:3900 */
   endpunkt: string;
   bucket: string;
@@ -90,6 +93,7 @@ export function s3Speicher(k: S3Konfig, abfragen: Abfragen = fetch): SperrbarerS
       method: signiert.method,
       headers: signiert.headers,
       ...(init.body ? { body: init.body } : {}),
+      ...shortRequestLimit(url, signiert.method, k.shortLimitMs),
     });
   }
   const pruefen = async (res: Response, was: string) => {
