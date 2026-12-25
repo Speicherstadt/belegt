@@ -1,0 +1,100 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { testApp } from "../test-app.ts";
+import { testDatenbankUrl } from "../test-db.ts";
+import { abrufen, type Oeffnen } from "./abruf.ts";
+import { mailRoh, testPostfaecher } from "./test-postfach.ts";
+
+/* Postfach mit allen Ordnern: Was nach einem Abriss der Verbindung aus den übrigen Ordnern wird */
+describe.skipIf(!testDatenbankUrl)("Alle Ordner nach einem Verbindungsabbruch", () => {
+  const p = testPostfaecher();
+  let t: Awaited<ReturnType<typeof testApp>>;
+  let cookie: string;
+  beforeAll(async () => {
+    t = await testApp({ oeffnen: p.oeffnen });
+    cookie = (await t.registrieren("anna@example.org")).cookie;
+  });
+  afterAll(() => t?.aufraeumen());
+
+  /** Posteingang, Projekte und Sent mit je einer Mail */
+  async function source(name: string) {
+    const user = `${name}@example.org`;
+    for (const folder of ["Projekte", "Sent"]) p.konto(user).ordner.set(folder, p.neuerOrdner());
+    const res = await t.anfrage(
+      "/api/quellen",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: user, host: "imap.example.org", benutzer: user, passwort: "geheim-123" }),
+      },
+      cookie,
+    );
+    const { id } = (await res.json()) as { id: string };
+    await t.abrufeAbwarten(id);
+    await t.sql`update quellen set alle_ordner = true where id = ${id}`;
+    p.einliefern(user, mailRoh(1, name));
+    p.einliefern(user, mailRoh(2, name), "Projekte");
+    p.einliefern(user, mailRoh(3, name), "Sent");
+    return id;
+  }
+  const lost = () => Object.assign(new Error("Connection not available"), { code: "NoConnection" });
+
+  /** Der Posteingang beendet jedes Mal die Verbindung; danach geht mit ihr nichts mehr. reachable: ab dann wieder erreichbar */
+  function breaking(reachable = true) {
+    const count = { opened: 0, closed: 0 };
+    const open: Oeffnen = async (access) => {
+      if (count.opened && !reachable) throw Object.assign(new Error("connect"), { code: "ECONNREFUSED" });
+      count.opened++;
+      const mailbox = await p.oeffnen(access);
+      const state = { lost: false };
+      const alive = () => {
+        if (state.lost) throw lost();
+      };
+      return {
+        ...mailbox,
+        alleOrdner: {
+          auflisten: async () => {
+            alive();
+            return mailbox.alleOrdner!.auflisten();
+          },
+          oeffnen: async (folder) => {
+            alive();
+            if (folder === "INBOX") state.lost = true;
+            alive();
+            return mailbox.alleOrdner!.oeffnen(folder);
+          },
+        },
+        schliessen: async () => {
+          count.closed++;
+        },
+      };
+    };
+    return { open, count };
+  }
+  const subjects = async (name: string) =>
+    (await t.sql`select betreff from mails where betreff like ${`${name}%`} order by betreff`).map((m) => m.betreff);
+  const errors = async (id: string) =>
+    Object.fromEntries(
+      (await t.sql`select ordner, fehler from quellen_ordner where quelle_id = ${id}`).map((o) => [o.ordner, o.fehler]),
+    );
+
+  it("holt die übrigen Ordner über eine neue Verbindung und schließt jede", async () => {
+    const id = await source("neu");
+    const { open, count } = breaking();
+    const result = await abrufen(t, t.schluessel, id, open);
+    expect(result.fehler).toMatch(/^1 von 3 Ordnern nicht abgerufen/);
+    expect(await subjects("neu")).toHaveLength(2);
+    expect(await errors(id)).toMatchObject({ INBOX: "Der Server ist nicht erreichbar", Projekte: null, Sent: null });
+    expect(count).toEqual({ opened: 2, closed: 2 });
+  });
+
+  it("vermerkt den Fehler an allen übrigen, wenn keine neue Verbindung zustande kommt", async () => {
+    const id = await source("weg");
+    const result = await abrufen(t, t.schluessel, id, breaking(false).open);
+    expect(result.fehler).toMatch(/^3 von 3 Ordnern nicht abgerufen/);
+    const text = "Der Server ist nicht erreichbar";
+    expect(await errors(id)).toMatchObject({ INBOX: text, Projekte: text, Sent: text });
+    // Beim nächsten Abruf ist er wieder da
+    expect((await abrufen(t, t.schluessel, id, p.oeffnen)).fehler).toBeNull();
+    expect(await subjects("weg")).toHaveLength(3);
+  });
+});

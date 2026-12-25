@@ -58,13 +58,64 @@ async function saveFolderList(db: Datenbank, quelleId: string, inhaber: string, 
   });
 }
 
+/** Ob nach diesem Fehler die Verbindung weg ist; der nächste Ordner braucht dann eine neue */
+const isConnectionLost = (err: unknown) => ["server", "zeit"].includes(fehlerGrund(err));
+
+/**
+ * Führt fetch für jeden Ordner aus und gibt die Fehler zurück. Reißt die Verbindung ab, bekommt der nächste Ordner eine
+ * neue: Sonst käme hinter einem Ordner, der sie jedes Mal beendet, keiner mehr dran. Kommt auch die nicht zustande, steht
+ * der Fehler an allen übrigen. alive: die Verbindung am Ende, null, wenn sie weg ist
+ */
+async function eachFolder(
+  folders: string[],
+  first: Postfach,
+  reopen: () => Promise<Postfach>,
+  fetch: (postfach: Postfach, pfad: string) => Promise<void>,
+): Promise<{ fehler: Map<string, unknown>; alive: Postfach | null; close: () => Promise<void> }> {
+  const fehler = new Map<string, unknown>();
+  const lauf = { postfach: first as Postfach | null };
+  // Die erste Verbindung schließt der Aufrufer
+  const close = async () => {
+    if (lauf.postfach !== first) await lauf.postfach?.schliessen().catch(() => {});
+  };
+  for (const [i, pfad] of folders.entries()) {
+    if (!lauf.postfach) {
+      const neu = await reopen().catch((err: unknown) => {
+        for (const rest of folders.slice(i)) fehler.set(rest, err);
+        return null;
+      });
+      if (!neu) break;
+      lauf.postfach = neu;
+    }
+    try {
+      await fetch(lauf.postfach, pfad);
+    } catch (err) {
+      // Verschwunden oder deaktiviert: Dann ist der ganze Abruf zu Ende
+      const ended = err instanceof CompanyAccessError || err instanceof MailboxInactiveError;
+      if (ended || isConnectionLost(err)) {
+        await close();
+        lauf.postfach = null;
+      }
+      if (ended) throw err;
+      fehler.set(pfad, err);
+    }
+  }
+  return { fehler, alive: lauf.postfach, close };
+}
+
 /**
  * Holt alle Ordner nacheinander. Ein Fehler in einem hält die übrigen nicht auf; er steht am Ordner, und der Lauf endet
  * mit einer Meldung ohne dessen Namen, denn die kommt ins Audit-Log. Verschwindet ein Ordner währenddessen (gelöscht,
  * umbenannt), ist das kein Fehler
  */
 export async function fetchAllFolders(
-  { db, q, inhaber, geheimnisse }: { db: Datenbank; q: SourceRow; inhaber: string; geheimnisse: string[] },
+  {
+    db,
+    q,
+    inhaber,
+    geheimnisse,
+    reopen,
+  }: { db: Datenbank; q: SourceRow; inhaber: string; geheimnisse: string[]; reopen: () => Promise<Postfach> },
   postfach: Postfach,
   aufnehmen: FolderSteps["aufnehmen"],
 ) {
@@ -91,27 +142,25 @@ export async function fetchAllFolders(
     });
   const lauf = { mailAngekommen: q.mailAngekommen };
 
-  const fehler = new Map<string, unknown>();
-  for (const pfad of wahl) {
+  const { fehler, alive, close } = await eachFolder(wahl, postfach, reopen, async (verbindung, pfad) => {
     const stand = staende.get(pfad) ?? { uidValidity: null, letzteUid: 0, fehler: null };
-    try {
-      const { uidValidity } = await alleOrdner.oeffnen(pfad);
-      const ort = { quelleId: q.id, ordner: pfad, uidValidity };
-      const speichern: FolderSteps["speichern"] = (s, mit) => setzen(pfad, s, mit);
-      const abruf = { db, postfach, ort, aufnehmen, speichern };
-      if (await fetchFolder(abruf, { ...stand, ...lauf })) lauf.mailAngekommen = true;
-      if (stand.fehler) await setzen(pfad, { fehler: null });
-    } catch (err) {
-      // Verschwunden oder deaktiviert: Dann ist der ganze Abruf zu Ende
-      if (err instanceof CompanyAccessError || err instanceof MailboxInactiveError) throw err;
-      fehler.set(pfad, err);
-    }
-  }
-  if (!fehler.size) return;
+    const { uidValidity } = await verbindung.alleOrdner!.oeffnen(pfad);
+    const ort = { quelleId: q.id, ordner: pfad, uidValidity };
+    const speichern: FolderSteps["speichern"] = (s, mit) => setzen(pfad, s, mit);
+    const abruf = { db, postfach: verbindung, ort, aufnehmen, speichern };
+    if (await fetchFolder(abruf, { ...stand, ...lauf })) lauf.mailAngekommen = true;
+    if (stand.fehler) await setzen(pfad, { fehler: null });
+  });
+  // Ohne Verbindung lässt sich nicht nachsehen, ob ein Ordner verschwunden ist; dann bleibt sein Fehler stehen
   const noch = [...fehler.values()].some((err) => fehlerGrund(err) === "ordner")
-    ? new Set((await alleOrdner.auflisten()).map((o) => o.pfad))
+    ? await alive?.alleOrdner?.auflisten().then(
+        (o) => new Set(o.map((x) => x.pfad)),
+        () => null,
+      )
     : null;
-  const echte = [...fehler].filter(([pfad, err]) => fehlerGrund(err) !== "ordner" || noch?.has(pfad));
+  await close();
+  if (!fehler.size) return;
+  const echte = [...fehler].filter(([pfad, err]) => fehlerGrund(err) !== "ordner" || !noch || noch.has(pfad));
   const meldungen = echte.map(([pfad, err]) => ({ pfad, text: abrufFehler(err, geheimnisse) }));
   for (const { pfad, text } of meldungen) await setzen(pfad, { fehler: text });
   const [erste] = meldungen;

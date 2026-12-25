@@ -11,12 +11,9 @@ import { type Anhang, emlLesen, type Mail, ohneAngaben } from "./eml.ts";
 import { EmptyMailError, isEmptyMail } from "./empty-mail.ts";
 import { readJournaled } from "./journal-report.ts";
 import { withoutForwardedBcc } from "./mail-head.ts";
-import { mboxAufteilen } from "./mbox.ts";
+import { istMbox, mboxAufteilen } from "./mbox.ts";
 import { istPst } from "./pst.ts";
 import { pstMailsInChild } from "./pst-process.ts";
-
-/** Ein MBOX-Archiv beginnt mit einer From-Zeile (RFC 4155), eine einzelne Mail nicht */
-const istMbox = (bytes: Uint8Array) => Buffer.from(bytes.subarray(0, 5)).toString("latin1") === "From ";
 
 /** Zeichen, die in Dateinamen stören, und Steuerzeichen */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: gerade Steuerzeichen sollen aus dem Dateinamen

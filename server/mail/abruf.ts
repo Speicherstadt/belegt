@@ -272,8 +272,8 @@ export async function abrufen(
 }
 
 /**
- * Holt neue Mails einer Quelle, jede für sich aufgenommen (fetch-folder.ts, all-folders.ts). Ein Fehler steht in letzter_fehler; das Passwort steht nirgends im Klartext.
- * Ist eine Aktion eingestellt, kommt jede Mail erst nach ihrer Aufnahme in die Warteschlange (queueMailboxAction).
+ * Holt neue Mails einer Quelle, jede für sich aufgenommen (fetch-folder.ts, all-folders.ts). Ein Fehler steht in letzter_fehler,
+ * das Passwort nirgends im Klartext. Eine Aktion wird erst nach der Aufnahme vorgemerkt (queueMailboxAction).
  */
 async function abrufDurchfuehren(
   umgebung: Umgebung,
@@ -289,8 +289,7 @@ async function abrufDurchfuehren(
   if (!q) throw new Error("Quelle nicht gefunden");
   const akteur = quellenAkteur(q);
   const ergebnis: AbrufErgebnis = { neu: 0, doppelt: 0, anhaengeVorhanden: 0, fehler: null };
-  // Stand nur fortschreiben, solange das Postfach noch dort liegt, wo der Abruf begann (sonst hat ein Ändern ihn zurückgesetzt)
-  // und dieser Lauf die Sperre hält (sonst schreibt ein verdrängter Lauf über den Stand des anderen)
+  // Stand nur fortschreiben, solange das Postfach noch dort liegt, wo der Abruf begann, und dieser Lauf die Sperre hält
   const unveraendert = and(
     sql`exists (select 1 from abruf_sperren where quelle_id = ${q.id} and inhaber = ${inhaber})`,
     eq(quellen.id, q.id),
@@ -347,7 +346,8 @@ async function abrufDurchfuehren(
       return ergebnis;
     }
     postfach = await oeffnen(zugang);
-    if (q.alleOrdner) await fetchAllFolders({ db, q, inhaber, geheimnisse }, postfach, aufnehmen);
+    const reopen = () => oeffnen(zugang);
+    if (q.alleOrdner) await fetchAllFolders({ db, q, inhaber, geheimnisse, reopen }, postfach, aufnehmen);
     else {
       const ort = { quelleId: q.id, ordner: q.ordner, uidValidity: postfach.uidValidity };
       await fetchFolder({ db, postfach, ort, aufnehmen, speichern: standSetzen }, q);

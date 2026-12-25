@@ -51,7 +51,6 @@
 1 server/mail/abruf.ts let postfach
 1 server/mail/jmap.ts let p
 1 server/mail/pruefen.ts let timer
-2 server/mail/pst.ts let i
 1 server/mail/pst.ts let koerper
 1 server/mail/pst.ts let n
 1 server/mail/run-actions.ts let adapter

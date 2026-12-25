@@ -126,6 +126,47 @@ describe.skipIf(!testDatenbankUrl)("Eingangsordner gegen Postgres", () => {
     expect(await dokumente("nochmal.pdf")).toHaveLength(0);
   });
 
+  it.each(["fehlt", "ist beschädigt"])(
+    "legt das Original aus der Datei neu ab, wenn es im Speicher %s, statt die letzte Kopie zu entfernen",
+    async (state) => {
+      const bytes = Buffer.from(`%PDF-1.7\n% heil ${state}\n`);
+      await writeFile(join(ordner, "heil.pdf"), bytes);
+      await blick();
+      await blick();
+      const sha256 = createHash("sha256").update(bytes).digest("hex");
+      if (state === "fehlt") await t.speicher.entfernen(sha256);
+      else await writeFile(t.speicher.pfad(sha256), "kaputt");
+      await writeFile(join(ordner, "nochmal.pdf"), bytes);
+      await blick();
+      expect(await blick()).toMatchObject({ neu: 0, doppelt: 1, spaeter: [] });
+      expect(await readdir(ordner)).toEqual([]);
+      expect((await t.speicher.laden(sha256)).equals(bytes)).toBe(true);
+    },
+  );
+
+  it("lässt die Datei liegen, solange sich das fehlende Original nicht ablegen lässt", async () => {
+    const bytes = Buffer.from("%PDF-1.7\n% voll\n");
+    await writeFile(join(ordner, "voll.pdf"), bytes);
+    await blick();
+    await blick();
+    await writeFile(join(ordner, "voll-2.pdf"), bytes);
+    await blick();
+    const speicher = { ...t.speicher, speichern: () => Promise.reject(new Error("kein Platz")) };
+    const r = await ordnerEinlesen({ db: t.db, speicher }, { ordner, zustand });
+    expect(r.ergebnis).toMatchObject({ doppelt: 0, spaeter: [{ datei: "voll-2.pdf", meldung: "kein Platz" }] });
+    expect(await readdir(ordner)).toEqual(["voll-2.pdf"]);
+  });
+
+  it("nennt eine Datei, deren Name kein UTF-8 ist, und nimmt die übrigen auf", async () => {
+    await writeFile(Buffer.concat([Buffer.from(`${ordner}/M`), Buffer.from([0xfc]), Buffer.from("ller.pdf")]), "%PDF");
+    await writeFile(join(ordner, "gut.pdf"), "%PDF-1.7\n% gut\n");
+    await blick();
+    const e = await blick();
+    expect(e).toMatchObject({ neu: 1, uebersprungen: [{ pfad: "M\uFFFDller.pdf" }] });
+    expect(e.uebersprungen[0]!.meldung).toContain("UTF-8");
+    expect(await readdir(ordner)).toHaveLength(1);
+  });
+
   it("verschiebt zu große Dateien sofort nach fehler/, leere erst nach 10 Minuten, und löscht sie nicht", async () => {
     const leer = join(ordner, "leer.pdf");
     await writeFile(leer, "");
@@ -227,7 +268,7 @@ describe.skipIf(!testDatenbankUrl)("Eingangsordner gegen Postgres", () => {
     }) as typeof readdir;
     let r = await ordnerEinlesen({ db: t.db, speicher: t.speicher }, { ordner, zustand, lesen });
     r = await ordnerEinlesen({ db: t.db, speicher: t.speicher }, { ordner, zustand: r.zustand, lesen });
-    expect(r.ergebnis).toMatchObject({ neu: 1, uebersprungen: [{ ordner: "gesperrt" }] });
+    expect(r.ergebnis).toMatchObject({ neu: 1, uebersprungen: [{ pfad: "gesperrt" }] });
     expect(r.ergebnis.uebersprungen[0]!.meldung).toContain("EACCES");
   });
 

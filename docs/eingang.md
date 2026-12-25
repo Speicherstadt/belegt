@@ -112,13 +112,14 @@ Mit `EINGANG_ORDNER` überwacht der Worker einen Ordner, etwa das Ziel eines Sca
 ([Betrieb](betrieb.md#eingangsordner)). Alle 5 Sekunden nimmt er jede Datei auf, die sich seit dem letzten Blick nicht
 verändert hat; was der Scanner noch schreibt, wartet. Die Quelle des Dokuments ist dann „Ordner“. Netzwerkscanner können
 per [FTP oder SMB](scannen.md) in den Ordner schreiben. Erst wenn die Datei im Archiv liegt, auch von früher ([Doppelte
-Dateien](#doppelte-dateien)), entfernt Belegt sie aus dem Ordner. Schreibt der Scanner nach einer Pause weiter, während
+Dateien](#doppelte-dateien)), entfernt Belegt sie aus dem Ordner; fehlt dem vorhandenen Dokument das Original im Speicher
+oder ist es beschädigt, legt Belegt es vorher aus der Datei neu ab. Schreibt der Scanner nach einer Pause weiter, während
 Belegt die Datei aufnimmt, bleibt sie liegen und kommt vollständig ins Archiv, sobald sie sich nicht mehr ändert; der
 zuerst aufgenommene Teil bleibt als eigenes Dokument.
 
 Unterordner liest der Worker mit, versteckte Dateien (mit Punkt am Anfang) und temporäre (`.tmp`, `.part`, `~$…`) lässt
-er liegen, und Verknüpfungen (Symlinks) folgt er nicht; einen Unterordner, den er nicht lesen darf, überspringt er und
-meldet ihn einmal im Log. Dateien über 100 MB verschiebt er nach `fehler/` im Ordner, leere erst, wenn sie 10 Minuten
+er liegen, und Verknüpfungen (Symlinks) folgt er nicht; einen Unterordner, den er nicht lesen darf, und eine Datei, deren
+Name nicht in UTF-8 geschrieben ist, überspringt er und meldet sie einmal im Log. Dateien über 100 MB verschiebt er nach `fehler/` im Ordner, leere erst, wenn sie 10 Minuten
 lang leer geblieben sind (mancher Scanner legt die Datei zuerst an); dort bleiben sie liegen, bis du sie klärst. Sind
 Datenbank oder Speicher nicht erreichbar, bleibt die Datei im Ordner, und der Worker versucht es wieder.
 
@@ -146,7 +147,7 @@ und die Anhänge; Anhänge bekommen ihren eigenen SHA-256. Antworten hängen üb
 ihrer Unterhaltung.
 
 Mails importierst du im Eingang oder Archiv mit „Mails importieren“, als `.eml` oder als MBOX (Export aus Thunderbird
-oder Google Takeout); Belegt teilt ein Archiv in einzelne Mails. Jede Mail wird ein Dokument (`message/rfc822`), jeder
+oder Google Takeout); Belegt teilt ein Archiv an den Trennzeilen („From …“) in einzelne Mails. Jede Mail wird ein Dokument (`message/rfc822`), jeder
 Anhang ein eigenes Dokument mit Verweis auf seine Mail; beides ist versiegelt. Zu einem Anhang, der schon im Archiv
 liegt, siehe [Doppelte Dateien](#doppelte-dateien). Eine Mail mit denselben Rohdaten nimmt Belegt nicht zweimal auf, ein
 wiederholter Import ist also harmlos. Auf der Seite einer Mail stehen Kopf, Text, Anhänge und die Unterhaltung. Hat
@@ -253,7 +254,7 @@ Workspace](#firmenpostfaecher-google) kennt Labels statt Ordner.
 - **Alle Ordner:** auch Unterordner, selbst angelegte und solche, in die eine Regel in Outlook Mails verschiebt. Belegt
   liest die Ordnerliste bei jedem Abruf neu, ein neuer Ordner kommt also ohne Klick dazu. Das Postfach bleibt ein
   Eintrag; „Welche Ordner?“ zeigt dem Inhaber, was abgerufen wird, was nicht, und Fehler einzelner Ordner, die die
-  übrigen nicht aufhalten.
+  übrigen nicht aufhalten, auch wenn dabei die Verbindung abreißt.
 - **Ausgenommen:** Entwürfe, Papierkorb, Spam, Postausgang, Kalender, Kontakte, Aufgaben und Notizen, je mit
   Unterordnern. Exchange kennzeichnet sie nicht, Belegt erkennt sie am Namen auf der obersten Ebene, in den verbreiteten
   Sprachen. Kennt es einen Namen nicht, ruft es den Ordner ab. Heißt ein selbst angelegter Ordner ganz oben genauso, etwa
@@ -416,7 +417,8 @@ unberührt. Bei einem Postfach mit allen Ordnern gilt die Aktion in jedem abgeru
 Zielordner selbst. Jede Mail bekommt die Aktion einmal: Ist sie inzwischen weg oder hat der Server den Ordner neu
 nummeriert (UIDVALIDITY), entfällt sie, und der nächste Abruf ordnet die Mail neu zu. Einen Fehler (Zielordner fehlt,
 Verbindung bricht ab) hält Belegt fest und versucht es höchstens fünfmal, nach 15, 30, 60 und 120 Minuten. Schaltest du
-die Aktion ab, entfällt, was noch offen war. Jedes Ergebnis steht unter „Protokoll der Aktionen“ am Postfach, in einem
+die Aktion ab, hört ein laufender Durchgang vor der nächsten Mail auf, und was noch offen war, entfällt; änderst du sie,
+gilt für den Rest die neue Einstellung. Jedes Ergebnis steht unter „Protokoll der Aktionen“ am Postfach, in einem
 Protokoll, das sich nicht ändern lässt, und im Audit-Log. Eine Mail, die du aus dem Archiv [zurückgelegt](#zuruecklegen)
 hast, bekommt keine Aktion mehr, ebenso nichts im Ordner „Aus dem Archiv“.
 

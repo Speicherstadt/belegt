@@ -54,17 +54,18 @@ export function ignoriert(name: string): boolean {
 }
 
 const meldung = (err: unknown) => (err instanceof Error ? err.message : String(err)).split("\n")[0]!.slice(0, 300);
+const NOT_UTF8 = "Der Name ist nicht in UTF-8 geschrieben; benenne die Datei um";
 const anzeige = (rel: string) => rel.split(sep).join("/");
 
-/** Ein Unterordner, der sich nicht lesen ließ (etwa fehlende Rechte); der Rest des Blicks läuft weiter */
+/** Ein Unterordner oder eine Datei, die sich nicht lesen ließ (etwa fehlende Rechte); der Rest des Blicks läuft weiter */
 export interface Uebersprungen {
-  ordner: string;
+  pfad: string;
   meldung: string;
 }
 
 /**
  * Alle Dateien unter dem Ordner, rekursiv, ohne fehler/, versteckte Ordner und Symlinks (die könnten hinausführen).
- * Lässt sich ein Unterordner nicht lesen, steht er in uebersprungen; scheitert der Eingangsordner selbst, wirft es.
+ * Lässt sich ein Unterordner oder eine Datei nicht lesen, steht sie in uebersprungen; scheitert der Eingangsordner selbst, wirft es.
  */
 export async function auflisten(
   wurzel: string,
@@ -78,7 +79,7 @@ export async function auflisten(
       eintraege = await lesenOrdner(ordner, { withFileTypes: true });
     } catch (err) {
       if (ordner === wurzel) throw err;
-      uebersprungen.push({ ordner: anzeige(relative(wurzel, ordner)), meldung: meldung(err) });
+      uebersprungen.push({ pfad: anzeige(relative(wurzel, ordner)), meldung: meldung(err) });
       return;
     }
     for (const eintrag of eintraege) {
@@ -88,7 +89,13 @@ export async function auflisten(
         if (ordner === wurzel && eintrag.name === FEHLER) continue;
         await lesen(pfad);
       } else if (eintrag.isFile()) {
-        const s = await stat(pfad).catch(() => null);
+        const s = await stat(pfad).catch((err) => {
+          const rel = anzeige(relative(wurzel, pfad));
+          // Node und Bun setzen U+FFFD für Bytes, die kein UTF-8 sind; unter diesem Namen gibt es die Datei nicht
+          if (eintrag.name.includes("\uFFFD")) uebersprungen.push({ pfad: rel, meldung: NOT_UTF8 });
+          else if (err?.code !== "ENOENT") uebersprungen.push({ pfad: rel, meldung: meldung(err) });
+          return null;
+        });
         if (s) zustand.set(relative(wurzel, pfad), { groesse: s.size, mtimeMs: s.mtimeMs });
       }
     }
@@ -164,7 +171,7 @@ export interface Ergebnis {
   fehler: { datei: string; meldung: string }[];
   /** Liegt noch im Ordner, der nächste Blick versucht es wieder (Datenbank oder Speicher nicht erreichbar) */
   spaeter: { datei: string; meldung: string }[];
-  /** Unterordner, die sich nicht lesen ließen */
+  /** Unterordner und Dateien, die sich nicht lesen ließen */
   uebersprungen: Uebersprungen[];
 }
 
@@ -183,7 +190,10 @@ export function unterordner(rel: string): string[] {
     .filter((n) => n && n !== ".");
 }
 
-/** Nimmt die Teile auf, die noch nicht im Archiv liegen; für die anderen merkt es das vorhandene Dokument */
+/**
+ * Nimmt die Teile auf, die noch nicht im Archiv liegen; für die anderen merkt es das vorhandene Dokument. Fehlt dessen
+ * Original im Speicher oder ist es beschädigt, kommt es aus der Datei neu hinein: Sie ist vielleicht die letzte Kopie
+ */
 async function teileAufnehmen(
   umgebung: Umgebung,
   teile: Teil[],
@@ -202,6 +212,7 @@ async function teileAufnehmen(
       ergebnis.neu++;
       continue;
     }
+    await umgebung.speicher.speichern(teil.bytes);
     ergebnis.doppelt++;
     // Ohne Sicht hat das vorhandene Dokument immer eine Archivnummer
     const datei = teile.length > 1 ? `${anzeige(rel)} (${teil.dateiname})` : anzeige(rel);
