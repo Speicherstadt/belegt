@@ -1,8 +1,10 @@
 import { bodyLimit } from "hono/body-limit";
 import type { MailReturn, MailView, Suggestions } from "../../shared/api/documents.ts";
+import type { ResolvedSuggestion } from "../../shared/api/organization.ts";
 import { canSeeEnvelopes } from "../../shared/roles.ts";
 import { aiSuggestionFor } from "../ai/suggestions.ts";
 import { laden } from "../dokumente/dokumente.ts";
+import { listedCorrespondent } from "../einordnung/korrespondent-setzen.ts";
 import { inhaltZu } from "../inhalt/inhalt.ts";
 import { gelerntInSicht, gelerntVorschlagZu } from "../lernen/lernen.ts";
 import { gelerntOhneDoppelte } from "../lernen/reihenfolge.ts";
@@ -23,7 +25,7 @@ import { MailReturnError, MailReturnInput, returnMail } from "../mail/return-mai
 import { matchingSuggestionFor } from "../matching/suggestions.ts";
 import { istKonflikt, vorschlagImSichtbereich } from "../ordnung/ordnung.ts";
 import { importVorschlagZu } from "../paperless/kern.ts";
-import { sichtbareIds, sichtVon } from "../zugang/sicht.ts";
+import { hasHiddenMail, sichtbareIds, sichtVon } from "../zugang/sicht.ts";
 
 import { accessReporter } from "./access-log.ts";
 import { type App, type AppUmgebung, akteur, dateinameKodiert, Id, MAX_UPLOAD, nurInhaber } from "./gemeinsam.ts";
@@ -127,6 +129,10 @@ function returnRoute(app: App, umgebung: AppUmgebung) {
   });
 }
 
+/** Ob ein Vorschlag für die Ordnung etwas nennt */
+const hasEntries = (o: ResolvedSuggestion | null) =>
+  !!o && (o.tags.length > 0 || !!o.dokumenttyp || !!o.korrespondent || o.felder.length > 0);
+
 /** Alle Vorschläge zu einem Dokument, soweit der Zugang sie sieht */
 function suggestionRoute(app: App, umgebung: AppUmgebung) {
   app.get("/api/dokumente/:id/vorschlag", async (c) => {
@@ -146,7 +152,10 @@ function suggestionRoute(app: App, umgebung: AppUmgebung) {
     const sicht = sichtVon(c.get("nutzer"));
     const imBereich = <V extends Parameters<typeof vorschlagImSichtbereich>[0]>(v: V | null | undefined) =>
       v ? vorschlagImSichtbereich(v, sicht) : null;
-    const regel = regelRoh && { ...regelRoh, ordnung: imBereich(regelRoh.ordnung) };
+    // Regel, Titel und Begründung stützen sich bei einem Anhang auf seine Mail: nur für Zugänge, die auch sie sehen
+    const mailHidden = await hasHiddenMail(umgebung.db, id.data, sicht);
+    const rule = regelRoh && !mailHidden ? { ...regelRoh, ordnung: imBereich(regelRoh.ordnung) } : null;
+    const regel = rule && (rule.art || hasEntries(rule.ordnung)) ? rule : null;
     const gefiltert = imBereich(zuordnungRoh);
     const zuordnung =
       gefiltert && sicht?.bereich
@@ -155,7 +164,15 @@ function suggestionRoute(app: App, umgebung: AppUmgebung) {
           : null
         : gefiltert;
     const gelernt = await gelerntInSicht(umgebung.db, id.data, imBereich(gelerntRoh), sicht);
-    const ki = kiRoh && { ...kiRoh, ordnung: imBereich(kiRoh.ordnung) };
+    const listed = async <T extends { korrespondent: string | null }>(v: T): Promise<T> =>
+      sicht?.bereich && v.korrespondent
+        ? { ...v, korrespondent: (await listedCorrespondent(umgebung.db, v.korrespondent, sicht))?.name ?? null }
+        : v;
+    const ki = kiRoh && {
+      ...(await listed(kiRoh)),
+      ...(mailHidden ? { titel: null, begruendung: "" } : {}),
+      ordnung: imBereich(kiRoh.ordnung),
+    };
     // Reihenfolge: Regel, Zuordnungsregel, gelernt, Sprachmodell (server/lernen/reihenfolge.ts). zuordnung: aus den
     // Zuordnungsregeln; gelernt: aus den eigenen Einordnungen; ki: Sprachmodell (nur mit KI_URL); import: Titel,
     // Korrespondent und Entstehung aus Paperless-ngx. Übernommen wird nur, was ein Mensch bestätigt
@@ -165,7 +182,7 @@ function suggestionRoute(app: App, umgebung: AppUmgebung) {
       gelernt: gelerntOhneDoppelte(gelernt, [regel ?? {}, { ordnung: zuordnung }]),
       erechnung: inhalt?.erechnung ?? null,
       ki,
-      import: aus,
+      import: aus && (await listed(aus)),
     } satisfies Suggestions);
   });
 }

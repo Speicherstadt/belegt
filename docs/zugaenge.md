@@ -151,7 +151,9 @@ nicht für den Inhaber. Im ZIP steht sie in `nicht-enthalten.txt`.
 Ein Dokument außerhalb gibt es für den Mitarbeiter nicht: Er findet es weder in Liste, Suche und Startseite noch über
 seine Adresse (`404`), Zahlen bei Tags, Typen und Korrespondenten zählen nur seine Dokumente, ähnliche Dokumente,
 Ableitungen und Mails zeigen nur, was in seinem Sichtbereich liegt. Von Tags, Typen und Korrespondenten sieht er die
-erlaubten, oder alle außer den ausgeschlossenen Tags, wenn für die Art nichts gewählt ist; Vorschläge nennen nur diese.
+erlaubten, oder alle außer den ausgeschlossenen Tags, wenn für die Art nichts gewählt ist; Vorschläge nennen nur diese. Eine
+[Regel](eingang.md#regeln) schlägt ihm zu einem Anhang nur etwas vor, wenn er auch dessen Mail sieht; Titel und Begründung
+des Sprachmodells ebenso.
 
 Mail und Anhänge gibt es nur gemeinsam: Die Datei einer Mail (`.eml`) enthält ihre Anhänge, deshalb sieht er eine Mail
 nur, wenn auch alles darin in seinem Sichtbereich liegt, über alle Ebenen: jeder Anhang, auch ein schon
