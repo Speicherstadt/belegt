@@ -34,6 +34,7 @@ export interface Postfach {
   neue(seitUid: number, ankuendigen?: (uids: number[]) => void): AsyncIterable<{ uid: number; roh: Uint8Array }>;
   /** Eine einzelne Mail; null: Der Server gibt sie nicht heraus */
   einzeln(uid: number): Promise<Uint8Array | null | "weg">;
+  vorhandene(bisUid: number): Promise<number[]>;
   schliessen(): Promise<void>;
   /** IMAP: Präfix, unter dem der Server persönliche Ordner führt (RFC 2342), etwa „INBOX.“ */
   praefix?: string;
@@ -96,7 +97,7 @@ export const QuelleEingabe = z.object({
 
 /** Quelle ohne Chiffrat, für Antworten an die Oberfläche */
 export type QuelleOhneGeheimnis = MailSource;
-export const ohneGeheimnis = ({ ciphertext: _, ...q }: typeof quellen.$inferSelect): QuelleOhneGeheimnis => ({
+export const ohneGeheimnis = ({ ciphertext: _, mailAngekommen: __, ...q }: QuelleZeile): QuelleOhneGeheimnis => ({
   ...q,
   ablage: canWriteToMailbox(q),
 });
@@ -312,8 +313,7 @@ async function abrufDurchfuehren(
     if (returned?.archived) return void ergebnis.doppelt++;
     const { id, neu, anhaengeVorhanden } = await mailAufnehmen(umgebung, roh, "mail", akteur);
     ergebnis.anhaengeVorhanden += anhaengeVorhanden;
-    if (neu) ergebnis.neu++;
-    else ergebnis.doppelt++;
+    ergebnis[neu ? "neu" : "doppelt"]++;
     if (q.aktion === "keine" || returned || isReturnFolder(adresse.folder, postfach?.praefix)) return;
     // Was schon im Zielordner liegt, bekäme dort bei jedem Verschieben eine neue UID und käme endlos wieder
     if (q.aktion === "verschieben" && adresse.folder === q.aktionZiel) return;
@@ -350,8 +350,7 @@ async function abrufDurchfuehren(
     if (q.alleOrdner) await fetchAllFolders({ db, q, inhaber, geheimnisse }, postfach, aufnehmen);
     else {
       const ort = { quelleId: q.id, ordner: q.ordner, uidValidity: postfach.uidValidity };
-      const stand = { ...q, fehler: q.letzterFehler, nochNie: !q.letzterErfolg };
-      await fetchFolder({ db, postfach, ort, aufnehmen, speichern: standSetzen }, stand);
+      await fetchFolder({ db, postfach, ort, aufnehmen, speichern: standSetzen }, q);
     }
   } catch (err) {
     if (err instanceof MailboxInactiveError) ergebnis.deaktiviert = true;
@@ -366,6 +365,7 @@ async function abrufDurchfuehren(
           letzterAbruf: new Date(),
           letzterFehler: ergebnis.fehler,
           abrufUnfertig: ergebnis.unfertig ?? false,
+          mailAngekommen: q.mailAngekommen || ergebnis.neu + ergebnis.doppelt > 0,
           ...(ergebnis.fehler || ergebnis.deaktiviert ? {} : { letzterErfolg: new Date() }),
         })
         .where(unveraendert),

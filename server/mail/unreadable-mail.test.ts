@@ -160,6 +160,7 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
         for (const [i, roh] of messages.entries()) yield { uid: i + 1, roh };
       },
       einzeln: async () => "weg",
+      vorhandene: async () => [],
       async schliessen() {},
     }));
     expect(result.fehler).toBeNull();

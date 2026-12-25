@@ -41,6 +41,7 @@ function postfach() {
           if (uid > seit) yield { uid, roh: r };
       },
       einzeln: async () => "weg",
+      vorhandene: async () => [],
       async schliessen() {},
     };
   };

@@ -1,4 +1,5 @@
 import type { Ordner, Zugang } from "./abruf.ts";
+import { isEmptyMail } from "./empty-mail.ts";
 import { isTrashFolderName } from "./trash-folders.ts";
 
 /**
@@ -112,13 +113,22 @@ export async function jmapHolen(
   const ordner = finden(await mailboxen(), zugang.ordner);
   if (!ordner) throw new Error(`JMAP: Ordner ${zugang.ordner} nicht gefunden`);
 
+  // Leer geliefert: Die übrigen kommen, aber der Stand bleibt stehen, und so holt der nächste Abruf auch diese noch einmal
+  const leere = new Set<string>();
+  const fertig = (neu: string) => {
+    if (leere.size) throw new Error(`JMAP: ${leere.size} Mails kamen leer an; der nächste Abruf versucht es wieder`);
+    return neu;
+  };
+
   async function laden(ids: string[]) {
     if (!ids.length) return;
     const { g } = await aufrufen([["Email/get", { accountId: konto, ids, properties: ["blobId", "mailboxIds"] }, "g"]]);
     for (const e of (g?.list as { id: string; blobId: string; mailboxIds: Record<string, boolean> }[] | undefined) ??
       []) {
       if (!e.mailboxIds?.[ordner!.id]) continue;
-      await aufnehmen(await blobLaden(e.blobId), e.id);
+      const roh = await blobLaden(e.blobId);
+      if (isEmptyMail(roh)) leere.add(e.id);
+      else await aufnehmen(roh, e.id);
     }
   }
 
@@ -144,7 +154,7 @@ export async function jmapHolen(
       await laden(ids);
       // Der Server darf kürzere Seiten liefern als erbeten (RFC 8620, 5.5); fertig erst ohne weitere Ids
       position += ids.length;
-      if (!ids.length || (typeof q?.total === "number" && position >= q.total)) return neuerStand;
+      if (!ids.length || (typeof q?.total === "number" && position >= q.total)) return fertig(neuerStand);
     }
   }
 
@@ -162,7 +172,7 @@ export async function jmapHolen(
     // Neu angelegt oder in den Ordner verschoben
     await laden([...((c?.created as string[]) ?? []), ...((c?.updated as string[]) ?? [])]);
     jetzt = String(c?.newState ?? jetzt);
-    if (!c?.hasMoreChanges) return jetzt;
+    if (!c?.hasMoreChanges) return fertig(jetzt);
   }
 }
 

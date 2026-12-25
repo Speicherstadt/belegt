@@ -232,7 +232,13 @@ describe.skipIf(!testDatenbankUrl)("Postfach anlegen mit Prüfung", () => {
 
     // Der Server antwortet nie; die Verbindung, die doch noch aufgeht, wird geschlossen
     const schliessen = vi.fn(async () => {});
-    const spaet: Postfach = { uidValidity: 1, async *neue() {}, einzeln: async () => "weg", schliessen };
+    const spaet: Postfach = {
+      uidValidity: 1,
+      async *neue() {},
+      einzeln: async () => "weg",
+      vorhandene: async () => [],
+      schliessen,
+    };
     oeffnen = () => new Promise((ok) => setTimeout(() => ok(spaet), 600));
     expect((await abgelehnt(eingabe())).antwort.grund).toBe("zeit");
     await vi.waitFor(() => expect(schliessen).toHaveBeenCalled());

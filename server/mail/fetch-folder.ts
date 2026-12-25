@@ -22,16 +22,11 @@ export interface FolderSteps {
   speichern: (stand: { uidValidity: number; letzteUid: number }, mit: (tx: Tx) => Promise<unknown>) => Promise<unknown>;
 }
 
-export interface FolderHistory {
-  /** Fehler des vorigen Abrufs */
-  fehler: string | null;
-  /** Aus dem Postfach kam noch nie etwas an */
-  nochNie: boolean;
-}
-
 export const NOTHING_ARRIVES = "Der Server gibt gerade keine Mails heraus; der nächste Abruf versucht es wieder";
 /** Gibt der Server so viele nacheinander nicht her, liegt es nicht an einzelnen Mails */
 const MAX_FAILURES_IN_A_ROW = 10;
+/** Auch unter den alten kann eine sein, die der Server nicht mehr hergibt */
+const MAX_PROBES = 3;
 
 export interface Fetching extends FolderSteps {
   db: Datenbank;
@@ -66,24 +61,27 @@ async function fetchNew({ db, postfach, ort, aufnehmen, speichern }: Fetching, s
   // Ohne Inhalt geliefert, abgelehnt oder inzwischen verschwunden
   const letzte = lauf.erwartet.at(-1) ?? 0;
   if (letzte > lauf.letzteUid) await vorruecken(letzte);
-  return { neue: lauf.erwartet.length, angekommen: lauf.angekommen };
+  return lauf;
 }
 
 /** Versucht die fehlenden einzeln noch einmal */
 async function retryMissing({ db, postfach, ort, aufnehmen }: Fetching) {
-  const lauf = { angekommen: 0, inFolge: 0, neueInFolge: 0 };
-  for (const { uid, versuche } of await pendingMissing(db, ort)) {
-    const mail = await postfach.einzeln(uid);
+  const lauf = { angekommen: 0, inFolge: 0 };
+  for (const { uid } of await pendingMissing(db, ort)) {
+    const mail = await postfach.einzeln(uid).catch(async (err) => {
+      // Beendet eine Mail jedes Mal die Verbindung, kommen beim nächsten Abruf erst die übrigen dran; Drosselung liegt nie an ihr
+      if (err?.code !== "ETHROTTLE") await countFailure(db, ort, uid);
+      throw err;
+    });
     if (mail === null) {
       await countFailure(db, ort, uid);
-      if (versuche === 0) lauf.neueInFolge++;
       if (++lauf.inFolge >= MAX_FAILURES_IN_A_ROW) break;
       continue;
     }
     if (mail !== "weg") {
       await aufnehmen(mail, { folder: ort.ordner, uidValidity: ort.uidValidity, uid });
       lauf.angekommen++;
-      lauf.inFolge = lauf.neueInFolge = 0;
+      lauf.inFolge = 0;
     }
     await forgetMissing(db, ort, uid);
   }
@@ -91,19 +89,41 @@ async function retryMissing({ db, postfach, ort, aufnehmen }: Fetching) {
 }
 
 /**
- * Holt die neuen Mails des gerade geöffneten Ordners, dann die fehlenden. Hat der Server den Ordner neu nummeriert,
- * beginnt er von vorn. Einzelne fehlende stehen nur als Zahl am Postfach (missing-mails.ts); wirft, wenn gar nichts ankommt
+ * Liegt es an einzelnen Mails oder am Server? Fragt nach den jüngsten Mails, die der Ordner bis bis schon hergab. true:
+ * Eine kommt, der Server liefert also; false: keine davon; null: Es liegt keine solche mehr im Ordner
  */
-export async function fetchFolder(abruf: Fetching, stand: FolderState & FolderHistory) {
+async function stillDelivers({ db, postfach, ort }: Fetching, bis: number): Promise<boolean | null> {
+  const fehlend = new Set((await pendingMissing(db, ort)).map((m) => m.uid));
+  const probe = { abgelehnt: false };
+  const liefert = async (uid: number) => {
+    const mail = await postfach.einzeln(uid);
+    if (mail === null) probe.abgelehnt = true;
+    return mail instanceof Uint8Array;
+  };
+  // Meist genügt die letzte, ohne die Liste
+  if (bis && !fehlend.has(bis) && (await liefert(bis))) return true;
+  const andere = (await postfach.vorhandene(bis)).filter((uid) => uid !== bis && !fehlend.has(uid));
+  for (const uid of andere.sort((a, b) => b - a).slice(0, MAX_PROBES)) if (await liefert(uid)) return true;
+  return probe.abgelehnt ? false : null;
+}
+
+/**
+ * Holt die neuen Mails des gerade geöffneten Ordners, dann die fehlenden. Hat der Server den Ordner neu nummeriert,
+ * beginnt er von vorn. Einzelne fehlende stehen nur als Zahl am Postfach (missing-mails.ts); wirft, wenn der Server gerade
+ * gar nichts herausgibt. Gibt zurück, ob etwas ankam
+ */
+export async function fetchFolder(
+  abruf: Fetching,
+  stand: FolderState & { /** Aus dem Postfach kam schon einmal etwas an */ mailAngekommen: boolean },
+): Promise<boolean> {
   const { ort, speichern } = abruf;
   const bekannt = stand.uidValidity === ort.uidValidity;
   if (!bekannt) await speichern({ uidValidity: ort.uidValidity, letzteUid: 0 }, (tx) => dropMissing(tx, ort));
-  const { neue, angekommen } = await fetchNew(abruf, bekannt ? stand.letzteUid : 0);
+  const neue = await fetchNew(abruf, bekannt ? stand.letzteUid : 0);
   const fehlende = await retryMissing(abruf);
-  const vieleInFolge = fehlende.inFolge >= MAX_FAILURES_IN_A_ROW;
-  // Hält die Störung an, bleibt es ein Fehler, auch wenn inzwischen jede einmal versucht ist
-  const dauertAn = vieleInFolge && stand.fehler === NOTHING_ARRIVES;
-  const nichts = !angekommen && !fehlende.angekommen && fehlende.inFolge > 0;
-  if (fehlende.neueInFolge >= MAX_FAILURES_IN_A_ROW || (nichts && (neue > 0 || stand.nochNie || dauertAn)))
+  const angekommen = neue.angekommen + fehlende.angekommen > 0;
+  const verdacht = fehlende.inFolge >= MAX_FAILURES_IN_A_ROW || (fehlende.inFolge > 0 && !angekommen);
+  if (verdacht && !((await stillDelivers(abruf, neue.letzteUid)) ?? (stand.mailAngekommen || angekommen)))
     throw new Error(NOTHING_ARRIVES);
+  return angekommen;
 }

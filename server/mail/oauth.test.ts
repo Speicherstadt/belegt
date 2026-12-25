@@ -52,7 +52,13 @@ describe.skipIf(!testDatenbankUrl)("OAuth gegen Postgres", () => {
   const zuletzt: { zugang: Zugang | null } = { zugang: null };
   const oeffnen = async (zugang: Zugang) => {
     zuletzt.zugang = zugang;
-    return { uidValidity: 1, async *neue() {}, einzeln: async () => "weg" as const, async schliessen() {} };
+    return {
+      uidValidity: 1,
+      async *neue() {},
+      einzeln: async () => "weg" as const,
+      vorhandene: async () => [],
+      async schliessen() {},
+    };
   };
 
   beforeAll(async () => {

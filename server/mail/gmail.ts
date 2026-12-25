@@ -1,4 +1,5 @@
 import { CompanyAccessError } from "./company-access-error.ts";
+import { isEmptyMail } from "./empty-mail.ts";
 import { GMAIL_SCOPE, googleReason, googleSecret, googleToken } from "./google-key.ts";
 import type { Abfragen } from "./oauth.ts";
 
@@ -196,8 +197,9 @@ async function loadRaw(lesen: Lesen, id: string, label: string | null, pruefen: 
     if (pruefen && !(await gehoertDazu())) return null;
     const mail = await lesen<GmailMessage>(pfad, [["format", "raw"]]);
     if (!isWanted(mail.labelIds, label)) return null;
-    if (!mail.raw) throw new GmailStatusError(200, "ohne Rohdaten");
-    return new Uint8Array(Buffer.from(mail.raw, "base64url"));
+    const roh = new Uint8Array(Buffer.from(mail.raw ?? "", "base64url"));
+    if (isEmptyMail(roh)) throw new GmailStatusError(200, "ohne Rohdaten");
+    return roh;
   };
   try {
     return await holen();

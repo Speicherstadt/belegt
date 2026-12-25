@@ -197,15 +197,31 @@ wurde (`Email/changes`). Kennt der Server den alten Stand nicht mehr, holt Beleg
 
 ### Fehlende Mails { #fehlende-mails }
 
-Gibt ein IMAP-Server (auch Microsoft 365) eine Mail nicht heraus, macht Belegt mit den übrigen weiter. Die Zahl der
-fehlenden Mails steht am Postfach, und jeder Abruf versucht sie wieder. Kommt eine an, behandelt Belegt sie wie jede neue
-Mail; ist sie im Postfach gelöscht, zählt sie nicht mehr. Kommt von neuen Mails gar keine an oder scheitern zehn neue
-nacheinander, steht am Postfach zusätzlich ein Fehler. Verloren geht dabei nichts: Ist die Störung vorbei, holt der
-nächste Abruf alles nach. Für Google Workspace gilt [das hier](#firmenpostfaecher-google).
+Gibt ein IMAP-Server (auch Microsoft 365) eine Mail nicht heraus oder liefert er sie leer, macht Belegt mit den übrigen
+weiter. Die Zahl der fehlenden Mails steht am Postfach, und jeder Abruf versucht sie wieder. Kommt eine an, behandelt
+Belegt sie wie jede neue Mail; ist sie im Postfach gelöscht, zählt sie nicht mehr.
 
-Belegt merkt sich fehlende Mails erst seit der Version nach 0.1.4. Was ein Abruf davor überging, kommt nur, wenn du das
-Postfach neu anbindest: Dann holt Belegt es von vorn ab und erkennt, was schon im Archiv liegt. Bei JMAP merkt sich Belegt
-fehlende Mails nicht.
+Kommt gar nichts an, fragt Belegt nach einer Mail, die der Server schon einmal herausgab. Kommt auch die nicht, steht am
+Postfach ein Fehler, bis der Server wieder liefert; dann holt der nächste Abruf das Fehlende nach. Liegt keine solche Mail
+mehr im Ordner, steht der Fehler nur da, wenn aus diesem Postfach noch nie etwas ankam, sonst nur die Zahl. Für Google
+Workspace gilt [das hier](#firmenpostfaecher-google).
+
+Das hilft nicht in diesen Fällen:
+
+- **Der Server nennt die Mail nicht:** Fehlt sie schon in seiner Liste, erfährt Belegt nichts von ihr.
+- **Abgebrochene Verbindung:** Beendet der Server beim normalen Abholen jedes Mal an derselben Mail die Verbindung, bleibt
+  der Abruf dort mit einem Fehler am Postfach stehen.
+- **Zwei Einträge für denselben Ordner:** Hat ein älterer Eintrag die Mail geholt, zählt der neuere sie weiter.
+- **Was vorher war:** Belegt merkt sich fehlende Mails erst seit der Version nach 0.1.4. Was ein Abruf davor überging,
+  kommt nur, wenn du das Postfach neu anbindest: Dann holt Belegt es von vorn ab und erkennt, was schon im Archiv liegt.
+- **JMAP:** Eine leer gelieferte Mail ist ein Fehler am Postfach, die übrigen kommen. Bis sie ankommt, holt jeder Abruf
+  alles seit dem letzten Stand noch einmal.
+
+**Leere Mails** nimmt Belegt auf keinem Weg auf, auch keine nur aus Leerzeichen und Zeilenenden. Beim Hochladen steht dort
+ein Fehler, in einem Archiv (MBOX, PST) überspringt Belegt sie und nennt die Zahl, das SMTP-Journal lehnt sie ab. Bis
+Version 0.1.4 wurde daraus ein leeres Dokument, und eine [Aktion nach dem Abholen](#nach-dem-abholen) konnte das Original
+im Postfach löschen oder verschieben. Aktionen laufen für solche Dokumente nicht mehr. Du erkennst sie im Archiv am
+Dateinamen „Mail.eml“ ohne Absender und Text; liegt das Original noch im Postfach, binde es neu an.
 
 ### Microsoft 365 und Google
 

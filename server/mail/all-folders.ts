@@ -89,8 +89,7 @@ export async function fetchAllFolders(
         .returning({ ordner: mailboxFolders.ordner });
       if (da) await mit?.(tx);
     });
-  // Ein Ordner ohne Fehler, aus dem schon etwas kam: Dann gibt der Server grundsätzlich Mails heraus
-  const nochNie = !q.letzterErfolg && ![...staende.values()].some((s) => s.letzteUid > 0 && !s.fehler);
+  const lauf = { mailAngekommen: q.mailAngekommen };
 
   const fehler = new Map<string, unknown>();
   for (const pfad of wahl) {
@@ -98,10 +97,9 @@ export async function fetchAllFolders(
     try {
       const { uidValidity } = await alleOrdner.oeffnen(pfad);
       const ort = { quelleId: q.id, ordner: pfad, uidValidity };
-      await fetchFolder(
-        { db, postfach, ort, aufnehmen, speichern: (s, mit) => setzen(pfad, s, mit) },
-        { ...stand, nochNie },
-      );
+      const speichern: FolderSteps["speichern"] = (s, mit) => setzen(pfad, s, mit);
+      const abruf = { db, postfach, ort, aufnehmen, speichern };
+      if (await fetchFolder(abruf, { ...stand, ...lauf })) lauf.mailAngekommen = true;
       if (stand.fehler) await setzen(pfad, { fehler: null });
     } catch (err) {
       // Verschwunden oder deaktiviert: Dann ist der ganze Abruf zu Ende

@@ -8,6 +8,7 @@ import { gelerntInSicht, gelerntVorschlagZu } from "../lernen/lernen.ts";
 import { gelerntOhneDoppelte } from "../lernen/reihenfolge.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
 import { journalReportOf, listDeliveries } from "../mail/deliveries.ts";
+import { isEmptyMail } from "../mail/empty-mail.ts";
 import { importieren, mailZuDokument } from "../mail/import.ts";
 import { readJournalReport } from "../mail/journal-report.ts";
 import { mailWithheld, WITHHELD } from "../mail/original-access.ts";
@@ -34,12 +35,9 @@ function mailImportRoute(app: App, umgebung: AppUmgebung) {
     async (c) => {
       const datei = (await c.req.formData()).get("datei");
       if (!(datei instanceof File)) return c.json({ fehler: "Feld „datei“ fehlt (.eml oder MBOX)" }, 400);
-      const ergebnis = await importieren(
-        umgebung,
-        new Uint8Array(await datei.arrayBuffer()),
-        akteur(c.get("nutzer")),
-        datei.name || null,
-      );
+      const bytes = new Uint8Array(await datei.arrayBuffer());
+      if (isEmptyMail(bytes)) return c.json({ fehler: "Die Datei ist leer, sie enthält keine Mail" }, 400);
+      const ergebnis = await importieren(umgebung, bytes, akteur(c.get("nutzer")), datei.name || null);
       return c.json(ergebnis, 201);
     },
   );

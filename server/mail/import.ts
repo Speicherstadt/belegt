@@ -7,6 +7,7 @@ import type { Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.ts";
 import { type Delivery, type Envelope, journalReportOf, recordDelivery } from "./deliveries.ts";
 import { type Anhang, emlLesen, type Mail, ohneAngaben } from "./eml.ts";
+import { EmptyMailError, isEmptyMail } from "./empty-mail.ts";
 import { readJournaled } from "./journal-report.ts";
 import { withoutForwardedBcc } from "./mail-head.ts";
 import { mboxAufteilen } from "./mbox.ts";
@@ -81,7 +82,7 @@ async function addAttachment(tx: Tx, mailDokumentId: string, a: Anhang, quelle: 
  * in mail_verweise auf das vorhandene. Gelöschte Dokumente zählen dabei nicht. Lässt sich eine Mail nicht zerlegen oder
  * passen ihre Angaben nicht in die Datenbank, kommt sie trotzdem ins Archiv, mit den Angaben, die sich speichern lassen.
  * Bei einem Journalbericht von Exchange ist der Bericht das Original, Angaben und Anhänge sind die der enthaltenen Mail
- * (journal-report.ts).
+ * (journal-report.ts). Wirft EmptyMailError bei einer leeren Mail.
  */
 export async function mailAufnehmen(
   { db, speicher }: Umgebung,
@@ -90,6 +91,7 @@ export async function mailAufnehmen(
   akteur: string,
   journal?: { envelope: Envelope; exchangeReports?: boolean },
 ): Promise<{ id: string; neu: boolean; anhaengeVorhanden: number }> {
+  if (isEmptyMail(roh)) throw new EmptyMailError();
   const { mail, deliveries } = journal
     ? await readJournaled(roh, journal.envelope, journal.exchangeReports ?? false)
     : { mail: await emlLesen(roh), deliveries: [] };
@@ -205,7 +207,8 @@ async function insertReadable<R extends { id: string; neu: boolean }>(
 
 /**
  * Eine .eml, ein MBOX-Archiv oder eine Outlook-Datei: jede Mail für sich, in ihrer Reihenfolge. Endet das Lesen einer
- * Outlook-Datei vorzeitig, bleiben die Mails bis dahin archiviert, und das Ergebnis ist unvollstaendig
+ * Outlook-Datei vorzeitig, bleiben die Mails bis dahin archiviert, und das Ergebnis ist unvollstaendig. Leere Mails in
+ * einem Archiv überspringt es und zählt sie; eine einzelne leere .eml ist ein EmptyMailError
  */
 export async function importieren(
   umgebung: Umgebung,
@@ -227,8 +230,13 @@ export async function importieren(
     ergebnis.unvollstaendig = true;
     console.warn(`PST ${ergebnis.pst}: Lesen abgebrochen (${reason}), die übrigen Mails stehen nur im Original`);
   };
+  const archiv = istPst(bytes) || istMbox(bytes);
   const mails = istPst(bytes) ? readPst(bytes, { unlesbar, aborted }) : istMbox(bytes) ? mboxAufteilen(bytes) : [bytes];
   for await (const roh of mails) {
+    if (archiv && isEmptyMail(roh)) {
+      ergebnis.leer = (ergebnis.leer ?? 0) + 1;
+      continue;
+    }
     const { id, neu, anhaengeVorhanden } = await mailAufnehmen(umgebung, roh, "mail", akteur);
     (neu ? ergebnis.neu : ergebnis.doppelt).push(id);
     ergebnis.anhaengeVorhanden += anhaengeVorhanden;

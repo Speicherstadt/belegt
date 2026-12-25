@@ -198,6 +198,19 @@ describe.skipIf(!testDatenbankUrl)("JMAP-Abruf gegen Postgres", () => {
     s.zustand.keineAenderungen = false;
   });
 
+  it("meldet eine leer gelieferte Mail als Fehler, nimmt die übrigen auf und holt sie später nach", async () => {
+    const before = await t.sql`select count(*)::int as n from mails`;
+    s.anlegen("l1", 71);
+    s.anlegen("l2", 72);
+    const mail = s.zustand.mails.get("l1")!;
+    const { blob } = mail;
+    mail.blob = new TextEncoder().encode("\r\n");
+    for (const neu of [1, 0]) expect(await holen()).toMatchObject({ neu, fehler: expect.stringMatching(/1 .*leer/) });
+    mail.blob = blob;
+    expect(await holen()).toEqual({ neu: 1, doppelt: 1, anhaengeVorhanden: 0, fehler: null });
+    expect((await t.sql`select count(*)::int as n from mails`)[0]!.n).toBe(before[0]!.n + 2);
+  });
+
   it("hält einen Fehler fest, etwa ein falsches Passwort", async () => {
     await t.sql`update quellen set ciphertext = ${(await import("../crypto.ts")).encrypt(t.schluessel, Buffer.from("falsch"))} where id = ${quelle}`;
     expect(await holen()).toEqual({ neu: 0, doppelt: 0, anhaengeVorhanden: 0, fehler: GRUND_MELDUNG.anmeldung });

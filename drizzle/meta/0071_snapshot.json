@@ -1,5 +1,5 @@
 {
-  "id": "ec498bed-b196-4331-a49c-80a6141d9142",
+  "id": "8ebe83d9-4eb8-4c1b-a9e2-dea81faa98c1",
   "prevId": "7532537a-38e1-48e4-b1ba-5d724de6ecab",
   "version": "7",
   "dialect": "postgresql",
@@ -4877,6 +4877,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "mail_angekommen": {
+          "name": "mail_angekommen",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "abruf_unfertig": {
           "name": "abruf_unfertig",

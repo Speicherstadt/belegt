@@ -5,8 +5,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 interface Mail {
   uid: number;
   roh: Buffer;
-  /** Kommt ohne Inhalt, mit NO, gedrosselt oder in keiner Antwort mit Inhalt */
-  art?: "ohne" | "no" | "throttle" | "stumm";
+  /** Kommt ohne Inhalt, leer, nur mit Zeilenenden, mit NO, gedrosselt, in keiner Antwort mit Inhalt oder beendet die Verbindung */
+  art?: "ohne" | "leer" | "leerzeilen" | "no" | "throttle" | "stumm" | "abriss";
 }
 interface Folder {
   uidValidity: number;
@@ -18,6 +18,8 @@ const server = {
   dropAfter: Number.POSITIVE_INFINITY,
   sort: (mails: Mail[]) => mails,
   commands: [] as string[],
+  /** SEARCH endet mit OK, aber ohne Antwortzeile */
+  searchSilent: false,
   onContent: null as null | ((uid: number) => Promise<unknown>),
 };
 const refusal = (extra = {}) => Object.assign(new Error("Command failed"), { responseStatus: "NO", ...extra });
@@ -49,15 +51,20 @@ vi.mock("imapflow", () => ({
         }
         for (const m of server.sort([...chosen])) {
           if (m.art === "no" || m.art === "throttle" || m.art === "stumm") continue;
-          if (--server.dropAfter < 0) throw Object.assign(new Error("Verbindung weg"), { code: "NoConnection" });
+          if (m.art === "abriss" || --server.dropAfter < 0)
+            throw Object.assign(new Error("Verbindung weg"), { code: "NoConnection" });
           await server.onContent?.(m.uid);
-          yield m.art === "ohne" ? { uid: m.uid } : { uid: m.uid, source: m.roh };
+          const source = { ohne: undefined, leer: Buffer.alloc(0), leerzeilen: Buffer.from("\r\n \r\n") };
+          yield { uid: m.uid, source: m.art && m.art in source ? source[m.art as keyof typeof source] : m.roh };
         }
         if (chosen.some((m) => m.art === "throttle")) throw refusal({ responseStatus: "BAD", code: "ETHROTTLE" });
         if (chosen.some((m) => m.art === "no")) throw refusal();
       },
-      search: async ({ uid }: { uid: string }) => {
+      search: async ({ uid }: { uid: string }, { strict }: { strict?: boolean }) => {
         server.commands.push(`Suche ${uid}`);
+        if (server.searchSilent && strict)
+          throw Object.assign(new Error("no answer"), { code: "InvalidSearchResponse" });
+        if (server.searchSilent) return [];
         return folder()
           .mails.filter((m) => m.uid === Number(uid))
           .map((m) => m.uid);
@@ -102,6 +109,7 @@ describe.skipIf(!testDatenbankUrl)("Fehlende Mails bei IMAP gegen Postgres", () 
     server.dropAfter = Number.POSITIVE_INFINITY;
     server.sort = (m) => m;
     server.onContent = null;
+    server.searchSilent = false;
   });
 
   const send = (method: string, path: string, body: unknown) =>
@@ -146,7 +154,7 @@ describe.skipIf(!testDatenbankUrl)("Fehlende Mails bei IMAP gegen Postgres", () 
   ])("bei %s", (_, all) => {
     const key = (k: string) => `${k}${all ? "-alle" : ""}`;
 
-    it.each(["ohne", "no", "stumm"] as const)(
+    it.each(["ohne", "leer", "leerzeilen", "no", "stumm"] as const)(
       "hält eine Mail (%s) fest, zeigt die Zahl und holt sie nach",
       async (art) => {
         const k = key(art);
@@ -203,6 +211,84 @@ describe.skipIf(!testDatenbankUrl)("Fehlende Mails bei IMAP gegen Postgres", () 
         expect(await run(id)).toMatchObject({ fehler: expect.stringContaining(NOTHING_ARRIVES), refused: 3 });
     });
 
+    it("zeigt bei einem gesunden Postfach nur die Zahl, auch wenn viele dauerhaft fehlen", async () => {
+      const k = key("gesund");
+      const f = folder(k, 40, (n) => (n > 20 && n <= 32 ? "ohne" : undefined));
+      const id = await source(k, { INBOX: f }, all);
+      for (const _lauf of range(3)) expect((await run(id)).fehler).toBeNull();
+      expect(await shown(id)).toBe(12);
+      // Allein eine neue, kaputte
+      f.mails.push({ uid: 41, roh: raw(k, 41), art: "no" });
+      for (const _lauf of range(2)) expect(await run(id)).toMatchObject({ neu: 0, fehler: null, refused: 13 });
+      // Was ankam, liegt nicht mehr im Ordner: Es kam aber schon etwas an
+      f.mails = f.mails.filter((m) => m.art);
+      expect(await run(id)).toMatchObject({ neu: 0, fehler: null, refused: 13 });
+    });
+
+    it("erkennt eine Störung auch bei einem eingespielten Postfach, bei jedem Abruf und mitten im Lauf", async () => {
+      const k = key("eingespielt");
+      const f = folder(k, 5);
+      const id = await source(k, { INBOX: f }, all);
+      expect((await run(id)).fehler).toBeNull();
+      f.mails.push({ uid: 6, roh: raw(k, 6) }, { uid: 7, roh: raw(k, 7) });
+      for (const m of f.mails) m.art = "no";
+      for (const _lauf of range(3)) expect((await run(id)).fehler).toContain(NOTHING_ARRIVES);
+      for (const m of f.mails) delete m.art;
+      expect(await run(id)).toMatchObject({ neu: 2, fehler: null });
+      // Nach der ersten neuen Mail gibt der Server nichts mehr heraus
+      f.mails.push(...range(12).map((n) => ({ uid: 7 + n, roh: raw(k, 7 + n) })));
+      server.onContent = async () => {
+        for (const m of f.mails) m.art = "no";
+      };
+      expect(await run(id)).toMatchObject({ neu: 1, fehler: expect.stringContaining(NOTHING_ARRIVES) });
+    });
+
+    it("bleibt nach einem Abriss kurz vor Schluss nicht auf Fehler stehen", async () => {
+      const k = key("schluss");
+      const id = await source(k, { INBOX: folder(k, 5, (n) => (n === 5 ? "ohne" : undefined)) }, all);
+      server.dropAfter = 4;
+      expect((await run(id)).fehler).toMatch(/nicht erreichbar/);
+      server.dropAfter = Number.POSITIVE_INFINITY;
+      for (const _lauf of range(2)) expect(await run(id)).toMatchObject({ fehler: null, refused: 1 });
+    });
+
+    it("holt die übrigen, auch wenn eine fehlende jedes Mal die Verbindung beendet", async () => {
+      const k = key("abriss");
+      const f = folder(k, 5);
+      const id = await source(k, { INBOX: f }, all);
+      server.sort = (m) => m.toReversed();
+      server.dropAfter = 1;
+      await run(id);
+      server.dropAfter = Number.POSITIVE_INFINITY;
+      f.mails[0]!.art = "abriss";
+      await run(id);
+      // Der Fehler bleibt, solange die Mail die Verbindung beendet
+      expect((await run(id)).fehler).toMatch(/nicht erreichbar/);
+      expect(await archived(k)).toEqual([2, 3, 4, 5]);
+      expect(await shown(id)).toBe(1);
+    });
+
+    it("vergisst nichts, wenn der Server auf die Suche nicht antwortet", async () => {
+      const k = key("suche");
+      const f = folder(k, 3, (n) => (n === 2 ? "ohne" : undefined));
+      const id = await source(k, { INBOX: f }, all);
+      server.searchSilent = true;
+      expect(await run(id)).toMatchObject({ neu: 2, refused: 1 });
+      delete f.mails[1]!.art;
+      expect(await run(id)).toMatchObject({ neu: 1, fehler: null });
+    });
+
+    it("schreibt nichts mehr, wenn ein anderer Abruf die Sperre übernommen hat", async () => {
+      const k = key("sperre");
+      const id = await source(k, { INBOX: folder(k, 3, (n) => (n > 1 ? "ohne" : undefined)) }, all);
+      server.onContent = async (uid) =>
+        uid === 3 && (await t.sql`update abruf_sperren set inhaber = gen_random_uuid() where quelle_id = ${id}`);
+      await run(id);
+      expect(await lastUid(id)).toBe(1);
+      expect(await rows(id)).toEqual([]);
+      await t.sql`delete from abruf_sperren where quelle_id = ${id}`;
+    });
+
     it("vergisst, was gelöscht ist, und beginnt nach neuer UIDVALIDITY von vorn", async () => {
       const k = key("weg");
       const f = folder(k, 4, (n) => (n < 3 ? "ohne" : undefined));
@@ -233,7 +319,7 @@ describe.skipIf(!testDatenbankUrl)("Fehlende Mails bei IMAP gegen Postgres", () 
     });
   });
 
-  it("zählt Drosselung und Abbruch nicht als Ablehnung", async () => {
+  it("zählt Drosselung nicht als Versuch, einen Abriss schon", async () => {
     const f = folder("drossel", 3, (n) => (n === 2 ? "ohne" : undefined));
     const id = await source("drossel", { INBOX: f });
     await run(id);
@@ -242,7 +328,7 @@ describe.skipIf(!testDatenbankUrl)("Fehlende Mails bei IMAP gegen Postgres", () 
     f.mails[1]!.art = "ohne";
     server.dropAfter = 0;
     expect((await run(id)).fehler).toMatch(/nicht erreichbar/);
-    expect(await rows(id)).toEqual([[2, 1]]);
+    expect(await rows(id)).toEqual([[2, 2]]);
   });
 
   it("versucht andere zuerst, wenn viele nacheinander fehlen, und kommt so an die übrigen", async () => {
@@ -265,7 +351,7 @@ describe.skipIf(!testDatenbankUrl)("Fehlende Mails bei IMAP gegen Postgres", () 
     for (const done of [20, 40, 60]) {
       server.dropAfter = 20;
       expect((await run(id)).fehler).toMatch(/nicht erreichbar/);
-      expect(await archived("masse")).toEqual(range(done + 1).slice(1));
+      expect(await archived("masse")).toHaveLength(done);
       expect(await rows(id)).toHaveLength(50_000 - done);
     }
     expect(await lastUid(id)).toBe(50_000);
@@ -301,6 +387,31 @@ describe.skipIf(!testDatenbankUrl)("Fehlende Mails bei IMAP gegen Postgres", () 
     await later();
     expect(f.mails).toEqual([]);
     expect(await archived("aktion")).toEqual([1, 2, 3]);
+  });
+
+  it("löscht eine leer gelieferte Mail nicht im Postfach, auch keine, die früher leer archiviert wurde", async () => {
+    const f = folder("leerweg", 3, (n) => (n === 2 ? "leer" : undefined));
+    const id = await source("leerweg", { INBOX: f });
+    await t.sql`update quellen set aktion = 'loeschen', loeschen_bestaetigt_von = 'x', loeschen_bestaetigt_am = now(),
+      loeschen_warte_stunden = 1 where id = ${id}`;
+    await run(id);
+    // So stand sie im Archiv, bevor Belegt leere Mails zurückwies; das Postfach liefert sie weiter leer
+    const empty = Buffer.alloc(0);
+    f.mails[1]!.roh = empty;
+    const sha256 = await t.speicher.speichern(empty);
+    const [d] = await t.sql`insert into dokumente (sha256, groesse, mime_type, dateiname, quelle)
+      values (${sha256}, 0, 'message/rfc822', 'Mail.eml', 'mail') returning id`;
+    await t.sql`insert into mails (dokument_id, an, verweise, betreff, text) values (${d!.id}, '{}', '{}', '', '')`;
+    await t.sql`insert into postfach_mails (quelle_id, dokument_id, sha256, ordner, uid_validity, uid, archiviert_am)
+      values (${id}, ${d!.id}, ${sha256}, 'INBOX', 1, 2, now())`;
+    const now = new Date(Date.now() + 90_000_000);
+    expect(await runMailboxActions(t, t.schluessel, id, imapOeffnen, { now })).toMatchObject({
+      ausgefuehrt: 2,
+      fehler: 1,
+    });
+    expect(f.mails.map((m) => m.uid)).toEqual([2]);
+    const [log] = await t.sql`select meldung from postfach_aktionen where quelle_id = ${id} and uid = 2`;
+    expect(log!.meldung).toMatch(/leer/);
   });
 
   it("nimmt eine nachgeholte Mail, die schon im Archiv liegt, nicht doppelt auf", async () => {

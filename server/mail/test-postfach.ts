@@ -173,6 +173,7 @@ export function testPostfaecher() {
         for (const [uid, m] of da) if (!k.gesperrt.has(m.roh)) yield { uid, roh: m.roh };
       },
       einzeln: async (uid) => einzeln(k, o.mails.get(uid)?.roh),
+      vorhandene: async (bis) => [...o.mails.keys()].filter((uid) => uid <= bis),
       ordner: async () => zielordner(k),
       alleOrdner: {
         auflisten: async () => alleMailordner(k),

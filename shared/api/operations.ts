@@ -14,7 +14,7 @@ export type Rule = typeof regeln.$inferSelect;
 export type ListedRule = Omit<Rule, "ordnung"> & { ordnung: ResolvedSuggestion | null };
 
 /** Ein Postfach ohne Passwort und Token */
-export type MailSource = Omit<typeof quellen.$inferSelect, "ciphertext"> & {
+export type MailSource = Omit<typeof quellen.$inferSelect, "ciphertext" | "mailAngekommen"> & {
   /** Belegt darf dort Mails ablegen (POST /api/dokumente/:id/zuruecklegen) */
   ablage: boolean;
   /** So viele Mails kamen beim Abruf nicht an, bei IMAP und Google Workspace (server/mail/missing-mails.ts); nur in der Liste der Quellen */

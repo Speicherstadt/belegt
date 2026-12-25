@@ -5,6 +5,7 @@ import type { Umgebung } from "../dokumente/dokumente.ts";
 import type { Env } from "../env.ts";
 import { MAX_UPLOAD } from "../runtime.ts";
 import { finden } from "../zugang/tokens.ts";
+import { EmptyMailError } from "./empty-mail.ts";
 import { mailAufnehmen } from "./import.ts";
 
 /**
@@ -89,6 +90,8 @@ export function smtpServer(umgebung: Umgebung, { empfaenger = [], tls, exchangeR
             console.error(
               `SMTP-Journal: Aufnahme fehlgeschlagen: ${err instanceof Error ? err.message.split("\n")[0] : err}`,
             );
+            // Endgültig statt „später erneut“: Leer bleibt sie, und so bekommt der Absender sie zurück
+            if (err instanceof EmptyMailError) return fertig(smtpFehler(554, "Die Mail ist leer, nicht archiviert"));
             fertig(smtpFehler(451, "Aufnahme fehlgeschlagen, bitte spaeter erneut"));
           },
         );

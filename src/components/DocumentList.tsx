@@ -36,10 +36,12 @@ function gemerkteDarstellung(): Darstellung {
 function MailImportResult({ results }: { results: MailImportErgebnis[] }) {
   const count = (of: (r: MailImportErgebnis) => number) => results.reduce((n, r) => n + of(r), 0);
   const unread = count((r) => r.nichtGelesen ?? 0);
+  const empty = count((r) => r.leer ?? 0);
   return (
     <p role="status" className="m-0 text-sm">
       {m.import_result({ neu: String(count((r) => r.neu.length)), doppelt: String(count((r) => r.doppelt.length)) })}
       {unread > 0 && ` ${m.import_unread({ anzahl: String(unread) })}`}
+      {empty > 0 && ` ${m.import_empty({ anzahl: String(empty) })}`}
       {results.some((r) => r.unvollstaendig) && <span className="block"> {m.import_incomplete()}</span>}
     </p>
   );

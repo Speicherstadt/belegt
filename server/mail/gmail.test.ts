@@ -161,6 +161,16 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
     expect(quellen.find((q) => q.benutzer === anna)!.refusedMails).toBe(1);
   });
 
+  it.each(["", "\r\n"])(
+    "nimmt eine leer gelieferte Mail nicht auf (%j), sondern zeigt sie als fehlend",
+    async (leer) => {
+      await vorbereiten(2);
+      c.google.einliefern(anna, new TextEncoder().encode(leer));
+      expect(Object.values(await abrufen())).toMatchObject([{ neu: 2, fehler: null, refused: 1 }]);
+      expect(await anzahl("mails")).toBe(2);
+    },
+  );
+
   it("nimmt Gescheiterte zuletzt dran: Auch wenn sie den ganzen Abschnitt füllen, kommen die übrigen", async () => {
     const ids = await vorbereiten(5);
     c.abschnittMs = 0;

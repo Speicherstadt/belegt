@@ -1,10 +1,14 @@
 import { imapOptions, supportsTargeted } from "@speicherstadt/mail/imap";
 import { ImapFlow } from "imapflow";
 import type { Bearbeiten, Oeffnen } from "./abruf.ts";
+import { isEmptyMail } from "./empty-mail.ts";
 import { mailFolders } from "./mail-folders.ts";
 import { imapStore } from "./mailbox-store.ts";
 import { sentFolders } from "./sent-folders.ts";
 import { isTrashFolderName } from "./trash-folders.ts";
+
+/** Null Bytes oder nur Leerraum heißen: nicht herausgegeben */
+const hasContent = (source?: Buffer): source is Buffer => !!source && !isEmptyMail(source);
 
 /** Der Server hat den Befehl abgelehnt; Drosselung und Abbruch der Verbindung sind keine Ablehnung (imapflow tools.js) */
 const isRefusal = (err: unknown) => {
@@ -90,7 +94,7 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
       try {
         // Was erst seit der Liste ankam, holt der nächste Abruf: Von ihm wüsste niemand, wenn der Server es ausließe
         for await (const n of client.fetch(bereich, { uid: true, source: true }, { uid: true }))
-          if (uids.has(n.uid) && n.source) yield { uid: n.uid, roh: new Uint8Array(n.source) };
+          if (uids.has(n.uid) && hasContent(n.source)) yield { uid: n.uid, roh: new Uint8Array(n.source) };
       } catch (err) {
         // Eine einzige Mail genügt, und der Server lehnt den ganzen Befehl ab; die übrigen kommen dann einzeln
         if (!isRefusal(err)) throw err;
@@ -100,13 +104,22 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
       const bereich = `${uid}:${uid}`;
       const roh = await (async () => {
         for await (const n of client.fetch(bereich, { uid: true, source: true }, { uid: true }))
-          if (n.uid === uid && n.source) return new Uint8Array(n.source);
+          if (n.uid === uid && hasContent(n.source)) return new Uint8Array(n.source);
         return null;
       })().catch(refusedAsNull);
       if (roh) return roh;
       // Ein Server kann eine kaputte Mail auch ganz auslassen: Weg ist sie erst, wenn sie auch in der Liste fehlt
-      const da = await client.search({ uid: String(uid) }, { uid: true });
+      // strict: Ohne Antwortzeile ist nichts gesagt; imapflow gäbe sonst eine leere Liste zurück
+      const da = await client.search({ uid: String(uid) }, { uid: true, strict: true }).catch((err) => {
+        if (err?.code === "InvalidSearchResponse") return false as const;
+        throw err;
+      });
       return Array.isArray(da) && !da.includes(uid) ? "weg" : null;
+    },
+    async vorhandene(bis) {
+      const uids: number[] = [];
+      for await (const n of client.fetch(`1:${bis}`, { uid: true }, { uid: true })) if (n.uid <= bis) uids.push(n.uid);
+      return uids;
     },
     async ordner() {
       const liste = await client.list();
