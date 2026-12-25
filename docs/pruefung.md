@@ -7,7 +7,11 @@ description: >-
 # Prüfung
 
 Unter **Prüfung** prüft Belegt Hash-Kette, Kopf und Siegel; „Auch alle Dateien prüfen“ liest zusätzlich jedes
-Original und vergleicht es mit seinem Hash. Ein Siegel geht über ein Dokument: den Inhalt der Zeile als Text in fester
+Original und vergleicht es mit seinem Hash. Dabei nennt der Bericht auch Dateien, die
+seit mehr als einem Tag im Speicher liegen und zu keinem Dokument gehören, etwa nach einer abgebrochenen Aufnahme oder
+einer Löschung, bei der eine ältere Version vor dem Entfernen endete. Das ist kein Befund, und Belegt löscht sie nicht
+von selbst; wer sicher ist, entfernt sie unter dem genannten Namen aus `DOCUMENTS_DIR` oder dem Bucket (bei S3 braucht
+der Zugang dafür das Recht, den Bucket aufzulisten). Ein Siegel geht über ein Dokument: den Inhalt der Zeile als Text in fester
 Form mit einer Formatversion, den die Datenbank beim Versiegeln ablegt und der danach nicht mehr geändert werden kann.
 Die Prüfung rechnet jedes Siegel aus seinem Dokument nach und gleicht die Tabellen damit ab; weicht eine Zeile vom
 Dokument ab, steht sie mit der Art `abgleich` in der Liste der Befunde. Siegel, die vor der Umstellung entstanden sind (Migration
@@ -38,7 +42,8 @@ letzte Lauf höchstens zwei Tage alt ist und nichts gefunden hat; **gelb**, wenn
 **Nachweis (PDF)** auf der Seite eines Dokuments fasst zusammen, was Belegt über dieses Original belegen kann: Dateiname,
 Archivnummer, Eingang mit seiner Nummer im Audit-Log, den SHA-256 des Originals, das Siegel der Zeile, den ersten
 Zeitstempel nach dem Eingang (er geht über den Kopf der Hash-Kette und zeigt, dass das Original spätestens dann so
-vorlag), die letzte Prüfung der Kette und den Verlauf. Gedacht für Streit mit Versicherung, Vermieter oder Finanzamt:
+vorlag), die letzte Prüfung der Kette und den Verlauf; nach einer Löschung auch, wer sie
+wann beantragt und bestätigt hat, mit ihrer Nummer im Audit-Log. Gedacht für Streit mit Versicherung, Vermieter oder Finanzamt:
 Wer den SHA-256 einer Datei berechnet und er gleicht dem im Nachweis, hält dasselbe Original in der Hand. Programme
 bekommen dasselbe als JSON unter `GET /api/dokumente/:id/nachweis`.
 
@@ -69,7 +74,7 @@ Dokumente fehlen, ihr Löschnachweis steht im Protokoll. Steuerberatung und Prü
 | `zustellungen.csv` | je Zustellung über das [SMTP-Journal](eingang.md#umschlag) und Empfänger eine Zeile, mit Zeitpunkt und Absender des Umschlags; auch Empfänger in BCC. „Herkunft“ sagt, ob die Angaben aus dem SMTP-Umschlag oder einem [Journalbericht](eingang.md#journalberichte) sind |
 | `tags.csv` | je Dokument und Tag eine Zeile ([Tags und Felder](ordnung.md)) |
 | `felder.csv` | je Dokument und eigenem Feld eine Zeile; Betrag in Euro mit zwei Nachkommastellen, Zahl, Datum, Text oder Ja/Nein in eigener Spalte |
-| `protokoll.csv` | Einträge des Audit-Logs im Zeitraum, je mit dem Hash des Vorgängers und dem eigenen. Der Text einer gelöschten Mail ist durch einen Hinweis ersetzt. Die Hashes der Einträge rechnet Belegt nach, aus der CSV allein geht das nicht. In welches Postfach eine Mail [zurückging](eingang.md#zuruecklegen), steht nur im Export des Inhabers; sonst steht dort „[nur für den Inhaber]“ |
+| `protokoll.csv` | Einträge des Audit-Logs zu den Dokumenten des Zeitraums, auch spätere wie ihre Löschung, und (außer für Prüfer) alle, die im Zeitraum entstanden, je mit dem Hash des Vorgängers und dem eigenen. Der Text einer gelöschten Mail ist durch einen Hinweis ersetzt. Die Hashes der Einträge rechnet Belegt nach, aus der CSV allein geht das nicht. In welches Postfach eine Mail [zurückging](eingang.md#zuruecklegen), steht nur im Export des Inhabers; sonst steht dort „[nur für den Inhaber]“ |
 | `index.xml` | Beschreibung der Tabellen nach dem Beschreibungsstandard, mit dem Typ jeder Spalte |
 | `pruefwert.txt` | Nummer und Hash des letzten Eintrags im Audit-Log beim Export |
 | `pruefsummen.sha256` | SHA-256 jeder Datei im ZIP, prüfbar mit `sha256sum -c pruefsummen.sha256` |

@@ -475,8 +475,8 @@ export const objektsperren = pgTable("objektsperren", {
 });
 
 /**
- * Dateien, die der Speicher nach einer bestätigten Löschung noch nicht entfernen durfte (S3: noch gesperrt); der
- * Worker versucht es wieder, bis es gelingt.
+ * Dateien, die nach einer bestätigten Löschung noch zu entfernen sind, vorgemerkt in derselben Transaktion. Meist
+ * gleich danach erledigt; lehnt der Speicher ab (S3: noch gesperrt), versucht der Worker es wieder, bis es gelingt.
  */
 export const offeneEntfernungen = pgTable("offene_entfernungen", {
   sha256: text("sha256").primaryKey(),

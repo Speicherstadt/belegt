@@ -331,6 +331,18 @@
       }
     }
   ],
+  "audit_unused_label": "Without document",
+  "audit_unused_more": "and {anzahl} more",
+  "audit_unused_files": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "{anzahl} file in storage belongs to no document, for example after an interrupted upload. Nothing is missing from the archive.",
+        "anzahlPlural=other": "{anzahl} files in storage belong to no document, for example after an interrupted upload. Nothing is missing from the archive."
+      }
+    }
+  ],
   "export_title": "Data medium for the tax audit (Z3)",
   "export_intro": "A ZIP with the originals of the period, tables of documents, mails and log, index.xml following the description standard, check value and checksums.",
   "export_from": "From",
@@ -1313,8 +1325,8 @@
   "explain_asn": "The archive number is a running number every document gets when it arrives. It never changes.",
   "explain_seal": "The seal is a fingerprint of the details of the document. If anything changes, it no longer matches.",
   "explain_chain": "Every entry in the log contains the fingerprint of the entry before it. Changing one breaks the chain, and the check shows it.",
-  "explain_hold": "A hold keeps the documents of a period, even after their retention period has ended, for example for a tax audit.",
-  "explain_kind": "The kind says how long a document must stay: required (legal period), voluntary (until a day you choose) or free (no period; can be deleted as long as no hold covers the day it was created).",
+  "explain_hold": "A hold keeps the documents of a period, even after their retention period has ended, for example for a tax audit. Changing the date does not take a document out.",
+  "explain_kind": "The kind says how long a document must stay: required (legal period), voluntary (until a day you choose) or free (no period; can be deleted as long as no hold covers any day ever entered as its creation date).",
   "meldung_details": "Details",
   "notfound_title": "This page does not exist.",
   "notfound_text": "Your documents are not affected.",

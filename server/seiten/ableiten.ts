@@ -9,6 +9,7 @@ import { ableitungen } from "../db/schema.ts";
 import { type Dokument, laden, type Umgebung, zeileAnlegen } from "../dokumente/dokumente.ts";
 import { ausfuehren } from "../inhalt/ocr.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
+import { keepFiles } from "../speicher/file-locks.ts";
 import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { neuerName, type Operation, type SeitenOperation } from "./seiten.ts";
 
@@ -85,6 +86,7 @@ export async function ableiten(
   const dateien: { bytes: Uint8Array; sha256: string }[] = [];
   for (const bytes of neu) dateien.push({ bytes, sha256: await umgebung.speicher.speichern(bytes) });
   return mitAkteur(umgebung.db, akteur, async (tx) => {
+    await keepFiles(tx, umgebung.speicher, dateien);
     const dokumente: Dokument[] = [];
     for (const [i, datei] of dateien.entries()) {
       const dokument = await zeileAnlegen(tx, datei.sha256, {

@@ -17,6 +17,12 @@ describe("Ergebnis der Prüfung als Zeile (Test-Restore)", () => {
     );
   });
 
+  it("nennt Dateien ohne Dokument, ohne einen Befund daraus zu machen", () => {
+    expect(alsText({ ok: true, befunde: [], ...basis, ohneDokument: { anzahl: 2, namen: ["a", "b"] } })).toBe(
+      "3 Dokumente, 5 Siegel und 9 Einträge der Kette geprüft, 3 Originale gegen ihren Hash geprüft; im Speicher 2 Dateien ohne Dokument",
+    );
+  });
+
   it("zählt eins in der Einzahl", () => {
     const eins = { dokumente: 1, siegel: 1, protokoll: 1, dateienGeprueft: 1 };
     expect(alsText({ ok: true, befunde: [], ...eins })).toBe(
