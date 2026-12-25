@@ -11,6 +11,8 @@ const client = {
   optionen: [] as Record<string, unknown>[],
   /** Der Ordner lässt sich nicht öffnen (etwa NONEXISTENT) */
   oeffnenFehler: false,
+  geoeffnet: [] as unknown[],
+  mails: [] as { uid: number; source: Buffer }[],
 };
 
 vi.mock("imapflow", () => ({
@@ -24,9 +26,17 @@ vi.mock("imapflow", () => ({
       connect: async () => {},
       logout: async () => {},
       close: () => client.aufrufe.push("close"),
-      mailboxOpen: async () => {
+      mailboxOpen: async (pfad: string, { readOnly }: { readOnly: boolean }) => {
+        client.geoeffnet.push([pfad, readOnly]);
         if (client.oeffnenFehler) throw new Error("Command failed");
-        return { uidValidity: 7n };
+        return { uidValidity: 7n, uidNext: 1 };
+      },
+      // „n:*“ liefert immer auch die letzte Mail (RFC 3501, 6.4.8)
+      async *fetch(bereich: string, { source }: { source?: boolean }) {
+        client.aufrufe.push(`${source ? "Inhalt" : "UIDs"} ${bereich}`);
+        const ab = Number(bereich.split(":")[0]);
+        for (const [i, mail] of client.mails.entries())
+          if (mail.uid >= ab || i === client.mails.length - 1) yield source ? mail : { uid: mail.uid };
       },
       messageDelete: async (range: string) => {
         client.aufrufe.push(`delete ${range}`);
@@ -39,7 +49,7 @@ vi.mock("imapflow", () => ({
       messageFlagsAdd: async () => true,
       list: async () => [
         { path: "INBOX", name: "INBOX", parent: [], flags: new Set() },
-        { path: "Ablage", name: "Ablage", specialUse: "\\Trash", parent: [], flags: new Set() },
+        { path: "Ablage", name: "Ablage", specialUse: "\\Trash", parent: [], flags: new Set(["\\Trash"]) },
         { path: "[Gmail]/Papierkorb", name: "Papierkorb", parent: [], flags: new Set() },
         { path: "Gelöschte Elemente", name: "Gelöschte Elemente", parent: [], flags: new Set() },
         { path: "Archiv", name: "Archiv", specialUse: "\\Archive", parent: [], flags: new Set() },
@@ -64,6 +74,16 @@ describe("imapflow: Löschen und Verschieben nur über die UID", () => {
   beforeEach(() => {
     client.aufrufe = [];
     client.optionen = [];
+  });
+
+  it("nennt für „alle Ordner“ die ohne Papierkorb und öffnet sie nur lesend", async () => {
+    const { alleOrdner } = await imapOeffnen({ ...zugang, schreiben: false });
+    expect((await alleOrdner!.auflisten()).filter((o) => !o.ausgenommen).map((o) => o.pfad)).toEqual([
+      "INBOX",
+      "Archiv",
+    ]);
+    expect(await alleOrdner!.oeffnen("Archiv")).toEqual({ uidValidity: 7 });
+    expect(client.geoeffnet.at(-1)).toEqual(["Archiv", true]);
   });
 
   it("gibt TLS, STARTTLS-Pflicht und OAuth-Token korrekt an ImapFlow weiter", async () => {
@@ -128,5 +148,31 @@ describe("imapflow: Löschen und Verschieben nur über die UID", () => {
       { id: "Gelöschte Elemente", pfad: "Gelöschte Elemente", papierkorb: true },
       { id: "Archiv", pfad: "Archiv", papierkorb: false },
     ]);
+  });
+});
+
+describe("imapflow: neue Mails", () => {
+  const holen = async (seit: number) => {
+    const uids: number[] = [];
+    for await (const n of (await imapOeffnen({ ...zugang, schreiben: false })).neue(seit)) uids.push(n.uid);
+    return uids;
+  };
+  beforeEach(() => {
+    client.aufrufe = [];
+    client.mails = [1, 2, 7].map((uid) => ({ uid, source: Buffer.from(`Mail ${uid}`) }));
+  });
+
+  it("überträgt keinen Inhalt, wenn der Ordner seit dem letzten Abruf keine neue Mail hat", async () => {
+    expect(await holen(7)).toEqual([]);
+    client.mails = [];
+    expect(await holen(0)).toEqual([]);
+    expect(client.aufrufe).toEqual(["UIDs 8:*", "UIDs 1:*"]);
+  });
+
+  // Der nachgebaute Server nennt immer UIDNEXT 1
+  it("holt neue Mails, auch wenn der Server ein falsches UIDNEXT nennt", async () => {
+    expect(await holen(2)).toEqual([7]);
+    expect(await holen(0)).toEqual([1, 2, 7]);
+    expect(client.aufrufe).toEqual(["UIDs 3:*", "Inhalt 3:*", "UIDs 1:*", "Inhalt 1:*"]);
   });
 });

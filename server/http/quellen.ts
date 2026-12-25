@@ -1,4 +1,4 @@
-import type { MailboxActionLog, MailboxFolders } from "../../shared/api/operations.ts";
+import type { FetchedFolders, MailboxActionLog, MailboxFolders } from "../../shared/api/operations.ts";
 import {
   abrufen,
   type Ordner,
@@ -9,6 +9,7 @@ import {
   aktivSetzen as quelleSchalten,
 } from "../mail/abruf.ts";
 import { listMailboxFolders, loadMailboxActionLog, MailboxActionInput, setMailboxAction } from "../mail/actions.ts";
+import { listFetchedFolders } from "../mail/all-folders.ts";
 import { CompanyAccessError, NO_COMPANY_ACCESS } from "../mail/company-access.ts";
 import { MailboxInactiveError } from "../mail/mailbox-active.ts";
 import { fehlerGrund, GRUND_MELDUNG, verbindungPruefen } from "../mail/pruefen.ts";
@@ -125,6 +126,14 @@ function abrufRouten(app: App, umgebung: AppUmgebung) {
       if (err instanceof MailboxInactiveError) return c.json({ fehler: err.message }, 409);
       throw err;
     }
+  });
+
+  // Was ein Postfach mit allen Ordnern umfasst; Namen von Ordnern können privat sein, daher nur für den Inhaber
+  app.get("/api/quellen/:id/abgerufene-ordner", async (c) => {
+    if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
+    const id = Id.safeParse(c.req.param("id"));
+    const ordner = id.success ? await listFetchedFolders(umgebung.db, id.data) : null;
+    return ordner ? c.json({ ordner } satisfies FetchedFolders) : c.json({ fehler: "Nicht gefunden" }, 404);
   });
 
   // Ordner des Kontos, für die Wahl des Zielordners beim Verschieben

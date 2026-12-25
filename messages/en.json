@@ -1589,6 +1589,14 @@
   "mailboxes_on": "Activate",
   "mailboxes_on_named": "Activate mailbox “{name}”",
   "mailboxes_inactive": "deactivated, not fetched",
+  "mailboxes_all_folders": "all folders",
+  "mailboxes_folders_title": "Which folders?",
+  "mailboxes_folders_fetched": "Fetched",
+  "mailboxes_folders_other": "Connected as a mailbox of its own",
+  "mailboxes_folders_excluded": "Left out",
+  "mailboxes_folders_none": "The folders appear here after the first fetch.",
+  "mailbox_action_all_folders": "Applies to every fetched folder of this mailbox, including future ones.",
+  "mailboxes_oauth_note_all": "This mailbox is connected through {anbieter} with all folders. Server and user change there; the name can be changed here.",
   "webhooks_edit": "Edit",
   "webhooks_edit_named": "Edit webhook “{name}”",
   "webhooks_remove": "Remove",
@@ -1771,7 +1779,10 @@
   "company_mail_status_new": "new",
   "company_mail_status_gone": "no longer in Microsoft 365",
   "company_mail_folders": "What is archived",
-  "company_mail_folders_help": "Only these folders themselves. Belegt does not archive subfolders, including those an Outlook rule moves mail to, or the online archive.",
+  "company_mail_folders_help": "Only these folders themselves. Belegt then does not archive subfolders or folders an Outlook rule moves mail to, nor the online archive.",
+  "company_mail_folders_all": "All folders, including subfolders and future ones",
+  "company_mail_folders_some": "Only Inbox and Sent, without subfolders",
+  "company_mail_folders_all_help": "Including folders an Outlook rule moves mail to, and private ones. Drafts, trash, junk, outbox, calendar, contacts, tasks and notes are left out, as is the online archive.",
   "company_mail_inbox": "Inbox",
   "company_mail_sent": "Sent",
   "company_mail_connect": [
@@ -1784,7 +1795,7 @@
       }
     }
   ],
-  "company_mail_connect_none": "Choose at least one mailbox and one folder.",
+  "company_mail_connect_none": "Choose at least one mailbox and what is archived.",
   "company_mail_connecting": "Connecting …",
   "company_mail_progress": "{stand} of {gesamt} checked. Keep this page open until then.",
   "company_mail_connect_ok": [

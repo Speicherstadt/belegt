@@ -245,6 +245,8 @@ export const quellen = pgTable(
      */
     ciphertext: bytea("ciphertext"),
     firmenpostfachId: uuid("firmenpostfach_id").references(() => companyMailboxes.id),
+    /** Alle Ordner mit Mails statt nur ordner; der Stand je Ordner steht dann in quellen_ordner (server/mail/all-folders.ts) */
+    alleOrdner: boolean("alle_ordner").notNull().default(false),
     letzteUid: bigint("letzte_uid", { mode: "number" }).notNull().default(0),
     uidValidity: bigint("uid_validity", { mode: "number" }),
     letzterAbruf: timestamp("letzter_abruf", { withTimezone: true }),
@@ -284,6 +286,7 @@ export const quellen = pgTable(
       "quellen_geheimnis",
       sql`case when ${t.ciphertext} is null then ${t.firmenpostfachId} is not null or not ${t.aktiv} else ${t.firmenpostfachId} is null end`,
     ),
+    check("quellen_alle_ordner", sql`not ${t.alleOrdner} or ${t.art} = 'imap'`),
     check("quellen_port", sql`${t.port} between 1 and 65535`),
     check("quellen_art", sql`${t.art} in ('imap', 'jmap')`),
     check("quellen_oauth", sql`${t.oauth} is null or (${t.oauth} in ('microsoft', 'google') and ${t.art} = 'imap')`),
@@ -310,6 +313,30 @@ export const abrufSperren = pgTable("abruf_sperren", {
   inhaber: uuid("inhaber").notNull(),
   seit: timestamp("seit", { withTimezone: true }).notNull(),
 });
+
+/**
+ * Stand des Abrufs je Ordner einer Quelle mit alle_ordner. Kein Audit-Log: Namen von Ordnern können privat sein, und das
+ * Log vergisst nichts. Jede aufgenommene Mail steht ohnehin darin.
+ */
+export const mailboxFolders = pgTable(
+  "quellen_ordner",
+  {
+    quelleId: uuid("quelle_id")
+      .notNull()
+      .references(() => quellen.id, { onDelete: "cascade" }),
+    /** Voller Pfad */
+    ordner: text("ordner").notNull(),
+    /** Für den Schlüssel: Ein langer Pfad passt in keinen Index */
+    ordnerHash: text("ordner_hash").notNull().generatedAlwaysAs(sql`md5(ordner)`),
+    /** Entwürfe, Papierkorb, Spam, Kalender und Ähnliches (server/mail/mail-folders.ts): gelistet, nie abgerufen */
+    ausgenommen: boolean("ausgenommen").notNull(),
+    /** null: noch nicht abgerufen */
+    uidValidity: bigint("uid_validity", { mode: "number" }),
+    letzteUid: bigint("letzte_uid", { mode: "number" }).notNull().default(0),
+    fehler: text("fehler"),
+  },
+  (t) => [primaryKey({ columns: [t.quelleId, t.ordnerHash] })],
+);
 
 /**
  * Angaben zum Betrieb für Verfahrensdokumentation, Z3-Export und Fristen; genau eine Zeile, protokolliert.

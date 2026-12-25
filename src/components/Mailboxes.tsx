@@ -8,6 +8,7 @@ import { zeitpunkt } from "../lib/format.ts";
 import { accessKeys, mailboxKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 import { verwaltungsKarte } from "./Ausklappbar.tsx";
+import { FetchedFolderList } from "./FetchedFolderList.tsx";
 import { MailboxAction } from "./MailboxAction.tsx";
 import { MailboxAnlegen, type PostfachEingabe } from "./MailboxAnlegen.tsx";
 import { OAUTH } from "./MailboxAnlegenTeile.tsx";
@@ -155,7 +156,7 @@ export function QuelleEintrag({
       <span className="flex flex-col">
         <span className="font-medium [overflow-wrap:anywhere]">
           {q.name} · {q.art === "jmap" ? "JMAP" : q.oauth ? `IMAP (${OAUTH[q.oauth]})` : "IMAP"} · {q.benutzer}@{q.host}
-          :{q.port}/{q.ordner}
+          :{q.port}/{q.alleOrdner ? m.mailboxes_all_folders() : q.ordner}
         </span>
         <span className="text-muted">
           {!q.aktiv && `${m.mailboxes_inactive()} · `}
@@ -175,6 +176,7 @@ export function QuelleEintrag({
       )}
       <MailboxEdit quelle={q} inhaber={inhaber} nachEntfernen={nachEntfernen} />
       <MailboxAction quelle={q} inhaber={inhaber} />
+      {inhaber && q.alleOrdner && <FetchedFolderList quelle={q} />}
     </li>
   );
 }

@@ -36,6 +36,8 @@ export async function aendern(
   return mitAkteur(db, akteur, async (tx) => {
     const [alt] = await tx.select().from(quellen).where(eq(quellen.id, id)).for("update");
     if (!alt) return null;
+    if (alt.alleOrdner && felder.ordner !== undefined)
+      return { fehler: "Dieses Postfach ist mit allen Ordnern angebunden, ein einzelner lässt sich nicht wählen" };
     const andererServer = (["host", "port", "benutzer"] as const).some(
       (k) => felder[k] !== undefined && felder[k] !== alt[k],
     );

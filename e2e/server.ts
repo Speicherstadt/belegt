@@ -96,6 +96,7 @@ const belegschaft = [
 ];
 for (const u of [...belegschaft, testUser("clara")])
   microsoft.postfach(u.mail!, { freigeben: !u.mail!.startsWith("gesperrt") });
+for (const gesendet of ["Kunden", "Entwürfe"]) microsoft.postfach("anna@firma.example", { gesendet });
 const listen = { anzahl: 0 };
 const microsoftAbfragen = (url: string, init: RequestInit) => {
   if (String(init.body).includes("client_secret=falsch")) listen.anzahl = 0;
