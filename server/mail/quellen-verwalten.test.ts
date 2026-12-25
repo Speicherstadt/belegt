@@ -177,6 +177,39 @@ describe.skipIf(!testDatenbankUrl)("Postfächer ändern und entfernen", () => {
     expect(p.konto("anderer@example.org").aufrufe).toEqual([]);
   });
 
+  // Postgres nimmt je Abfrage höchstens 65 535 Parameter; je Mail sind es elf
+  it("stellt ein Postfach auch mit Tausenden vorgemerkten Aktionen um", async () => {
+    const benutzer = "viele@example.org";
+    const id = await quelle(benutzer);
+    p.konto(benutzer).ordner.set("Archiv", p.neuerOrdner());
+    const action = { aktion: "verschieben", ziel: "Archiv" };
+    expect((await senden("POST", `/api/quellen/${id}/aktion`, action)).status).toBe(200);
+    p.einliefern(benutzer, mailRoh(1, "viele"));
+    await senden("POST", `/api/quellen/${id}/abrufen`);
+    await t.sql`insert into postfach_mails (quelle_id, dokument_id, sha256, ordner, uid_validity, uid, archiviert_am)
+                select quelle_id, dokument_id, sha256, ordner, uid_validity, uid + i, archiviert_am
+                  from postfach_mails, generate_series(1, 6999) i where quelle_id = ${id}`;
+    const change = { benutzer: "viele-neu@example.org", passwort: "neues-passwort-6" };
+    expect((await senden("PATCH", `/api/quellen/${id}`, change)).status).toBe(200);
+    expect(
+      await t.sql`select m.status, a.aktion, a.ziel, a.ordner, a.ergebnis, a.meldung, count(distinct a.uid)::int as n
+                    from postfach_mails m join postfach_aktionen a
+                      on a.postfach_mail_id = m.id and a.dokument_id = m.dokument_id and a.quelle_id = m.quelle_id
+                     and a.uid = m.uid and a.uid_validity = m.uid_validity
+                   where m.quelle_id = ${id} group by 1, 2, 3, 4, 5, 6`,
+    ).toEqual([
+      {
+        status: "entfallen",
+        aktion: "verschieben",
+        ziel: "Archiv",
+        ordner: "INBOX",
+        ergebnis: "entfallen",
+        meldung: "Das Postfach wurde auf einen anderen Server, Port oder Benutzer umgestellt",
+        n: 7000,
+      },
+    ]);
+  });
+
   it("lässt den zurückgesetzten Abrufstand stehen, wenn das Postfach mitten im Abruf geändert wird", async () => {
     const benutzer = "rennen@example.org";
     const id = await quelle(benutzer);
