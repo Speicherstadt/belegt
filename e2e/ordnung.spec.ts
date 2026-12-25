@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { eintrag, filterOeffnen } from "./liste.ts";
 
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
 
@@ -31,9 +32,9 @@ test("Tag anlegen, einem Dokument zuweisen und im Archiv danach filtern", async 
 
   await page.goto("/eingang");
   await page.getByRole("link", { name }).click();
-  const ordnung = page.locator("section", { has: page.getByRole("heading", { name: "Ordnung", exact: true }) });
-  await ordnung.getByRole("combobox", { name: "Tag", exact: true }).selectOption({ label: tag });
-  await ordnung.getByRole("button", { name: "Hinzufügen" }).click();
+  const ordnung = page.locator("section", { has: page.getByRole("heading", { name: "Tags und Felder", exact: true }) });
+  await ordnung.getByRole("button", { name: "Tag hinzufügen" }).click();
+  await ordnung.getByRole("button", { name: tag, exact: true }).click();
   await expect(ordnung.getByRole("button", { name: `Tag ${tag} entfernen` })).toBeVisible();
   await page.getByRole("tab", { name: "Verlauf" }).click();
   await expect(page.locator("section", { has: page.getByRole("heading", { name: "Verlauf" }) })).toContainText(
@@ -46,18 +47,19 @@ test("Tag anlegen, einem Dokument zuweisen und im Archiv danach filtern", async 
 
   await page.goto("/archiv");
   await expect(page.getByRole("link", { name: anderes })).toBeVisible();
+  await filterOeffnen(page);
   await page.getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("button", { name: tag, exact: true }).click();
   await expect(page.getByRole("button", { name: tag, exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("link", { name: anderes })).toHaveCount(0);
-  await expect(page.getByRole("row", { name: new RegExp(name) })).toContainText(tag);
+  await expect(eintrag(page, name)).toContainText(tag);
   // Die Suche findet den Namen des Tags
   // Zweiter Klick schließt den Tag aus: Das Dokument mit dem Tag fällt weg, das andere kommt wieder
   await page.getByRole("button", { name: tag, exact: true }).click();
   await expect(page.getByRole("link", { name: anderes })).toBeVisible();
   await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: `Tag ${tag} aus dem Filter nehmen` }).click();
+  await page.getByRole("button", { name: `Filter Nicht: ${tag} aufheben` }).click();
   await page.getByRole("searchbox", { name: "Volltext in Dokumenten, Mails und Anhängen oder ASN" }).fill(`"${tag}"`);
   await expect(page.getByRole("link", { name })).toBeVisible();
   await expect(page.getByRole("link", { name: anderes })).toHaveCount(0);
@@ -72,6 +74,7 @@ test("Escape gibt den Fokus an den Knopf zurück: Tags, Korrespondent, Dokumentt
   for (const { pfad, name } of filter)
     expect((await page.request.post(`/api/${pfad}`, { data: { name } })).status(), pfad).toBe(201);
   await page.goto("/archiv");
+  await filterOeffnen(page);
   const main = page.getByRole("main");
   const volltext = page.getByRole("searchbox", { name: /^Volltext/ });
   for (const { knopf, name } of filter) {
@@ -84,9 +87,8 @@ test("Escape gibt den Fokus an den Knopf zurück: Tags, Korrespondent, Dokumentt
     await page.keyboard.press("Escape");
     await expect(feld).toHaveCount(0);
     await expect(ausloeser).toBeFocused();
-    // Mit einer Wahl steht × oder ein Chip zwischen Knopf und Fläche
     await page.keyboard.press("Enter");
-    await main.getByRole("listitem").getByRole("button", { name }).click();
+    await main.getByRole("listitem").getByRole("button", { name, exact: true }).click();
     if (!(await feld.count())) await ausloeser.click();
     await feld.focus();
     await page.keyboard.press("Escape");
@@ -113,6 +115,7 @@ test("Tag-Filter: alle gewählten oder mindestens einer", async ({ page }, info)
   await r.post(`/api/dokumente/${id(zweites)}/ordnung`, { data: { tagsHinzu: [tagB.id] } });
 
   await page.goto("/archiv");
+  await filterOeffnen(page);
   await page.getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("button", { name: `Modus A ${projekt}`, exact: true }).click();
   await page.getByRole("button", { name: `Modus B ${projekt}`, exact: true }).click();
@@ -143,13 +146,13 @@ test("ein Betragsfeld definieren, „1.234,56“ eingeben und nach Betrag filter
 
   await page.goto("/eingang");
   await page.getByRole("link", { name }).click();
-  const ordnung = page.locator("section", { has: page.getByRole("heading", { name: "Ordnung", exact: true }) });
+  const ordnung = page.locator("section", { has: page.getByRole("heading", { name: "Tags und Felder", exact: true }) });
   const eingabe = ordnung.getByLabel(`${feld} (EUR)`);
   await eingabe.fill("12,345");
-  await ordnung.getByRole("button", { name: `${feld} speichern` }).click();
+  await eingabe.press("Enter");
   await expect(ordnung.getByRole("alert")).toContainText("Kein Betrag");
   await eingabe.fill("1.234,56");
-  await ordnung.getByRole("button", { name: `${feld} speichern` }).click();
+  await eingabe.press("Enter");
   await page.getByRole("tab", { name: "Verlauf" }).click();
   await expect(page.locator("section", { has: page.getByRole("heading", { name: "Verlauf" }) })).toContainText(
     `Feld gesetzt: ${feld}`,
@@ -158,6 +161,7 @@ test("ein Betragsfeld definieren, „1.234,56“ eingeben und nach Betrag filter
   await expect(ordnung.getByLabel(`${feld} (EUR)`)).toHaveValue("1234,56");
 
   await page.goto("/archiv");
+  await filterOeffnen(page);
   await page.getByRole("combobox", { name: "Feld", exact: true }).selectOption({ label: `${feld} (EUR)` });
   await page.getByRole("combobox", { name: "Bedingung" }).selectOption("bereich");
   await page.getByRole("textbox", { name: "Von", exact: true }).fill("1.000,00");
@@ -189,16 +193,15 @@ test("Mehrfachauswahl: alle auf der Seite wählen und in einem Schritt einen Tag
   await expect(leiste.getByRole("button", { name: "Tags" })).toHaveAttribute("aria-expanded", "true");
   const liste = page.getByRole("region", { name: "Tags" });
   await liste.getByRole("searchbox").fill(tag);
-  const eintrag = liste.getByRole("button", { name: tag, exact: true });
-  await expect(eintrag).toHaveAttribute("aria-pressed", "false");
+  const wahl = liste.getByRole("button", { name: tag, exact: true });
+  await expect(wahl).toHaveAttribute("aria-pressed", "false");
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     expect((await axe(page)).violations, colorScheme).toEqual([]);
   }
-  await eintrag.click();
+  await wahl.click();
   // Die Auswahl bleibt, damit man weitere Tags setzen kann; das Häkchen zeigt, dass alle ihn haben
-  await expect(eintrag).toHaveAttribute("aria-pressed", "true");
+  await expect(wahl).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("checkbox", { name: "Alle auf dieser Seite auswählen" })).toBeChecked();
-  for (const n of [1, 2])
-    await expect(page.getByRole("row", { name: new RegExp(`${praefix}-${n}`) })).toContainText(tag);
+  for (const n of [1, 2]) await expect(eintrag(page, `${praefix}-${n}`)).toContainText(tag);
 });

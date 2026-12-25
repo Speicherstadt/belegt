@@ -68,7 +68,7 @@ function SortKopf({
 }
 
 /** Text mit markierten Suchtreffern */
-function Markiert({ text, suche }: { text: string; suche: string }) {
+export function Markiert({ text, suche }: { text: string; suche: string }) {
   return (
     <>
       {trefferTeile(text, suche).map((t, i) =>
@@ -89,7 +89,7 @@ function Markiert({ text, suche }: { text: string; suche: string }) {
  * Ausschnitt aus dem Text, in dem eine Suche trifft (vom Server, Treffer zwischen \u0002 und \u0003): zeigt, warum ein
  * Dokument gefunden wurde, auch wenn das Wort nicht im Namen steht
  */
-function Ausschnitt({ text }: { text: string | null }) {
+export function Ausschnitt({ text }: { text: string | null }) {
   if (!text) return null;
   return (
     <span className="mt-1 line-clamp-3 font-normal text-muted text-xs">
@@ -114,7 +114,9 @@ export function Ordnungszeile({ d }: { d: Eintrag }) {
   return (
     <span className="mt-1 flex flex-wrap items-center gap-1.5 font-normal">
       {d.korrespondent && <PartyChip korrespondent={d.korrespondent} />}
-      {d.dokumenttyp && <span className="text-muted text-xs">{d.dokumenttyp.name}</span>}
+      {d.dokumenttyp && (
+        <span className="min-w-0 text-muted text-xs [overflow-wrap:anywhere]">{d.dokumenttyp.name}</span>
+      )}
       {d.tags.map((t) => (
         <TagChip key={t.id} tag={t} />
       ))}
@@ -195,8 +197,8 @@ export function DocumentTable({
               </td>
               <td className="px-3 py-3">{aufbewahrung(d)}</td>
               <td className="px-3 py-3 text-muted">{d.mimeType}</td>
-              <td className="px-3 py-3 text-right tabular-nums">{groesse(d.groesse)}</td>
-              <td className="px-3 py-3 text-right tabular-nums">{zeitpunkt(d.eingegangenAm)}</td>
+              <td className="px-3 py-3 whitespace-nowrap text-right tabular-nums">{groesse(d.groesse)}</td>
+              <td className="px-3 py-3 whitespace-nowrap text-right tabular-nums">{zeitpunkt(d.eingegangenAm)}</td>
             </tr>
           ))}
         </tbody>

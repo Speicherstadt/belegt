@@ -65,3 +65,42 @@ test("Schnellmodus: gehaltenes Enter ordnet nichts ungesehen ein", async ({ page
   expect(aktuellesDokument(page)).toBe(erstes);
   expect(await einordnungen(page, erstes)).toBe(0);
 });
+
+// Enter gehört dem Element mit dem Fokus: Sonst wäre das Dokument versiegelt und jahrelang gesperrt, ohne dass es jemand wollte
+test("Schnellmodus: Enter im eigenen Feld, in der Tagsuche und auf einer Karte ordnet nicht ein", async ({
+  page,
+}, info) => {
+  const kennung = `enter-${info.project.name}`;
+  await page.request.post("/api/felder", { data: { name: kennung, typ: "betrag" } });
+  await page.request.post("/api/tags", { data: { name: `Tag ${kennung}` } });
+  await schnellmodus(page, kennung);
+  const id = aktuellesDokument(page);
+  const stand = async () => (await page.request.get(`/api/dokumente/${id}`)).json();
+  const karte = page.getByRole("region", { name: "Tags und Felder" });
+
+  const feld = karte.getByLabel(new RegExp(`^${kennung}`));
+  await feld.fill("12,50");
+  await feld.press("Enter");
+  await expect(karte.getByRole("status").filter({ hasText: "Gespeichert" })).toBeVisible();
+
+  await karte.getByRole("button", { name: "Tag hinzufügen" }).click();
+  const suche = karte.getByRole("searchbox", { name: "Tags durchsuchen" });
+  await suche.fill(`Tag ${kennung}`);
+  await suche.press("Enter");
+  await expect.poll(async () => (await stand()).tags.length).toBe(1);
+  await suche.press("Escape");
+
+  await page.locator("summary", { hasText: "Angaben" }).press("Enter");
+  await expect(page.getByTestId("asn")).toBeVisible();
+  // Auswahl und Verweis außerhalb des Formulars
+  await karte.getByLabel("Dokumenttyp").press("Enter");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(1000);
+  expect(aktuellesDokument(page)).toBe(id);
+  expect((await stand()).einordnung).toBeNull();
+
+  // Aus dem Formular selbst ordnet Enter weiter ein, auch aus einem Textfeld
+  await page.getByLabel("Titel (optional)").press("Enter");
+  await expect(page).not.toHaveURL(new RegExp(id));
+  expect((await stand()).einordnung).not.toBeNull();
+});

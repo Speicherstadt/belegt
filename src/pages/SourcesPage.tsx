@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { ApiTokens } from "../components/ApiTokens.tsx";
 import { CompanyMailboxes } from "../components/CompanyMailboxes.tsx";
 import { Mailboxes } from "../components/Mailboxes.tsx";
 import { PageHeader } from "../components/PageHeader.tsx";
 import { PaperlessImport } from "../components/PaperlessImport.tsx";
 import { Reiterleiste, useBereich } from "../components/Reiter.tsx";
-import { Rules } from "../components/Rules.tsx";
 import { ScannerAnbinden } from "../components/ScannerAnbinden.tsx";
 import { Scanning } from "../components/Scanning.tsx";
 import { Webhooks } from "../components/Webhooks.tsx";
@@ -22,8 +22,21 @@ const NAMEN: Record<Bereich, () => string> = {
   schnittstelle: () => m.sources_tab_api(),
 };
 
+/** Wo die Regeln stehen; nur für Rollen, die die Seite Workflows im Menü haben */
+function RulesHint() {
+  return (
+    <p className="m-0 text-muted text-sm">
+      {m.sources_rules_hint()}{" "}
+      <Link to="/workflows" search={{ bereich: "vorschlaege" }} className="text-fg underline underline-offset-2">
+        {m.sources_rules_link()}
+      </Link>
+      .
+    </p>
+  );
+}
+
 /**
- * Wie Dokumente hereinkommen, in Reitern (der Reiter steht in der Adresse, ?bereich=): Postfächer mit ihren Regeln,
+ * Wie Dokumente hereinkommen, in Reitern (der Reiter steht in der Adresse, ?bereich=): Postfächer,
  * Scannen, der Umzug aus Paperless-ngx und die Schnittstelle; die letzten beiden nur für den Inhaber
  */
 export function SourcesPage() {
@@ -48,7 +61,7 @@ export function SourcesPage() {
             <Mailboxes />
             {inhaber && <CompanyMailboxes anbieter="microsoft" />}
             {inhaber && <CompanyMailboxes anbieter="google" />}
-            <Rules />
+            {(inhaber || ich.data?.role === "steuerberatung") && <RulesHint />}
           </>
         )}
         {bereich === "scannen" && (

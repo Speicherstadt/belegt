@@ -30,9 +30,8 @@ export function SavedViews({ ansichten }: { ansichten: GespeicherteAnsicht[] }) 
   const fehler = ordnen.error ?? loeschen.error ?? umbenennen.error;
 
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer font-medium">{m.views_manage()}</summary>
-      <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0">
+    <section aria-label={m.views_manage()} className="rounded-lg border border-border p-3 text-sm">
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {eigene.map((a, i) => (
           <li key={a.id} className="flex flex-wrap items-center gap-2">
             {bearbeitet === a.id ? (
@@ -102,6 +101,6 @@ export function SavedViews({ ansichten }: { ansichten: GespeicherteAnsicht[] }) 
           {fehler.message}
         </p>
       )}
-    </details>
+    </section>
   );
 }

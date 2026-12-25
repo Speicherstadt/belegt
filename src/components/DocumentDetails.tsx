@@ -4,6 +4,7 @@ import { api } from "../lib/api.ts";
 import { groesse, tag, zeitpunkt } from "../lib/format.ts";
 import { documentKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
+import { CollapsibleCard } from "./CollapsibleCard.tsx";
 import { operationLabel } from "./Derivations.tsx";
 import { Explain } from "./WasIstDas.tsx";
 
@@ -92,14 +93,16 @@ export function DocumentDetails({ d }: { d: Awaited<ReturnType<typeof api.dokume
   );
 }
 
-/** Angaben zum Original: ASN, Quelle, Eingang, Typ, Größe, Text (Reiter „Einordnung“, die ASN braucht man oft) */
+/** Angaben zum Original: ASN, Quelle, Eingang, Typ, Größe, Text (Reiter „Einordnung“, zugeklappt; die ASN steht schon im Kopf) */
 export function DocumentFacts({ d }: { d: Awaited<ReturnType<typeof api.dokument>> }) {
   const inhalt = useQuery({ queryKey: documentKeys.content(d.id), queryFn: () => api.inhalt(d.id) });
+  const partial = inhalt.data?.ocrSeiten;
   return (
-    <section aria-labelledby="angaben" className="flex flex-col gap-2 rounded-lg border border-border p-4">
-      <h2 id="angaben" className="m-0 font-semibold text-base">
-        {m.doc_details()}
-      </h2>
+    <CollapsibleCard
+      title={m.doc_details()}
+      hint={`${m.col_asn()} ${d.asn}`}
+      note={partial && m.doc_text_ocr_partial({ gelesen: String(partial.gelesen), gesamt: String(partial.gesamt) })}
+    >
       <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
         <Explain term="asn" row>
           {(knopf, satz) => (
@@ -132,18 +135,10 @@ export function DocumentFacts({ d }: { d: Awaited<ReturnType<typeof api.dokument
                 : inhalt.data.ocr
                   ? m.doc_text_ocr({ anzahl: String(inhalt.data.textLaenge) })
                   : m.doc_text_file({ anzahl: String(inhalt.data.textLaenge) })}
-              {inhalt.data.ocrSeiten && (
-                <p className="m-0 mt-1">
-                  {m.doc_text_ocr_partial({
-                    gelesen: String(inhalt.data.ocrSeiten.gelesen),
-                    gesamt: String(inhalt.data.ocrSeiten.gesamt),
-                  })}
-                </p>
-              )}
             </dd>
           </>
         )}
       </dl>
-    </section>
+    </CollapsibleCard>
   );
 }

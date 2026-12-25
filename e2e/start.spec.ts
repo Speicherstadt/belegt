@@ -6,7 +6,7 @@ const SEITEN = [
   { pfad: "/", titel: "Start" },
   { pfad: "/eingang", titel: "Eingang" },
   { pfad: "/archiv", titel: "Archiv" },
-  { pfad: "/ordnung", titel: "Ordnung" },
+  { pfad: "/ordnung", titel: "Tags und Felder" },
   { pfad: "/fristen", titel: "Fristen" },
   { pfad: "/pruefung", titel: "Prüfung" },
   { pfad: "/quellen", titel: "Quellen" },

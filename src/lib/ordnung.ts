@@ -1,4 +1,4 @@
-import { dateRangeBounds } from "../../shared/date-range.ts";
+import { type DateRange, dateRangeBounds } from "../../shared/date-range.ts";
 import { type FieldType, type FieldValue, parseAmount } from "../../shared/organization.ts";
 import { m } from "../paraglide/messages.js";
 import type { Feld, ListenFilter } from "./api.ts";
@@ -12,6 +12,18 @@ export const FELDTYP_LABEL: Record<FieldType, () => string> = {
   ja_nein: () => m.field_type_bool(),
   auswahl: () => m.field_type_choice(),
   link: () => m.field_type_link(),
+};
+
+/** Name eines Felds als Beschriftung, bei Beträgen mit der Währung */
+export const feldLabel = (f: Feld) => (f.typ === "betrag" ? `${f.name} (EUR)` : f.name);
+
+export const DATE_RANGE_LABEL: Record<DateRange, () => string> = {
+  "": () => m.date_filter_any(),
+  "7t": () => m.date_filter_7d(),
+  "30t": () => m.date_filter_30d(),
+  jahr: () => m.date_filter_year(),
+  vorjahr: () => m.date_filter_last_year(),
+  eigen: () => m.date_filter_custom(),
 };
 
 /** Ein Feldwert zum Lesen: Betrag mit Euro, Datum nach der Sprache, ja oder nein */

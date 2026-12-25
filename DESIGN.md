@@ -47,7 +47,14 @@ kannst.“ (`app_claim`).
   steht die Einordnung, rechts Vorschau, Prüfwerte, Löschung. Tab-Reihenfolge: erst die linke Spalte, dann die rechte.
 - Formulare einspaltig höchstens `36rem`, ab 768 px zweispaltig (6 + 6 Spalten). Fließtext höchstens `65ch`.
 - Die Archivliste zeigt unter 1024 px weder Typ noch Größe; der Name ist mindestens `14rem` breit, damit er nicht mitten
-  im Wort bricht. Die Filterzeile steht unter 768 px so: Suche in eigener Zeile, Art und Tags darunter, je halbe Breite.
+  im Wort bricht.
+- **Filter im Archiv:** Über der Liste stehen Suche und Hauptaktionen, dann die Schnellfilter nach Aufbewahrung und
+  **ein** Knopf „Filter“ (`aria-expanded`, Zahl der aktiven Filter), der alles Weitere auf- und zuklappt. Er beginnt
+  zugeklappt, auch wenn Filter aus der Adresse kommen: Was gilt, steht immer als Marke darunter, jede mit × zu
+  entfernen, dazu „Filter zurücksetzen“ (`ActiveFilters.tsx`). Ein neuer Filter bekommt eine Marke in
+  `src/lib/active-filters.ts`, kein eigenes ×. Beim Entfernen geht der Fokus auf die Nachbarmarke, bei der letzten auf
+  „Filter“. Sortierung, Zahl je Seite, Darstellung und Ansichten stehen in einer Zeile. Unter 768 px scrollen die
+  Schnellfilter waagrecht in einer Zeile, der Knopf „Filter“ bleibt daneben stehen.
 
 ## Schrift
 
@@ -197,6 +204,13 @@ Dazu kommt `--row-h` (44 px, bei Kompakt 36 px, siehe Tabellen).
   `aria-invalid`; kein Browser-Blasentext in fremder Sprache. Der Fokus geht auf das erste fehlerhafte Feld.
 - **Gesperrt:** Fläche `--subtle`, Rand `--border`, Schrift `--muted`. **Nur lesen:** Fläche `--subtle`, normaler Rand.
 - **Suchfeld:** Symbol links, Löschknopf rechts (`--control-h`), kein Browser-Kreuz.
+- **Felder, die sich selbst speichern** (eigene Felder am Dokument, `useAutosave.ts`): beim Verlassen oder mit Enter,
+  ohne Knopf, und nur bei wirklich geändertem Wert, denn jede Speicherung ist ein Eintrag im Audit-Log. Nie bei jedem
+  Tastendruck und nie bei halb getippten Werten. Ein Satz über den Feldern sagt es; „Speichert …“ und „Gespeichert“
+  stehen neben der Beschriftung (`role="status"`, `--muted`), der Fehler am Feld. Vor einem Seitenwechsel wird Offenes
+  gespeichert; was sich nicht speichern lässt, geht nur nach der Rückfrage „Eingabe verwerfen?“ verloren. Ein natives
+  `select`, das bei `change` speichert, taugt nicht zum Hinzufügen: Jede Pfeiltaste löst es aus. Dafür gibt es eine
+  Liste mit Suche (`TagAdd.tsx`).
 - **Prüfen beim Speichern:** Wo das Speichern eine Verbindung braucht (Postfach), gibt es keinen Knopf „Verbindung testen“.
   „… anlegen“ prüft zuerst und speichert nur bei Erfolg. Ein Satz oben sagt es („Belegt prüft vor dem Speichern die
   Verbindung.“). Schlägt es fehl, bleibt jede Eingabe, auch das Passwort, stehen, nichts ist gespeichert, und der
@@ -290,12 +304,19 @@ Vorschlag:
   ohne Rand, 8 px Rundung, Innenabstand 16 px.
 - **Abschnitt** für Seiten ohne Karten: Überschrift, 1 px Linie oben, 24 px Abstand.
 - **Karte:** Kartentitel als Kopf, Abstand der Teile `gap-4`.
+- **Zugeklappte Karte** (`CollapsibleCard.tsx`) für das, was man auf der Seite selten braucht: ein natives `<details>`,
+  der Titel bleibt `h2` in der `summary`, rechts davon steht das Wichtigste in `--muted` (etwa „ASN 12“ oder die Frist).
+  Was niemand
+  übersehen soll, etwa eine Einschränkung, steht als `note` auch zugeklappt darunter. Was zur Aufgabe der Seite gehört,
+  bleibt offen. Auf der Dokumentseite: Einordnung, Tags und Felder, Mail, E-Rechnung
+  offen, dann Verlängerte Aufbewahrung, Angaben und Seiten zugeklappt.
 - **Anleitung in Schritten:** eine nummerierte Liste (`ol`) in der Karte, je Schritt eine `h3` und ein kurzer Text;
   ohne Haken und Zustand, wenn Belegt den Gegenstand nicht kennt.
   Umgesetzt für den Scanner (`ScannerAnbinden.tsx`).
 - **Tabelle:** Zeile `--row-h` (12 + 20 + 12 px plus 1 px Trennlinie), Kopf `--control-h` hoch auf `--subtle` in
   `--muted` 500. Sortierung mit Lucide-Symbolen und `aria-sort`. Die Auswahlspalte ist 48 px breit, die ganze Zelle das
-  Label. Am Handy wird die Tabelle zur Liste (Titel, Aufbewahrung, Datum), nie seitlich scrollend.
+  Label. Größe und Datum brechen nicht um. Unter 768 px wird die Tabelle zur Liste (`DocumentCards.tsx`: Kästchen,
+  Vorschau, Titel, Marken, Aufbewahrung, ASN und Datum untereinander), nie seitlich scrollend.
 - **Dichte:** Unter „Konto“ steht ein Segment „Normal (44 px) / Kompakt (36 px)“, vorgegeben Normal, pro Konto
   gespeichert. Kompakt setzt `data-dichte="kompakt"` am Root und gilt nur mit der Maus:
   `@media (pointer: fine) { html[data-dichte="kompakt"] { --row-h: 36px } }`. Am Touch bleibt es 44 px, und der Text bei
@@ -309,7 +330,7 @@ Vorschlag:
 Im Code (`Sidebar.tsx`, `Shell.tsx`, `NaechsterSchritt.tsx`): Seitenleiste, Zähler, Eintrag, Menü unter 1024 px, die
 Kopfleiste heute und die Karte „Nächster Schritt“ der Startseite.
 
-- **Seitenleiste** mit drei Gruppen: Dokumente (Start, Eingang, Archiv), Ordnen und prüfen (Ordnung, Fristen, Prüfung),
+- **Seitenleiste** mit drei Gruppen: Dokumente (Start, Eingang, Archiv), Ordnen und prüfen (Tags und Felder, Fristen, Prüfung),
   Einrichten (Quellen, Workflows, Verfahrensdokumentation, Zugänge, Benachrichtigungen). Jede Gruppe ist eine Liste, die
   per `aria-labelledby` auf ihren sichtbaren Namen zeigt (12/16 in `--muted`, 500; keine Überschrift, damit die Folge der
   Seite ungestört bleibt). Eine Gruppe ohne sichtbaren Eintrag entfällt samt Namen. Menüwort und Seitentitel sind
@@ -353,11 +374,15 @@ Kopfleiste heute und die Karte „Nächster Schritt“ der Startseite.
 - **Seitenkopf:** Die Erklärung steht am Anfang des Inhalts als Lesen in `--muted`, die Hauptaktion rechts daneben, am
   Handy darunter. Jeder Seite steht ein Einleitungssatz voran. Die Hauptaktion steht nie in der Mitte des leeren
   Zustands und nie doppelt.
+- **Tasten:** Enter als Kürzel für ein Formular (Schnellmodus) gilt nur aus dessen eigenen Feldern oder ohne Fokus auf einem
+  Bedienelement, einzelne Tasten nie beim Tippen, in einer Auswahl oder in einem Dialog (`src/lib/keyboard.ts`).
+- **Nachladen scheitert:** Die Seite bleibt mit allen Eingaben stehen, ein ruhiger Hinweis bietet „Erneut versuchen“
+  (`RefreshFailed`). Nur ohne Zugriff (`401`, `403`, `404`) oder ohne Protokoll des Zugriffs ersetzt der Fehler den Inhalt.
 - **Reiter:** Eine Seite mit Bereichen, die nicht zusammen gebraucht werden, teilt sie in Reiter (`Reiterleiste` in
-  `src/components/Reiter.tsx`): Text in `--muted`, der aktive in `--fg` mit 2 px Linie unten auf der Linie der Leiste. Der
-  Reiter steht in der Adresse (`?bereich=`), damit Links und Zurück funktionieren; der vorgegebene braucht keinen.
-  Rechts in der Leiste darf ein kurzer Zustand stehen (etwa „Alle Angaben sind gemacht.“). So geteilt: Ordnung, Quellen
-  (Postfächer, Scannen, Umzug, Schnittstelle), Fristen (Übersicht, Sperren, Vorlagen und Fristen) und Verfahrensdokumentation
+  `src/components/Reiter.tsx`): Text in `--muted`, der aktive in `--fg` mit 2 px Linie unten auf der Linie der Leiste. Passen
+  sie nicht nebeneinander, scrollt die Zeile waagrecht. Der Reiter steht in der Adresse (`?bereich=`), damit Links und Zurück funktionieren; der vorgegebene braucht keinen.
+  Rechts in der Leiste darf ein kurzer Zustand stehen (etwa „Alle Angaben sind gemacht.“). So geteilt: Tags und Felder,
+  Quellen (Postfächer, Scannen, Umzug, Schnittstelle), Workflows (Workflows, Vorschläge), Fristen (Übersicht, Sperren, Vorlagen und Fristen) und Verfahrensdokumentation
   (Angaben, Dokument).
 - **Startseite, Rest unter der Karte „Nächster Schritt“** (siehe Navigation): Ohne sichtbaren Seitenkopf: „Start“ steht nur als `h1` für Screenreader und im Tab
   (`PageHeader versteckt`), die Überschrift „Überblick“ steht oben in der Kopfleiste; unter 1024 px ersetzt „Überblick“ als sichtbare `h1` am Anfang des Inhalts die versteckte (Vorschlag). Unter der Karte vier Kennzahl-Kacheln
@@ -570,7 +595,7 @@ dem Glossar angeglichen:
 
 | Verb | Gilt für | heute auch |
 | --- | --- | --- |
-| Einordnen | Art, Tags, Frist festlegen | „Ordnung“ für die Verwaltung von Tags und Arten |
+| Einordnen | Art, Tags, Frist festlegen | die Seite für Tags, Korrespondenten, Typen und Felder heißt „Tags und Felder“ |
 | Löschen | Endgültiges (Datei weg) | „Löschung beantragen“ bei allen außer nie anders eingeordneten frei abgelegten Dokumenten (die bekommen „Jetzt löschen“) |
 | Entfernen | Zuordnung lösen, Inhalt bleibt (Tag, Seite, Passkey) | „Entziehen“, „Zurückziehen“ |
 | Widerrufen | Zugriff beenden (Token, Teilen-Link, Einladung) | „Zurückziehen“, „Entziehen“ |

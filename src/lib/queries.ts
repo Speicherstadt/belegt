@@ -11,6 +11,9 @@ export const useCorrespondents = (enabled = true) =>
 export const useDocumentTypes = (enabled = true) =>
   useQuery({ queryKey: organizationKeys.documentTypes, queryFn: api.dokumenttypen, enabled });
 
+export const useFields = (enabled = true) =>
+  useQuery({ queryKey: organizationKeys.fields, queryFn: api.felder, enabled });
+
 /** Alle Zugänge; die Schnittstelle zeigt sie nur dem Inhaber */
 export const useAccesses = (enabled: boolean) =>
   useQuery({ queryKey: accessKeys.accesses, queryFn: api.zugaenge, enabled });

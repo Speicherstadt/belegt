@@ -5,6 +5,7 @@ import { api, type ListenFilter } from "../lib/api.ts";
 import { accessKeys } from "../lib/keys.ts";
 import { usePopover } from "../lib/popover.ts";
 import { m } from "../paraglide/messages.js";
+import { FILTER_BUTTON } from "./ChoiceFilter.tsx";
 import { feldKlasse } from "./FieldInput.tsx";
 
 const FIELDS = [
@@ -15,7 +16,7 @@ const FIELDS = [
 
 /**
  * Mails nach Von, An (mit Cc), Betreff und Anhang filtern, als Knopf mit Feldern wie die übrigen Filter. Der Knopf sagt,
- * was gilt; × daneben hebt alles auf. Dieselben Angaben gehen als Kürzel im Suchfeld (shared/mail-search.ts)
+ * was gilt. Dieselben Angaben gehen als Kürzel im Suchfeld (shared/mail-search.ts)
  */
 export function MailFilter({ filter, onChange }: { filter: ListenFilter; onChange: (f: ListenFilter) => void }) {
   const { open, setOpen, frame } = usePopover();
@@ -25,34 +26,18 @@ export function MailFilter({ filter, onChange }: { filter: ListenFilter; onChang
     ...(filter.mailAttachment ? [m.filter_mail_attachment()] : []),
   ].join(", ");
   return (
-    <div ref={frame} className="relative flex items-center gap-1 text-sm">
+    <div ref={frame} className="relative text-sm">
       <button
         type="button"
         aria-expanded={open}
         aria-label={active ? `${m.filter_mail()}: ${active}` : m.filter_mail()}
         onClick={() => setOpen(!open)}
-        className={`flex h-9 min-w-0 items-center gap-2 rounded-md border px-3 font-medium hover:bg-subtle aria-expanded:bg-subtle ${
-          active ? "border-primary" : "border-border"
-        }`}
+        className={`${FILTER_BUTTON} ${active ? "border-primary" : ""}`}
       >
         {m.filter_mail()}
         {active && <span className="max-w-48 truncate font-normal">: {active}</span>}
         <span aria-hidden="true">▾</span>
       </button>
-      {active && (
-        <button
-          type="button"
-          onClick={() => {
-            // × verschwindet mit dem Filter; der Fokus soll nicht auf body fallen
-            frame.current?.querySelector("button")?.focus();
-            onChange({ ...filter, mailFrom: "", mailTo: "", mailSubject: "", mailAttachment: false });
-          }}
-          aria-label={m.filter_choice_clear({ name: m.filter_mail() })}
-          className="flex size-9 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-fg"
-        >
-          <span aria-hidden="true">×</span>
-        </button>
-      )}
       {open && (
         <fieldset className="absolute top-10 left-0 z-20 m-0 flex w-72 flex-col gap-3 rounded-lg border border-border bg-bg p-3 shadow-lg">
           <legend className="sr-only">{m.filter_mail_legend()}</legend>

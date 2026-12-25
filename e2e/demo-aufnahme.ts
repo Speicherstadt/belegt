@@ -30,6 +30,7 @@ const SEITEN = [
   "/quellen?bereich=umzug",
   "/quellen?bereich=schnittstelle",
   "/workflows",
+  "/workflows?bereich=vorschlaege",
   "/verfahrensdoku?bereich=angaben",
   "/verfahrensdoku?bereich=dokument",
   "/zugaenge",
@@ -86,7 +87,8 @@ async function sichern(antworten: Aufnahme["antworten"], res: Antwort) {
  * diesem einen Bild (src/demo/antworten.ts).
  */
 async function seitenAufnehmen(page: Page, id: string, merken: (res: Antwort) => void) {
-  const vorschau = vorschauVon(await (await page.request.get(`/api/dokumente/${id}`)).json());
+  const dokument = await (await page.request.get(`/api/dokumente/${id}`)).json();
+  const vorschau = vorschauVon(dokument);
   if (vorschau?.art !== "seiten") return;
   const fassung = vorschau.fassung === "original" ? "" : `fassung=${vorschau.fassung}`;
   // Fehlt ein Bild oder ein Text, scheitert die Aufnahme, statt eine Demo ohne Vorschau zu schreiben
@@ -101,6 +103,8 @@ async function seitenAufnehmen(page: Page, id: string, merken: (res: Antwort) =>
   for (let nr = 1; nr <= Math.min(anzahl, DEMO_SEITEN); nr++) {
     await holen(`/api/dokumente/${id}/seiten/${nr}?breite=${STANDARD_BREITE}${fassung && `&${fassung}`}`);
     await holen(`/api/dokumente/${id}/seiten/${nr}/text${fassung && `?${fassung}`}`);
+    // Die Miniatur der zugeklappten Karte „Seiten“, die beim Besuch der Seite nicht lädt
+    if (dokument.mimeType === "application/pdf") await holen(`/api/dokumente/${id}/seiten/${nr}`);
   }
 }
 

@@ -68,7 +68,7 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite, alles auf einen Bl
 |---|---|
 | 📥 [Eingang](https://belegt.store/eingang.html) | Hochladen, Foto mit dem Handy, Teilen an die installierte App, [Scanner per FTP](https://belegt.store/scannen.html) mit Trennblättern, Postfächer per IMAP, JMAP, Microsoft 365 und Google, SMTP-Journal, EML, MBOX und PST |
 | 🔎 [Suche](https://belegt.store/eingang.html#suche) | Volltext in PDFs, Office-Dateien, Mails und Scans (Texterkennung), fortlaufende Archivnummer |
-| 🏷️ [Ordnung](https://belegt.store/ordnung.html) | Korrespondenten, Tags, Dokumenttypen und eigene Felder, Zuordnungsregeln und gelernte Vorschläge, gespeicherte Ansichten |
+| 🏷️ [Tags und Felder](https://belegt.store/ordnung.html) | Korrespondenten, Tags, Dokumenttypen und eigene Felder, Zuordnungsregeln und gelernte Vorschläge, gespeicherte Ansichten |
 | 🧾 [E-Rechnungen](https://belegt.store/eingang.html#text-und-e-rechnungen) | XRechnung und ZUGFeRD erkannt, als Vorschlag zur Einordnung, auf Wunsch [mit dem KoSIT-Validator geprüft](https://belegt.store/betrieb.html#erechnung-pruefen) |
 | ⏳ [Fristen und Löschen](https://belegt.store/fristen.html) | Fristen nach § 147 AO, Sperren bei Außenprüfung oder Rechtsstreit, Löschen nach Fristende mit zweiter Person |
 | 🔒 [Prüfung](https://belegt.store/pruefung.html) | Siegel und Hash-Kette in PostgreSQL, Prüfbericht, Prüferzugang (Z1), Datenträger mit `index.xml` (Z3), Zeitstempel nach RFC 3161 |
