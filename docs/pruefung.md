@@ -7,7 +7,11 @@ description: >-
 # Prüfung
 
 Unter **Prüfung** prüft Belegt Hash-Kette, Kopf und Siegel; „Auch alle Dateien prüfen“ liest zusätzlich jedes
-Original und vergleicht es mit seinem Hash. Ein Siegel geht über ein Dokument: den Inhalt der Zeile als Text in fester
+Original und vergleicht es mit seinem Hash. Dabei nennt der Bericht auch Dateien, die
+seit mehr als einem Tag im Speicher liegen und zu keinem Dokument gehören, etwa nach einer abgebrochenen Aufnahme oder
+einer Löschung, bei der eine ältere Version vor dem Entfernen endete. Das ist kein Befund, und Belegt löscht sie nicht
+von selbst; wer sicher ist, entfernt sie unter dem genannten Namen aus `DOCUMENTS_DIR` oder dem Bucket (bei S3 braucht
+der Zugang dafür das Recht, den Bucket aufzulisten). Ein Siegel geht über ein Dokument: den Inhalt der Zeile als Text in fester
 Form mit einer Formatversion, den die Datenbank beim Versiegeln ablegt und der danach nicht mehr geändert werden kann.
 Die Prüfung rechnet jedes Siegel aus seinem Dokument nach und gleicht die Tabellen damit ab; weicht eine Zeile vom
 Dokument ab, steht sie mit der Art `abgleich` in der Liste der Befunde. Siegel, die vor der Umstellung entstanden sind (Migration

@@ -4,7 +4,8 @@ import { mitAkteur, type Tx } from "../db/akteur.ts";
 import { dokumente, loeschungen, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
-import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.ts";
+import { aufnehmenEinmal, vorhandenes } from "../dokumente/doppelt.ts";
+import { hashSperren, keepFiles } from "../speicher/file-locks.ts";
 import { type Delivery, type Envelope, journalReportOf, recordDelivery } from "./deliveries.ts";
 import { type Anhang, emlLesen, type Mail, ohneAngaben } from "./eml.ts";
 import { EmptyMailError, isEmptyMail } from "./empty-mail.ts";
@@ -112,10 +113,9 @@ export async function mailAufnehmen(
 
   const insert = (m: Mail) =>
     mitAkteur(db, akteur, async (tx) => {
-      // Alle Hashes vor der ersten Zeile, denn die sperrt die Hash-Kette, und in fester Reihenfolge: Sonst warten zwei
-      // Aufnahmen aufeinander, etwa eine Mail und ihre Weiterleitung als Anhang
-      const hashes = new Set([m.sha256, ...m.anhaenge.map((a) => a.sha256)]);
-      for (const sha256 of [...hashes].sort()) await hashSperren(tx, sha256);
+      // Alle Dateien vor der ersten Zeile und in fester Reihenfolge: Sonst warten zwei Aufnahmen aufeinander, etwa eine
+      // Mail und ihre Weiterleitung als Anhang
+      await keepFiles(tx, speicher, [{ sha256: m.sha256, bytes: roh }, ...m.anhaenge]);
       const archived = await deliverToArchived(tx);
       if (archived) return archived;
       const added = await insertMail(tx, m, roh.byteLength, quelle);

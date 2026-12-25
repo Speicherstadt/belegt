@@ -1,5 +1,6 @@
 import type { Audit, ChainState } from "../../shared/api/operations.ts";
-import { dateienPruefen, pruefen } from "../dokumente/dokumente.ts";
+import { checkFiles } from "../dokumente/check-files.ts";
+import { pruefen } from "../dokumente/dokumente.ts";
 import { exportZ3 } from "../export/z3.ts";
 import { bericht } from "../pruefung/bericht.ts";
 import { kettePruefen, letztePruefung } from "../pruefung/kette.ts";
@@ -101,12 +102,14 @@ export function pruefungRouten(app: App, umgebung: AppUmgebung) {
     const befunde = await pruefen(umgebung.db);
     // ?dateien=1 liest zusätzlich jede Datei und vergleicht sie mit ihrem Hash
     if (c.req.query("dateien") === "1") {
-      const dateien = await dateienPruefen(umgebung);
+      const dateien = await checkFiles(umgebung);
       const alle = [...befunde, ...dateien.befunde];
       return c.json({
         ok: alle.length === 0,
         befunde: alle,
         dateienGeprueft: dateien.geprueft,
+        // Die Namen sind Hashes, auch von Dokumenten außerhalb der Freigabe eines Prüfers
+        ohneDokument: c.get("nutzer").zeitraum ? undefined : dateien.ohneDokument,
         bericht: kopf,
       } satisfies Audit);
     }

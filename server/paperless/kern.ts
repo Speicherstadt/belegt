@@ -8,6 +8,7 @@ import { type Umgebung, zeileAnlegen } from "../dokumente/dokumente.ts";
 import { einordnenIn } from "../einordnung/einordnung.ts";
 import { korrespondentMitNamen, korrespondentSetzen } from "../einordnung/korrespondent-setzen.ts";
 import { dokumenttypMitNamen, feldwertSpalten } from "../ordnung/ordnung.ts";
+import { keepFiles } from "../speicher/file-locks.ts";
 import {
   type Feldabbildung,
   feldAbbilden,
@@ -246,6 +247,7 @@ export async function dokumentUebernehmen(
   }
   await umgebung.speicher.speichern(bytes);
   const id = await mitAkteur(db, AKTEUR, async (tx): Promise<string> => {
+    await keepFiles(tx, umgebung.speicher, [{ sha256, bytes }]);
     const dok = await zeileAnlegen(tx, sha256, { bytes, dateiname: d.dateiname, quelle: "import", tags: d.tags });
     if (d.dokumenttyp?.trim()) {
       const typ = await dokumenttypMitNamen(tx, d.dokumenttyp);

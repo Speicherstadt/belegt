@@ -31,11 +31,17 @@ export interface S3Konfig {
 }
 
 export interface SperrbarerSpeicher extends Dateispeicher {
+  /** Name des Objekts zu einem Hash, wie ihn auflisten nennt */
+  name(sha256: string): string;
+  /** Alle Originale im Bucket; was nicht wie eines heißt, gehört nicht Belegt */
+  auflisten(): AsyncIterable<{ art: "objekt"; name: string; geaendert: Date }>;
   /** Verlängert die Sperre der Datei bis zu diesem Zeitpunkt (verkürzen geht im Modus COMPLIANCE nicht) */
   sperren(sha256: string, bis: Date): Promise<void>;
 }
 
 export type Abfragen = (url: string, init: RequestInit) => Promise<Response>;
+
+type Objekt = { Key: string; LastModified: string };
 
 const xml = new XMLParser({ removeNSPrefix: true, parseTagValue: false, processEntities: false });
 
@@ -115,6 +121,23 @@ export function s3Speicher(k: S3Konfig, abfragen: Abfragen = fetch): SperrbarerS
 
   return {
     pfad: (sha256) => `s3://${k.bucket}/${schluessel(sha256)}`,
+
+    name: schluessel,
+
+    async *auflisten() {
+      const naechste = { token: "" };
+      do {
+        const seite = naechste.token ? `&continuation-token=${encodeURIComponent(naechste.token)}` : "";
+        const url = adresse("", `?list-type=2${seite}`).replace(/\/\?/, "?");
+        const { ListBucketResult: liste } = xml.parse(await (await pruefen(await senden(url), "Auflisten")).text()) as {
+          ListBucketResult?: { Contents?: Objekt | Objekt[]; NextContinuationToken?: string };
+        };
+        for (const o of [liste?.Contents ?? []].flat())
+          if (/^[0-9a-f]{2}\/[0-9a-f]{64}$/.test(o.Key))
+            yield { art: "objekt" as const, name: o.Key, geaendert: new Date(o.LastModified) };
+        naechste.token = liste?.NextContinuationToken ?? "";
+      } while (naechste.token);
+    },
 
     pruefen: dateiPruefen,
 

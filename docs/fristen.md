@@ -101,7 +101,8 @@ Ob gelöscht werden darf, prüft Postgres bei Antrag und Bestätigung selbst: Ei
 (Tag in Deutschland) oder frei, keine Verlängerung, die noch gilt, keine offene Sperre, zwei Personen. Einordnungen,
 Verlängerungen und Löschungen laufen dabei nacheinander: Was gespeichert ist oder gerade gespeichert wird, hält eine
 spätere Bestätigung auf. Nach der Bestätigung ist die Datei entfernt, außer
-ein anderes Dokument hat denselben Inhalt; der aus ihr gelesene Text und die Kopfdaten einer E-Rechnung sind es
+ein anderes Dokument hat denselben Inhalt; endet der Server vorher oder lehnt der Speicher ab, holt der Worker es
+stündlich nach; der aus ihr gelesene Text und die Kopfdaten einer E-Rechnung sind es
 immer, auch in der Suche. Den Text einer gelöschten Mail zeigt und findet Belegt nicht mehr, auch
 nicht im Z3-Export. In der Datenbank bleibt er in der Zeile der Mail, in Siegel und Audit-Log, die sich nicht ändern lassen. Absender, Empfänger, Betreff
 und [Zustellungen](eingang.md#umschlag) gehören zum Löschnachweis. Die Zeile mit Hash, Angaben und Verlauf bleibt als Löschnachweis,

@@ -84,6 +84,19 @@ export function AuditPage() {
               {pruefung.data.dateienGeprueft !== undefined &&
                 ` ${m.audit_files_checked({ anzahl: String(pruefung.data.dateienGeprueft) })}`}
             </dd>
+            {!!pruefung.data.ohneDokument?.anzahl && (
+              <>
+                <dt className="text-muted">{m.audit_unused_label()}</dt>
+                <dd className="m-0">
+                  {m.audit_unused_files({ anzahl: String(pruefung.data.ohneDokument.anzahl) })}
+                  <ul className="m-0 mt-1 list-none break-all p-0 font-mono text-xs">
+                    {pruefung.data.ohneDokument.namen.map((name) => (
+                      <li key={name}>{name}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </>
+            )}
             <dt className="text-muted">{m.report_value()}</dt>
             <dd className="m-0 break-all font-mono text-xs">{pruefung.data.bericht.pruefwert ?? "–"}</dd>
             <dt className="text-muted">{m.report_timestamp()}</dt>

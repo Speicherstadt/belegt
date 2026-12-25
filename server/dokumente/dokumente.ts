@@ -13,6 +13,7 @@ import { type Gruppe, gruppenBedingung } from "../einordnung/einordnung.ts";
 import { filterBedingung, type OrdnungFilter } from "../ordnung/filter.ts";
 import { combineMailFilters } from "../ordnung/mail-filter.ts";
 import { tagMitNamen } from "../ordnung/ordnung.ts";
+import { keepFiles } from "../speicher/file-locks.ts";
 import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { ausschnittAus } from "./ausschnitt.ts";
 import { bestHits, idList, ids, latestClassification, rowsOf, searchHits } from "./search.ts";
@@ -50,12 +51,15 @@ export interface Eingang {
  */
 export async function aufnehmen(umgebung: Umgebung, eingang: Eingang): Promise<Dokument> {
   const sha256 = await umgebung.speicher.speichern(eingang.bytes);
-  return mitAkteur(umgebung.db, eingang.akteur, (tx) => zeileAnlegen(tx, sha256, eingang));
+  return mitAkteur(umgebung.db, eingang.akteur, async (tx) => {
+    await keepFiles(tx, umgebung.speicher, [{ sha256, bytes: eingang.bytes }]);
+    return zeileAnlegen(tx, sha256, eingang);
+  });
 }
 
 /**
  * Die Zeile eines Dokuments, dessen Datei schon unter sha256 im Speicher liegt, in einer laufenden Transaktion mit
- * Akteur; für mehrere Dokumente in einer Transaktion (server/seiten/ableiten.ts)
+ * Akteur, die sie vorher mit keepFiles gesperrt hat (server/speicher/file-locks.ts); für mehrere Dokumente in einer Transaktion (server/seiten/ableiten.ts)
  */
 export async function zeileAnlegen(tx: Tx, sha256: string, eingang: Omit<Eingang, "akteur">): Promise<Dokument> {
   const [neu] = await tx
@@ -352,35 +356,4 @@ export async function verlauf(
     })),
     siegel: siegel?.digest ?? null,
   };
-}
-
-/**
- * Prüft jede Datei im Speicher gegen ihren Hash: fehlt sie oder passt sie nicht mehr, ist das ein Befund. Gelöschte
- * Dokumente haben keine Datei mehr und zählen nicht. Liest jede Datei einmal; bei vielen Dokumenten dauert das.
- */
-export async function dateienPruefen(
-  { db, speicher }: Umgebung,
-  maxBefunde = 100,
-): Promise<{ geprueft: number; befunde: Befund[] }> {
-  const zeilen = await db.execute<{ id: string; sha256: string }>(sql`
-    select d.id, d.sha256 from dokumente d
-     where not exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null)
-     order by d.eingegangen_am, d.id`);
-  const befunde: Befund[] = [];
-  const schonGeprueft = new Map<string, string | null>();
-  for (const z of zeilen) {
-    if (!schonGeprueft.has(z.sha256)) {
-      schonGeprueft.set(
-        z.sha256,
-        await speicher.laden(z.sha256).then(
-          () => null,
-          (err: { code?: string }) => (err?.code === "ENOENT" ? "Datei fehlt" : "Datei passt nicht zu ihrem Hash"),
-        ),
-      );
-    }
-    const befund = schonGeprueft.get(z.sha256);
-    if (befund && befunde.length < maxBefunde)
-      befunde.push({ art: "datei", tabelle: "dokumente", zeile: z.id, seq: null, befund });
-  }
-  return { geprueft: zeilen.length, befunde };
 }

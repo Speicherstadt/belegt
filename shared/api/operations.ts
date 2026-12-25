@@ -172,12 +172,20 @@ export interface AuditReport {
   zeitstempel: { seq: number; zeit: string; dienst: string } | null;
 }
 
+/** Dateien im Speicher ohne Dokument; mit den ersten Namen */
+export interface UnusedFiles {
+  anzahl: number;
+  namen: string[];
+}
+
 /** GET /api/pruefung */
 export interface Audit {
   ok: boolean;
   befunde: Finding[];
   /** Nur mit ?dateien=1 */
   dateienGeprueft?: number;
+  /** Nur mit ?dateien=1; kein Befund (server/dokumente/check-files.ts) */
+  ohneDokument?: UnusedFiles;
   bericht: AuditReport;
 }
 

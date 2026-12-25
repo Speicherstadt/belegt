@@ -331,6 +331,17 @@
       }
     }
   ],
+  "audit_unused_label": "Ohne Dokument",
+  "audit_unused_files": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "{anzahl} Datei im Speicher gehört zu keinem Dokument, etwa nach einer abgebrochenen Aufnahme. Am Archiv fehlt nichts.",
+        "anzahlPlural=other": "{anzahl} Dateien im Speicher gehören zu keinem Dokument, etwa nach einer abgebrochenen Aufnahme. Am Archiv fehlt nichts."
+      }
+    }
+  ],
   "export_title": "Datenträger für die Betriebsprüfung (Z3)",
   "export_intro": "Ein ZIP mit den Originalen des Zeitraums, Tabellen zu Dokumenten, Mails und Protokoll, index.xml nach dem Beschreibungsstandard, Prüfwert und Prüfsummen.",
   "export_from": "Von",

@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { lockAuditLog, mitAkteur } from "../db/akteur.ts";
+import type { Datenbank } from "../db/client.ts";
 import { pruefen } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal } from "../dokumente/doppelt.ts";
 import { aktuelle, einordnen, sperreAnlegen, sperreAufheben } from "../einordnung/einordnung.ts";
@@ -21,7 +22,7 @@ import { beantragen, bestaetigen } from "./loeschung.ts";
 describe.skipIf(!testDatenbankUrl)("Reihenfolge von Einordnen, Sperren, Verlängern und Löschen", () => {
   let t: Awaited<ReturnType<typeof testApp>>;
   let sql: postgres.Sql;
-  let db: ReturnType<typeof drizzle>;
+  let db: Datenbank;
   let n = 0;
 
   beforeAll(async () => {

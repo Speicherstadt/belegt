@@ -331,6 +331,17 @@
       }
     }
   ],
+  "audit_unused_label": "Without document",
+  "audit_unused_files": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "{anzahl} file in storage belongs to no document, for example after an interrupted upload. Nothing is missing from the archive.",
+        "anzahlPlural=other": "{anzahl} files in storage belong to no document, for example after an interrupted upload. Nothing is missing from the archive."
+      }
+    }
+  ],
   "export_title": "Data medium for the tax audit (Z3)",
   "export_intro": "A ZIP with the originals of the period, tables of documents, mails and log, index.xml following the description standard, check value and checksums.",
   "export_from": "From",
