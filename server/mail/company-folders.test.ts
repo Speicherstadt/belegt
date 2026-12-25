@@ -143,6 +143,77 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
     expect(await anzahl("quellen")).toBe(2);
   });
 
+  it("wechselt von allen zurück auf einzelne Ordner, sobald „alle Ordner“ deaktiviert ist, und wieder zurück", async () => {
+    anlegen("Kunden");
+    await verbinden(ANNA, "alle");
+    const { id } = await quelle();
+    await senden("POST", `/api/quellen/${id}/deaktivieren`);
+    // Noch einmal „alle“ legt nichts an und sagt, was zu tun ist
+    const nochmal = await verbinden(ANNA, "alle");
+    expect([nochmal.status, (await nochmal.json()).fehler]).toEqual([409, expect.stringContaining("Aktiviere")]);
+    const res = await verbinden(ANNA, ["posteingang"]);
+    expect([res.status, await res.json()]).toEqual([201, { ordner: ["INBOX"] }]);
+    einliefern("INBOX");
+    einliefern("Kunden");
+    expect(await ergebnis()).toEqual([[1, 0, null]]);
+    expect(await postfach(ANNA)).toMatchObject({ ordner: ["INBOX"], alleOrdner: "deaktiviert" });
+
+    // Wieder eingeschaltet: der Posteingang bleibt bei seiner Quelle, die übrigen Ordner kommen nach
+    await senden("POST", `/api/quellen/${id}/aktivieren`);
+    expect((await ergebnis()).toSorted()).toEqual([
+      [0, 0, null],
+      [1, 0, null],
+    ]);
+    expect((await ordner())[0]).toMatchObject({ ordner: "INBOX", stand: "eigene_quelle" });
+    // Solange „alle Ordner“ läuft, kommt kein einzelner dazu
+    await verbinden(ANNA, ["gesendet"]);
+    expect(await anzahl("quellen")).toBe(2);
+    await senden("POST", `/api/quellen/${(await quelle(false)).id}/deaktivieren`);
+    const einzeln = await verbinden(ANNA, ["posteingang"]);
+    expect(einzeln.status).toBe(201);
+    einliefern("INBOX");
+    expect(await ergebnis()).toEqual([[1, 1, null]]);
+    expect(await anzahl("mails")).toBe(3);
+  });
+
+  it("zeigt den alten Fehler eines Ordners nicht mehr, wenn ihn eine eigene Quelle abruft", async () => {
+    await verbinden(ANNA, "alle");
+    const { id } = await quelle();
+    const { ordnerFehler } = c.ms.postfach(ANNA, { gesendet: "" });
+    ordnerFehler.set("Gesendete Elemente", new Error("Command failed"));
+    await abrufen();
+    expect((await ordner()).filter((o) => o.fehler)).toHaveLength(1);
+    ordnerFehler.clear();
+    await senden("POST", `/api/quellen/${id}/deaktivieren`);
+    await verbinden(ANNA, ["gesendet"]);
+    await senden("POST", `/api/quellen/${id}/aktivieren`);
+    expect((await ordner()).find((o) => o.ordner === "Gesendete Elemente")).toEqual({
+      ordner: "Gesendete Elemente",
+      stand: "eigene_quelle",
+      fehler: null,
+    });
+  });
+
+  it("ruft auch einen Ordner ab, dessen Pfad für einen Index der Datenbank zu lang ist", async () => {
+    // Zufällig, damit Postgres ihn nicht klein komprimiert
+    const teil = () =>
+      Array.from({ length: 250 }, () => String.fromCharCode(0x4e00 + Math.floor(Math.random() * 20_000))).join("");
+    const lang = [teil(), teil(), teil(), teil()].join("/");
+    anlegen(lang);
+    einliefern(lang);
+    einliefern("INBOX");
+    await verbinden(ANNA, "alle");
+    expect(await ergebnis()).toEqual([[2, 0, null]]);
+    expect(await ergebnis()).toEqual([[0, 0, null]]);
+    expect((await ordner()).map((o) => o.ordner)).toContain(lang);
+    // Eine Aktion lässt sich dort nicht vormerken: ein sichtbarer Fehler an diesem Ordner, die übrigen laufen weiter
+    await senden("POST", `/api/quellen/${(await quelle()).id}/aktion`, { aktion: "gelesen" });
+    einliefern(lang);
+    einliefern("INBOX");
+    expect(await ergebnis()).toEqual([[2, 0, expect.stringMatching(/^1 von 3 Ordnern nicht abgerufen\. /)]]);
+    expect((await ordner()).filter((o) => o.fehler).map((o) => o.ordner)).toEqual([lang]);
+  });
+
   it("hört auf, sobald es deaktiviert ist, auch zwischen zwei Ordnern, und sagt es in der Liste", async () => {
     anlegen("Kunden");
     for (const o of ["INBOX", "Kunden"]) einliefern(o);

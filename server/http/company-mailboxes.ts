@@ -96,6 +96,8 @@ export function companyMailboxRoutes(app: App, umgebung: AppUmgebung) {
       zeitMs,
     });
     if (!r) return c.json({ fehler: "Nicht gefunden" }, 404);
+    if (r === "deaktiviert")
+      return c.json({ fehler: "Schon angebunden, aber deaktiviert. Aktiviere es unter „Postfächer“." }, 409);
     return "fehler" in r ? c.json(r, 422) : c.json(r, 201);
   });
 }

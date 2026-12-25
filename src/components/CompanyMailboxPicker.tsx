@@ -14,14 +14,14 @@ const haken = "flex min-h-10 pointer-coarse:min-h-11 items-center gap-2 text-sm"
 const SEARCH_FROM = 10;
 
 /**
- * Auswählbar, solange es noch da ist und nicht schon alle Ordner angebunden sind: Auch ein Postfach mit Posteingang und
- * Gesendetem kann einen neuen Ordner für Gesendetes haben
+ * Auswählbar, solange es noch da ist und nicht schon alle Ordner abgerufen werden: Auch ein Postfach mit Posteingang und
+ * Gesendetem kann einen neuen Ordner für Gesendetes haben, und nach dem Deaktivieren von „alle Ordner“ gehen einzelne
  */
-export const isSelectable = (p: Eintrag) => !p.verschwundenAm && !p.alleOrdner;
+export const isSelectable = (p: Eintrag) => !p.verschwundenAm && p.alleOrdner !== "aktiv";
 
 /** Frei: Von der Wahl fehlt sicher etwas; nur diese nimmt „Alle freien auswählen“ */
 export const isFree = (p: Eintrag, alles: boolean) =>
-  isSelectable(p) && (alles || !(p.ordner.includes("INBOX") && p.ordner.some((o) => o !== "INBOX")));
+  isSelectable(p) && (alles ? !p.alleOrdner : !(p.ordner.includes("INBOX") && p.ordner.some((o) => o !== "INBOX")));
 
 function reasonOf(err: unknown): string {
   if (!(err instanceof ApiFehler)) return String(err);

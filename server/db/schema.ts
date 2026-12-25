@@ -326,6 +326,8 @@ export const mailboxFolders = pgTable(
       .references(() => quellen.id, { onDelete: "cascade" }),
     /** Voller Pfad */
     ordner: text("ordner").notNull(),
+    /** Für den Schlüssel: Ein langer Pfad passt in keinen Index */
+    ordnerHash: text("ordner_hash").notNull().generatedAlwaysAs(sql`md5(ordner)`),
     /** Entwürfe, Papierkorb, Spam, Kalender und Ähnliches (server/mail/mail-folders.ts): gelistet, nie abgerufen */
     ausgenommen: boolean("ausgenommen").notNull(),
     /** null: noch nicht abgerufen */
@@ -333,7 +335,7 @@ export const mailboxFolders = pgTable(
     letzteUid: bigint("letzte_uid", { mode: "number" }).notNull().default(0),
     fehler: text("fehler"),
   },
-  (t) => [primaryKey({ columns: [t.quelleId, t.ordner] })],
+  (t) => [primaryKey({ columns: [t.quelleId, t.ordnerHash] })],
 );
 
 /**

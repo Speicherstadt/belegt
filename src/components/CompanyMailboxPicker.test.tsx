@@ -47,7 +47,9 @@ describe("Firmenpostfächer anbinden", () => {
     expect(isSelectable(postfach({ verschwundenAm: "2026-01-02T00:00:00Z" }))).toBe(false);
     // Zu einzelnen Ordnern lassen sich alle dazunehmen; sind alle angebunden, fehlt nichts
     expect(isFree(postfach({ ordner: ["INBOX", "Sent"] }), true)).toBe(true);
-    for (const alleOrdner of ["aktiv", "deaktiviert"] as const)
-      expect(isSelectable(postfach({ alleOrdner }))).toBe(false);
+    expect(isSelectable(postfach({ alleOrdner: "aktiv" }))).toBe(false);
+    // Deaktiviert: zurück auf einzelne Ordner geht, „alle Ordner“ schaltest du dort wieder ein
+    const aus = postfach({ alleOrdner: "deaktiviert" });
+    expect([isSelectable(aus), isFree(aus, false), isFree(aus, true)]).toEqual([true, true, false]);
   });
 });

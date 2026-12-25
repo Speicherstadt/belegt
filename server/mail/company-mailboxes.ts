@@ -97,7 +97,8 @@ const freeName = (name: string, vergeben: ReadonlySet<string>, n = 1): string =>
 /**
  * Bindet ein Postfach an: mit allen Ordnern als eine Quelle, sonst je Ordner eine; der Worker ruft sie wie jede andere
  * ab. Vorher öffnet Belegt das Postfach und sucht die Ordner für Gesendetes (sent-folders.ts, auch mehrere); scheitert
- * das, legt es nichts an. Schon Angebundenes bleibt, wie es ist.
+ * das, legt es nichts an. Schon Angebundenes bleibt, wie es ist; „deaktiviert“, wenn die ganze Wahl schon da ist und
+ * der Inhaber sie nur wieder einschalten muss.
  */
 export async function connectCompanyMailbox(
   db: Datenbank,
@@ -106,7 +107,7 @@ export async function connectCompanyMailbox(
   wahl: CompanyFolderChoice,
   akteur: string,
   { oeffnen, abfragen, zeitMs }: CheckOptions,
-): Promise<{ ordner: "alle" | string[] } | { fehler: string; grund: Grund; details: string } | null> {
+): Promise<{ ordner: "alle" | string[] } | "deaktiviert" | { fehler: string; grund: Grund; details: string } | null> {
   const [p] = await db.select().from(companyMailboxes).where(eq(companyMailboxes.id, id));
   if (!p) return null;
   const geheimnisse: string[] = [];
@@ -135,13 +136,15 @@ export async function connectCompanyMailbox(
     const [da] = await tx.select().from(companyMailboxes).where(eq(companyMailboxes.id, id)).for("update");
     if (!da) return null;
     const angebunden = await tx
-      .select({ ordner: quellen.ordner, alleOrdner: quellen.alleOrdner })
+      .select({ ordner: quellen.ordner, alleOrdner: quellen.alleOrdner, aktiv: quellen.aktiv })
       .from(quellen)
       .where(eq(quellen.firmenpostfachId, id));
-    // „Alle Ordner“ umfasst jeden einzelnen; umgekehrt kommt es zu einzelnen dazu und lässt deren Ordner aus
-    const neue = [...pfade].filter(
-      ([pfad]) => !angebunden.some((q) => q.alleOrdner || (!alleOrdner && q.ordner === pfad)),
-    );
+    // „Alle Ordner“ umfasst jeden einzelnen, solange es aktiv ist; umgekehrt kommt es zu einzelnen dazu und lässt deren
+    // Ordner aus
+    const umfasst = angebunden.some((q) => q.alleOrdner && q.aktiv);
+    const schonDa = angebunden.filter((q) => (alleOrdner ? q.alleOrdner : !q.alleOrdner && pfade.has(q.ordner)));
+    const neue = umfasst ? [] : [...pfade].filter(([pfad]) => !schonDa.some((q) => alleOrdner || q.ordner === pfad));
+    if (!umfasst && !neue.length && schonDa.some((q) => !q.aktiv)) return "deaktiviert";
     // Eine deaktivierte Quelle aus einem entfernten Zugang behält ihren Namen; die neue bekommt dann eine Nummer
     const namen = new Set(
       (await tx.select({ name: quellen.name }).from(quellen).where(eq(quellen.benutzer, da.adresse))).map(

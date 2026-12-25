@@ -43,7 +43,7 @@ async function saveFolderList(db: Datenbank, quelleId: string, inhaber: string, 
       .insert(mailboxFolders)
       .values(liste.map((o) => ({ quelleId, ordner: o.pfad, ausgenommen: o.ausgenommen })))
       .onConflictDoUpdate({
-        target: [mailboxFolders.quelleId, mailboxFolders.ordner],
+        target: [mailboxFolders.quelleId, mailboxFolders.ordnerHash],
         set: { ausgenommen: sql`excluded.ausgenommen` },
         setWhere: sql`${mailboxFolders.ausgenommen} <> excluded.ausgenommen`,
       });
@@ -113,9 +113,9 @@ export async function listFetchedFolders(db: Datenbank, quelleId: string): Promi
     .from(mailboxFolders)
     .where(eq(mailboxFolders.quelleId, quelleId))
     .orderBy(sql`${mailboxFolders.ordner} <> 'INBOX'`, sql`lower(${mailboxFolders.ordner})`);
-  return zeilen.map((z) => ({
-    ordner: z.ordner,
-    stand: z.ausgenommen ? "ausgenommen" : andere.has(z.ordner) ? "eigene_quelle" : "abgerufen",
-    fehler: z.fehler,
-  }));
+  return zeilen.map((z) => {
+    const stand = z.ausgenommen ? "ausgenommen" : andere.has(z.ordner) ? "eigene_quelle" : "abgerufen";
+    // Ein alter Fehler gilt nicht mehr, wenn diese Quelle den Ordner nicht mehr abruft
+    return { ordner: z.ordner, stand, fehler: stand === "abgerufen" ? z.fehler : null };
+  });
 }

@@ -231,6 +231,11 @@ Sie stehen dann unter Postfächer und werden wie jedes andere abgerufen, nur les
   eine Mail, bevor Belegt sie abgeholt hat, fehlt sie; das [SMTP-Journal](#smtp-journal) erfasst neue Mails unabhängig davon.
 - **Nur Posteingang und Gesendet:** Jeder Ordner wird ein eigener Eintrag, ohne Unterordner; was eine Regel in Outlook
   verschiebt, fehlt. Später lassen sich alle Ordner dazunehmen: Die einzelnen bleiben, solange sie aktiv sind, bei ihrem Eintrag.
+- **Zurück auf einzelne Ordner:** Deaktiviere oder entferne unter Postfächer den Eintrag mit allen Ordnern, dann wähl das
+  Postfach noch einmal aus, mit „Nur Posteingang und Gesendet“. Schaltest du „alle Ordner“ wieder ein, holt der Eintrag
+  nach, was inzwischen in die übrigen Ordner kam.
+- **Ordner anderer:** Listet der Server im Postfach auch öffentliche Ordner oder Ordner anderer Personen, ruft Belegt sie
+  bei „alle Ordner“ mit ab. Ob Exchange Online das tut, ist nicht geprüft; schau unter „Welche Ordner?“ nach.
 - **Online-Archiv:** archiviert Belegt nicht.
 - **Gesendet:** Exchange kennzeichnet den Ordner nicht, Belegt erkennt ihn am Namen, etwa „Gesendete Elemente“ oder „Sent
   Items“. Hat ein Postfach mehrere, etwa zusätzlich „Sent“ von einem anderen Mailprogramm, bindet Belegt alle an. Kommt

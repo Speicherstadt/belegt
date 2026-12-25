@@ -1,5 +1,5 @@
 {
-  "id": "ed393f5a-52a0-4dcb-a313-62737c592b88",
+  "id": "eefb8a7e-74b1-46fe-8a7e-a72cfeeaf582",
   "prevId": "f1cf19d8-af34-41a9-9794-c3038eb74c39",
   "version": "7",
   "dialect": "postgresql",
@@ -3420,6 +3420,16 @@
           "primaryKey": false,
           "notNull": true
         },
+        "ordner_hash": {
+          "name": "ordner_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "as": "md5(ordner)",
+            "type": "stored"
+          }
+        },
         "ausgenommen": {
           "name": "ausgenommen",
           "type": "boolean",
@@ -3459,9 +3469,9 @@
         }
       },
       "compositePrimaryKeys": {
-        "quellen_ordner_quelle_id_ordner_pk": {
-          "name": "quellen_ordner_quelle_id_ordner_pk",
-          "columns": ["quelle_id", "ordner"]
+        "quellen_ordner_quelle_id_ordner_hash_pk": {
+          "name": "quellen_ordner_quelle_id_ordner_hash_pk",
+          "columns": ["quelle_id", "ordner_hash"]
         }
       },
       "uniqueConstraints": {},
