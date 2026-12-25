@@ -255,6 +255,8 @@ export const quellen = pgTable(
     letzterFehler: text("letzter_fehler"),
     /** Letzter Abruf ohne Fehler; für die Benachrichtigung „seit X Tagen nicht abgerufen“ */
     letzterErfolg: timestamp("letzter_erfolg", { withTimezone: true }),
+    /** Aus diesem Postfach kam schon eine Mail an (server/mail/fetch-folder.ts); vor 0071 angelegte gelten so */
+    mailAngekommen: boolean("mail_angekommen").notNull().default(false),
     /** Gmail: Der letzte Abruf hörte nach seiner Zeit auf und ist noch nicht fertig (server/mail/gmail-source.ts); kein Fehler */
     abrufUnfertig: boolean("abruf_unfertig").notNull().default(false),
     aktiv: boolean("aktiv").notNull().default(true),

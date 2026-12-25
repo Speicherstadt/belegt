@@ -6,6 +6,7 @@ import { dokumente, mails, postfachAktionen, postfachMails, quellen } from "../d
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { type AbrufOptionen, type Oeffnen, type Ordner, quellenAkteur, type Zugang, zugangZu } from "./abruf.ts";
 import type { MailboxMessageAddress } from "./actions.ts";
+import { isEmptyMail } from "./empty-mail.ts";
 import { jmapBearbeiten } from "./jmap.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
 import { returnedMail, wasReturned } from "./returned-mails.ts";
@@ -112,6 +113,8 @@ async function verifyArchivedMail({ db, speicher }: Umgebung, e: QueuedMail): Pr
     throw new Error(`Original im Speicher nicht lesbar: ${errorMessage(err)}`);
   });
   if (sha256Of(bytes) !== e.sha256) throw new Error("Original im Speicher weicht vom Hash ab");
+  // Aus der Zeit, als Belegt auch leer gelieferte Mails archivierte: Gesichert ist damit nichts
+  if (isEmptyMail(bytes)) throw new Error("Das Original im Archiv ist leer; die Mail im Postfach bleibt, wie sie ist");
   return new Uint8Array(bytes);
 }
 

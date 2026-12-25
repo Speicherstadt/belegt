@@ -5,6 +5,7 @@ import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { postfachMails, quellen } from "../db/schema.ts";
 import { ohneGeheimnis, QuelleEingabe, type QuelleOhneGeheimnis } from "./abruf.ts";
+import { dropMissing } from "./missing-imap.ts";
 
 /** Ändern: alles optional, art und Zustand nicht; das Passwort nur, wenn es neu gesetzt wird */
 export const QuelleAenderung = z
@@ -63,10 +64,13 @@ export async function aendern(
       .set({
         ...felder,
         ...(passwort === undefined ? {} : { ciphertext: encrypt(schluessel, Buffer.from(passwort)) }),
-        ...(andereAdresse ? { letzteUid: 0, uidValidity: null, jmapStand: null, letzterFehler: null } : {}),
+        ...(andereAdresse
+          ? { letzteUid: 0, uidValidity: null, jmapStand: null, letzterFehler: null, mailAngekommen: false }
+          : {}),
       })
       .where(eq(quellen.id, id))
       .returning();
+    if (andereAdresse) await dropMissing(tx, { quelleId: id });
     // Vorgemerkte Aktionen gelten dem alten Postfach (UID, Benutzer); im neuen träfen sie fremde Mails
     if (andererServer) {
       const ziel = alt.aktion === "verschieben" ? (alt.aktionZielPfad ?? alt.aktionZiel) : null;

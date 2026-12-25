@@ -30,7 +30,7 @@ export interface Start {
       aktiv: boolean;
       letzterAbruf: string | null;
       letzterFehler: string | null;
-      /** So viele Mails gab Google beim Abruf nicht heraus (server/mail/missing-mails.ts) */
+      /** So viele Mails kamen beim Abruf nicht an (server/mail/missing-mails.ts) */
       refusedMails: number;
     }[];
     /** Nur mit Eingangsordner: wann zuletzt ein Dokument von dort kam */

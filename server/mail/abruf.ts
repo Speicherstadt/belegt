@@ -4,7 +4,7 @@ import { isReturnFolder } from "../../shared/api/documents.ts";
 import type { FetchResult, MailboxFolder, MailSource } from "../../shared/api/operations.ts";
 import { canWriteToMailbox } from "../../shared/mailbox-kinds.ts";
 import { decrypt, encrypt } from "../crypto.ts";
-import { mitAkteur } from "../db/akteur.ts";
+import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { quellen } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
@@ -30,8 +30,11 @@ import { type Bearbeiten, type MailboxActionResult, runMailboxActions } from "./
 /** Ein geöffnetes Postfach; die Umsetzung mit imapflow steht in imapflow.ts, Tests nehmen eine eigene */
 export interface Postfach {
   uidValidity: number;
-  /** Nachrichten mit UID größer als seitUid, aufsteigend */
-  neue(seitUid: number): AsyncIterable<{ uid: number; roh: Uint8Array }>;
+  /** Nachrichten mit UID größer als seitUid; ankuendigen nennt vorher alle UIDs, auch die, die dann nicht kommen */
+  neue(seitUid: number, ankuendigen?: (uids: number[]) => void): AsyncIterable<{ uid: number; roh: Uint8Array }>;
+  /** Eine einzelne Mail; null: Der Server gibt sie nicht heraus */
+  einzeln(uid: number): Promise<Uint8Array | null | "weg">;
+  vorhandene(bisUid: number): Promise<number[]>;
   schliessen(): Promise<void>;
   /** IMAP: Präfix, unter dem der Server persönliche Ordner führt (RFC 2342), etwa „INBOX.“ */
   praefix?: string;
@@ -94,7 +97,7 @@ export const QuelleEingabe = z.object({
 
 /** Quelle ohne Chiffrat, für Antworten an die Oberfläche */
 export type QuelleOhneGeheimnis = MailSource;
-export const ohneGeheimnis = ({ ciphertext: _, ...q }: typeof quellen.$inferSelect): QuelleOhneGeheimnis => ({
+export const ohneGeheimnis = ({ ciphertext: _, mailAngekommen: __, ...q }: QuelleZeile): QuelleOhneGeheimnis => ({
   ...q,
   ablage: canWriteToMailbox(q),
 });
@@ -307,14 +310,10 @@ async function abrufDurchfuehren(
     if (q.firmenpostfachId) await assertCompanyMailbox(db, q.id);
     // Aus dem Archiv zurückgelegt: Der Mailserver kann sie umgeschrieben haben, und keine Aktion darf sie wieder wegräumen
     const returned = await returnedMail(db, q, roh, adresse);
-    if (returned?.archived) {
-      ergebnis.doppelt++;
-      return;
-    }
+    if (returned?.archived) return void ergebnis.doppelt++;
     const { id, neu, anhaengeVorhanden } = await mailAufnehmen(umgebung, roh, "mail", akteur);
     ergebnis.anhaengeVorhanden += anhaengeVorhanden;
-    if (neu) ergebnis.neu++;
-    else ergebnis.doppelt++;
+    ergebnis[neu ? "neu" : "doppelt"]++;
     if (q.aktion === "keine" || returned || isReturnFolder(adresse.folder, postfach?.praefix)) return;
     // Was schon im Zielordner liegt, bekäme dort bei jedem Verschieben eine neue UID und käme endlos wieder
     if (q.aktion === "verschieben" && adresse.folder === q.aktionZiel) return;
@@ -330,8 +329,11 @@ async function abrufDurchfuehren(
   try {
     // Das gespeicherte Geheimnis (Passwort oder Refresh-Token) gilt auch, wenn schon zugangZu scheitert
     geheimnisse = [await geheimnisZu(db, schluessel, q)];
-    const standSetzen = (stand: { jmapStand: string; vollabgleichAm?: Date }) =>
-      mitAkteur(db, akteur, (tx) => tx.update(quellen).set(stand).where(unveraendert));
+    const standSetzen = (stand: Partial<QuelleZeile>, mit?: (tx: Tx) => Promise<unknown>) =>
+      mitAkteur(db, akteur, async (tx) => {
+        const [da] = await tx.update(quellen).set(stand).where(unveraendert).returning({ id: quellen.id });
+        if (da) await mit?.(tx);
+      });
     const mitKennung = (roh: Uint8Array, id: string) => aufnehmen(roh, { folder: q.ordner, jmapId: id });
     if (q.art === "gmail") {
       const schritte = { aufnehmen: mitKennung, speichern: standSetzen };
@@ -341,17 +343,15 @@ async function abrufDurchfuehren(
     const zugang = await zugangZu(db, schluessel, q, akteur, optionen);
     geheimnisse.push(zugang.passwort, zugang.accessToken ?? "", zugang.refreshToken ?? "");
     if (q.art === "jmap") {
-      const stand = await jmapHolen(zugang, q.jmapStand, mitKennung, optionen.abfragen);
-      await standSetzen({ jmapStand: stand });
+      await standSetzen({ jmapStand: await jmapHolen(zugang, q.jmapStand, mitKennung, optionen.abfragen) });
       return ergebnis;
     }
     postfach = await oeffnen(zugang);
     if (q.alleOrdner) await fetchAllFolders({ db, q, inhaber, geheimnisse }, postfach, aufnehmen);
-    else
-      await fetchFolder(postfach.neue, q.ordner, postfach.uidValidity, q, {
-        aufnehmen,
-        speichern: (stand) => mitAkteur(db, akteur, (tx) => tx.update(quellen).set(stand).where(unveraendert)),
-      });
+    else {
+      const ort = { quelleId: q.id, ordner: q.ordner, uidValidity: postfach.uidValidity };
+      await fetchFolder({ db, postfach, ort, aufnehmen, speichern: standSetzen }, q);
+    }
   } catch (err) {
     if (err instanceof MailboxInactiveError) ergebnis.deaktiviert = true;
     // Nie das Objekt, nie die Rohantwort des Servers: bei erkanntem Grund ein fester Satz
@@ -365,6 +365,7 @@ async function abrufDurchfuehren(
           letzterAbruf: new Date(),
           letzterFehler: ergebnis.fehler,
           abrufUnfertig: ergebnis.unfertig ?? false,
+          mailAngekommen: q.mailAngekommen || ergebnis.neu + ergebnis.doppelt > 0,
           ...(ergebnis.fehler || ergebnis.deaktiviert ? {} : { letzterErfolg: new Date() }),
         })
         .where(unveraendert),

@@ -32,6 +32,8 @@ export interface Konto {
   praefix?: string;
   /** Lehnt das Ablegen einer Mail ab */
   ablegenFehler?: Error;
+  /** Gibt der Server gerade nicht heraus */
+  gesperrt: Set<Uint8Array>;
   /** Dieser Ordner lässt sich nicht öffnen, mit diesem Fehler */
   ordnerFehler: Map<string, Error>;
 }
@@ -101,6 +103,8 @@ function testAblage(
   };
 }
 
+const einzeln = (k: Konto, roh?: Uint8Array) => (!roh ? "weg" : k.gesperrt.has(roh) ? null : roh);
+
 export function testPostfaecher() {
   const konten = new Map<string, Konto>();
   const konto = (benutzer: string) => {
@@ -111,6 +115,7 @@ export function testPostfaecher() {
         aufrufe: [],
         schreibenFehler: 0,
         abbruchNachAktion: false,
+        gesperrt: new Set(),
         ordnerFehler: new Map(),
       };
       konten.set(benutzer, k);
@@ -162,9 +167,13 @@ export function testPostfaecher() {
     return {
       uidValidity: o.uidValidity,
       praefix: k.praefix,
-      async *neue(seit) {
-        for (const [uid, m] of [...o.mails].sort(([a], [b]) => a - b)) if (uid > seit) yield { uid, roh: m.roh };
+      async *neue(seit, ankuendigen) {
+        const da = [...o.mails].filter(([uid]) => uid > seit).sort(([a], [b]) => a - b);
+        ankuendigen?.(da.map(([uid]) => uid));
+        for (const [uid, m] of da) if (!k.gesperrt.has(m.roh)) yield { uid, roh: m.roh };
       },
+      einzeln: async (uid) => einzeln(k, o.mails.get(uid)?.roh),
+      vorhandene: async (bis) => [...o.mails.keys()].filter((uid) => uid <= bis),
       ordner: async () => zielordner(k),
       alleOrdner: {
         auflisten: async () => alleMailordner(k),

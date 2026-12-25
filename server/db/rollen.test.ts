@@ -176,6 +176,7 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
     // Zweiter Faktor: Better Auth legt an, ändert (Fehlversuche, Zähler) und löscht; die Pflicht nur ändern
     const alles = { select: true, insert: true, update: true, delete: true };
     expect(t("two_factor")).toMatchObject(alles);
+    expect(t("quellen_imap_fehlende")).toMatchObject(alles);
     expect(t("passkey")).toMatchObject(alles);
     expect(t("anmeldung_einstellungen")).toMatchObject({ select: true, insert: true, update: true, delete: false });
     // Benachrichtigungen: Einstellungen nur ändern, das Protokoll nur ergänzen

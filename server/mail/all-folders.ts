@@ -1,5 +1,6 @@
 import { and, eq, notInArray, sql } from "drizzle-orm";
 import type { FetchedFolder } from "../../shared/api/operations.ts";
+import type { Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { mailboxFolders, quellen } from "../db/schema.ts";
 import type { Postfach } from "./abruf.ts";
@@ -7,6 +8,7 @@ import { CompanyAccessError } from "./company-access-error.ts";
 import { type FolderSteps, fetchFolder } from "./fetch-folder.ts";
 import type { MailFolder } from "./mail-folders.ts";
 import { MailboxInactiveError } from "./mailbox-active.ts";
+import { dropMissing } from "./missing-imap.ts";
 import { abrufFehler, fehlerGrund } from "./pruefen.ts";
 
 /*
@@ -38,7 +40,11 @@ async function saveFolderList(db: Datenbank, quelleId: string, inhaber: string, 
   return db.transaction(async (tx) => {
     const pfade = liste.map((o) => o.pfad);
     const hier = and(eq(mailboxFolders.quelleId, quelleId), heldBy(quelleId, inhaber));
-    await tx.delete(mailboxFolders).where(and(hier, notInArray(mailboxFolders.ordner, pfade)));
+    const verschwunden = await tx
+      .delete(mailboxFolders)
+      .where(and(hier, notInArray(mailboxFolders.ordner, pfade)))
+      .returning({ ordner: mailboxFolders.ordner });
+    for (const { ordner } of verschwunden) await dropMissing(tx, { quelleId, ordner });
     await tx
       .insert(mailboxFolders)
       .values(liste.map((o) => ({ quelleId, ordner: o.pfad, ausgenommen: o.ausgenommen })))
@@ -70,18 +76,30 @@ export async function fetchAllFolders(
   const staende = await saveFolderList(db, q.id, inhaber, liste);
   const andere = await foldersOfOtherSources(db, q);
   const wahl = liste.filter((o) => !o.ausgenommen && !andere.has(o.pfad)).map((o) => o.pfad);
-  const setzen = (ordner: string, felder: Partial<typeof mailboxFolders.$inferInsert>) =>
-    db
-      .update(mailboxFolders)
-      .set(felder)
-      .where(and(eq(mailboxFolders.quelleId, q.id), eq(mailboxFolders.ordner, ordner), heldBy(q.id, inhaber)));
+  const setzen = (
+    ordner: string,
+    felder: Partial<typeof mailboxFolders.$inferInsert>,
+    mit?: (tx: Tx) => Promise<unknown>,
+  ) =>
+    db.transaction(async (tx) => {
+      const [da] = await tx
+        .update(mailboxFolders)
+        .set(felder)
+        .where(and(eq(mailboxFolders.quelleId, q.id), eq(mailboxFolders.ordner, ordner), heldBy(q.id, inhaber)))
+        .returning({ ordner: mailboxFolders.ordner });
+      if (da) await mit?.(tx);
+    });
+  const lauf = { mailAngekommen: q.mailAngekommen };
 
   const fehler = new Map<string, unknown>();
   for (const pfad of wahl) {
     const stand = staende.get(pfad) ?? { uidValidity: null, letzteUid: 0, fehler: null };
     try {
       const { uidValidity } = await alleOrdner.oeffnen(pfad);
-      await fetchFolder(postfach.neue, pfad, uidValidity, stand, { aufnehmen, speichern: (s) => setzen(pfad, s) });
+      const ort = { quelleId: q.id, ordner: pfad, uidValidity };
+      const speichern: FolderSteps["speichern"] = (s, mit) => setzen(pfad, s, mit);
+      const abruf = { db, postfach, ort, aufnehmen, speichern };
+      if (await fetchFolder(abruf, { ...stand, ...lauf })) lauf.mailAngekommen = true;
       if (stand.fehler) await setzen(pfad, { fehler: null });
     } catch (err) {
       // Verschwunden oder deaktiviert: Dann ist der ganze Abruf zu Ende

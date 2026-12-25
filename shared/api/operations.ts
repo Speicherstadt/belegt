@@ -14,10 +14,10 @@ export type Rule = typeof regeln.$inferSelect;
 export type ListedRule = Omit<Rule, "ordnung"> & { ordnung: ResolvedSuggestion | null };
 
 /** Ein Postfach ohne Passwort und Token */
-export type MailSource = Omit<typeof quellen.$inferSelect, "ciphertext"> & {
+export type MailSource = Omit<typeof quellen.$inferSelect, "ciphertext" | "mailAngekommen"> & {
   /** Belegt darf dort Mails ablegen (POST /api/dokumente/:id/zuruecklegen) */
   ablage: boolean;
-  /** So viele Mails gab Google beim Abruf nicht heraus (server/mail/missing-mails.ts); nur in der Liste der Quellen */
+  /** So viele Mails kamen beim Abruf nicht an, bei IMAP und Google Workspace (server/mail/missing-mails.ts); nur in der Liste der Quellen */
   refusedMails?: number;
 };
 
@@ -34,7 +34,7 @@ export interface FetchResult {
   deaktiviert?: true;
   /** Google Workspace: Die Zeit eines Abrufs war um (server/mail/gmail-source.ts); der nächste macht genau dort weiter */
   unfertig?: true;
-  /** Google Workspace: So viele Mails kamen nicht an (server/mail/missing-mails.ts); das Postfach gilt trotzdem als abgerufen, jeder Abruf versucht sie wieder */
+  /** IMAP und Google Workspace: So viele Mails kamen nicht an (server/mail/missing-mails.ts); das Postfach gilt trotzdem als abgerufen, jeder Abruf versucht sie wieder */
   refused?: number;
 }
 
