@@ -27,6 +27,11 @@ test("der Inhaber lädt die Steuerberatung ein; sie liest, lädt aber nichts hoc
     await expect(kanzlei.getByRole("heading", { level: 1, name: "Start" })).toBeVisible();
     // Die Steuerberatung sieht die Startseite mit Löschanträgen und Quellen, lädt aber nichts hoch
     await expect(kanzlei.getByText("Offene Löschanträge")).toBeVisible();
+    // Unter Quellen führt ein Satz zu den Regeln, die jetzt bei den Workflows stehen
+    await kanzlei.goto("/quellen");
+    await kanzlei.getByRole("link", { name: "Workflows › Vorschläge" }).click();
+    await expect(kanzlei.getByRole("tab", { name: "Vorschläge" })).toHaveAttribute("aria-selected", "true");
+    await expect(kanzlei.getByRole("heading", { name: "Regeln" })).toBeVisible();
     await kanzlei.goto("/eingang");
     await expect(kanzlei.getByRole("heading", { level: 1, name: "Eingang" })).toBeVisible();
     await expect(kanzlei.getByRole("button", { name: "Hochladen" })).toHaveCount(0);
@@ -69,6 +74,11 @@ test("ein Prüfer sieht nur Archiv und Prüfung und nur Dokumente seines Zeitrau
     );
     await expect(pruefer.getByRole("heading", { level: 1, name: "Start" })).toBeVisible();
     // Auf der Startseite nur Zahlen seines Zeitraums und die Kette, nichts zu Löschanträgen, Sperren und Quellen
+    // Wer die Seite Workflows nicht sieht, bekommt auch keinen Verweis darauf
+    await pruefer.goto("/quellen");
+    await expect(pruefer.getByRole("heading", { level: 1, name: "Quellen" })).toBeVisible();
+    await expect(pruefer.getByRole("link", { name: "Workflows › Vorschläge" })).toHaveCount(0);
+    await pruefer.goto("/");
     const ueberblick = pruefer.getByRole("region", { name: "Überblick" });
     await expect(ueberblick).toContainText("Dokumente im Archiv");
     await expect(pruefer.getByText("Offene Löschanträge")).toHaveCount(0);

@@ -40,7 +40,7 @@ export function ActiveFilters({
   };
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <ul ref={list} aria-label={m.filter_active_label()} className="m-0 flex list-none flex-wrap gap-2 p-0">
+      <ul ref={list} aria-label={m.filter_active_label()} className="m-0 flex min-w-0 list-none flex-wrap gap-2 p-0">
         {active.map((a, i) => (
           <li key={a.key} className="min-w-0 max-w-full">
             <button

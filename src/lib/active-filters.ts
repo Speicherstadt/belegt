@@ -90,13 +90,16 @@ function fieldFilter(f: ListenFilter, fields?: Feld[]): ActiveFilter[] {
   if (!f.feld) return [];
   const { feldId, art, text, von, bis } = f.feld;
   const field = fields?.find((x) => x.id === feldId);
+  // Ein gelöschtes Feld und eine Bedingung ohne Wert filtern nicht (filterParameter), also auch keine Marke
+  if (fields && !field) return [];
+  if (art === "enthaelt" ? !text.trim() : art === "bereich" && !von.trim() && !bis.trim()) return [];
   const condition =
     art === "gesetzt"
       ? m.filter_field_set()
       : art === "enthaelt"
         ? m.filter_chip_contains({ text: text.trim() })
         : range(von.trim(), bis.trim());
-  const name = field ? feldLabel(field) : nameOf(fields, feldId);
+  const name = field ? feldLabel(field) : "…";
   return [{ key: "feld", label: `${name}: ${condition}`, without: { feld: null } }];
 }
 

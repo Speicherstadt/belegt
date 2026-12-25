@@ -1992,5 +1992,8 @@
   "order_field_discard": "Discard",
   "workflows_tabs_label": "Workflow sections",
   "workflows_tab_workflows": "Workflows",
-  "workflows_tab_suggestions": "Suggestions"
+  "workflows_tab_suggestions": "Suggestions",
+  "doc_refresh_failed": "The latest version could not be loaded. What you see here may be out of date.",
+  "sources_rules_hint": "Rules that suggest something when you classify are under",
+  "sources_rules_link": "Workflows › Suggestions"
 }

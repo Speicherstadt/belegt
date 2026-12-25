@@ -374,9 +374,13 @@ Kopfleiste heute und die Karte „Nächster Schritt“ der Startseite.
 - **Seitenkopf:** Die Erklärung steht am Anfang des Inhalts als Lesen in `--muted`, die Hauptaktion rechts daneben, am
   Handy darunter. Jeder Seite steht ein Einleitungssatz voran. Die Hauptaktion steht nie in der Mitte des leeren
   Zustands und nie doppelt.
+- **Tasten:** Enter als Kürzel für ein Formular (Schnellmodus) gilt nur aus dessen eigenen Feldern oder ohne Fokus auf einem
+  Bedienelement, einzelne Tasten nie beim Tippen, in einer Auswahl oder in einem Dialog (`src/lib/keyboard.ts`).
+- **Nachladen scheitert:** Die Seite bleibt mit allen Eingaben stehen, ein ruhiger Hinweis bietet „Erneut versuchen“
+  (`RefreshFailed`). Nur ohne Zugriff (`401`, `403`, `404`) oder ohne Protokoll des Zugriffs ersetzt der Fehler den Inhalt.
 - **Reiter:** Eine Seite mit Bereichen, die nicht zusammen gebraucht werden, teilt sie in Reiter (`Reiterleiste` in
-  `src/components/Reiter.tsx`): Text in `--muted`, der aktive in `--fg` mit 2 px Linie unten auf der Linie der Leiste. Der
-  Reiter steht in der Adresse (`?bereich=`), damit Links und Zurück funktionieren; der vorgegebene braucht keinen.
+  `src/components/Reiter.tsx`): Text in `--muted`, der aktive in `--fg` mit 2 px Linie unten auf der Linie der Leiste. Passen
+  sie nicht nebeneinander, scrollt die Zeile waagrecht. Der Reiter steht in der Adresse (`?bereich=`), damit Links und Zurück funktionieren; der vorgegebene braucht keinen.
   Rechts in der Leiste darf ein kurzer Zustand stehen (etwa „Alle Angaben sind gemacht.“). So geteilt: Tags und Felder,
   Quellen (Postfächer, Scannen, Umzug, Schnittstelle), Workflows (Workflows, Vorschläge), Fristen (Übersicht, Sperren, Vorlagen und Fristen) und Verfahrensdokumentation
   (Angaben, Dokument).

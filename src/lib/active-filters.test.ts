@@ -52,6 +52,15 @@ test("ein Feldfilter nennt Feld und Bedingung", () => {
   ]);
 });
 
+test("was nicht filtert, bekommt keine Marke: gelöschtes Feld, Bedingung ohne Wert", () => {
+  const feld = { feldId: "f2", art: "bereich" as const, text: "", von: " ", bis: "" };
+  expect(labels({ feld })).toEqual([]);
+  expect(labels({ feld: { ...feld, feldId: "f1", art: "enthaelt", text: " " } })).toEqual([]);
+  expect(labels({ feld: { ...feld, feldId: "weg", art: "gesetzt" } })).toEqual([]);
+  // Solange die Felder noch laden, zählt die Marke schon mit
+  expect(activeFilters({ ...LEERER_FILTER, feld: { ...feld, art: "gesetzt" } }, {})).toHaveLength(1);
+});
+
 test("eine unbekannte ID (gelöschter Tag in einem alten Link) lässt sich trotzdem sehen und entfernen", () => {
   expect(labels({ tags: ["weg"], korrespondent: "weg" })).toEqual(["Tag: unbekannt", "Korrespondent: unbekannt"]);
 });

@@ -7,9 +7,11 @@ import { DoctypesAdmin } from "../components/DoctypesAdmin.tsx";
 import { feldKlasse } from "../components/FieldInput.tsx";
 import { FieldsAdmin } from "../components/FieldsAdmin.tsx";
 import { PageHeader } from "../components/PageHeader.tsx";
+import { TAB, TAB_LIST } from "../components/Reiter.tsx";
 import { TagsAdmin } from "../components/TagsAdmin.tsx";
 import { api } from "../lib/api.ts";
 import { accessKeys } from "../lib/keys.ts";
+import { useScrollToActive } from "../lib/scroll-active.ts";
 import { m } from "../paraglide/messages.js";
 
 const BEREICHE = ["korrespondenten", "tags", "typen", "felder"] as const;
@@ -32,12 +34,13 @@ export function OrderPage() {
   const bereich: Bereich = BEREICHE.includes(search.bereich as Bereich)
     ? (search.bereich as Bereich)
     : "korrespondenten";
+  const row = useScrollToActive<HTMLDivElement>(bereich);
   const [filter, setFilter] = useState("");
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={m.order_page_title()} intro={m.order_page_intro()} />
       <div className="flex flex-wrap items-end justify-between gap-3 border-border border-b">
-        <div role="tablist" aria-label={m.order_tabs_label()} className="flex flex-wrap gap-1">
+        <div ref={row} role="tablist" aria-label={m.order_tabs_label()} className={TAB_LIST}>
           {BEREICHE.map((b) => (
             <Link
               key={b}
@@ -47,7 +50,7 @@ export function OrderPage() {
               search={b === "korrespondenten" ? {} : { bereich: b }}
               replace
               onClick={() => setFilter("")}
-              className="-mb-px border-transparent border-b-2 px-3 py-2 font-medium text-muted text-sm hover:text-fg aria-selected:border-fg aria-selected:text-fg"
+              className={TAB}
             >
               {BEREICH_LABEL[b]()}
             </Link>

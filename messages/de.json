@@ -1914,5 +1914,8 @@
   "order_field_discard": "Verwerfen",
   "workflows_tabs_label": "Bereiche der Workflows",
   "workflows_tab_workflows": "Workflows",
-  "workflows_tab_suggestions": "Vorschläge"
+  "workflows_tab_suggestions": "Vorschläge",
+  "doc_refresh_failed": "Der letzte Stand ließ sich nicht nachladen. Was du hier siehst, kann veraltet sein.",
+  "sources_rules_hint": "Regeln, die beim Einordnen etwas vorschlagen, stehen unter",
+  "sources_rules_link": "Workflows › Vorschläge"
 }

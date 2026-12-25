@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { ApiTokens } from "../components/ApiTokens.tsx";
 import { CompanyMailboxes } from "../components/CompanyMailboxes.tsx";
 import { Mailboxes } from "../components/Mailboxes.tsx";
@@ -20,6 +21,19 @@ const NAMEN: Record<Bereich, () => string> = {
   umzug: () => m.sources_tab_move(),
   schnittstelle: () => m.sources_tab_api(),
 };
+
+/** Wo die Regeln stehen; nur für Rollen, die die Seite Workflows im Menü haben */
+function RulesHint() {
+  return (
+    <p className="m-0 text-muted text-sm">
+      {m.sources_rules_hint()}{" "}
+      <Link to="/workflows" search={{ bereich: "vorschlaege" }} className="text-fg underline underline-offset-2">
+        {m.sources_rules_link()}
+      </Link>
+      .
+    </p>
+  );
+}
 
 /**
  * Wie Dokumente hereinkommen, in Reitern (der Reiter steht in der Adresse, ?bereich=): Postfächer,
@@ -47,6 +61,7 @@ export function SourcesPage() {
             <Mailboxes />
             {inhaber && <CompanyMailboxes anbieter="microsoft" />}
             {inhaber && <CompanyMailboxes anbieter="google" />}
+            {(inhaber || ich.data?.role === "steuerberatung") && <RulesHint />}
           </>
         )}
         {bereich === "scannen" && (

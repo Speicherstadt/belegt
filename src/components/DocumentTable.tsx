@@ -114,7 +114,9 @@ export function Ordnungszeile({ d }: { d: Eintrag }) {
   return (
     <span className="mt-1 flex flex-wrap items-center gap-1.5 font-normal">
       {d.korrespondent && <PartyChip korrespondent={d.korrespondent} />}
-      {d.dokumenttyp && <span className="text-muted text-xs">{d.dokumenttyp.name}</span>}
+      {d.dokumenttyp && (
+        <span className="min-w-0 text-muted text-xs [overflow-wrap:anywhere]">{d.dokumenttyp.name}</span>
+      )}
       {d.tags.map((t) => (
         <TagChip key={t.id} tag={t} />
       ))}

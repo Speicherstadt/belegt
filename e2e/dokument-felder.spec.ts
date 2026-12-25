@@ -134,6 +134,43 @@ test("eine Wahl, die noch nicht gespeichert ist, geht beim Neuladen nicht unbeme
   expect(fragen).toHaveLength(1);
 });
 
+test("scheitert das Nachladen, bleibt die Seite mit der laufenden Eingabe stehen und meldet es", async ({
+  page,
+}, info) => {
+  const { id, eingabe } = await vorbereiten(page, `Netz-${info.project.name}`, "text");
+  const titel = page.getByLabel("Titel (optional)");
+  await page.route(`**/api/dokumente/${id}`, (route) => route.abort());
+  await eingabe.fill("eins");
+  await eingabe.press("Enter");
+  await titel.pressSequentially("Lange Eingabe", { delay: 30 });
+  const hinweis = page.getByRole("status").filter({ hasText: "ließ sich nicht nachladen" });
+  await expect(hinweis).toBeVisible();
+  await expect(titel).toHaveValue("Lange Eingabe");
+  await expect(titel).toBeFocused();
+  await expect(eingabe).toHaveValue("eins");
+  expect((await axe(page)).violations).toEqual([]);
+
+  await page.unroute(`**/api/dokumente/${id}`);
+  await hinweis.getByRole("button", { name: "Erneut versuchen" }).click();
+  await expect(hinweis).toHaveCount(0);
+  await expect(titel).toHaveValue("Lange Eingabe");
+});
+
+for (const { fall, status, code } of [
+  { fall: "nicht mehr angemeldet", status: 401 },
+  { fall: "Zugriff entzogen", status: 403 },
+  { fall: "gelöscht", status: 404 },
+  { fall: "Zugriff nicht protokolliert", status: 503, code: "not_logged" },
+])
+  test(`${fall} (${status}): nach dem Nachladen bleibt vom Dokument nichts stehen`, async ({ page }, info) => {
+    const { id, karte, eingabe, namen } = await vorbereiten(page, `Weg${status}-${info.project.name}`, "text");
+    await page.route(`**/api/dokumente/${id}`, (route) => route.fulfill({ status, json: { fehler: "Nein", code } }));
+    await eingabe.fill("eins");
+    await eingabe.press("Enter");
+    await expect(karte).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: namen[1] })).toHaveCount(0);
+  });
+
 test("ein halb getipptes Datum wird nicht gespeichert", async ({ page }, info) => {
   const { karte, eintraege, eingabe } = await vorbereiten(page, `Datum-${info.project.name}`, "datum");
   await eingabe.focus();

@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { SlidersHorizontal } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { ArchiveView } from "../../shared/archive-view.ts";
 import { api, type Gruppe, type ListenFilter } from "../lib/api.ts";
 import { operationKeys } from "../lib/keys.ts";
+import { useScrollToActive } from "../lib/scroll-active.ts";
 import { m } from "../paraglide/messages.js";
 import { ActiveFilters, useActiveFilters } from "./ActiveFilters.tsx";
 import { DateFilter } from "./DateFilter.tsx";
@@ -28,15 +29,9 @@ const PILL =
 
 /** Schnellfilter nach Aufbewahrung: am Handy eine Zeile, die waagrecht scrollt, sonst umbrechend */
 function QuickFilters({ gruppe, onChange }: { gruppe: Gruppe; onChange: (g: Gruppe) => void }) {
-  const row = useRef<HTMLFieldSetElement>(null);
+  const row = useScrollToActive<HTMLFieldSetElement>(gruppe);
   const status = useQuery({ queryKey: operationKeys.status, queryFn: api.status });
   const filters = status.data?.erechnungPruefung || gruppe === UNGUELTIG.gruppe ? [...FILTER, UNGUELTIG] : FILTER;
-  // Der gewählte Filter steht in der Zeile sichtbar, auch wenn er aus der Adresse kommt; die Seite selbst scrollt nicht
-  // biome-ignore lint/correctness/useExhaustiveDependencies: die gewählte Gruppe ist der Auslöser
-  useEffect(() => {
-    const pressed = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (row.current && pressed) row.current.scrollLeft = pressed.offsetLeft - row.current.offsetLeft - 16;
-  }, [gruppe]);
   return (
     <fieldset
       ref={row}

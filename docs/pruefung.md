@@ -64,7 +64,7 @@ Dokumente fehlen, ihr Löschnachweis steht im Protokoll. Steuerberatung und Prü
 | Datei | Inhalt |
 | --- | --- |
 | `dokumente/<ID>/<Dateiname>` | die Originale, Byte für Byte; abgeleitete Fassungen (Ansicht, durchsuchbares PDF, Vorschaubild) nicht, sie sind keine Unterlagen |
-| `dokumente.csv` | je Dokument Typ, Größe, SHA-256, Eingang, Quelle, Einordnung, Frist, Pfad im ZIP, Archivnummer, Dokumenttyp, Tags und Korrespondent zweimal: „Korrespondent“ wie in der versiegelten Einordnung festgehalten, „Korrespondent (Liste)“ mit dem heutigen Namen ([Ordnung](ordnung.md#korrespondenten)) |
+| `dokumente.csv` | je Dokument Typ, Größe, SHA-256, Eingang, Quelle, Einordnung, Frist, Pfad im ZIP, Archivnummer, Dokumenttyp, Tags und Korrespondent zweimal: „Korrespondent“ wie in der versiegelten Einordnung festgehalten, „Korrespondent (Liste)“ mit dem heutigen Namen ([Tags und Felder](ordnung.md#korrespondenten)) |
 | `mails.csv` | Kopf der Mails (Message-ID, Antwort auf, Von, An, Betreff, Gesendet, Cc); Cc „unbekannt“ heißt: archiviert, bevor Belegt es gespeichert hat |
 | `zustellungen.csv` | je Zustellung über das [SMTP-Journal](eingang.md#umschlag) und Empfänger eine Zeile, mit Zeitpunkt und Absender des Umschlags; auch Empfänger in BCC. „Herkunft“ sagt, ob die Angaben aus dem SMTP-Umschlag oder einem [Journalbericht](eingang.md#journalberichte) sind |
 | `tags.csv` | je Dokument und Tag eine Zeile ([Tags und Felder](ordnung.md)) |

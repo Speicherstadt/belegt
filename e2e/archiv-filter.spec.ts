@@ -90,3 +90,44 @@ test.describe("bei 390 px Breite", () => {
     await expect(page.getByRole("toolbar", { name: "Auswahl" })).toBeVisible();
   });
 });
+
+for (const width of [320, 390])
+  test(`lange Namen sprengen bei ${width} px weder Marken noch Liste noch Reiter`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    const k = `${width}-${info.project.name}`;
+    const anlegen = async (pfad: string, data: object) => (await page.request.post(pfad, { data })).json();
+    const name = `Bundesministerium für Ernährung und Landwirtschaft, Referat ${k}`;
+    const partei = await anlegen("/api/korrespondenten", { name });
+    const typ = await anlegen("/api/dokumenttypen", { name: `Typ${"T".repeat(60)}${k}`, vorgabeArt: null });
+    await page.goto("/archiv");
+    const datei = `lang-${k}.bin`;
+    await page.getByTestId("upload").setInputFiles({
+      name: datei,
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from(datei),
+    });
+    const id = (await page.getByRole("link", { name: datei }).getAttribute("href"))!.split("/").pop()!;
+    await page.request.post(`/api/dokumente/${id}/ordnung`, {
+      data: { korrespondent: partei.id, dokumenttyp: typ.id },
+    });
+    const ueber = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+    await page.goto(`/archiv?korrespondent=${partei.id}&dokumenttyp=${typ.id}`);
+    await expect(page.getByRole("button", { name: `Filter Korrespondent: ${name} aufheben` })).toBeVisible();
+    await expect(eintrag(page, datei)).toBeVisible();
+    expect(await ueber()).toBe(0);
+    const liste = page.getByRole("region", { name: "Dokumente", exact: true });
+    expect(await liste.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+
+    // Reiter bleiben eine Zeile; der gewählte ist auch dann zu sehen, wenn er aus der Adresse kommt
+    await page.goto("/ordnung?bereich=felder");
+    const reiter = page.getByRole("tab", { name: "Eigene Felder" });
+    await expect(reiter).toHaveAttribute("aria-selected", "true");
+    await expect(reiter).toBeInViewport({ ratio: 1 });
+    const oben = await page
+      .getByRole("tab")
+      .evaluateAll((t) => new Set(t.map((e) => e.getBoundingClientRect().top)).size);
+    expect(oben).toBe(1);
+    expect(await ueber()).toBe(0);
+  });
