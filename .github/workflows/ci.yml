@@ -42,6 +42,9 @@ jobs:
       VALIDATOR_TEST_URL: http://localhost:8081
     steps:
       - uses: actions/checkout@v7
+      # Wie bei den E2E-Tests: Jede Testdatei legt ihre Datenbank neu an, und das wartet jedes Mal auf die Platte
+      - name: PostgreSQL ohne fsync
+        run: docker exec ${{ job.services.postgres.id }} psql -U belegt -d belegt_test -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       # KoSIT-Validator aus deploy/validator für die Prüfung von E-Rechnungen; ohne VALIDATOR_TEST_URL würde der Test
       # dazu übersprungen. Als eigener Schritt, weil ein Dienst der CI ein fertiges Image bräuchte
       - name: Validator für E-Rechnungen
