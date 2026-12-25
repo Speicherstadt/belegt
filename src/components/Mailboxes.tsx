@@ -170,7 +170,10 @@ export function QuelleEintrag({
         </span>
         {q.aktiv && q.abrufUnfertig && <span className="text-muted">{m.mailboxes_unfinished()}</span>}
         {!!q.refusedMails && (
-          <span className="text-danger">{m.mailboxes_refused({ anzahl: String(q.refusedMails) })}</span>
+          <span className="text-danger">
+            {m.mailboxes_refused({ anzahl: String(q.refusedMails) })}
+            {q.aktiv && ` ${m.mailboxes_refused_retry()}`}
+          </span>
         )}
         {q.letzterFehler && <span className="text-danger">{m.mailboxes_error({ meldung: q.letzterFehler })}</span>}
       </span>
@@ -235,7 +238,8 @@ function Postfachliste({
             ? m.mailboxes_running()
             : m.mailboxes_result({ neu: String(abrufen.data.neu), doppelt: String(abrufen.data.doppelt) })}
           {abrufen.data.unfertig && ` ${m.mailboxes_unfinished()}`}
-          {!!abrufen.data.refused && ` ${m.mailboxes_refused({ anzahl: String(abrufen.data.refused) })}`}
+          {!!abrufen.data.refused &&
+            ` ${m.mailboxes_refused({ anzahl: String(abrufen.data.refused) })} ${m.mailboxes_refused_retry()}`}
         </p>
       )}
       {abrufen.error && (

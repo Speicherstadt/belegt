@@ -1,8 +1,8 @@
-import { and, count, desc, eq, gt, not, sql } from "drizzle-orm";
+import { and, desc, eq, not, sql } from "drizzle-orm";
 import type { Datenbank } from "../db/client.ts";
 import { gmailMessages, type quellen } from "../db/schema.ts";
 import { CompanyAccessError } from "./company-access-error.ts";
-import { type Candidate, type GmailOptions, GmailThrottledError, openGmail } from "./gmail.ts";
+import { type Candidate, type GmailOptions, GmailThrottledError, isRefusal, openGmail } from "./gmail.ts";
 
 export const GMAIL_READ_ONLY =
   "Bei Google Workspace darf Belegt nur lesen: Eine Aktion bräuchte Schreibrechte auf jedes Postfach der Firma. Die Mails bleiben dort, wie sie sind.";
@@ -11,6 +11,8 @@ export const GMAIL_READ_ONLY =
 const FULL_LIST_MS = 24 * 3_600_000;
 /** Gibt Google so viele nacheinander nicht her, liegt es nicht an einzelnen Mails */
 const MAX_FAILURES_IN_A_ROW = 10;
+/** So oft gilt ein Netz- oder Serverfehler bei derselben Mail als Störung; danach liegt es wohl an ihr */
+const MAX_DISRUPTIONS = 10;
 const CHUNK = 1000;
 /** So viele wartende Kennungen lädt ein Abruf höchstens; mehr schafft ein Abschnitt kaum (fetch-slice.ts) */
 const PAGE = 2000;
@@ -53,7 +55,7 @@ const pending = (db: Datenbank, quelleId: string) =>
  * Holt neue Mails einer Quelle aus Google Workspace. Erst kommen alle neuen Kennungen in die Warteschlange
  * (quellen_gmail_mails), dann rückt der Stand vor, dann holt Belegt sie einzeln: So überspringt weder ein Abbruch noch das
  * Ende eines Abschnitts etwas. Eine Mail, die Google nicht hergibt, bleibt eingereiht und steht für sich am Postfach
- * (refusedMails), denn der Abruf selbst ist gelungen. Gibt zurück, wie viele das sind
+ * (missing-mails.ts), denn der Abruf selbst ist gelungen
  */
 export async function fetchGmailSource(
   db: Datenbank,
@@ -61,7 +63,7 @@ export async function fetchGmailSource(
   geheimnis: string,
   { aufnehmen, speichern, zeitUm, unfertig }: GmailSteps,
   optionen: GmailOptions,
-): Promise<number> {
+): Promise<void> {
   const label = q.alleOrdner ? null : q.ordner;
   const gmail = openGmail(geheimnis, q.benutzer, label, optionen);
   const jetzt = new Date();
@@ -72,9 +74,9 @@ export async function fetchGmailSource(
   await speichern({ jmapStand: stand, ...(geaendert ? {} : { vollabgleichAm: jetzt }) });
 
   const offen = await pending(db, q.id);
-  // Eine volle Seite: Dahinter warten wohl noch ungeholte
-  if (offen.length === PAGE && offen.at(-1)?.versuche === 0) unfertig();
-  const lauf = { fehlerInFolge: 0, geholt: 0 };
+  const lauf = { neueInFolge: 0, inFolge: 0, angekommen: 0 };
+  /** Netz oder Server; am Postfach steht der Grund, solange sonst nichts ankommt */
+  const stoerung: { fehler?: unknown } = {};
   for (const [i, { id, pruefen, versuche }] of offen.entries()) {
     // Mindestens eine je Abschnitt, sonst käme er nie voran
     if (i > 0 && zeitUm()) {
@@ -90,34 +92,22 @@ export async function fetchGmailSource(
         .update(gmailMessages)
         .set({ versuche: sql`${gmailMessages.versuche} + 1` })
         .where(hier(q.id, id));
-      if (++lauf.fehlerInFolge >= MAX_FAILURES_IN_A_ROW) break;
+      if (!isRefusal(mail.fehler) && versuche < MAX_DISRUPTIONS) stoerung.fehler ??= mail.fehler;
+      if (versuche === 0) lauf.neueInFolge++;
+      if (++lauf.inFolge >= MAX_FAILURES_IN_A_ROW) break;
       continue;
     }
-    lauf.fehlerInFolge = 0;
-    lauf.geholt++;
+    lauf.neueInFolge = lauf.inFolge = 0;
+    lauf.angekommen++;
     if (mail) {
       await aufnehmen(mail, id);
       await db.update(gmailMessages).set({ geholt: true }).where(hier(q.id, id));
     } else await db.delete(gmailMessages).where(hier(q.id, id));
   }
-  // Nichts kam an: Das liegt nicht an einzelnen Mails, und das Postfach gilt nicht als abgerufen
-  if (lauf.fehlerInFolge >= MAX_FAILURES_IN_A_ROW && !lauf.geholt)
-    throw new Error("Google gibt gerade keine Mails heraus; der nächste Abruf versucht es wieder");
-  return (await refusedMails(db, q.id)).get(q.id) ?? 0;
-}
-
-/** Wie viele Mails Google je Quelle nicht herausgibt; Quellen ohne solche fehlen */
-export async function refusedMails(db: Datenbank, quelleId?: string): Promise<Map<string, number>> {
-  const zeilen = await db
-    .select({ id: gmailMessages.quelleId, zahl: count() })
-    .from(gmailMessages)
-    .where(
-      and(
-        quelleId ? eq(gmailMessages.quelleId, quelleId) : undefined,
-        not(gmailMessages.geholt),
-        gt(gmailMessages.versuche, 0),
-      ),
-    )
-    .groupBy(gmailMessages.quelleId);
-  return new Map(zeilen.map((z) => [z.id, z.zahl]));
+  // Schon länger fehlende stehen nur als Zahl am Postfach; neue in Folge heißen, dass gerade nichts geht
+  const nichtsGeht = lauf.neueInFolge >= MAX_FAILURES_IN_A_ROW;
+  if (stoerung.fehler && (nichtsGeht || !lauf.angekommen)) throw stoerung.fehler;
+  if (nichtsGeht) throw new Error("Google gibt gerade keine Mails heraus; der nächste Abruf versucht es wieder");
+  // Eine volle Seite: Dahinter warten wohl noch ungeholte
+  if (offen.length === PAGE && offen.at(-1)?.versuche === 0) unfertig();
 }

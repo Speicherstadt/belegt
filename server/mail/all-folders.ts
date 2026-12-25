@@ -79,7 +79,7 @@ export async function fetchAllFolders(
 
   const fehler = new Map<string, unknown>();
   for (const pfad of wahl) {
-    const stand = staende.get(pfad) ?? { uidValidity: null, letzteUid: 0, fehler: null };
+    const stand = staende.get(pfad) ?? { uidValidity: null, letzteUid: 0, fehlendeUids: [], fehler: null };
     try {
       const { uidValidity } = await alleOrdner.oeffnen(pfad);
       await fetchFolder(postfach.neue, pfad, uidValidity, stand, { ...schritte, speichern: (s) => setzen(pfad, s) });

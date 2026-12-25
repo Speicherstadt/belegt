@@ -27,6 +27,8 @@ export interface Konto {
   abbruchNachAktion: boolean;
   /** Dieser Ordner lässt sich nicht öffnen, mit diesem Fehler */
   ordnerFehler: Map<string, Error>;
+  /** Diese Mails liefert der Server ohne Inhalt */
+  ohneInhalt: Set<object>;
 }
 
 export const mailRoh = (n: number, kennung = "imap") =>
@@ -70,6 +72,7 @@ export function testPostfaecher() {
         schreibenFehler: 0,
         abbruchNachAktion: false,
         ordnerFehler: new Map(),
+        ohneInhalt: new Set(),
       };
       konten.set(benutzer, k);
     }
@@ -119,8 +122,10 @@ export function testPostfaecher() {
     };
     return {
       uidValidity: o.uidValidity,
-      async *neue(seit) {
-        for (const [uid, m] of [...o.mails].sort(([a], [b]) => a - b)) if (uid > seit) yield { uid, roh: m.roh };
+      async *neue(seit, luecken = []) {
+        for (const uid of luecken) if (!o.mails.has(uid)) yield { uid, roh: null, weg: true };
+        for (const [uid, m] of [...o.mails].sort(([a], [b]) => a - b))
+          if (uid > seit || luecken.includes(uid)) yield { uid, roh: k.ohneInhalt.has(m) ? null : m.roh };
       },
       ordner: async () => zielordner(k),
       alleOrdner: {

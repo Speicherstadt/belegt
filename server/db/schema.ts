@@ -249,6 +249,8 @@ export const quellen = pgTable(
     /** Alle Ordner mit Mails statt nur ordner; der Stand je Ordner steht dann in quellen_ordner (server/mail/all-folders.ts) */
     alleOrdner: boolean("alle_ordner").notNull().default(false),
     letzteUid: bigint("letzte_uid", { mode: "number" }).notNull().default(0),
+    /** Bis letzte_uid übersprungen und noch zu holen (server/mail/fetch-folder.ts) */
+    fehlendeUids: bigint("fehlende_uids", { mode: "number" }).array().notNull().default(sql`'{}'::bigint[]`),
     uidValidity: bigint("uid_validity", { mode: "number" }),
     letzterAbruf: timestamp("letzter_abruf", { withTimezone: true }),
     letzterFehler: text("letzter_fehler"),
@@ -341,6 +343,8 @@ export const mailboxFolders = pgTable(
     /** null: noch nicht abgerufen */
     uidValidity: bigint("uid_validity", { mode: "number" }),
     letzteUid: bigint("letzte_uid", { mode: "number" }).notNull().default(0),
+    /** Bis letzte_uid übersprungen und noch zu holen (server/mail/fetch-folder.ts) */
+    fehlendeUids: bigint("fehlende_uids", { mode: "number" }).array().notNull().default(sql`'{}'::bigint[]`),
     fehler: text("fehler"),
   },
   (t) => [primaryKey({ columns: [t.quelleId, t.ordnerHash] })],
@@ -360,7 +364,7 @@ export const gmailMessages = pgTable(
     geholt: boolean("geholt").notNull().default(false),
     /** Vor dem Inhalt die Labels nachsehen */
     pruefen: boolean("pruefen").notNull(),
-    /** So oft gab Google sie nicht heraus */
+    /** So oft kam sie nicht an */
     versuche: integer("versuche").notNull().default(0),
   },
   (t) => [

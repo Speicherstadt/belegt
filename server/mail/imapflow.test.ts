@@ -14,6 +14,8 @@ const client = {
   geoeffnet: [] as unknown[],
   /** Aufrufe vor jedem Inhalt, den der Server liefert; wirft er, ist die Verbindung weg */
   vorInhalt: (_uid: number) => {},
+  /** Diese UID liefert er ohne Inhalt */
+  ohneInhalt: 0,
   mails: [] as { uid: number; source: Buffer }[],
 };
 
@@ -43,7 +45,7 @@ vi.mock("imapflow", () => ({
             if (source) {
               client.vorInhalt(mail.uid);
               // Zwischen den Abfragen verschwunden
-              if (client.mails.includes(mail)) yield mail;
+              if (client.mails.includes(mail)) yield mail.uid === client.ohneInhalt ? { uid: mail.uid } : mail;
             } else yield { uid: mail.uid };
       },
       messageDelete: async (range: string) => {
@@ -168,6 +170,7 @@ describe("imapflow: neue Mails", () => {
   beforeEach(() => {
     client.aufrufe = [];
     client.vorInhalt = () => {};
+    client.ohneInhalt = 0;
     client.mails = [1, 2, 7].map((uid) => ({ uid, source: Buffer.from(`Mail ${uid}`) }));
   });
 
@@ -195,42 +198,51 @@ describe("imapflow: neue Mails", () => {
     expect(inhalt()).toEqual(["Inhalt 1:39"]);
   });
 
-  describe("wenn der Server nicht nach UID sortiert liefert (RFC 3501 verlangt es nicht)", () => {
-    const liefern = (...uids: number[]) => {
+  describe("meldet jede Mail, die noch fehlt, bevor eine mit größerer UID kommt", () => {
+    /** Je Eintrag: UID, dahinter ? für „fehlt noch“, - für „gibt es nicht mehr“ */
+    const geliefert = async (uids: number[], luecken: number[] = []) => {
+      client.aufrufe = [];
       client.mails = uids.map((uid) => ({ uid, source: Buffer.from(`Mail ${uid}`) }));
-    };
-    const geliefert = async () => {
       const mails: string[] = [];
       const fehler = await (async () => {
-        for await (const n of (await imapOeffnen({ ...zugang, schreiben: false })).neue(0)) {
-          expect(Buffer.from(n.roh).toString()).toBe(`Mail ${n.uid}`);
-          mails.push(String(n.uid));
+        const postfach = await imapOeffnen({ ...zugang, schreiben: false });
+        for await (const n of postfach.neue(Math.max(0, ...luecken), luecken)) {
+          if (n.roh) expect(Buffer.from(n.roh).toString()).toBe(`Mail ${n.uid}`);
+          mails.push(`${n.uid}${n.roh ? "" : n.weg ? "-" : "?"}`);
         }
       })().catch((err: Error) => err.message);
       return [mails.join(" "), fehler];
     };
+    const inhalt = () => client.aufrufe.filter((a) => a.startsWith("Inhalt"));
 
-    it("gibt keine Mail vor einer mit kleinerer UID heraus und keine zweimal", async () => {
-      liefern(7, 2, 9);
-      expect(await geliefert()).toEqual(["2 7 9", undefined]);
-      liefern(9, 7, 2);
-      expect(await geliefert()).toEqual(["2 7 9", undefined]);
+    it("wenn der Server nicht nach UID sortiert (RFC 3501 verlangt es nicht), und überträgt jede einmal", async () => {
+      expect(await geliefert([7, 2, 9])).toEqual(["2? 7 2 9", undefined]);
+      expect(await geliefert([9, 7, 2])).toEqual(["2? 7? 9 7 2", undefined]);
+      expect(inhalt()).toEqual(["Inhalt 2:9"]);
     });
 
-    it("wartet nicht auf eine Mail, die zwischen den Abfragen verschwindet", async () => {
-      liefern(7, 2, 9);
+    it("wenn sie zwischen den Abfragen verschwindet; danach zählt sie nicht mehr", async () => {
       client.vorInhalt = () => {
         client.mails = client.mails.filter((n) => n.uid !== 2);
       };
-      expect(await geliefert()).toEqual(["7 9", undefined]);
+      expect(await geliefert([7, 2, 9])).toEqual(["2? 7 9 2-", undefined]);
     });
 
-    it("gibt bei einem Verbindungsabbruch nichts vor den kleineren heraus", async () => {
-      liefern(7, 2, 9);
+    it("wenn die Verbindung abbricht", async () => {
       client.vorInhalt = (uid) => {
         if (uid === 2) throw new Error("weg");
       };
-      expect(await geliefert()).toEqual(["", "weg"]);
+      expect(await geliefert([7, 2, 9])).toEqual(["2? 7", "weg"]);
+    });
+
+    it("wenn der Server sie ohne Inhalt liefert; die übrigen überträgt er nicht noch einmal", async () => {
+      client.ohneInhalt = 2;
+      expect(await geliefert([2, 7, 9])).toEqual(["2? 7 9 2?", undefined]);
+      expect(inhalt()).toEqual(["Inhalt 2:9", "Inhalt 2:2"]);
+    });
+
+    it("und fragt vorher Fehlendes noch einmal an", async () => {
+      expect(await geliefert([2, 7], [2, 5])).toEqual(["2 5- 7", undefined]);
     });
   });
 });

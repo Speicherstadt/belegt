@@ -29,6 +29,9 @@ class GmailStatusError extends Error {
   }
 }
 
+/** Google lehnt diese Mail ab; sonst liegt es an Netz oder Server */
+export const isRefusal = (err: unknown) => err instanceof GmailStatusError && err.status < 500;
+
 /** Google begrenzt länger, als Belegt wartet: Das liegt nicht an der einzelnen Mail */
 export class GmailThrottledError extends Error {}
 

@@ -63,7 +63,9 @@ export async function aendern(
       .set({
         ...felder,
         ...(passwort === undefined ? {} : { ciphertext: encrypt(schluessel, Buffer.from(passwort)) }),
-        ...(andereAdresse ? { letzteUid: 0, uidValidity: null, jmapStand: null, letzterFehler: null } : {}),
+        ...(andereAdresse
+          ? { letzteUid: 0, uidValidity: null, fehlendeUids: [], jmapStand: null, letzterFehler: null }
+          : {}),
       })
       .where(eq(quellen.id, id))
       .returning();

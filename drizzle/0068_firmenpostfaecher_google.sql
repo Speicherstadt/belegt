@@ -11,6 +11,8 @@ ALTER TABLE "firmenzugaenge" DROP CONSTRAINT "firmenzugaenge_anbieter";--> state
 ALTER TABLE "quellen" DROP CONSTRAINT "quellen_alle_ordner";--> statement-breakpoint
 ALTER TABLE "quellen" DROP CONSTRAINT "quellen_art";--> statement-breakpoint
 ALTER TABLE "quellen" DROP CONSTRAINT "quellen_oauth";--> statement-breakpoint
+ALTER TABLE "quellen_ordner" ADD COLUMN "fehlende_uids" bigint[] DEFAULT '{}'::bigint[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "quellen" ADD COLUMN "fehlende_uids" bigint[] DEFAULT '{}'::bigint[] NOT NULL;--> statement-breakpoint
 ALTER TABLE "quellen" ADD COLUMN "abruf_unfertig" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "quellen" ADD COLUMN "vollabgleich_am" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "quellen_gmail_mails" ADD CONSTRAINT "quellen_gmail_mails_quelle_id_quellen_id_fk" FOREIGN KEY ("quelle_id") REFERENCES "public"."quellen"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

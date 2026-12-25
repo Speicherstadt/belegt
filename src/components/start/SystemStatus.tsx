@@ -45,7 +45,10 @@ export function SourceStatus({ quellen }: { quellen: NonNullable<Start["quellen"
               </span>
             )}
             {p.refusedMails > 0 && (
-              <span className={fehler}>{m.mailboxes_refused({ anzahl: String(p.refusedMails) })}</span>
+              <span className={fehler}>
+                {m.mailboxes_refused({ anzahl: String(p.refusedMails) })}
+                {p.aktiv && ` ${m.mailboxes_refused_retry()}`}
+              </span>
             )}
           </li>
         ))}

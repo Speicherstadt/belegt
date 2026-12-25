@@ -13,22 +13,23 @@ import { fetchAllFolders } from "./all-folders.ts";
 import { assertCompanyMailbox, loadCompanyApp } from "./company-access.ts";
 import { CompanyAccessError, NO_COMPANY_ACCESS } from "./company-access-error.ts";
 import { microsoftMailToken } from "./company-providers.ts";
-import { fetchFolder } from "./fetch-folder.ts";
+import { fetchFolder, type NewMail } from "./fetch-folder.ts";
 import { SliceEndError, startSlice } from "./fetch-slice.ts";
-import { fetchGmailSource, GMAIL_READ_ONLY, refusedMails } from "./gmail-source.ts";
+import { fetchGmailSource, GMAIL_READ_ONLY } from "./gmail-source.ts";
 import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
 import type { MailFolder } from "./mail-folders.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
+import { missingMails } from "./missing-mails.ts";
 import { accessToken, type OAuthKonfig } from "./oauth.ts";
 import { abrufFehler } from "./pruefen.ts";
-import { type MailboxActionResult, runMailboxActions } from "./run-actions.ts";
+import { type Bearbeiten, type MailboxActionResult, runMailboxActions } from "./run-actions.ts";
 
 /** Ein geöffnetes Postfach; die Umsetzung mit imapflow steht in imapflow.ts, Tests nehmen eine eigene */
 export interface Postfach {
   uidValidity: number;
-  /** Nachrichten mit UID größer als seitUid, aufsteigend */
-  neue(seitUid: number): AsyncIterable<{ uid: number; roh: Uint8Array }>;
+  /** Erst die fehlenden (FolderState) noch einmal, dann Nachrichten mit UID größer als seitUid */
+  neue(seitUid: number, fehlende?: number[]): AsyncIterable<NewMail>;
   schliessen(): Promise<void>;
   /** Alle Ordner des Kontos, für die Wahl des Zielordners */
   ordner?(): Promise<Ordner[]>;
@@ -43,16 +44,6 @@ export interface Postfach {
  * Verschieben dorthin wie Löschen gilt (trash-folders.ts)
  */
 export type Ordner = MailboxFolder;
-
-/** Aktionen an einer Mail im geöffneten Ordner; jede wirft, wenn der Server sie ablehnt */
-export interface Bearbeiten {
-  gibtEs(uid: number): Promise<boolean>;
-  /** Rohdaten der Mail, null, wenn es die UID im Ordner nicht mehr gibt */
-  roh(uid: number): Promise<Uint8Array | null>;
-  flagge(uid: number, flagge: "\\Seen" | "\\Flagged"): Promise<void>;
-  verschieben(uid: number, ziel: string): Promise<void>;
-  loeschen(uid: number): Promise<void>;
-}
 
 export interface Zugang {
   host: string;
@@ -95,7 +86,11 @@ export const QuelleEingabe = z.object({
 
 /** Quelle ohne Chiffrat, für Antworten an die Oberfläche */
 export type QuelleOhneGeheimnis = MailSource;
-export const ohneGeheimnis = ({ ciphertext: _, ...q }: typeof quellen.$inferSelect): QuelleOhneGeheimnis => q;
+export const ohneGeheimnis = ({
+  ciphertext: _,
+  fehlendeUids: __,
+  ...q
+}: typeof quellen.$inferSelect): QuelleOhneGeheimnis => q;
 
 export async function anlegen(
   db: Datenbank,
@@ -147,9 +142,9 @@ export async function oauthAnlegen(
 }
 
 export async function listen(db: Datenbank): Promise<QuelleOhneGeheimnis[]> {
-  const refused = await refusedMails(db);
+  const missing = await missingMails(db);
   const zeilen = await db.select().from(quellen).orderBy(quellen.erstelltAm);
-  return zeilen.map((q) => ({ ...ohneGeheimnis(q), refusedMails: refused.get(q.id) ?? 0 }));
+  return zeilen.map((q) => ({ ...ohneGeheimnis(q), refusedMails: missing.get(q.id) ?? 0 }));
 }
 
 /** Entfernt ein Postfach; "protokoll", wenn Aktionen im Postfach vorgemerkt oder protokolliert sind (append-only) */
@@ -253,7 +248,9 @@ export async function abrufen(
   const takt = setInterval(() => void herzschlag(db, quelleId, inhaber).catch(() => {}), TAKT_MS);
   takt.unref();
   try {
-    return await abrufDurchfuehren(umgebung, schluessel, quelleId, oeffnen, optionen, inhaber);
+    const ergebnis = await abrufDurchfuehren(umgebung, schluessel, quelleId, oeffnen, optionen, inhaber);
+    const refused = (await missingMails(db)).get(quelleId);
+    return refused ? { ...ergebnis, refused } : ergebnis;
   } finally {
     clearInterval(takt);
     // Scheitert das Freigeben, räumt die Frist der Sperre auf; das Ergebnis des Abrufs bleibt
@@ -331,7 +328,7 @@ async function abrufDurchfuehren(
     const mitKennung = (roh: Uint8Array, id: string) => aufnehmen(roh, { folder: q.ordner, jmapId: id });
     if (q.art === "gmail") {
       const schritte = { aufnehmen: mitKennung, speichern: standSetzen, zeitUm, unfertig };
-      ergebnis.refused = await fetchGmailSource(db, q, geheimnisse[0]!, schritte, optionen);
+      await fetchGmailSource(db, q, geheimnisse[0]!, schritte, optionen);
       return ergebnis;
     }
     const zugang = await zugangZu(db, schluessel, q, akteur, optionen);
@@ -357,6 +354,8 @@ async function abrufDurchfuehren(
     else ergebnis.fehler = abrufFehler(err, geheimnisse);
   } finally {
     await postfach?.schliessen().catch(() => {});
+    // Nach einem Fehler nicht gleich weiter, sondern im normalen Abstand (mailbox-loops.ts)
+    if (ergebnis.fehler) delete ergebnis.unfertig;
     await mitAkteur(db, akteur, (tx) =>
       tx
         .update(quellen)

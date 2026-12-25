@@ -1,7 +1,9 @@
 import { imapOptions, supportsTargeted } from "@speicherstadt/mail/imap";
 import { ImapFlow } from "imapflow";
-import type { Bearbeiten, Oeffnen } from "./abruf.ts";
+import type { Oeffnen } from "./abruf.ts";
+import type { NewMail } from "./fetch-folder.ts";
 import { mailFolders } from "./mail-folders.ts";
+import type { Bearbeiten } from "./run-actions.ts";
 import { sentFolders } from "./sent-folders.ts";
 import { isTrashFolderName } from "./trash-folders.ts";
 
@@ -9,23 +11,37 @@ import { isTrashFolderName } from "./trash-folders.ts";
 const BLOCK = 20;
 
 /**
- * Inhalte eines Blocks nach UID aufsteigend, denn der Stand ist die letzte UID: Käme eine größere zuerst und der Abruf
- * endete dann, fehlte die kleinere für immer. Eine zu frühe Mail bleibt liegen und kommt danach einzeln noch einmal, statt
- * im Speicher zu warten: Zwanzig große Mails wären sonst zugleich darin. Sortierte Server übertragen alles nur einmal
+ * Eine einzelne Mail; ohne Inhalt fehlt sie noch, mit weg gibt es sie nicht mehr. Der Server darf zwischendurch auch
+ * Ungefragtes schicken, deshalb der Vergleich der UID
  */
-async function* inUidOrder(client: ImapFlow, block: number[]) {
-  const holen = async function* (bereich: string) {
-    for await (const n of client.fetch(bereich, { uid: true, source: true }, { uid: true }))
-      if (n.source) yield { uid: n.uid, roh: new Uint8Array(n.source) };
-  };
-  const offen = [...block];
-  for await (const n of holen(`${block[0]}:${block.at(-1)}`))
-    if (n.uid === offen[0]) {
-      offen.shift();
-      yield n;
-    }
-  // Zu früh gekommen oder inzwischen verschwunden; dann liefert der Server nichts
-  for (const uid of offen) for await (const n of holen(`${uid}:${uid}`)) if (n.uid === uid) yield n;
+async function single(client: ImapFlow, uid: number): Promise<NewMail> {
+  const treffer: (Buffer | undefined)[] = [];
+  for await (const n of client.fetch(`${uid}:${uid}`, { uid: true, source: true }, { uid: true }))
+    if (n.uid === uid) treffer.push(n.source);
+  const roh = treffer.find(Boolean);
+  return roh ? { uid, roh: new Uint8Array(roh) } : { uid, roh: null, weg: !treffer.length };
+}
+
+/**
+ * Inhalte eines Blocks in der Reihenfolge des Servers. Der Stand ist die letzte UID; bevor eine größere kommt, meldet der
+ * Block deshalb jede kleinere, die noch aussteht, als fehlend. So geht bei einem Abbruch nichts verloren, und Belegt muss
+ * nichts im Speicher zurückhalten oder doppelt laden
+ */
+async function* block(client: ImapFlow, uids: number[]): AsyncGenerator<NewMail> {
+  const offen = new Set(uids);
+  const gemeldet = new Set<number>();
+  for await (const n of client.fetch(`${uids[0]}:${uids.at(-1)}`, { uid: true, source: true }, { uid: true })) {
+    if (!n.source || !offen.has(n.uid)) continue;
+    for (const uid of offen)
+      if (uid < n.uid && !gemeldet.has(uid)) {
+        gemeldet.add(uid);
+        yield { uid, roh: null };
+      }
+    offen.delete(n.uid);
+    yield { uid: n.uid, roh: new Uint8Array(n.source) };
+  }
+  // Ohne Inhalt geliefert oder inzwischen verschwunden
+  for (const uid of offen) yield single(client, uid);
 }
 
 /**
@@ -89,7 +105,8 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
   };
   return {
     uidValidity: Number(postfach.uidValidity),
-    async *neue(seitUid: number) {
+    async *neue(seitUid: number, fehlende: number[] = []) {
+      for (const uid of fehlende) yield single(client, uid);
       // Ein UID-Bereich „n:*“ liefert immer die letzte Nachricht, auch wenn ihre UID kleiner ist; deshalb filtern und
       // erst nur die UIDs holen, sonst kommt die letzte Mail jedes Mal ganz mit. UIDNEXT ist dafür nicht verlässlich:
       // Nennt ein Server es zu klein, bliebe neue Mail still liegen.
@@ -99,7 +116,7 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
       const neue = [...uids].toSorted((x, y) => x - y);
       // In Blöcken: Hört der Abruf mittendrin auf, überträgt der Server das Angefragte noch zu Ende, bevor er sich abmeldet
       for (const ab of Array.from({ length: Math.ceil(neue.length / BLOCK) }, (_, i) => i * BLOCK))
-        yield* inUidOrder(client, neue.slice(ab, ab + BLOCK));
+        yield* block(client, neue.slice(ab, ab + BLOCK));
     },
     async ordner() {
       const liste = await client.list();

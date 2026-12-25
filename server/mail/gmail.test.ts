@@ -141,7 +141,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
     for (const n of Array.from({ length: 15 }, (_, i) => i))
       c.google.stand.kaputt.add(c.google.einliefern(anna, c.google.mailRoh(100 + n)));
     expect(Object.values(await abrufen())).toMatchObject([
-      { neu: 0, fehler: "Google gibt gerade keine Mails heraus; der nächste Abruf versucht es wieder" },
+      { neu: 0, fehler: "Google gibt gerade keine Mails heraus; der nächste Abruf versucht es wieder", refused: 22 },
     ]);
     expect(c.google.stand.anfragen.filter((a) => /\/messages\/\w/.test(a))).toHaveLength(10);
   });
@@ -222,5 +222,59 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
     expect(await offen()).toBe(100);
     expect(Object.values(await abrufen())[0]!.unfertig).toBeUndefined();
     expect(await offen()).toBe(0);
+  });
+
+  const antwortet = (f: () => Response) => {
+    const { abfragen } = c.google;
+    c.google.abfragen = async (url, init) => (/\/messages\/\w/.test(url) ? f() : abfragen(url, init));
+  };
+  const abgelehnt = () => Response.json({ error: { errors: [{ reason: "failedPrecondition" }] } }, { status: 400 });
+
+  it("gilt nach einem Fehler nicht als unfertig, auch wenn noch viele warten", async () => {
+    await vorbereiten(0);
+    await abrufen();
+    await c.t.sql`insert into quellen_gmail_mails (quelle_id, gmail_id, pruefen)
+      select id, 'weg' || g, false from quellen, generate_series(1, 2100) g`;
+    antwortet(abgelehnt);
+    const [r] = Object.values(await abrufen());
+    expect(r).toMatchObject({ fehler: expect.stringMatching(/keine Mails heraus/) });
+    expect(r!.unfertig).toBeUndefined();
+    expect((await zeile()).abruf_unfertig).toBe(false);
+  });
+
+  it("meldet zehn dauerhaft abgelehnte Mails nur beim ersten Mal als Fehler", async () => {
+    const ids = await vorbereiten(12);
+    for (const id of ids) c.google.stand.kaputt.add(id);
+    expect(Object.values(await abrufen())[0]!.fehler).toMatch(/keine Mails heraus/);
+    expect(Object.values(await abrufen())).toMatchObject([{ fehler: null, refused: 12 }]);
+  });
+
+  it("schiebt Netz- und Serverfehler nicht auf Google und einzelne Mails: Kommt nichts an, ist der Abruf ein Fehler", async () => {
+    await vorbereiten(2);
+    const { abfragen } = c.google;
+    for (const f of [
+      () => {
+        throw new TypeError("fetch failed", { cause: { code: "ECONNRESET" } });
+      },
+      () => Response.json({ error: { errors: [{ reason: "backendError" }] } }, { status: 500 }),
+    ])
+      for (const _ of [1, 2]) {
+        antwortet(f);
+        const [r] = Object.values(await abrufen());
+        expect(r!.fehler).toBeTruthy();
+        expect(r!.fehler).not.toMatch(/Google gibt/);
+        expect((await zeile()).letzter_erfolg).toBeNull();
+        c.google.abfragen = abfragen;
+      }
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 2, fehler: null }]);
+  });
+
+  it("nennt eine Mail, bei der auch der zehnte Versuch am Server scheitert, für sich statt als Fehler des Abrufs", async () => {
+    await vorbereiten(1);
+    antwortet(() => Response.json({ error: { errors: [{ reason: "backendError" }] } }, { status: 500 }));
+    const laeufe = [];
+    for (const _ of Array.from({ length: 11 })) laeufe.push(Object.values(await abrufen())[0]!.fehler !== null);
+    expect(laeufe).toEqual([...Array(10).fill(true), false]);
+    expect(Object.values(await abrufen())).toMatchObject([{ fehler: null, refused: 1 }]);
   });
 });

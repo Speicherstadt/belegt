@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatenbankUrl } from "../test-db.ts";
+import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
 import { googleCompanyTest } from "./test-company.ts";
 import { KEY_SNIPPET, testGoogleUser, testKeyFile } from "./test-google.ts";
 
@@ -233,5 +234,52 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Google Workspace", () 
     expect(doku).toContain("3 Postfächer; angebunden: 1 (Liste unten), nicht angebunden und nicht archiviert: 2");
     expect(doku).toContain("Papierkorb");
     expect(doku).not.toMatch(/Microsoft 365|bernd@|Bernd/);
+  });
+
+  it("zeigt Mitarbeitern ihre eigenen Mails auch von hier und gibt Originale mit Blindkopien nur dem Absender", async () => {
+    await einrichten();
+    c.google.einliefern(
+      anna,
+      Buffer.from(
+        [
+          `From: Anna <${anna}>`,
+          "To: bernd@firma.example",
+          "Bcc: blind@example.net",
+          "Subject: Angebot",
+          "",
+          "Text",
+          "",
+        ].join("\r\n"),
+      ),
+      ["SENT"],
+    );
+    await verbinden(anna, "alle");
+    await abrufen();
+    const mitarbeiter = (adresse: string) =>
+      zugangAnlegen(c.t, c.inhaber, `konto-${adresse}`, {
+        rolle: "mitarbeiter",
+        recht: "lesen",
+        sichtbereich: { mailadressen: [adresse], nurEigeneMails: true },
+      });
+    const [absender, empfaenger, fremd] = [
+      await mitarbeiter(anna),
+      await mitarbeiter("bernd@firma.example"),
+      await mitarbeiter("info@firma.example"),
+    ];
+    const id = (await c.t.sql`select dokument_id from mails`)[0]!.dokument_id as string;
+    const status = async (pfad: string, cookie: string) => (await c.t.anfrage(pfad, {}, cookie)).status;
+    const beides = async (cookie: string) => [
+      await status(`/api/dokumente/${id}`, cookie),
+      await status(`/api/dokumente/${id}/datei`, cookie),
+    ];
+    expect(await beides(c.inhaber)).toEqual([200, 200]);
+    expect(await beides(absender!)).toEqual([200, 200]);
+    expect(await beides(empfaenger!)).toEqual([200, 403]);
+    expect(await beides(fremd!)).toEqual([404, 404]);
+    const headers = { authorization: `Bearer ${await tokenAnlegen(c.t, c.inhaber, "lesen")}` };
+    expect((await c.t.anfrage(`/api/dokumente/${id}/datei`, { headers })).status).toBe(403);
+    const text = await (await c.t.anfrage(`/api/dokumente/${id}/mail`, {}, empfaenger)).text();
+    expect(text).toContain("Angebot");
+    expect(text).not.toContain("blind@example.net");
   });
 });

@@ -21,7 +21,7 @@ async function pollMailboxesOnce(umgebung: Umgebung, schluessel: Buffer, optione
   for (const [name, e] of Object.entries(results)) {
     const existingAttachments = e.anhaengeVorhanden ? `, ${e.anhaengeVorhanden} Anhänge schon im Archiv` : "";
     console.log(
-      `Abruf ${name}: ${e.neu} neu, ${e.doppelt} doppelt${existingAttachments}${e.unfertig ? ", noch nicht fertig" : ""}${e.refused ? `, ${e.refused} gibt Google nicht heraus` : ""}${e.fehler ? `, Fehler: ${e.fehler}` : ""}`,
+      `Abruf ${name}: ${e.neu} neu, ${e.doppelt} doppelt${existingAttachments}${e.unfertig ? ", noch nicht fertig" : ""}${e.refused ? `, ${e.refused} nicht angekommen` : ""}${e.fehler ? `, Fehler: ${e.fehler}` : ""}`,
     );
     const a = e.aktionen;
     if (a.ausgefuehrt || a.entfallen || a.fehler)

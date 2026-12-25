@@ -320,4 +320,33 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
     expect(doku).toContain("angebunden: 1 (Liste unten)");
     expect(doku).not.toContain("Privat");
   });
+
+  it("hält eine Mail, die der Server ohne Inhalt liefert, am Postfach sichtbar und holt sie später nach", async () => {
+    anlegen("Kunden");
+    const uid = einliefern("Kunden");
+    einliefern("Kunden");
+    einliefern("INBOX");
+    const mail = konto().get("Kunden")!.mails.get(uid)!;
+    c.ms.postfach(ANNA, { gesendet: "" }).ohneInhalt.add(mail);
+    await verbinden(ANNA, "alle");
+    const lauf = async () => Object.values(await abrufen()).map((r) => [r.neu, r.doppelt, r.fehler, r.refused ?? 0]);
+    const sichtbar = async () => (await (await senden("GET", "/api/quellen")).json())[0].refusedMails;
+    expect(await lauf()).toEqual([[2, 0, null, 1]]);
+    expect(await lauf()).toEqual([[0, 0, null, 1]]);
+    expect(await sichtbar()).toBe(1);
+    c.ms.postfach(ANNA, { gesendet: "" }).ohneInhalt.clear();
+    expect(await lauf()).toEqual([[1, 0, null, 0]]);
+    expect(await sichtbar()).toBe(0);
+    expect(await anzahl("mails")).toBe(3);
+  });
+
+  it("hält an, wenn der Server viele Mails ohne Inhalt liefert, statt sich alle zu merken", async () => {
+    const kaputt = c.ms.postfach(ANNA, { gesendet: "" }).ohneInhalt;
+    for (const _ of Array.from({ length: 105 })) kaputt.add(konto().get("INBOX")!.mails.get(einliefern("INBOX"))!);
+    await verbinden(ANNA, "alle");
+    const [r] = Object.values(await abrufen());
+    expect(r).toMatchObject({ refused: 100, fehler: expect.stringContaining("ohne Inhalt") });
+    kaputt.clear();
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 105, fehler: null }]);
+  });
 });

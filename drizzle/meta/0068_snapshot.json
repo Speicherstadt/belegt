@@ -1,5 +1,5 @@
 {
-  "id": "2a20a354-a2a3-4826-b4bb-6020b36163f4",
+  "id": "39f0dee7-4b2a-471f-b481-70068557551c",
   "prevId": "10f67e65-77d5-44f9-aa16-d2de787192f2",
   "version": "7",
   "dialect": "postgresql",
@@ -3532,6 +3532,13 @@
           "notNull": true,
           "default": 0
         },
+        "fehlende_uids": {
+          "name": "fehlende_uids",
+          "type": "bigint[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::bigint[]"
+        },
         "fehler": {
           "name": "fehler",
           "type": "text",
@@ -4589,6 +4596,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "fehlende_uids": {
+          "name": "fehlende_uids",
+          "type": "bigint[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::bigint[]"
         },
         "uid_validity": {
           "name": "uid_validity",

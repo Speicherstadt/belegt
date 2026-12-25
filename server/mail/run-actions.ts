@@ -7,6 +7,16 @@ import { type AbrufOptionen, type Oeffnen, type Ordner, quellenAkteur, type Zuga
 import { jmapBearbeiten } from "./jmap.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
 
+/** Aktionen an einer Mail im geöffneten Ordner; jede wirft, wenn der Server sie ablehnt */
+export interface Bearbeiten {
+  gibtEs(uid: number): Promise<boolean>;
+  /** Rohdaten der Mail, null, wenn es die UID im Ordner nicht mehr gibt */
+  roh(uid: number): Promise<Uint8Array | null>;
+  flagge(uid: number, flagge: "\\Seen" | "\\Flagged"): Promise<void>;
+  verschieben(uid: number, ziel: string): Promise<void>;
+  loeschen(uid: number): Promise<void>;
+}
+
 /*
  * Führt die Aktionen nach dem Abholen aus (Einstellung in actions.ts). Wie bei Paperless-ngx (src/paperless_mail/
  * mail.py, apply_mail_action als Abschluss nach der Aufnahme) läuft eine Aktion nur für eine Mail, die im Archiv liegt;

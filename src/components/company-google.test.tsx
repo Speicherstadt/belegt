@@ -77,10 +77,13 @@ describe("Postfach, das noch nicht ganz abgeholt ist", () => {
     expect(html).not.toContain("text-danger");
     expect(eintrag(quelle)).not.toContain("Noch nicht fertig");
   });
-  it("nennt Mails, die Google nicht herausgibt", () => {
-    expect(eintrag({ ...quelle, refusedMails: 1 })).toContain("1 Mail gab Google nicht heraus");
-    expect(eintrag({ ...quelle, refusedMails: 3 })).toContain("3 Mails gab Google nicht heraus");
-    expect(eintrag({ ...quelle, refusedMails: 0 })).not.toContain("gab Google nicht heraus");
+  it("nennt Mails, die nicht ankamen; einen neuen Versuch nur, solange das Postfach aktiv ist", () => {
+    expect(eintrag({ ...quelle, refusedMails: 1 })).toContain("1 Mail kam nicht an. Jeder Abruf versucht es wieder.");
+    expect(eintrag({ ...quelle, refusedMails: 3 })).toContain("3 Mails kamen nicht an.");
+    expect(eintrag({ ...quelle, refusedMails: 0 })).not.toContain("nicht an.");
+    const inaktiv = eintrag({ ...quelle, aktiv: false, refusedMails: 3 });
+    expect(inaktiv).toContain("3 Mails kamen nicht an.");
+    expect(inaktiv).not.toContain("Jeder Abruf");
   });
 });
 
