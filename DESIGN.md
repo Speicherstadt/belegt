@@ -306,7 +306,9 @@ Vorschlag:
 - **Karte:** Kartentitel als Kopf, Abstand der Teile `gap-4`.
 - **Zugeklappte Karte** (`CollapsibleCard.tsx`) für das, was man auf der Seite selten braucht: ein natives `<details>`,
   der Titel bleibt `h2` in der `summary`, rechts davon steht das Wichtigste in `--muted` (etwa „ASN 12“ oder die Frist).
-  Was zur Aufgabe der Seite gehört, bleibt offen. Auf der Dokumentseite: Einordnung, Tags und Felder, Mail, E-Rechnung
+  Was niemand
+  übersehen soll, etwa eine Einschränkung, steht als `note` auch zugeklappt darunter. Was zur Aufgabe der Seite gehört,
+  bleibt offen. Auf der Dokumentseite: Einordnung, Tags und Felder, Mail, E-Rechnung
   offen, dann Verlängerte Aufbewahrung, Angaben und Seiten zugeklappt.
 - **Anleitung in Schritten:** eine nummerierte Liste (`ol`) in der Karte, je Schritt eine `h3` und ein kurzer Text;
   ohne Haken und Zustand, wenn Belegt den Gegenstand nicht kennt.

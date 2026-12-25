@@ -76,7 +76,7 @@ versucht es nicht noch einmal. Ein Scan, an dem Tesseract länger als zehn Minut
 ### Scans über 50 Seiten { #lange-scans }
 
 Von einem gescannten PDF liest die Texterkennung nur die ersten 50 Seiten. Hat es mehr, steht unter **Einordnung** in
-der Karte „Angaben“ beim Text, wie viele Seiten gelesen sind und dass der Rest nicht durchsuchbar ist. Teile den Scan in
+der Karte „Angaben“, auch zugeklappt, wie viele Seiten gelesen sind und dass der Rest nicht durchsuchbar ist. Teile den Scan in
 Stücke bis 50 Seiten ([Seiten bearbeiten](#seiten-bearbeiten)), wenn alles auffindbar sein soll. Die Seiten zählt der
 Worker mit dem [Vorschaubild](#vorschaubilder); fehlt die Zahl, fehlt auch der Hinweis. Eine zu große Seite überspringt
 die Texterkennung nicht: Dann bleibt das ganze PDF ohne Text, und dort steht „nicht lesbar“.

@@ -9,9 +9,11 @@ test("Filter klappen hinter einem Knopf auf, aktive bleiben als Marken sichtbar 
   const tag = await (await page.request.post("/api/tags", { data: { name: `Tag ${kennung}` } })).json();
   const partei = await (await page.request.post("/api/korrespondenten", { data: { name: `Firma ${kennung}` } })).json();
   await page.goto("/archiv");
-  for (const name of [`${kennung}-a.txt`, `${kennung}-b.txt`])
-    await page.getByTestId("upload").setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from(name) });
-  const link = page.getByRole("link", { name: `${kennung}-a.txt` });
+  for (const name of [`${kennung}-a.bin`, `${kennung}-b.bin`])
+    await page
+      .getByTestId("upload")
+      .setInputFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(name) });
+  const link = page.getByRole("link", { name: `${kennung}-a.bin` });
   await expect(link).toBeVisible();
   const id = (await link.getAttribute("href"))!.split("/").pop()!;
   await page.request.post(`/api/dokumente/${id}/ordnung`, {
@@ -56,9 +58,11 @@ test.describe("bei 390 px Breite", () => {
   test("die Liste steht untereinander, nichts ragt heraus, und das erste Dokument kommt früh", async ({
     page,
   }, info) => {
-    const name = `schmal-${info.project.name}-${"x".repeat(80)}.txt`;
+    const name = `schmal-${info.project.name}-${"x".repeat(80)}.bin`;
     await page.goto("/archiv");
-    await page.getByTestId("upload").setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from(name) });
+    await page
+      .getByTestId("upload")
+      .setInputFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(name) });
     const zeile = eintrag(page, name);
     await expect(zeile).toContainText("Im Eingang");
     await expect(zeile).toContainText("ASN");

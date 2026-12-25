@@ -72,7 +72,7 @@ test("ASN und Art auf der Dokumentseite klappen auf, ohne die Begriffsspalte zu 
     if (begriff === "Siegel") await page.getByRole("tab", { name: "Verlauf" }).click();
     const knopf = page.getByRole("button", { name: `Was ist „${begriff}“?` });
     await expect(knopf).toHaveAttribute("aria-expanded", "false");
-    // Per Tastatur: Auf dem Handy ragt die Dokumentseite heute seitlich heraus und verdeckt Ziele für den Mauszeiger
+    // Per Tastatur, wie bei der Sperre
     await knopf.focus();
     await page.keyboard.press("Enter");
     await expect(knopf).toHaveAttribute("aria-expanded", "true");
@@ -106,3 +106,25 @@ test("der Satz schiebt Inhalt nach unten, aber nicht zur Seite, auch auf dem Han
   expect(await satz.evaluate((e) => getComputedStyle(e).fontSize)).toBe("16px");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`die Dokumentseite ragt bei ${width} px nicht seitlich heraus, das „?“ neben der Art bleibt in der Karte`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height });
+    await eingeordnetesDokument(page, `Breite-${width}-${info.project.name}.pdf`);
+    const karte = page.locator("section", { has: page.getByRole("heading", { name: "Einordnung", exact: true }) });
+    const knopf = karte.getByRole("button", { name: "Was ist „Art“?" });
+    const rechts = (e: Element) => e.getBoundingClientRect().right;
+    expect(await knopf.evaluate(rechts)).toBeLessThanOrEqual(await karte.evaluate(rechts));
+    const ueberlauf = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(await ueberlauf()).toBeLessThanOrEqual(0);
+    await knopf.click();
+    await expect(page.getByText("Die Art sagt, wie lange ein Dokument bleiben muss")).toBeVisible();
+    expect(await ueberlauf()).toBeLessThanOrEqual(0);
+  });
+}

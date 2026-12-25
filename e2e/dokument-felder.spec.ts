@@ -3,12 +3,17 @@ import { expect, type Page, test } from "@playwright/test";
 
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
 
-/** Zwei Dokumente im Eingang und ein Feld; geöffnet ist das obere aus der Liste */
+/**
+ * Zwei Dokumente im Eingang und ein Feld; geöffnet ist das obere aus der Liste. Als .bin, damit der Worker sie nicht
+ * lesen muss und spätere Tests nicht auf ihn warten
+ */
 async function vorbereiten(page: Page, kennung: string, typ: string) {
-  const namen = [`${kennung}-1.txt`, `${kennung}-2.txt`];
+  const namen = [`${kennung}-1.bin`, `${kennung}-2.bin`];
   await page.goto("/eingang");
   for (const name of namen) {
-    await page.getByTestId("upload").setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from(name) });
+    await page
+      .getByTestId("upload")
+      .setInputFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(name) });
     await expect(page.getByRole("link", { name })).toBeVisible();
   }
   const feld = await page.request.post("/api/felder", { data: { name: kennung, typ } });
@@ -91,6 +96,42 @@ test("eine getippte Eingabe wird beim Seitenwechsel gespeichert, auch ohne das F
   await page.evaluate(() => history.back());
   await expect(page).toHaveURL(/\/eingang/);
   await expect.poll(eintraege).toBe(1);
+});
+
+test("eine Wahl, die noch nicht gespeichert ist, geht beim Neuladen nicht unbemerkt verloren", async ({
+  page,
+}, info) => {
+  const { karte, eintraege, eingabe } = await vorbereiten(page, `Neu-${info.project.name}`, "ja_nein");
+  const fragen: string[] = [];
+  page.on("dialog", async (d) => {
+    fragen.push(d.type());
+    await d.accept();
+  });
+  // Ohne offene Eingabe fragt der Browser nicht
+  await eingabe.click();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(eingabe).toBeVisible();
+  expect(fragen).toEqual([]);
+
+  // Der Browser fragt nur, wenn auf der Seite schon etwas bedient wurde
+  await karte.getByRole("heading", { name: "Eigene Felder" }).click();
+  await eingabe.focus();
+  await eingabe.selectOption("ja");
+  expect(await eintraege()).toBe(0);
+  await page.reload();
+  expect(fragen).toEqual(["beforeunload"]);
+
+  // Gespeichert fragt er nicht mehr
+  await expect(eingabe).toHaveValue("");
+  await karte.getByRole("heading", { name: "Eigene Felder" }).click();
+  await eingabe.focus();
+  await eingabe.selectOption("ja");
+  await eingabe.blur();
+  await expect(karte.getByRole("status").filter({ hasText: "Gespeichert" })).toBeVisible();
+  await page.reload();
+  await expect(eingabe).toHaveValue("ja");
+  expect(fragen).toHaveLength(1);
 });
 
 test("ein halb getipptes Datum wird nicht gespeichert", async ({ page }, info) => {

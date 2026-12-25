@@ -239,8 +239,14 @@ test("ein langer Scan sagt, wie viele Seiten die Texterkennung gelesen hat", asy
   );
   await page.goto(`/dokumente/${id}`);
   const angaben = page.getByRole("region", { name: "Angaben" });
-  await expect(angaben).toContainText(
+  // Auch zugeklappt zu lesen, sonst sähe ihn niemand; aufgeklappt steht er einmal da
+  await expect(page.getByTestId("asn")).toBeHidden();
+  const hinweis = angaben.getByText(
     "Texterkennung nur für die ersten 50 von 63 Seiten, der Rest ist nicht durchsuchbar",
   );
+  await expect(hinweis).toBeVisible();
+  await karteOeffnen(page, "Angaben");
+  await expect(page.getByTestId("asn")).toBeVisible();
+  await expect(hinweis).toBeVisible();
   await axeHellUndDunkel(page);
 });
