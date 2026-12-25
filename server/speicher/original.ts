@@ -1,8 +1,11 @@
+import type { Dateispeicher } from "@speicherstadt/gobd-kern/dateispeicher";
 import { inArray, like, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
+import type { Datenbank } from "../db/client.ts";
 import { ansichten, archivfassungen, erechnungPruefungen, inhalte, vorschaubilder } from "../db/schema.ts";
-import type { Umgebung } from "../dokumente/dokumente.ts";
 import { unavailable } from "../unavailable.ts";
+
+type Env = { db: Datenbank; speicher: Dateispeicher };
 
 const FINDINGS = {
   fehlt: "Datei fehlt im Speicher",
@@ -15,7 +18,7 @@ const FINDINGS = {
  * Ob der Speicher andere Originale liefert. Ein nicht eingehängtes Netzlaufwerk ist ein leerer Ordner: Dort „fehlt“ jede
  * Datei. Gefragt werden die neuesten beiden und vier kleine aus einer Stichprobe, damit wenige defekte nicht täuschen.
  */
-async function deliversOthers({ db, speicher }: Umgebung, sha256: string): Promise<boolean> {
+async function deliversOthers({ db, speicher }: Env, sha256: string): Promise<boolean> {
   const others = await db.execute<{ sha256: string }>(sql`
     with d as materialized (
       select sha256, groesse, eingegangen_am from dokumente d where sha256 <> ${sha256}
@@ -33,7 +36,7 @@ async function deliversOthers({ db, speicher }: Umgebung, sha256: string): Promi
  * lesen, steht das am Dokument und hält die übrigen nicht auf; liefert der Speicher auch keine andere, ist er weg, und es
  * wirft unavailable.
  */
-export async function loadOriginal(env: Umgebung, sha256: string): Promise<Uint8Array> {
+export async function loadOriginal(env: Env, sha256: string): Promise<Uint8Array> {
   const load = () =>
     env.speicher.laden(sha256).then(
       (bytes) => new Uint8Array(bytes),
@@ -53,7 +56,7 @@ export async function loadOriginal(env: Umgebung, sha256: string): Promise<Uint8
  * Datenträger war voll oder S3 weg (so hielt Belegt es bis 0.1.4 fest). Läuft im Worker stündlich; was noch immer nicht
  * geht, steht danach wieder da. Gibt die Zahl der Einträge zurück.
  */
-export async function retryStorageErrors(db: Umgebung["db"]): Promise<number> {
+export async function retryStorageErrors(db: Datenbank): Promise<number> {
   const storageError = (text: PgColumn | SQL) =>
     or(
       inArray(sql`${text}`, Object.values(FINDINGS)),

@@ -168,24 +168,9 @@ jobs:
       # Mit Daten von 19 im Volume darf ein Postgres 18 nicht mit einem leeren Archiv starten (compose.yml, postgres-start)
       - name: Andere PostgreSQL-Hauptversion startet nicht auf vorhandenen Daten
         run: |
-          if meldung=time="2026-12-25T18:06:27Z" level=warning msg="The "POSTGRES_PASSWORD" variable is not set. Defaulting to a blank string."
-time="2026-12-25T18:06:27Z" level=warning msg="The "POSTGRES_PASSWORD" variable is not set. Defaulting to a blank string."
-time="2026-12-25T18:06:27Z" level=warning msg="The "POSTGRES_PASSWORD" variable is not set. Defaulting to a blank string."
-time="2026-12-25T18:06:27Z" level=warning msg="The "POSTGRES_PASSWORD" variable is not set. Defaulting to a blank string."
-time="2026-12-25T18:06:27Z" level=warning msg="The "POSTGRES_PASSWORD" variable is not set. Defaulting to a blank string."
-time="2026-12-25T18:06:27Z" level=warning msg="The "POSTGRES_PASSWORD" variable is not set. Defaulting to a blank string."
-time="2026-12-25T18:06:27Z" level=warning msg="The "POSTGRES_PASSWORD" variable is not set. Defaulting to a blank string."
-error while interpolating services.postgres.environment.POSTGRES_PASSWORD: required variable POSTGRES_PASSWORD is missing a value: POSTGRES_PASSWORD in .env setzen
-error while interpolating services.server.environment.BELEGT_SCHLUESSEL: required variable BELEGT_SCHLUESSEL is missing a value: BELEGT_SCHLUESSEL in .env setzen (openssl rand -base64 32)
-error while interpolating services.server.environment.BETTER_AUTH_SECRET: required variable BETTER_AUTH_SECRET is missing a value: BETTER_AUTH_SECRET in .env setzen (mindestens 32 Zeichen)
-error while interpolating services.smtp.environment.BELEGT_SCHLUESSEL: required variable BELEGT_SCHLUESSEL is missing a value: BELEGT_SCHLUESSEL in .env setzen (openssl rand -base64 32)
-error while interpolating services.smtp.environment.BETTER_AUTH_SECRET: required variable BETTER_AUTH_SECRET is missing a value: BETTER_AUTH_SECRET in .env setzen (mindestens 32 Zeichen)
-error while interpolating services.worker.environment.BELEGT_SCHLUESSEL: required variable BELEGT_SCHLUESSEL is missing a value: BELEGT_SCHLUESSEL in .env setzen (openssl rand -base64 32)
-error while interpolating services.worker.environment.BETTER_AUTH_SECRET: required variable BETTER_AUTH_SECRET is missing a value: BETTER_AUTH_SECRET in .env setzen (mindestens 32 Zeichen)
-error while interpolating x-umgebung.BELEGT_SCHLUESSEL: required variable BELEGT_SCHLUESSEL is missing a value: BELEGT_SCHLUESSEL in .env setzen (openssl rand -base64 32)
-error while interpolating x-umgebung.BETTER_AUTH_SECRET: required variable BETTER_AUTH_SECRET is missing a value: BETTER_AUTH_SECRET in .env setzen (mindestens 32 Zeichen); then echo "Postgres 18 ist gestartet"; exit 1; fi
-          echo ""
-          grep -q "Im Volume liegen Daten von PostgreSQL 19" <<< ""
+          if meldung=$(POSTGRES_VERSION=18 timeout 120 docker compose run --rm --no-deps -T postgres 2>&1); then echo "Postgres 18 ist gestartet"; exit 1; fi
+          echo "$meldung"
+          grep -q "Im Volume liegen Daten von PostgreSQL 19" <<< "$meldung"
       - name: Umgebung der Bun-Prozesse ist für andere Prozesse desselben Benutzers gesperrt
         run: |
           docker compose exec -T server sh -ec '
