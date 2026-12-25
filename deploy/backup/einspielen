@@ -31,11 +31,10 @@ app_running() {
   done
   return 0
 }
-# Die Originale der Sicherung kommen zuerst hierher, auf denselben Datenträger; danach reicht Umbenennen. Belegt übergeht
-# den Ordner, und ein abgebrochener Lauf stört den nächsten nicht.
-neu="$DOKUMENTE_DIR/.restore"
 # Ein Original heißt wie sein SHA-256
 heil() { [ -f "$1" ] && [ "$(sha256sum < "$1" | cut -d ' ' -f 1)" = "${1##*/}" ]; }
+# Legt einen Ordner an, falls er fehlt, mit den Rechten seines Vorbilds in der Sicherung
+ordner_anlegen() { [ -d "$2" ] || { mkdir -p "$2" && chmod --reference="$1" "$2"; }; }
 # Legt bereit, was hier fehlt oder anders ist
 originale_bereitlegen() {
   local datei rel hier
@@ -70,7 +69,7 @@ originale_ersetzen() {
   done < <(find "$DOKUMENTE_DIR" -path "$neu" -prune -o ! -type d -print0)
   while IFS= read -r -d '' datei; do
     rel="${datei#"$neu"/}"
-    mkdir -p "$(dirname "$DOKUMENTE_DIR/$rel")"
+    ordner_anlegen "$(dirname "$originale/$rel")" "$(dirname "$DOKUMENTE_DIR/$rel")"
     mv -f "$datei" "$DOKUMENTE_DIR/$rel"
   done < <(find "$neu" ! -type d -print0)
   rm -rf "$neu"
@@ -95,8 +94,13 @@ originale=s3
 if [ "$dokumente" != s3 ]; then
   originale="$wurzel$dokumente"
   [ -d "$originale" ] || fail "Im Snapshot fehlen die Originale; nichts geändert."
-  mkdir -p "$DOKUMENTE_DIR"
+  ordner_anlegen "$originale" "$DOKUMENTE_DIR"
   [ -w "$DOKUMENTE_DIR" ] || fail "$DOKUMENTE_DIR ist nicht schreibbar eingehängt; nichts geändert."
+  # Ohne Verknüpfung und Schrägstrich am Ende: find folgte der einen nicht, der andere stört die Pfade darunter
+  DOKUMENTE_DIR="$(realpath "$DOKUMENTE_DIR")"
+  # Die Originale der Sicherung kommen zuerst hierher, auf denselben Datenträger; danach reicht Umbenennen. Belegt
+  # übergeht den Ordner, und ein abgebrochener Lauf stört den nächsten nicht.
+  neu="$DOKUMENTE_DIR/.restore"
 fi
 
 echo "Spiele die Datenbank in ${db}_restore ein …"

@@ -9,6 +9,8 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -362,6 +364,41 @@ describe.skipIf(!testDatenbankUrl || !hatWerkzeuge)(
         const r = einspielen(s, dokumente);
         expect(r.status, r.aus).toBe(0);
         expect(readFileSync(hier, "utf8")).toBe("Rechnung 1");
+      });
+
+      it.each([
+        ["eine Verknüpfung ist", (ort: string) => ort.replace(/echt$/, "verknuepfung")],
+        ["mit einem Schrägstrich endet", (ort: string) => `${ort}/`],
+      ])("stellt auch wieder her, wenn DOKUMENTE_DIR %s", (_, angabe) => {
+        const dokumente = join(mkdtempSync(join(ordner, "ort-")), "echt");
+        symlinkSync(dokumente, dokumente.replace(/echt$/, "verknuepfung"));
+        cpSync(env.DOKUMENTE_DIR!, dokumente, { recursive: true });
+        const hier = (inhalt: string) => join(dokumente, sha(inhalt).slice(0, 2), sha(inhalt));
+        writeFileSync(hier("Rechnung 1"), "verändert");
+        rmSync(hier("Rechnung 2"));
+        mkdirSync(join(dokumente, "ff"), { recursive: true });
+        writeFileSync(join(dokumente, "ff", "f".repeat(64)), "nach der Sicherung dazugekommen");
+        const r = einspielen(sichern(), angabe(dokumente));
+        expect(r.status, r.aus).toBe(0);
+        expect(r.aus).not.toContain("bleibt");
+        expect(["Rechnung 1", "Rechnung 2"].map((x) => readFileSync(hier(x), "utf8"))).toEqual([
+          "Rechnung 1",
+          "Rechnung 2",
+        ]);
+        expect(existsSync(join(dokumente, "ff"))).toBe(false);
+        expect(existsSync(join(dokumente, ".restore"))).toBe(false);
+        expect(readdirSync(angabe(dokumente))).toEqual(readdirSync(dokumente));
+      });
+
+      it("gibt neuen Ordnern die Rechte aus der Sicherung", () => {
+        const s = sichern();
+        const erster = sha("Rechnung 1").slice(0, 2);
+        chmodSync(join(s.snapshot, env.DOKUMENTE_DIR!), 0o750);
+        chmodSync(join(s.snapshot, env.DOKUMENTE_DIR!, erster), 0o750);
+        const dokumente = join(ordner, "rechte");
+        const r = einspielen(s, dokumente);
+        expect(r.status, r.aus).toBe(0);
+        expect([dokumente, join(dokumente, erster)].map((d) => statSync(d).mode & 0o777)).toEqual([0o750, 0o750]);
       });
 
       it("spielt auch einen Snapshot von vor dem gemeinsamen Image ein (Dump unter stage)", () => {
