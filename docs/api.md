@@ -16,6 +16,9 @@ Sitzung hat keinen, antwortet alles außer `/api/ich` und `/api/konto` mit `403`
 Browser von einer anderen Adresse als `BETTER_AUTH_URL` (`Sec-Fetch-Site`, `Origin`, `Referer`), antwortet Belegt ebenfalls mit
 `403`. Das Audit-Log nennt als Akteur `nutzer:<E-Mail>`.
 
+Anfragen ohne Anmeldung dürfen höchstens 256 KiB groß sein, sonst antwortet Belegt mit `413`. Bei allen anderen prüft es
+zuerst Anmeldung und Recht, dann die Größe.
+
 Programme melden sich statt mit dem Cookie mit einem API-Token an: `Authorization: Bearer belegt_…`. Der Inhaber legt
 Tokens unter Quellen › Schnittstelle an; gespeichert ist nur der Hash. Ein Token mit dem Recht `lesen` liest
 Dokumente (`GET /api/dokumente`, `/:id`, `/:id/datei`, `/:id/mail`, `/:id/enthaltene-mail`, `/:id/verlauf`, `/:id/vorschaubild`, `/:id/archivfassung`, `/:id/ableitungen`, `/:id/aehnliche`, `/:id/notizen`), Tags, Dokumenttypen, Korrespondenten, Felder und die Fristvorschau (`GET /api/fristen/vorschau`),
