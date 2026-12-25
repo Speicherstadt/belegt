@@ -8,7 +8,7 @@ import { verbinden } from "./db/client.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
 import { readEnv } from "./env.ts";
 import { erechnungenPruefen } from "./erechnung/pruefung.ts";
-import { inhalteErzeugen } from "./inhalt/inhalt.ts";
+import { inhalteErzeugen, removeBccFromTexts } from "./inhalt/inhalt.ts";
 import { ocrVerfuegbar } from "./inhalt/ocr.ts";
 import { klassifikatorLernen } from "./lernen/lernen.ts";
 import { entfernenNachholen } from "./loeschung/loeschung.ts";
@@ -81,6 +81,10 @@ async function forwardingLoop() {
 
 /** Liest Text und E-Rechnungen neuer Dokumente; bei vollem Stapel gleich weiter */
 async function contentProcessingLoop() {
+  await removeBccFromTexts(db).then(
+    (count) => count && console.log(`Inhalte: Blindkopien aus dem Suchtext von ${count} Mails entfernt`),
+    (err) => console.error(`Blindkopien im Suchtext nicht entfernt: ${errorMessage(err)}`),
+  );
   for (;;) {
     const r = await inhalteErzeugen({ db, speicher: storage }).catch((err) => {
       console.error(`Inhalte fehlgeschlagen: ${errorMessage(err)}`);

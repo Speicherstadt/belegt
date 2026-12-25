@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import PostalMime from "postal-mime";
+import { withoutForwardedBcc } from "./mail-head.ts";
 
 /*
  * Zerlegt eine Mail (RFC 5322, .eml) für Suche und Anzeige. Aufbewahrt wird immer das Original: Diese Angaben
@@ -154,7 +155,10 @@ async function zerlegen(roh: Uint8Array): Promise<Mail> {
   const mail = await PostalMime.parse(roh, { attachmentEncoding: "arraybuffer" });
   const von = personen(mail.from ? [mail.from as Adresse] : [])[0] ?? null;
   const messageId = messageIds(mail.messageId)[0] ?? null;
-  const ganzerText = klartext(ohneNull(mail.text), ohneNull(mail.html));
+  const ganzerText = klartext(
+    withoutForwardedBcc(ohneNull(mail.text) ?? ""),
+    withoutForwardedBcc(ohneNull(mail.html) ?? ""),
+  );
   const text = textStart(ganzerText);
   const ungelesen = [
     von && !kurz(von.adresse) && "Absender (zu lang)",

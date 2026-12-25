@@ -7,7 +7,7 @@ export function ausschnittAus(suche: string) {
   const frage = sql`websearch_to_tsquery('german', ${suche})`;
   return sql`(select ts_headline('german', q.text, ${frage},
                 'StartSel=' || chr(2) || ', StopSel=' || chr(3) || ', MaxWords=30, MinWords=12, MaxFragments=2, FragmentDelimiter=" … "')
-                from (select coalesce(nullif(i.text, ''), m.text) as text
+                from (select coalesce(nullif(i.text, ''), belegt_mail_text(m.text)) as text
                         from (select 1) eins
                         left join inhalte i on i.dokument_id = d.id
                         left join mails m on m.dokument_id = d.id and ${nichtGeloescht}) q

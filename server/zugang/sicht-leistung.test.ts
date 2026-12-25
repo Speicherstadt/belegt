@@ -19,6 +19,7 @@ describe.skipIf(!testDatenbankUrl)("Sicht bremst die Liste nicht", () => {
   let t: Awaited<ReturnType<typeof testApp>>;
   let inhaber: string;
   let mitarbeiter: string;
+  let mitAdresse: string;
 
   beforeAll(async () => {
     t = await testApp();
@@ -30,6 +31,7 @@ describe.skipIf(!testDatenbankUrl)("Sicht bremst die Liste nicht", () => {
       body: JSON.stringify(body),
     });
     const rot = ((await (await als("/api/tags", json({ name: "Rot" }))).json()) as { id: string }).id;
+    const blau = ((await (await als("/api/tags", json({ name: "Blau" }))).json()) as { id: string }).id;
     const ids: string[] = [];
     for (let i = 0; i < ANZAHL; i++) {
       const f = new FormData();
@@ -45,6 +47,22 @@ describe.skipIf(!testDatenbankUrl)("Sicht bremst die Liste nicht", () => {
       rolle: "mitarbeiter",
       recht: "lesen",
       sichtbereich: { tags: [rot] },
+    });
+    // Ein Drittel sind Mails, jede zweite davon an die Adresse des Mitarbeiters; an jeder hängt das Dokument danach
+    await t.sql.begin(async (tx) => {
+      await tx`select set_config('belegt.actor', 'test', true)`;
+      for (let i = 0; i + 1 < ANZAHL; i += 3) {
+        const an = i % 2 ? "tom@example.org" : "mia@example.org";
+        await tx`insert into mails (dokument_id, verweise, von, an, betreff, text)
+                 values (${ids[i]!}, ${[]}, 'kunde@example.net', ${[an]}, ${`Mail ${i}`}, '')`;
+        await tx`insert into mail_anhaenge (mail_dokument_id, anhang_dokument_id, eingebettet)
+                 values (${ids[i]!}, ${ids[i + 1]!}, false)`;
+      }
+    });
+    mitAdresse = await zugangAnlegen(t, inhaber, "mia-mails@example.org", {
+      rolle: "mitarbeiter",
+      recht: "lesen",
+      sichtbereich: { mailadressen: ["mia@example.org"], nurEigeneMails: true, ohneTags: [blau] },
     });
   }, 120_000);
   afterAll(() => t?.aufraeumen());
@@ -66,9 +84,13 @@ describe.skipIf(!testDatenbankUrl)("Sicht bremst die Liste nicht", () => {
     await messen(inhaber); // aufwärmen
     const chef = await messen(inhaber);
     const mia = await messen(mitarbeiter);
+    const mails = await messen(mitAdresse);
     expect(chef.gesamt).toBe(ANZAHL);
-    expect(mia.gesamt).toBe(ANZAHL / 2);
+    // Rot sind die geraden; die Mail mit gerader Nummer fehlt, weil ihr Anhang nicht rot ist
+    expect(mia.gesamt).toBe(ANZAHL / 2 - ANZAHL / 6);
+    expect(mails.gesamt).toBe((ANZAHL / 6) * 2);
     // Großzügig, damit langsame CI-Rechner nicht rot werden; eine Auswertung je Dokument wäre ein Vielfaches
     expect(mia.ms).toBeLessThan(chef.ms * 3 + 100);
+    expect(mails.ms).toBeLessThan(chef.ms * 3 + 100);
   }, 60_000);
 });

@@ -13,7 +13,7 @@ import { nichtGeloescht } from "../loeschung/loeschung.ts";
 const MAX_CONTENT = 50_000;
 
 /** SQL für den Text eines Dokuments d */
-export const attributeText: SQL = sql`concat_ws(E'\\n', d.dateiname, m.von, m.betreff, m.text, pm.von, pm.betreff,
+export const attributeText: SQL = sql`concat_ws(E'\\n', d.dateiname, m.von, m.betreff, belegt_mail_text(m.text), pm.von, pm.betreff,
                                          left(i.text, ${MAX_CONTENT}))`;
 
 /** Joins für attributeText */

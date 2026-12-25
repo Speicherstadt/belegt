@@ -111,7 +111,7 @@ export interface ListenAbfrage {
  * Anhänge, deren Mail die Sicht nicht sieht (Mail und Anhänge nur gemeinsam, server/zugang/sicht.ts)
  */
 const eigenerText = sql`(select concat_ws(' ', d.dateiname, e.titel, e.korrespondent, m.von, m.betreff,
-         case when ${nichtGeloescht} then m.text end,
+         case when ${nichtGeloescht} then belegt_mail_text(m.text) end,
          i.erechnung ->> 'nummer', i.erechnung ->> 'verkaeufer', i.text,
          (select string_agg(t.name, ' ') from dokument_tags dt join tags t on t.id = dt.tag_id where dt.dokument_id = d.id),
          (select ty.name from dokument_dokumenttypen dd join dokumenttypen ty on ty.id = dd.dokumenttyp_id
@@ -325,9 +325,9 @@ export async function verlauf(
             and coalesce(a.new_value, a.old_value) ->> 'dokument_id' = ${id})
         -- Eine Ableitung nur, wenn die Sicht auch das andere Dokument sieht
         or (a.table_name = 'ableitungen'
-            and ((a.new_value ->> 'dokument_id' = ${id} and ${sichtBedingung("(a.new_value ->> 'quelle_id')::uuid", sicht)})
+            and ((a.new_value ->> 'dokument_id' = ${id} and ${sichtBedingung("(a.new_value ->> 'quelle_id')::uuid", sicht, "few")})
                  or (a.new_value ->> 'quelle_id' = ${id}
-                     and ${sichtBedingung("(a.new_value ->> 'dokument_id')::uuid", sicht)})))
+                     and ${sichtBedingung("(a.new_value ->> 'dokument_id')::uuid", sicht, "few")})))
         or (${notizen} and a.table_name = 'notizen' and coalesce(a.new_value, a.old_value) ->> 'dokument_id' = ${id})
         or (${notizen} and a.table_name = 'notiz_widerrufe'
             and coalesce(a.new_value, a.old_value) ->> 'notiz_id' in (

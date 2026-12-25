@@ -15,7 +15,7 @@ import {
 } from "../db/schema.ts";
 import { aktuelle, EinordnungEingabe, einordnenIn } from "../einordnung/einordnung.ts";
 import { korrespondentSetzen } from "../einordnung/korrespondent-setzen.ts";
-import { imSichtbereichBleiben, type Sicht } from "../zugang/sicht.ts";
+import { changeWithinScope, type Sicht } from "../zugang/sicht.ts";
 import { type Feld, felderListen, feldwertAus, feldwertSpalten, konflikt } from "./ordnung.ts";
 
 /*
@@ -224,11 +224,9 @@ export async function sammeln(
       const werte = await vorbereiten(tx, a);
       for (const id of [...new Set(ids)]) {
         try {
-          const r = await tx.transaction(async (sp) => {
-            const r = await anwenden(sp as Tx, id, a, werte, sicht);
-            await imSichtbereichBleiben(sp as Tx, id, sicht);
-            return r;
-          });
+          const r = await tx.transaction((sp) =>
+            changeWithinScope(sp as Tx, id, sicht, () => anwenden(sp as Tx, id, a, werte, sicht)),
+          );
           ergebnisse.push({ id, ok: true, eingeordnet: r.eingeordnet });
         } catch (err) {
           ergebnisse.push({ id, ok: false, fehler: meldung(err) });

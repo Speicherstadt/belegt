@@ -16,7 +16,7 @@ import {
   VALUE_LIMIT,
 } from "../../shared/organization.ts";
 import { RETENTION_KINDS } from "../../shared/retention.ts";
-import { mitAkteur, type Tx } from "../db/akteur.ts";
+import { lockAuditLog, mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumentDokumenttypen, dokumentTags, dokumenttypen, felder, feldwerte, tags } from "../db/schema.ts";
 import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
@@ -113,15 +113,17 @@ export const inSicht = (spalte: string, sicht?: Sicht) => (sicht ? sql` and ${si
 
 /**
  * Was ein Mitarbeiter von einer Liste sieht: hat sein Sichtbereich für diese Art Einträge, nur diese, sonst alle außer
- * den ausgeschlossenen Tags. Gezählt werden in jedem Fall nur Dokumente in seiner Sicht.
+ * den ausgeschlossenen Tags; mit nurEigeneMails nur, was an seinen Dokumenten vorkommt. Gezählt werden in jedem Fall nur
+ * Dokumente in seiner Sicht. Ein Vorschlag hat keine Anzahl; mit nurEigeneMails nennt er deshalb nichts.
  */
-export function imSichtbereich<T extends { id: string }>(
+export function imSichtbereich<T extends { id: string; anzahl?: number }>(
   liste: T[],
   sicht: Sicht | undefined,
   art: "tags" | "dokumenttypen" | "korrespondenten",
 ): T[] {
   const b = sicht?.bereich;
   if (!b) return liste;
+  if (b.nurEigeneMails) return liste.filter((e) => !!e.anzahl && !b.ohneTags.includes(e.id));
   const erlaubt = b[art];
   return liste.filter((e) => (erlaubt.length ? erlaubt.includes(e.id) : art !== "tags" || !b.ohneTags.includes(e.id)));
 }
@@ -183,6 +185,7 @@ export async function tagAendern(
 /** Löscht einen Tag: erst seine Zuordnungen (jede im Audit-Log), dann den Tag; die Dokumente bleiben unberührt */
 export function tagLoeschen(db: Datenbank, id: string, akteur: string): Promise<boolean> {
   return mitAkteur(db, akteur, async (tx) => {
+    await lockAuditLog(tx);
     await tx.delete(dokumentTags).where(eq(dokumentTags.tagId, id));
     return (await tx.delete(tags).where(eq(tags.id, id)).returning({ id: tags.id })).length > 0;
   });
@@ -244,6 +247,7 @@ export async function dokumenttypAendern(
 
 export function dokumenttypLoeschen(db: Datenbank, id: string, akteur: string): Promise<boolean> {
   return mitAkteur(db, akteur, async (tx) => {
+    await lockAuditLog(tx);
     await tx.delete(dokumentDokumenttypen).where(eq(dokumentDokumenttypen.dokumenttypId, id));
     return (
       (await tx.delete(dokumenttypen).where(eq(dokumenttypen.id, id)).returning({ id: dokumenttypen.id })).length > 0
@@ -291,6 +295,7 @@ export async function feldAendern(
 
 export function feldLoeschen(db: Datenbank, id: string, akteur: string): Promise<boolean> {
   return mitAkteur(db, akteur, async (tx) => {
+    await lockAuditLog(tx);
     await tx.delete(feldwerte).where(eq(feldwerte.feldId, id));
     return (await tx.delete(felder).where(eq(felder.id, id)).returning({ id: felder.id })).length > 0;
   });

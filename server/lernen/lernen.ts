@@ -176,7 +176,7 @@ export async function gelerntInSicht(
       )[0]?.n ?? 0,
     );
   const [fremd] = await db.execute<{ ja: boolean }>(
-    sql`select ${fremdeMail("d.id", sicht)} as ja from dokumente d where d.id = ${dokumentId}`,
+    sql`select ${fremdeMail("d.id", sicht, "few")} as ja from dokumente d where d.id = ${dokumentId}`,
   );
   const anpassen = async <T extends Erklaerung>(e: T, von: ReturnType<typeof sql>): Promise<T> => ({
     ...e,

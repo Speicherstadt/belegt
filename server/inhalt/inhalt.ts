@@ -6,6 +6,8 @@ import { inhalte } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import { OFFICE_MIME_TYPES, officeText } from "../documents/office.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
+import { looksLikeMail } from "../mail/bcc.ts";
+import { withoutBcc } from "../mail/mail-head.ts";
 import { eingedeutscht, pdfText, voruebergehend } from "../pdf/leser.ts";
 import { type ERechnung, eRechnungLesen, speicherbar } from "./erechnung.ts";
 import { ausfuehren, bildText, ocrVerfuegbar, pdfScanText } from "./ocr.ts";
@@ -71,7 +73,8 @@ export async function lesen(bytes: Uint8Array, gespeichert: string, { ocr = fals
     return pdfTextLesen(bytes, xml ? eRechnungLesen(xml) : null, { ocr });
   }
   if (OFFICE.includes(mimeType)) return { text: fuerDatenbank(officeText(bytes, mimeType)), erechnung: null };
-  if (mimeType === "text/plain") return { text: fuerDatenbank(new TextDecoder().decode(bytes)), erechnung: null };
+  if (mimeType === "text/plain")
+    return { text: withoutBcc(fuerDatenbank(new TextDecoder().decode(bytes))), erechnung: null };
   if (ocr && BILDER.includes(mimeType))
     return { text: fuerDatenbank(await bildText(bytes)), erechnung: null, ocr: true };
   if (mimeType === "application/xml") {
@@ -131,6 +134,10 @@ export async function eRechnungXmlImKind(bytes: Uint8Array, mimeType: string, ze
   return (JSON.parse(aus) as { xml: string | null }).xml;
 }
 
+/** Ob ein Dokument der Text einer Mail ist, die als Datei im Archiv liegt; PDFs und Office-Dateien nie */
+const isMailFile = (d: { mime_type: string; dateiname: string | null }) =>
+  ["text/plain", "application/octet-stream"].includes(d.mime_type) && looksLikeMail(d.mime_type, d.dateiname);
+
 /**
  * Liest die Inhalte der Dokumente, die noch keine haben (PDF und XML, mit Texterkennung auch Bilder; nicht gelöscht).
  * Kommt die Texterkennung später dazu, liest es Scans und Bilder ohne Text noch einmal. Läuft im Worker, damit der
@@ -154,8 +161,8 @@ export async function inhalteErzeugen(
     BILDER.map((b) => sql`${b}`),
     sql`, `,
   )}]::text[]`;
-  const offen = await db.execute<{ id: string; sha256: string; mime_type: string }>(sql`
-    select d.id, d.sha256, d.mime_type from dokumente d
+  const offen = await db.execute<{ id: string; sha256: string; mime_type: string; dateiname: string | null }>(sql`
+    select d.id, d.sha256, d.mime_type, d.dateiname from dokumente d
       left join inhalte i on i.dokument_id = d.id
      where (d.mime_type = any(${lesbar}) or (${ocr} and d.mime_type = any(${bilder})))
        and (i.dokument_id is null
@@ -170,7 +177,8 @@ export async function inhalteErzeugen(
     try {
       const bytes = await speicher.laden(d.sha256);
       const g = await lesenImKind(new Uint8Array(bytes), d.mime_type, { ocr, zeitlimit, leser });
-      const werte = { text: g.text, erechnung: g.erechnung, ocr: g.ocr ?? false, fehler: null, erzeugtAm: new Date() };
+      const text = isMailFile(d) ? withoutBcc(g.text, true) : g.text;
+      const werte = { text, erechnung: g.erechnung, ocr: g.ocr ?? false, fehler: null, erzeugtAm: new Date() };
       await db
         .insert(inhalte)
         .values({ dokumentId: d.id, ...werte })
@@ -193,6 +201,25 @@ export async function inhalteErzeugen(
     }
   }
   return { gelesen, fehler };
+}
+
+/**
+ * Nimmt Blindkopien aus Texten, die Belegt vor withoutBcc gelesen hat. Läuft beim Start des Workers; der Text ist
+ * abgeleitet, das Original bleibt. Gibt zurück, wie viele Texte sich geändert haben
+ */
+export async function removeBccFromTexts(db: Umgebung["db"]): Promise<number> {
+  const candidates = await db.execute<{ id: string; mime_type: string; dateiname: string | null }>(sql`
+    select d.id, d.mime_type, d.dateiname from inhalte i join dokumente d on d.id = i.dokument_id
+     where d.mime_type in ('text/plain', 'application/octet-stream') and i.text ~* '(^|\n|\r)(resent-)?bcc[ \t]*:'`);
+  const changed: string[] = [];
+  for (const d of candidates) {
+    const [row] = await db.select({ text: inhalte.text }).from(inhalte).where(eq(inhalte.dokumentId, d.id));
+    const text = row && withoutBcc(row.text, isMailFile(d));
+    if (text === undefined || text === row!.text) continue;
+    await db.update(inhalte).set({ text }).where(eq(inhalte.dokumentId, d.id));
+    changed.push(d.id);
+  }
+  return changed.length;
 }
 
 export async function inhaltZu(db: Umgebung["db"], dokumentId: string) {

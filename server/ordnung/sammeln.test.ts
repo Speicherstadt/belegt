@@ -2,6 +2,7 @@ import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
+import { zugangAnlegen } from "../test-zugaenge.ts";
 import type { Sicht } from "../zugang/sicht.ts";
 import { sammeln as sammelnIn } from "./zuordnung.ts";
 
@@ -176,6 +177,32 @@ describe.skipIf(!testDatenbankUrl)("Sammelbearbeitung gegen Postgres", () => {
       select actor from audit_log where table_name = 'dokument_tags' and new_value ->> 'tag_id' = ${tag}`;
     expect(eintrag!.actor).toBe("token:T schreiben");
   });
+  it("ordnet gleichzeitig mit einem Mitarbeiter, ohne dass eine Änderung scheitert", { timeout: 60_000 }, async () => {
+    const employee = await zugangAnlegen(t, inhaber, "gleichzeitig@example.org", {
+      rolle: "mitarbeiter",
+      recht: "bearbeiten",
+      sichtbereich: {},
+    });
+    const [one, two] = [
+      await anlegen("/api/korrespondenten", { name: "Eins" }),
+      await anlegen("/api/korrespondenten", { name: "Zwei" }),
+    ];
+    const doc = await hoch("gleichzeitig.pdf");
+    const change = async (path: string, body: object, cookie: string) => {
+      const res = await t.anfrage(`/api/dokumente/${doc}/${path}`, json(body), cookie);
+      return res.ok ? "ok" : `${res.status} ${await res.text()}`;
+    };
+    for (let round = 0; round < 15; round++) {
+      const [a, b, name] = round % 2 ? [one, two, "Eins"] : [two, one, "Zwei"];
+      const results = await Promise.all([
+        change("ordnung", { korrespondent: a }, inhaber),
+        change("ordnung", { korrespondent: b }, employee),
+        change("einordnung", { art: "beleg", entstanden: "2026-01-01", korrespondent: name }, employee),
+      ]);
+      expect(results, `Runde ${round}`).toEqual(["ok", "ok", "ok"]);
+    }
+  });
+
   it("prüft gleichzeitige Änderungen eines Mitarbeiters nacheinander: keine schiebt das Dokument hinaus", async () => {
     // Sichtbereich Tag A oder Tag B; das Dokument hat beide. Nimmt eine Änderung A und eine gleichzeitige B weg, sähe
     // jede für sich das Dokument noch (über den anderen Tag), zusammen läge es außerhalb (Write Skew). Das verhindert die
