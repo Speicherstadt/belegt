@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { documentKeys, startKeys } from "../lib/keys.ts";
-import { type UploadResult, uploadFiles } from "../lib/upload-files.ts";
+import { NOTHING_UPLOADED, type UploadResult, uploadFiles } from "../lib/upload-files.ts";
 import { m } from "../paraglide/messages.js";
 import { UploadFailures } from "./UploadFailures.tsx";
 
@@ -22,6 +22,9 @@ export function DropUpload() {
   const [ziehen, setZiehen] = useState(false);
   const [stand, setStand] = useState<Stand | null>(null);
   const tiefe = useRef(0);
+  // Mehrmals ablegen lädt nacheinander hoch und zählt weiter, bis jemand die Meldung schließt
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const result = useRef(NOTHING_UPLOADED);
 
   useEffect(() => {
     const rein = (e: DragEvent) => {
@@ -59,9 +62,12 @@ export function DropUpload() {
   });
 
   async function hochladen(dateien: File[]) {
-    const gesamt = dateien.length;
-    setStand({ gesamt, added: 0, duplicates: [], failed: [] });
-    await uploadFiles(dateien, (result) => setStand({ gesamt, ...result }));
+    setStand((s) => ({ ...NOTHING_UPLOADED, ...s, gesamt: (s?.gesamt ?? 0) + dateien.length }));
+    const show = (r: UploadResult) => setStand((s) => s && { ...s, ...r });
+    queue.current = queue.current.then(async () => {
+      result.current = await uploadFiles(dateien, show, result.current);
+    });
+    await queue.current;
     // Die Startseite liest ihre Zahlen (Karte „Nächster Schritt“) aus ["start"]
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: documentKeys.lists }),
@@ -69,6 +75,10 @@ export function DropUpload() {
     ]);
   }
 
+  const close = () => {
+    result.current = NOTHING_UPLOADED;
+    setStand(null);
+  };
   const fertig = stand ? stand.added + stand.duplicates.length + stand.failed.length : 0;
   const laeuft = !!stand && fertig < stand.gesamt;
   return (
@@ -82,38 +92,40 @@ export function DropUpload() {
         </div>
       )}
       {stand && (
-        <div
-          role="status"
+        <section
+          aria-label={m.upload()}
           className="fixed right-4 bottom-4 z-40 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-lg border border-border bg-bg p-4 text-sm shadow-lg"
         >
-          <span className="font-medium">
-            {laeuft
-              ? m.drop_busy({ fertig: String(fertig), gesamt: String(stand.gesamt) })
-              : m.drop_done({ anzahl: String(stand.added) })}
-          </span>
-          {!!stand.duplicates.length && (
-            <span className="text-muted">{m.drop_duplicates({ anzahl: String(stand.duplicates.length) })}</span>
-          )}
+          <div role="status" className="flex flex-col gap-2">
+            <span className="font-medium">
+              {laeuft
+                ? m.drop_busy({ fertig: String(fertig), gesamt: String(stand.gesamt) })
+                : m.drop_done({ anzahl: String(stand.added) })}
+            </span>
+            {!!stand.duplicates.length && (
+              <span className="text-muted">{m.drop_duplicates({ anzahl: String(stand.duplicates.length) })}</span>
+            )}
+          </div>
           <UploadFailures failed={stand.failed} />
           {!laeuft && (
             <div className="flex gap-2">
               <Link
                 to="/eingang"
-                onClick={() => setStand(null)}
+                onClick={close}
                 className="flex h-8 items-center rounded-md bg-primary px-3 font-medium text-onprimary"
               >
                 {m.drop_to_inbox()}
               </Link>
               <button
                 type="button"
-                onClick={() => setStand(null)}
+                onClick={close}
                 className="h-8 rounded-md border border-border px-3 font-medium hover:bg-subtle"
               >
                 {m.drop_close()}
               </button>
             </div>
           )}
-        </div>
+        </section>
       )}
     </>
   );

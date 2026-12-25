@@ -13,6 +13,8 @@ export interface UploadResult {
   failed: FailedUpload[];
 }
 
+export const NOTHING_UPLOADED: UploadResult = { added: 0, duplicates: [], failed: [] };
+
 export const reasonOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Der Server nimmt diese Datei auch beim nächsten Versuch nicht an, anders als bei einem Fehler im Netz */
@@ -20,10 +22,14 @@ export const isRejected = (err: unknown) => err instanceof ApiFehler && [400, 40
 
 /**
  * Lädt Dateien nacheinander hoch. Scheitert eine, kommen die übrigen trotzdem dran; am Ende steht fest, welche fehlen.
- * Was schon im Archiv liegt, legt der Server nicht noch einmal an (duplicates).
+ * Was schon im Archiv liegt, legt der Server nicht noch einmal an (duplicates). Das Ergebnis zählt ab before weiter.
  */
-export async function uploadFiles(files: File[], onStep: (result: UploadResult) => void = () => {}) {
-  const result: UploadResult = { added: 0, duplicates: [], failed: [] };
+export async function uploadFiles(
+  files: File[],
+  onStep: (result: UploadResult) => void = () => {},
+  before: UploadResult = NOTHING_UPLOADED,
+): Promise<UploadResult> {
+  const result = { added: before.added, duplicates: [...before.duplicates], failed: [...before.failed] };
   for (const file of files) {
     try {
       const { doppelt } = await api.hochladen(file);

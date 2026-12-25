@@ -26,6 +26,13 @@ describe("Mehrere Dateien hochladen", () => {
     expect(steps).toEqual([1, 2, 3, 4]);
   });
 
+  it("zählt ab einem früheren Ergebnis weiter, ohne es zu ändern", async () => {
+    vi.spyOn(api, "hochladen").mockResolvedValue({ dokument: {} as never });
+    const before = { added: 1, duplicates: [], failed: [{ name: "alt", reason: "x" }] };
+    expect(await uploadFiles([new File(["x"], "neu")], undefined, before)).toEqual({ ...before, added: 2 });
+    expect(before.added).toBe(1);
+  });
+
   it("unterscheidet Ablehnung und Störung", () => {
     expect([400, 403, 413].every((status) => isRejected(new ApiFehler(status, "x")))).toBe(true);
     expect([new ApiFehler(503, "x"), new ApiFehler(401, "x"), new TypeError("Netz weg")].some(isRejected)).toBe(false);

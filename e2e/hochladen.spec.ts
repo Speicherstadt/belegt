@@ -61,10 +61,49 @@ test("mehrere Dateien: Eine abgelehnte steht mit Grund da, die übrigen kommen a
     { name: "alt.ost", content: pst },
     { name: `gezogen-${project}.txt`, content: `gezogen ${project}` },
   ]);
-  const message = employee.getByRole("status").filter({ hasText: "aufgenommen" });
+  const message = employee.getByRole("region", { name: "Hochladen" });
   await expect(message).toContainText("1 Dokument aufgenommen");
   await expect(message).toContainText("„alt.ost“ ist nicht im Archiv");
   await noViolations(employee);
   if (process.env.E2E_BILDER) await employee.screenshot({ path: `${process.env.E2E_BILDER}/ablegen-${project}.png` });
   await context.close();
+});
+
+test("zweimal kurz nacheinander ablegen: nacheinander hochgeladen, jede Meldung bleibt bis zum Schließen", async ({
+  page,
+}) => {
+  await page.goto("/eingang");
+  await expect(page.getByTestId("upload")).toBeAttached();
+  const running = { now: 0, most: 0 };
+  const release = Promise.withResolvers<void>();
+  const first = { done: false };
+  await page.route("**/api/dokumente", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    running.now += 1;
+    running.most = Math.max(running.most, running.now);
+    // Die erste Datei läuft durch, die übrigen warten, bis auch die zweite Ablage da ist
+    if (first.done) await release.promise;
+    first.done = true;
+    running.now -= 1;
+    const bad = route.request().postData()?.includes("schlecht.bin");
+    return route.fulfill({
+      status: bad ? 413 : 201,
+      contentType: "application/json",
+      body: JSON.stringify(bad ? { fehler: "Datei zu groß" } : { id: "x" }),
+    });
+  });
+  const message = page.getByRole("region", { name: "Hochladen" });
+  await drop(page, [
+    { name: "schlecht.bin", content: "a" },
+    { name: "eins.txt", content: "b" },
+  ]);
+  await expect(message).toContainText("Lädt hoch: 1 von 2");
+  await drop(page, [{ name: "zwei.txt", content: "c" }]);
+  await expect(message).toContainText("Lädt hoch: 1 von 3");
+  release.resolve();
+  await expect(message.getByRole("status")).toHaveText("2 Dokumente aufgenommen");
+  await expect(message.getByRole("alert")).toHaveText("„schlecht.bin“ ist nicht im Archiv: Datei zu groß");
+  expect(running.most).toBe(1);
+  await message.getByRole("button", { name: "Schließen" }).click();
+  await expect(message).toHaveCount(0);
 });
