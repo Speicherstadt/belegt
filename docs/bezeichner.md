@@ -40,7 +40,7 @@ noch nicht hat, gelten für diese.
 | Einstellungen | `settings` | `loadSettings`, `saveSettings`. |
 | Export | `export` | `exportSelectedDocuments` für die Auswahl und `exportZ3` für den Z3-Export. Dateinamen und Spalten im Export bleiben mit bestehenden Exporten kompatibel. |
 | Farbe | `color` | `COLORS`; die Namen der Farben (`"grau"`, `"rot"`) bleiben, sie stehen in der Datenbank. |
-| Firmenpostfach, Firmenzugang | `companyMailbox`, `companyAccess` | Alle Postfächer einer Firma mit einem Zugang der App; Oberfläche: „Company access“. |
+| Firmenpostfach, Firmenzugang | `companyMailbox`, `companyAccess` | Alle Postfächer einer Firma mit einem Zugang, je Anbieter (`CompanyProvider`: `microsoft`, `google`); Oberfläche: „Company access“. |
 | Frist | `retention` | Die Zeitspanne: `RetentionPeriod`. Oberfläche: „Retention“. |
 | Fristende | `retentionEnd` | Oberfläche: „End of retention“. |
 | Frist-Vorlage | `retentionTemplate` | Datei `retention-template.ts`. |

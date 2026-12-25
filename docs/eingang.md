@@ -213,10 +213,11 @@ wie ein Passwort; vor jedem Abruf holt Belegt damit ein Access-Token.
 
 ### Firmenpostfächer { #firmenpostfaecher }
 
-Mit Microsoft 365 bindest du alle Postfächer einer Firma auf einmal an, ohne dass sich jede Person anmeldet: Unter
-Quellen, **Ganze Firma aus Microsoft 365**, hinterlegt der Inhaber einmal den Zugang einer App, sieht danach die Liste
-der Postfächer und wählt aus, welche Belegt archiviert, mit allen Ordnern (Vorgabe) oder nur Posteingang und Gesendet.
-Sie stehen dann unter Postfächer und werden wie jedes andere abgerufen, nur lesend. Google Workspace geht so noch nicht.
+Mit Microsoft 365 oder Google Workspace bindest du alle Postfächer einer Firma auf einmal an, ohne dass sich jede Person
+anmeldet: Unter Quellen, **Ganze Firma aus …**, hinterlegt der Inhaber einmal den Zugang, sieht danach die Liste der
+Postfächer und wählt aus, welche Belegt archiviert, mit allen Ordnern (Vorgabe) oder nur Posteingang und Gesendet. Sie
+stehen dann unter Postfächer und werden wie jedes andere abgerufen, nur lesend. Was hier zu Ordnern, Exchange und Outlook
+steht, gilt für Microsoft 365; [Google Workspace](#firmenpostfaecher-google) kennt Labels statt Ordner.
 
 - **Alle Ordner:** auch Unterordner, selbst angelegte und solche, in die eine Regel in Outlook Mails verschiebt. Belegt
   liest die Ordnerliste bei jedem Abruf neu, ein neuer Ordner kommt also ohne Klick dazu. Das Postfach bleibt ein
@@ -244,7 +245,7 @@ Sie stehen dann unter Postfächer und werden wie jedes andere abgerufen, nur les
   verschwundene Postfächer meldet es auf der Seite und per [Benachrichtigung](betrieb.md#benachrichtigungen). Archiviert
   wird ein neues erst, wenn du es auswählst. Ein verschwundenes ruft Belegt nicht mehr ab, ein laufender
   Abruf endet mit der nächsten Mail; Archiviertes bleibt.
-- **Neue Adresse:** Belegt erkennt ein Postfach an seiner Kennung bei Microsoft. Bekommt es eine andere Adresse, geht der
+- **Neue Adresse:** Belegt erkennt ein Postfach an seiner Kennung beim Anbieter. Bekommt es eine andere Adresse, geht der
   Abruf mit ihr weiter, und der Name unter Postfächer folgt.
 - **Neu vergebene Adresse:** Bekommt eine andere Person die Adresse eines gelöschten Kontos, steht sie als neues Postfach
   in der Liste, das du eigens auswählst. Das merkt Belegt erst beim nächsten Abgleich, bis dahin kann es unter der
@@ -259,7 +260,7 @@ Sie stehen dann unter Postfächer und werden wie jedes andere abgerufen, nur les
 - **Erster Abruf:** Der Worker ruft Postfächer nacheinander ab. Viele große Postfächer zugleich halten die anderen auf;
   binde sie nach und nach an.
 
-Der Zugang gehört dem Inhaber: Nur er richtet ein, wählt aus und sieht die Liste. Das Geheimnis der App liegt
+Der Zugang gehört dem Inhaber: Nur er richtet ein, wählt aus und sieht die Liste. Das Geheimnis des Zugangs liegt
 verschlüsselt in der Datenbank und steht in keiner Antwort, keinem Log und keinem Protokoll. Name und Adresse von
 Personen, deren Postfach nicht angebunden ist, stehen nicht im Protokoll.
 
@@ -316,11 +317,51 @@ schon ein Protokoll der [Aktionen](#nach-dem-abholen) gibt: Es bleibt mit seinem
 den Zugang aber nicht wieder einschalten. Richtest du ihn neu ein, bindest du das Postfach neu an; der neue Eintrag
 bekommt eine Nummer hinter dem Namen.
 
+#### Google Workspace { #firmenpostfaecher-google }
+
+Belegt liest die Mails über die Gmail API mit einem Dienstkonto, nur mit Leserechten. Das geht nur mit einer Domain in
+Google Workspace, nicht mit privaten Gmail-Konten.
+
+**In Google Cloud**, als Person mit Rechten im Projekt:
+
+1. Ein eigenes Projekt für Belegt anlegen und darin die **Gmail API** und die **Admin SDK API** aktivieren.
+2. Ein **Dienstkonto** anlegen, ohne Rolle im Projekt. Notiere seine numerische Client-ID.
+3. Für das Dienstkonto einen **Schlüssel** im Format JSON erstellen. Verbietet eine Richtlinie der Organisation das,
+   muss die Administration sie für dieses Projekt lockern.
+
+**In der Admin-Konsole**, als Super Admin: Sicherheit › Zugriffs- und Datenkontrolle › API-Steuerung › Domainweite
+Delegierung verwalten › Neu hinzufügen. Trag die Client-ID ein und genau diese zwei Bereiche:
+
+```text
+https://www.googleapis.com/auth/gmail.readonly,https://www.googleapis.com/auth/admin.directory.user.readonly
+```
+
+**In Belegt**, unter Quellen, Ganze Firma aus Google Workspace: die Schlüsseldatei, ein Konto deiner Domain, das in der
+Admin-Konsole Nutzer lesen darf (damit liest Belegt nur die Liste), und eine Adresse zum Prüfen. Lösch die Datei danach.
+Eine neue Freigabe kann bis zu 24 Stunden brauchen.
+
+!!! warning "Der Schlüssel öffnet jedes Postfach der Domain"
+    Die domainweite Delegierung gilt für alle Konten, nicht nur für die ausgewählten. Belegt ruft nur ab, was du
+    anbindest, und kann nichts ändern oder senden; wer den Schlüssel hat, kann aber jede Mail lesen. Heb die Datei
+    nirgends auf und lösch den Schlüssel in Google Cloud, wenn du ihn nicht mehr brauchst oder er in falsche Hände kam.
+
+- **Alle Mails:** jede Mail einmal, gleich mit wie vielen Labels, auch archivierte. Ausgenommen sind Spam, Papierkorb,
+  Entwürfe und Chats. Holt jemand eine Mail aus dem Spam oder Papierkorb zurück, kommt sie beim nächsten Abruf nach.
+- **Nur Posteingang und Gesendet:** Mails, die beim Abruf dieses Label tragen, je Label ein Eintrag. Was ein Filter am
+  Posteingang vorbeiführt oder jemand vorher archiviert, fehlt.
+- **Keine Aktion nach dem Abholen:** Belegt hat nur Leserechte. Markieren, Verschieben oder Löschen bräuchte
+  Schreibrechte auf jedes Postfach der Domain.
+- **Dauer:** Google begrenzt die Abfragen je Konto und Minute. Der erste Abruf eines großen Postfachs kann deshalb
+  Stunden bis Tage dauern, und die übrigen Postfächer warten so lange. Bricht er ab, macht der nächste dort weiter.
+- **Was archiviert wird:** die Mail, wie die Gmail API sie als Rohdaten liefert, unverändert. Dass das Byte für Byte der
+  Mail beim Versand entspricht, sichert Google nicht zu; wer das braucht, nimmt das [SMTP-Journal](#smtp-journal).
+- **Gruppen** sind keine Postfächer und stehen nicht in der Liste.
+
 ### Nach dem Abholen
 
 Je Postfach stellst du unter Quellen mit „Aktion ändern“ ein, was mit einer Mail im Postfach geschieht, sobald sie im
 Archiv liegt: keine Aktion (Vorgabe), als gelesen markieren, markieren (Flagge, in Gmail ein Stern), in einen Ordner
-verschieben oder löschen. Das geht bei IMAP, JMAP, Microsoft 365 und Google gleich; einstellen darf das nur der
+verschieben oder löschen. Das geht bei IMAP, JMAP, Microsoft 365 und Google gleich, nicht bei [Firmenpostfächern aus Google Workspace](#firmenpostfaecher-google); einstellen darf das nur der
 Inhaber. Den Zielordner zum Verschieben wählst du aus den Ordnern des Postfachs, angezeigt mit vollem Pfad (bei JMAP gilt die
 Wahl dem Ordner selbst, auch wenn es den Namen mehrfach gibt); einen, den es nicht gibt, nimmt Belegt nicht an.
 
