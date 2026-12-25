@@ -12,7 +12,7 @@ Belegt und Belegts Skripte in `/opt/belegt-backup`:
 | --- | --- |
 | `ablegen` | Dump mit Prüfsumme in der Version der Datenbank, ohne die Einträge des Zugriffsprotokolls, und der Ort der Originale (oder `s3`) |
 | `pruefen` | Test-Restore: Dump gegen die Prüfsumme, in eine Wegwerf-Datenbank, die Prüfung von Belegt mit allen Originalen aus dem Snapshot, Kopf der Kette gegen die laufende Datenbank |
-| `einspielen` | Sicherung prüfen, dann Datenbank und Originale ersetzen; bei Befunden nur mit `--trotz-befunden` |
+| `einspielen` | Sicherung prüfen, dann Datenbank und Originale ersetzen; bei Befunden nur mit `--trotz-befunden`; heile Originale ersetzt es nie durch beschädigte |
 | `melden` | Jeden Lauf in die Tabelle `backup_status` eintragen (Startseite, „Prüfung“, Verfahrensdokumentation) |
 
 - Compose: Profil `backup` in [`deploy/compose.yml`](https://github.com/Speicherstadt/belegt/blob/main/deploy/compose.yml), sichert täglich um `BACKUP_TIME` (Standard 03:15).

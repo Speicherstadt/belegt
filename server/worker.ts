@@ -134,8 +134,14 @@ async function learningLoop() {
 
 /** Mit S3: Sperren im Bucket bis zum Fristende verlängern, jede Minute */
 async function objectLockLoop(storage: SperrbarerSpeicher) {
+  const position = { ab: "" };
   for (;;) {
-    const r = await sperrenAbgleichen(db, storage).catch((err) => ({ gesetzt: 0, fehler: errorMessage(err) }));
+    const r = await sperrenAbgleichen(db, storage, position).catch((err) => ({
+      gesetzt: 0,
+      fehler: errorMessage(err),
+      weiter: "",
+    }));
+    position.ab = r.weiter;
     if (r.gesetzt || r.fehler)
       console.log(`Sperren im Bucket: ${r.gesetzt} verlängert${r.fehler ? `, Fehler: ${r.fehler}` : ""}`);
     await Bun.sleep(60_000);
