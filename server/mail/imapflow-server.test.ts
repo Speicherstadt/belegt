@@ -32,6 +32,7 @@ const klartextOeffnen: Oeffnen = async (zugang) => {
   return {
     uidValidity: 1,
     async *neue() {},
+    einzeln: async () => "weg",
     async schliessen() {
       await client.logout();
     },

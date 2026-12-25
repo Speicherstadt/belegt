@@ -120,3 +120,24 @@ export const gmailMessages = pgTable(
     index("quellen_gmail_mails_offen").on(t.quelleId, t.versuche).where(sql`not ${t.geholt}`),
   ],
 );
+
+/**
+ * Mails, die ein IMAP-Server nicht herausgab oder die der Abruf übersprang (server/mail/missing-imap.ts), auch bei
+ * Microsoft 365. Kein Audit-Log, nur UIDs
+ */
+export const missingImapMails = pgTable(
+  "quellen_imap_fehlende",
+  {
+    quelleId: uuid("quelle_id")
+      .notNull()
+      .references(() => quellen.id, { onDelete: "cascade" }),
+    ordner: text("ordner").notNull(),
+    /** Für den Schlüssel: Ein langer Pfad passt in keinen Index */
+    ordnerHash: text("ordner_hash").notNull().generatedAlwaysAs(sql`md5(ordner)`),
+    uidValidity: bigint("uid_validity", { mode: "number" }).notNull(),
+    uid: bigint("uid", { mode: "number" }).notNull(),
+    /** So oft kam sie nicht an; 0: noch nicht einzeln versucht */
+    versuche: integer("versuche").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.quelleId, t.ordnerHash, t.uidValidity, t.uid] })],
+);

@@ -51,6 +51,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf: höchstens einer je Postfach", () => 
       async *neue(seit) {
         for (let uid = 1; uid <= 5; uid++) if (uid > seit) yield { uid, roh: roh(uid, zugang.benutzer) };
       },
+      einzeln: async () => "weg",
       async schliessen() {},
     };
   };

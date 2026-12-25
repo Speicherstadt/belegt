@@ -195,6 +195,18 @@ bricht der Abruf ab, damit die Zugangsdaten nur an diesen Server gehen. Der Ordn
 Beim ersten Abruf kommt der ganze Ordner, danach nur, was seit dem letzten Abruf neu hineinkam oder hineinverschoben
 wurde (`Email/changes`). Kennt der Server den alten Stand nicht mehr, holt Belegt den Ordner neu.
 
+### Fehlende Mails { #fehlende-mails }
+
+Gibt ein IMAP-Server (auch Microsoft 365) eine Mail nicht heraus, macht Belegt mit den übrigen weiter. Die Zahl der
+fehlenden Mails steht am Postfach, und jeder Abruf versucht sie wieder. Kommt eine an, behandelt Belegt sie wie jede neue
+Mail; ist sie im Postfach gelöscht, zählt sie nicht mehr. Kommt von neuen Mails gar keine an oder scheitern zehn neue
+nacheinander, steht am Postfach zusätzlich ein Fehler. Verloren geht dabei nichts: Ist die Störung vorbei, holt der
+nächste Abruf alles nach. Für Google Workspace gilt [das hier](#firmenpostfaecher-google).
+
+Belegt merkt sich fehlende Mails erst seit der Version nach 0.1.4. Was ein Abruf davor überging, kommt nur, wenn du das
+Postfach neu anbindest: Dann holt Belegt es von vorn ab und erkennt, was schon im Archiv liegt. Bei JMAP merkt sich Belegt
+fehlende Mails nicht.
+
 ### Microsoft 365 und Google
 
 Bei Microsoft 365 und Google meldet sich Belegt per OAuth an statt mit einem Passwort. Dafür registrierst du einmal

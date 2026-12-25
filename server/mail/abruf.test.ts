@@ -40,6 +40,7 @@ function postfach() {
         for (const [uid, r] of [...zustand.nachrichten].sort(([a], [b]) => a - b))
           if (uid > seit) yield { uid, roh: r };
       },
+      einzeln: async () => "weg",
       async schliessen() {},
     };
   };

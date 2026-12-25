@@ -80,6 +80,25 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Po
     expect(folder(user, "INBOX")).toHaveLength(0);
   });
 
+  it("behandelt nachgeholte Mails in „Aus dem Archiv“ wie neue: nicht neu aufnehmen, nicht löschen", async () => {
+    const user = "alle-nachgeholt@example.org";
+    const quelle = await source(user, [], LOESCHEN);
+    const returned = mailRoh(1, "nachgeholt");
+    const other = mailRoh(2, "nachgeholt");
+    const inbox = mailRoh(3, "nachgeholt");
+    expect((await giveBack(await archive(returned), quelle)).status).toBe(201);
+    p.einliefern(user, other, ZIEL);
+    p.einliefern(user, inbox);
+    const { gesperrt, ordner } = p.konto(user);
+    for (const o of ordner.values()) for (const m of o.mails.values()) gesperrt.add(m.roh);
+    expect(await poll(quelle)).toMatchObject({ neu: 0, doppelt: 0, refused: 3 });
+    gesperrt.clear();
+    expect(await poll(quelle)).toEqual({ neu: 2, doppelt: 1, anhaengeVorhanden: 0, fehler: null });
+    expect(await later(quelle)).toEqual({ ausgefuehrt: 1, entfallen: 0, fehler: 0 });
+    expect(folder(user)).toHaveLength(2);
+    expect(folder(user, "INBOX")).toHaveLength(0);
+  });
+
   it("lässt in „Aus dem Archiv“ auch entfallen, was dort schon vorgemerkt war", async () => {
     const user = "alle-vorgemerkt@example.org";
     const quelle = await source(user, [ZIEL], LOESCHEN);

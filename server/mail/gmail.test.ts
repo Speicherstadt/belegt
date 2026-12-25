@@ -146,6 +146,21 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
     expect((await quellen()).map((q) => q.refusedMails)).toEqual([0, 0]);
   });
 
+  it("zählt weiter, wenn nur ein anderes Postfach dieselbe Kennung geholt hat", async () => {
+    await vorbereiten(0);
+    await verbinden("bernd@firma.example", "alle");
+    const id = c.google.einliefern(anna, c.google.mailRoh(1));
+    c.google.stand.kaputt.add(id);
+    await abrufen();
+    await c.t.sql`insert into quellen_gmail_mails (quelle_id, gmail_id, geholt, pruefen)
+      select id, ${id}, true, false from quellen where benutzer = 'bernd@firma.example'`;
+    const quellen = (await (await c.senden("GET", "/api/quellen")).json()) as {
+      benutzer: string;
+      refusedMails: number;
+    }[];
+    expect(quellen.find((q) => q.benutzer === anna)!.refusedMails).toBe(1);
+  });
+
   it("nimmt Gescheiterte zuletzt dran: Auch wenn sie den ganzen Abschnitt füllen, kommen die übrigen", async () => {
     const ids = await vorbereiten(5);
     c.abschnittMs = 0;
