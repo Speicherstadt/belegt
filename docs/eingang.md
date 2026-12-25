@@ -155,7 +155,8 @@ Belegt eine Mail archiviert, bevor es Cc gespeichert hat, steht dort „nicht er
 Maßgeblich ist immer das Original. Auch eine Mail, die sich nicht zerlegen lässt, kommt Byte für Byte ins Archiv; auf
 ihrer Seite steht nur, was sich lesen ließ, etwa Absender und Betreff ohne Text und Anhänge. Dasselbe gilt für Angaben,
 die nicht in die Datenbank passen, etwa eine überlange Message-ID; von sehr viel Text zeigt und durchsucht Belegt den
-Anfang. Im Log steht dazu die ID des Dokuments.
+Anfang. Hat eine Mail mehr als 1.000 Anhänge, werden 1.000 davon eigene Dokumente, Dateien vor Bildern aus dem Text; wie
+viele nur im Original stehen, sagt ein Hinweis über ihrem Text. Im Log steht zu all dem die ID des Dokuments.
 
 ## Postfächer { #postfaecher }
 
