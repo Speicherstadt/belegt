@@ -75,6 +75,13 @@ export const ANSICHT = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export const Id = z.uuid();
 
+/** Die Formulardaten einer Anfrage, leer, wenn ihr Inhalt keine sind; andere Fehler beim Lesen gehen weiter */
+export const readForm = (c: AppContext): Promise<FormData> =>
+  c.req.formData().catch((err: unknown) => {
+    if (err instanceof TypeError) return new FormData();
+    throw err;
+  });
+
 /** Nur der Inhaber mit Sitzung, kein Programm mit Token (Aktionen im Postfach, Webhooks) */
 export const nurInhaber = (n: Angemeldet) => n.role === "inhaber" && !n.token;
 

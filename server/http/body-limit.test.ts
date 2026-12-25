@@ -97,6 +97,18 @@ describe.skipIf(!testDatenbankUrl)("Größe einer Anfrage gegen Postgres", { tim
     expect((await t.anfrage("/api/paperless/export", chunked(1).init, owner)).status).toBe(400);
   });
 
+  it.each(["/api/dokumente", "/api/mails"])(
+    "%s: antwortet mit 400, wenn der Inhalt kein Formular ist",
+    async (path) => {
+      for (const type of ["application/json", "multipart/form-data; boundary=x"]) {
+        const res = await t.anfrage(path, { method: "POST", headers: { "content-type": type }, body: "{}" }, owner);
+        expect(res.status).toBe(400);
+        expect((await res.json()).fehler).toContain("Feld „datei“ fehlt");
+      }
+      expect((await t.anfrage(path, { method: "POST" }, owner)).status).toBe(400);
+    },
+  );
+
   it("antwortet auch über HTTP vor dem Einlesen", async () => {
     const probe = createServer().listen(0, "127.0.0.1");
     await once(probe, "listening");

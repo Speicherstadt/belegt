@@ -53,6 +53,7 @@ import {
   Id,
   MAX_UPLOAD,
   nurInhaber,
+  readForm,
 } from "./gemeinsam.ts";
 import { originalRoute } from "./original.ts";
 
@@ -123,7 +124,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     "/api/dokumente",
     bodyLimit({ maxSize: MAX_UPLOAD, onError: (c) => c.json({ fehler: "Datei zu groß" }, 413) }),
     async (c) => {
-      const form = await c.req.formData();
+      const form = await readForm(c);
       const datei = form.get("datei");
       if (!(datei instanceof File)) return c.json({ fehler: "Feld „datei“ fehlt" }, 400);
       const bytes = new Uint8Array(await datei.arrayBuffer());

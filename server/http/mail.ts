@@ -28,14 +28,23 @@ import { importVorschlagZu } from "../paperless/kern.ts";
 import { hasHiddenMail, sichtbareIds, sichtVon } from "../zugang/sicht.ts";
 
 import { accessReporter } from "./access-log.ts";
-import { type App, type AppUmgebung, akteur, dateinameKodiert, Id, MAX_UPLOAD, nurInhaber } from "./gemeinsam.ts";
+import {
+  type App,
+  type AppUmgebung,
+  akteur,
+  dateinameKodiert,
+  Id,
+  MAX_UPLOAD,
+  nurInhaber,
+  readForm,
+} from "./gemeinsam.ts";
 
 function mailImportRoute(app: App, umgebung: AppUmgebung) {
   app.post(
     "/api/mails",
     bodyLimit({ maxSize: MAX_UPLOAD, onError: (c) => c.json({ fehler: "Datei zu groß" }, 413) }),
     async (c) => {
-      const datei = (await c.req.formData()).get("datei");
+      const datei = (await readForm(c)).get("datei");
       if (!(datei instanceof File)) return c.json({ fehler: "Feld „datei“ fehlt (.eml oder MBOX)" }, 400);
       const bytes = new Uint8Array(await datei.arrayBuffer());
       if (isEmptyMail(bytes)) return c.json({ fehler: "Die Datei ist leer, sie enthält keine Mail" }, 400);
