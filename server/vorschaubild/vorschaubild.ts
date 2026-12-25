@@ -3,6 +3,8 @@ import { vorschaubilder } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { speicherbar } from "../inhalt/erechnung.ts";
 import { voruebergehend } from "../pdf/leser.ts";
+import { loadOriginal } from "../speicher/original.ts";
+import { isUnavailable } from "../unavailable.ts";
 import { BILDER, seitenzahl, vorschaubild } from "./raster.ts";
 
 /*
@@ -13,8 +15,6 @@ import { BILDER, seitenzahl, vorschaubild } from "./raster.ts";
 
 /** Größer wird kein Vorschaubild gespeichert; 300 px breit sind es meist 20 bis 60 KB */
 export const MAX_VORSCHAUBILD = 1024 * 1024;
-
-const nichtErreichbar = (meldung: string) => Object.assign(new Error(meldung), { nichtErreichbar: true });
 
 /**
  * Erzeugt Vorschaubilder für Dokumente ohne, die nicht gelöscht sind. Ein Fehler der Datei wird festgehalten, damit sie
@@ -47,19 +47,14 @@ export async function vorschaubilderErzeugen(
         ? await db
             .execute<{ pdf: Buffer }>(sql`select pdf from ansichten where dokument_id = ${d.id}`)
             .then(([a]) => new Uint8Array(a!.pdf))
-        : await speicher.laden(d.sha256).then(
-            (b) => new Uint8Array(b),
-            () => {
-              throw nichtErreichbar("Speicher nicht erreichbar");
-            },
-          );
+        : await loadOriginal(speicher, d.sha256);
       const typ = d.ansicht ? "application/pdf" : d.mime_type;
       bild = await vorschaubild(quelle, typ, zeitlimit);
       // Die Seitenzahl nebenbei; fehlt sie, bleibt das Bild trotzdem
       if (typ === "application/pdf") seiten = await seitenzahl(quelle).catch(() => null);
       if (bild.byteLength > MAX_VORSCHAUBILD) throw new Error("Vorschaubild zu groß");
     } catch (err) {
-      if (err instanceof Error && ("nichtErreichbar" in err || voruebergehend(err)))
+      if (isUnavailable(err) || (err instanceof Error && voruebergehend(err)))
         return { erzeugt, fehler, meldung: err.message };
       const meldung = speicherbar(
         (err instanceof Error ? err.message : "Kein Vorschaubild").split("\n")[0]!.slice(0, 300),

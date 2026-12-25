@@ -260,6 +260,8 @@ die Prüfung etwas, bleibt alles, wie es war. Gibt es keine bessere Sicherung, e
 beschädigt sind, stellt `restore latest --trotz-befunden` trotzdem wieder her. Der Start danach vergibt die Rechte der
 App-Rolle neu (auf einem neuen Server die Rolle vorher anlegen, siehe
 [Getrennte Datenbankrollen](#getrennte-datenbankrollen)). Dann unter „Prüfung“ mit „Auch alle Dateien prüfen“ prüfen.
+Text, Vorschau und durchsuchbares PDF, die wegen einer fehlenden oder beschädigten Datei ausblieben, erzeugt der Worker
+nach dem Start neu.
 
 Ohne den Container geht es auch von Hand, dann ohne Test-Restore und ohne Eintrag in der App:
 

@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { extractEmbeddedXml } from "@speicherstadt/einvoice/read-pdf";
 import type { PdfReader } from "@speicherstadt/pdf";
-import { eq, like, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { inhalte, vorschaubilder } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import { OFFICE_MIME_TYPES, officeText } from "../documents/office.ts";
@@ -9,6 +9,8 @@ import type { Umgebung } from "../dokumente/dokumente.ts";
 import { looksLikeMail } from "../mail/bcc.ts";
 import { withoutBcc } from "../mail/mail-head.ts";
 import { eingedeutscht, pdfText, voruebergehend } from "../pdf/leser.ts";
+import { loadOriginal } from "../speicher/original.ts";
+import { isUnavailable } from "../unavailable.ts";
 import { type ERechnung, eRechnungLesen, speicherbar } from "./erechnung.ts";
 import { ausfuehren, bildText, MAX_SEITEN, ocrVerfuegbar, pdfScanText } from "./ocr.ts";
 
@@ -139,19 +141,6 @@ const isMailFile = (d: { mime_type: string; dateiname: string | null }) =>
   ["text/plain", "application/octet-stream"].includes(d.mime_type) && looksLikeMail(d.mime_type, d.dateiname);
 
 /**
- * Das Original, oder null, wenn der Speicher gerade nicht antwortet (S3 oder Netzlaufwerk weg). Fehlt die Datei oder ist
- * sie beschädigt, wirft es: Das liegt am Dokument und hält die übrigen nicht auf.
- */
-async function loadOriginal(speicher: Umgebung["speicher"], sha256: string): Promise<Uint8Array | null> {
-  try {
-    return new Uint8Array(await speicher.laden(sha256));
-  } catch (err) {
-    if ((await speicher.pruefen(sha256).catch(() => "ok")) === "ok") return null;
-    throw err;
-  }
-}
-
-/**
  * Liest die Inhalte der Dokumente, die noch keine haben (PDF und XML, mit Texterkennung auch Bilder; nicht gelöscht).
  * Kommt die Texterkennung später dazu, liest es Scans und Bilder ohne Text noch einmal. Läuft im Worker, damit der
  * Upload schnell bleibt und jeder Weg ins Archiv erfasst ist. Ein Fehler wird festgehalten, damit dieselbe Datei
@@ -189,7 +178,6 @@ export async function inhalteErzeugen(
   for (const d of offen) {
     try {
       const bytes = await loadOriginal(speicher, d.sha256);
-      if (!bytes) return { gelesen, fehler, meldung: "Speicher nicht erreichbar" };
       const g = await lesenImKind(bytes, d.mime_type, { ocr, zeitlimit, leser });
       const text = isMailFile(d) ? withoutBcc(g.text, true) : g.text;
       const werte = { text, erechnung: g.erechnung, ocr: g.ocr ?? false, fehler: null, erzeugtAm: new Date() };
@@ -201,6 +189,7 @@ export async function inhalteErzeugen(
     } catch (err) {
       // Nicht die Schuld der Datei (Herunterfahren, zu viele Aufträge): beim nächsten Lauf noch einmal
       if (voruebergehend(err)) continue;
+      if (isUnavailable(err)) return { gelesen, fehler, meldung: err.message };
       // Die Meldung eines Datenbankfehlers enthält die Parameter, also den Text; sie gehört nicht in die Zeile
       const meldung = speicherbar(
         (err instanceof Error && !(err.cause || "code" in err) ? err.message : "Nicht lesbar")
@@ -235,13 +224,6 @@ export async function removeBccFromTexts(db: Umgebung["db"]): Promise<number> {
   }
   return changed.length;
 }
-
-/**
- * Gibt Dokumente wieder frei, an denen ein Ausfall von S3 als Fehler der Datei steht: So hielt Belegt ihn bis 0.1.4 fest.
- * Läuft beim Start des Workers; inhalteErzeugen schreibt solche Fehler nicht mehr. Gibt ihre Zahl zurück
- */
-export const retryStorageErrors = async (db: Umgebung["db"]): Promise<number> =>
-  (await db.delete(inhalte).where(like(inhalte.fehler, "S3 Lesen: %")).returning({ id: inhalte.dokumentId })).length;
 
 export async function inhaltZu(db: Umgebung["db"], dokumentId: string) {
   const [i] = await db

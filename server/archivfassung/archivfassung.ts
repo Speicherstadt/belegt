@@ -8,6 +8,8 @@ import type { Umgebung } from "../dokumente/dokumente.ts";
 import { speicherbar } from "../inhalt/erechnung.ts";
 import { ausfuehren, ocrVerfuegbar } from "../inhalt/ocr.ts";
 import { eingedeutscht, voruebergehend } from "../pdf/leser.ts";
+import { loadOriginal } from "../speicher/original.ts";
+import { isUnavailable } from "../unavailable.ts";
 import { bildAblegen, type Fassung, fassungsTyp, MAX_ARCHIVFASSUNG, pdfRastern } from "./erzeugen.ts";
 
 /*
@@ -18,8 +20,6 @@ import { bildAblegen, type Fassung, fassungsTyp, MAX_ARCHIVFASSUNG, pdfRastern }
  */
 
 const KIND = fileURLToPath(new URL("./archiv-kind.ts", import.meta.url));
-
-const nichtErreichbar = (meldung: string) => Object.assign(new Error(meldung), { nichtErreichbar: true });
 
 function fassungAus(aus: string): Fassung {
   const e = JSON.parse(aus) as { fehler?: string; seiten?: number; pdf?: string };
@@ -79,12 +79,10 @@ export async function archivfassungenErzeugen(
   for (const d of offen) {
     let fassung: Fassung;
     try {
-      const bytes = await speicher.laden(d.sha256).catch(() => {
-        throw nichtErreichbar("Speicher nicht erreichbar");
-      });
-      fassung = await archivfassungImKind(new Uint8Array(bytes), d.mime_type, zeitlimit);
+      const bytes = await loadOriginal(speicher, d.sha256);
+      fassung = await archivfassungImKind(bytes, d.mime_type, zeitlimit);
     } catch (err) {
-      if (err instanceof Error && ("nichtErreichbar" in err || voruebergehend(err)))
+      if (isUnavailable(err) || (err instanceof Error && voruebergehend(err)))
         return { erzeugt, fehler, meldung: err.message };
       const meldung = speicherbar(
         (err instanceof Error ? err.message : "Keine Archivfassung").split("\n")[0]!.slice(0, 300),

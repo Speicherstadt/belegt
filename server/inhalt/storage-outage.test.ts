@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { aufnehmen } from "../dokumente/dokumente.ts";
+import { retryStorageErrors } from "../speicher/original.ts";
 import { type Abfragen, s3Speicher } from "../speicher/s3.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { inhalteErzeugen, retryStorageErrors } from "./inhalt.ts";
+import { inhalteErzeugen } from "./inhalt.ts";
 
 /** Ein Ausfall des Speichers liegt nicht am Dokument: Der Text kommt, sobald der Speicher wieder antwortet */
 describe.skipIf(!testDatenbankUrl)("Text bei ausgefallenem Speicher", { timeout: 30_000 }, () => {
@@ -56,17 +57,13 @@ describe.skipIf(!testDatenbankUrl)("Text bei ausgefallenem Speicher", { timeout:
     expect(await inhalteErzeugen(t, { ocr: false })).toEqual({ gelesen: 3, fehler: 0 });
   });
 
-  it("eine fehlende Datei steht am Dokument und hält die übrigen nicht auf", async () => {
-    const [d] = await t.sql`select sha256 from dokumente where id = ${ids[0]!}`;
-    await t.speicher.entfernen(d!.sha256);
-    expect(await inhalteErzeugen(t, { ocr: false })).toEqual({ gelesen: 2, fehler: 1 });
-    expect(await inhalteErzeugen(t, { ocr: false })).toEqual({ gelesen: 0, fehler: 0 });
-  });
-
   it("gibt frei, was früher als Fehler von S3 am Dokument stand, und nichts anderes", async () => {
     await t.sql`insert into inhalte (dokument_id, fehler) values
       (${ids[0]!}, 'S3 Lesen: 503 SlowDown'), (${ids[1]!}, 'S3 Lesen: 500'), (${ids[2]!}, 'Nicht lesbar')`;
-    expect(await retryStorageErrors(t.db)).toBe(2);
+    await t.sql`insert into archivfassungen (dokument_id, fehler) values
+      (${ids[0]!}, 'ENOSPC: no space left on device, write'), (${ids[1]!}, 'Archivfassung zu groß')`;
+    expect(await retryStorageErrors(t.db)).toBe(3);
+    expect(await t.sql`select fehler from archivfassungen`).toEqual([{ fehler: "Archivfassung zu groß" }]);
     expect(await inhalteErzeugen(t, { ocr: false })).toEqual({ gelesen: 2, fehler: 0 });
     expect(await errors()).toEqual(["Nicht lesbar"]);
     expect(await retryStorageErrors(t.db)).toBe(0);

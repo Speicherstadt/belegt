@@ -9,7 +9,7 @@ import { verbinden } from "./db/client.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
 import { readEnv } from "./env.ts";
 import { erechnungenPruefen } from "./erechnung/pruefung.ts";
-import { inhalteErzeugen, removeBccFromTexts, retryStorageErrors } from "./inhalt/inhalt.ts";
+import { inhalteErzeugen, removeBccFromTexts } from "./inhalt/inhalt.ts";
 import { ocrVerfuegbar } from "./inhalt/ocr.ts";
 import { klassifikatorLernen } from "./lernen/lernen.ts";
 import { entfernenNachholen } from "./loeschung/loeschung.ts";
@@ -24,6 +24,7 @@ import { kettePruefen } from "./pruefung/kette.ts";
 import { onShutdown } from "./shutdown.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
 import { sperrenAbgleichen } from "./speicher/objektsperren.ts";
+import { retryStorageErrors } from "./speicher/original.ts";
 import type { SperrbarerSpeicher } from "./speicher/s3.ts";
 import { dateiTeilen } from "./trennen/trennen.ts";
 import { checkForUpdate } from "./version-check/version-check.ts";
@@ -87,10 +88,6 @@ async function contentProcessingLoop() {
   await removeBccFromTexts(db).then(
     (count) => count && console.log(`Inhalte: Blindkopien aus dem Suchtext von ${count} Mails entfernt`),
     (err) => console.error(`Blindkopien im Suchtext nicht entfernt: ${errorMessage(err)}`),
-  );
-  await retryStorageErrors(db).then(
-    (count) => count && console.log(`Inhalte: ${count} Dokumente kommen noch einmal dran, S3 hatte nicht geantwortet`),
-    (err) => console.error(`Inhalte: Fehler von S3 nicht zurückgesetzt: ${errorMessage(err)}`),
   );
   for (;;) {
     const r = await inhalteErzeugen({ db, speicher: storage }).catch((err) => ({
@@ -364,6 +361,11 @@ onShutdown(() => releaseHeldLocks(db));
 
 const mail = mailAusEnv(env);
 if (!mail) console.log("Benachrichtigungen per Mail aus: MAIL_SMTP_URL fehlt");
+
+await retryStorageErrors(db).then(
+  (count) => count && console.log(`Speicher: ${count} Fehler freigegeben, die Dokumente kommen noch einmal dran`),
+  (err) => console.error(`Speicher: Fehler nicht freigegeben: ${errorMessage(err)}`),
+);
 
 await Promise.all([
   ...mailboxLoops({ db, speicher: storage }, encryptionKey, { minuten: env.ABRUF_MINUTEN, oauth: oauthAusEnv(env) }),
