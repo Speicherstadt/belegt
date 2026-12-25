@@ -292,7 +292,10 @@ export async function verlauf(
     mailboxes?: boolean;
   } = {},
 ): Promise<{ ereignisse: Ereignis[]; siegel: string | null }> {
-  const ereignisse = await db.execute<{
+  // Genau die Ausdrücke der Indizes audit_log_dokument und audit_log_siegel; any(array(…)) statt in, das innerhalb von or
+  // keinen Index nutzt
+  const about = (entry: SQL) => sql`coalesce(${entry}.new_value, ${entry}.old_value) ->> 'dokument_id' = ${id}`;
+  const ereignisse = await runWithoutJit<{
     seq: string;
     at: Date;
     actor: string | null;
@@ -300,7 +303,9 @@ export async function verlauf(
     table_name: string;
     detail: string | null;
     richtung: "aus" | "daraus" | null;
-  }>(sql`
+  }>(
+    db,
+    sql`
     select a.seq, a.at, a.actor, a.action, a.table_name,
            case when a.table_name = 'ableitungen'
                 then case when a.new_value ->> 'dokument_id' = ${id} then 'aus' else 'daraus' end end as richtung,
@@ -322,25 +327,26 @@ export async function verlauf(
              when 'zurueckgelegte_mails' then case when ${mailboxes} then concat_ws(', ', a.new_value ->> 'benutzer',
                                                                                  a.new_value ->> 'ordner') end
            end as detail
-      from audit_log a
-     where (a.table_name = 'dokumente' and a.row_id = ${id})
-        or (a.table_name in ('einordnungen', 'verlaengerungen') and a.new_value ->> 'dokument_id' = ${id})
-        or (a.table_name in ('dokument_tags', 'dokument_dokumenttypen', 'dokument_korrespondenten', 'feldwerte')
-            and coalesce(a.new_value, a.old_value) ->> 'dokument_id' = ${id})
-        or (a.table_name = 'zurueckgelegte_mails' and a.new_value ->> 'dokument_id' = ${id}
-            and a.new_value ->> 'ergebnis' = 'abgelegt')
-        -- Eine Ableitung nur, wenn die Sicht auch das andere Dokument sieht
-        or (a.table_name = 'ableitungen'
-            and ((a.new_value ->> 'dokument_id' = ${id} and ${sichtBedingung("(a.new_value ->> 'quelle_id')::uuid", sicht, "few")})
-                 or (a.new_value ->> 'quelle_id' = ${id}
-                     and ${sichtBedingung("(a.new_value ->> 'dokument_id')::uuid", sicht, "few")})))
-        or (${notizen} and a.table_name = 'notizen' and coalesce(a.new_value, a.old_value) ->> 'dokument_id' = ${id})
-        or (${notizen} and a.table_name = 'notiz_widerrufe'
-            and coalesce(a.new_value, a.old_value) ->> 'notiz_id' in (
-              select x.row_id from audit_log x where x.table_name = 'notizen' and x.new_value ->> 'dokument_id' = ${id}))
-        or (a.table_name = 'seals' and a.new_value ->> 'row_id' in (
-              select ${id} union all select x.id::text from einordnungen x where x.dokument_id = ${id}::uuid))
-     order by a.seq`);
+      from (select a.* from audit_log a
+            where (a.table_name = 'dokumente' and a.row_id = ${id})
+               or (a.table_name in ('einordnungen', 'verlaengerungen', 'dokument_tags', 'dokument_dokumenttypen',
+                                    'dokument_korrespondenten', 'feldwerte') and ${about(sql`a`)})
+               or (a.table_name = 'zurueckgelegte_mails' and ${about(sql`a`)} and a.new_value ->> 'ergebnis' = 'abgelegt')
+               or (a.table_name = 'ableitungen' and ${id} in (a.new_value ->> 'dokument_id', a.new_value ->> 'quelle_id'))
+               or (${notizen} and a.table_name = 'notizen' and ${about(sql`a`)})
+               or (${notizen} and a.table_name = 'notiz_widerrufe'
+                   and coalesce(a.new_value, a.old_value) ->> 'notiz_id' in (
+                     select x.row_id from audit_log x where x.table_name = 'notizen' and ${about(sql`x`)}))
+               or (a.table_name = 'seals' and a.new_value ->> 'row_id' = any(array(
+                     select ${id} union all select x.id::text from einordnungen x where x.dokument_id = ${id}::uuid)))
+             offset 0) a
+     -- Eine Ableitung nur, wenn die Sicht auch das andere Dokument sieht; erst hier (offset 0), sonst hält Postgres
+     -- schon die Suche für so teuer, dass es dafür alle Einträge ganzer Tabellen liest
+     where a.table_name <> 'ableitungen'
+        or (a.new_value ->> 'dokument_id' = ${id} and ${sichtBedingung("(a.new_value ->> 'quelle_id')::uuid", sicht, "few")})
+        or (a.new_value ->> 'quelle_id' = ${id} and ${sichtBedingung("(a.new_value ->> 'dokument_id')::uuid", sicht, "few")})
+     order by a.seq`,
+  );
   const [siegel] = await db.execute<{ digest: string }>(
     sql`select digest from seals where table_name = 'dokumente' and row_id = ${id}`,
   );
