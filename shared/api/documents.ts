@@ -304,10 +304,7 @@ export const sameFolderName = (a: string, b: string) => a.toLowerCase() === b.to
  * einem eigenen Präfix wie „Mail/“, das nur kennt, wer verbunden ist
  */
 export const isReturnFolder = (path: string, prefix = "") =>
-  sameFolderName(
-    prefix && path.startsWith(prefix) ? path.slice(prefix.length) : path.replace(/^INBOX[./]/i, ""),
-    RETURN_FOLDER,
-  );
+  sameFolderName(path, `${prefix}${RETURN_FOLDER}`) || sameFolderName(path.replace(/^INBOX[./]/i, ""), RETURN_FOLDER);
 
 /** POST /api/dokumente/:id/zuruecklegen */
 export interface MailReturn {

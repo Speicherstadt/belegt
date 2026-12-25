@@ -114,6 +114,21 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Po
     expect(folder(user, own)).toHaveLength(2);
   });
 
+  it("erkennt „Aus dem Archiv“ auch, wenn der Server das Präfix in anderer Schreibweise listet", async () => {
+    const user = "alle-praefix-schreibweise@example.org";
+    p.konto(user).praefix = "Mail/";
+    const own = `mail/${ZIEL}`;
+    const other = `mail/Projekte/${ZIEL}`;
+    const quelle = await source(user, [own, other], LOESCHEN);
+    p.einliefern(user, mailRoh(13, "praefix-schreibweise"), own);
+    p.einliefern(user, mailRoh(14, "praefix-schreibweise"), other);
+    expect(await poll(quelle)).toMatchObject({ neu: 2, fehler: null });
+    // Nur aus dem gleichnamigen Unterordner löscht Belegt
+    expect(await later(quelle)).toEqual({ ausgefuehrt: 1, entfallen: 0, fehler: 0 });
+    expect(folder(user, own)).toHaveLength(1);
+    expect(folder(user, other)).toHaveLength(0);
+  });
+
   it("erkennt „Aus dem Archiv“ auch in anderer Schreibweise", async () => {
     const user = "alle-schreibweise@example.org";
     const quelle = await source(user, ["Aus dem archiv"], LOESCHEN);
