@@ -74,8 +74,8 @@ function nameIds(text: string): SQL {
  * für sich, damit der Volltext seinen Index nutzt; mit OR über alle Wege liest Postgres jeden Suchtext des Archivs.
  *
  * Bei foreign_files entscheidet allein der eigene Text. Wer nur Wörter sucht, trifft damit höchstens weniger als mit
- * dem vollen Text, es genügen also die Treffer (der Rang braucht auch die aus Name und Notiz). Mit Ausschluss oder Wortfolge (exact) gilt das nicht, dann kommen
- * alle Anhänge in Frage.
+ * dem vollen Text, es genügen also die Treffer (der Rang braucht auch die aus Name und Notiz). Mit Ausschluss oder
+ * Wortfolge (exact) gilt das nicht, dann kommen alle Anhänge in Frage.
  */
 export function searchHits(text: string, { sicht, notes }: { sicht?: Sicht; notes: boolean }): SQL {
   const candidates = sql`${ids("full_text")} union ${ids("named")} union ${ids("noted")}

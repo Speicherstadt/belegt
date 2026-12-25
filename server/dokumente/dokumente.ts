@@ -110,9 +110,10 @@ function withMailShortcuts(abfrage: ListenAbfrage): ListenAbfrage {
 const GROUPS_WITHOUT_CLASSIFICATION: Gruppe[] = ["alle", "geloescht", "erechnung_ungueltig"];
 
 /**
- * WITH und FROM der Liste, mit Suchtext nur aus den passenden, sichtbaren Treffern (matches). Die Suche geht über den Volltext (Postgres, deutsch: „Rechnungen“ findet „Rechnung“) aus
- * Dateiname, Einordnung, Mail, Tags, Dokumenttyp und Textfeldern, dazu über Teile von Dateiname und Titel (findet auch
- * „_100%“ oder Teilwörter), über die Archivnummer („ASN 123“) und auf Wunsch über Notizen (server/dokumente/search.ts).
+ * WITH und FROM der Liste, mit Suchtext nur aus den passenden, sichtbaren Treffern (matches). Die Suche geht über den
+ * Volltext (Postgres, deutsch: „Rechnungen“ findet „Rechnung“) aus Dateiname, Einordnung, Mail, Tags, Dokumenttyp und
+ * Textfeldern, dazu über Teile von Dateiname und Titel (findet auch „_100%“ oder Teilwörter), über die Archivnummer
+ * („ASN 123“) und auf Wunsch über Notizen (server/dokumente/search.ts).
  */
 function listenQuelle(
   { suche = "", gruppe = "alle", heute, sicht, ordnung, notizen = false, umschlag = false }: ListenAbfrage,

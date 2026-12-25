@@ -104,3 +104,22 @@ test("Schnellmodus: Enter im eigenen Feld, in der Tagsuche und auf einer Karte o
   await expect(page).not.toHaveURL(new RegExp(id));
   expect((await stand()).einordnung).not.toBeNull();
 });
+
+test("Schnellmodus: Bei offener Rückfrage ändert eine Ziffer die Art nicht", async ({ page }, info) => {
+  const kennung = `frage-${info.project.name}`;
+  await page.request.post("/api/felder", { data: { name: kennung, typ: "betrag" } });
+  await schnellmodus(page, kennung);
+  const karte = page.getByRole("region", { name: "Tags und Felder" });
+  const einordnung = page.locator("section", { has: page.getByRole("heading", { name: "Einordnung" }) });
+  const art = einordnung.getByLabel("Art");
+  const vorher = await art.inputValue();
+  await karte.getByLabel(new RegExp(`^${kennung}`)).fill("12,345");
+  await page.getByRole("button", { name: "Nächstes Dokument" }).click();
+  await expect(page.getByRole("dialog", { name: "Eingabe verwerfen?" })).toBeVisible();
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement).blur();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "3", bubbles: true }));
+  });
+  await page.waitForTimeout(300);
+  await expect(art).toHaveValue(vorher);
+});
