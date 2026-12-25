@@ -63,38 +63,6 @@ test("Firmenzugang einrichten, Postfächer auswählen, neues Postfach nur als Hi
   await expect(karte.getByRole("listitem").filter({ hasText: "Anna Ahorn" })).toContainText("angebunden: alle Ordner");
   await axeHellUndDunkel(page, "Angebunden");
 
-  // Ein Postfach ist eine Zeile, die Ordner stehen nach dem Abruf darunter
-  const anna = page
-    .getByRole("listitem")
-    .filter({ hasText: "anna@firma.example (alle Ordner) · IMAP (Microsoft 365)" });
-  await expect(anna).toHaveCount(1);
-  await anna.getByRole("button", { name: "Jetzt abrufen" }).click();
-  await expect(page.getByText("0 neu, 0 schon vorhanden")).toBeVisible();
-  await anna.getByText("Welche Ordner?").click();
-  await expect(anna.getByRole("listitem")).toHaveText(["INBOX", "Gesendete Elemente", "Kunden", "Entwürfe"]);
-  await expect(anna.getByText("Ausgenommen")).toBeVisible();
-  await axeHellUndDunkel(page, "Ordner");
-  await anna
-    .getByRole("button", { name: /ändern$/ })
-    .first()
-    .click();
-  await expect(anna.getByLabel("Name")).toBeVisible();
-  await expect(anna.getByLabel("Ordner", { exact: true })).toHaveCount(0);
-  await anna.getByRole("button", { name: "Abbrechen" }).click();
-
-  // Nur einzelne Ordner: je Ordner eine Zeile
-  await karte.getByLabel("Gesine Gesperrt").uncheck();
-  await karte.getByLabel("Bernd Birke").check();
-  await karte.getByLabel("Nur Posteingang und Gesendet, ohne Unterordner").check();
-  await expect(karte.getByLabel("Posteingang", { exact: true })).toBeChecked();
-  await expect(karte.getByLabel("Gesendet", { exact: true })).toBeChecked();
-  await axeHellUndDunkel(page, "Einzelne Ordner");
-  await karte.getByRole("button", { name: "1 Postfach anbinden" }).click();
-  await expect(karte.getByRole("listitem").filter({ hasText: "Bernd Birke" })).toContainText(
-    "angebunden: INBOX, Gesendete Elemente",
-  );
-  await expect(page.getByText(/^bernd@firma\.example \(Posteingang\) · IMAP \(Microsoft 365\)/)).toBeVisible();
-
   // Der Abgleich findet Clara: ein Hinweis, keine Quelle
   await karte.getByRole("button", { name: "Jetzt abgleichen" }).click();
   await expect(karte.getByText("1 neues Postfach in Microsoft 365.")).toBeVisible();
@@ -126,14 +94,14 @@ test("Firmenzugang einrichten, Postfächer auswählen, neues Postfach nur als Hi
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
   const deaktivieren = page.getByRole("button", { name: /^Postfach „.*@firma\.example \(.*“ deaktivieren$/ });
-  await expect(deaktivieren).toHaveCount(4);
-  for (const uebrig of [3, 2, 1, 0]) {
+  await expect(deaktivieren).toHaveCount(2);
+  for (const uebrig of [1, 0]) {
     await deaktivieren.first().click();
     await expect(deaktivieren).toHaveCount(uebrig);
   }
-  await expect(page.getByText("deaktiviert, kein Abruf")).toHaveCount(4);
+  await expect(page.getByText("deaktiviert, kein Abruf")).toHaveCount(2);
   const eintraege = page.getByRole("listitem").filter({ hasText: "@outlook.office365.com" });
-  await expect(eintraege).toHaveCount(4);
+  await expect(eintraege).toHaveCount(2);
   await expect(eintraege.getByRole("button", { name: "Jetzt abrufen" })).toHaveCount(0);
   await expect(karte.getByRole("listitem").filter({ hasText: "Anna Ahorn" })).toContainText("deaktiviert: alle Ordner");
   await axeHellUndDunkel(page, "Deaktiviert");
@@ -144,4 +112,45 @@ test("Firmenzugang einrichten, Postfächer auswählen, neues Postfach nur als Hi
   // Die Quellen bleiben, einschalten lassen sie sich ohne den Zugang nicht
   await page.getByRole("button", { name: "Postfach „anna@firma.example (alle Ordner)“ aktivieren" }).click();
   await expect(page.getByRole("alert")).toContainText("Der Firmenzugang zu diesem Postfach ist entfernt.");
+});
+
+test("Ein Postfach mit allen Ordnern ist ein Eintrag, einzelne Ordner sind je einer", async ({ page }) => {
+  const zugang = await page.request.put("/api/firmenzugang", { data: { ...TEST_APP, postfach: "anna@firma.example" } });
+  expect(zugang.status()).toBe(200);
+  await page.goto("/quellen");
+  const karte = page.locator("section", { has: page.getByRole("heading", { name: "Ganze Firma aus Microsoft 365" }) });
+  await karte.getByLabel("Anna Ahorn").check();
+  await karte.getByRole("button", { name: "1 Postfach anbinden" }).click();
+  await expect(karte.getByText("1 Postfach angebunden.")).toBeVisible();
+
+  // Ein Postfach ist eine Zeile, die Ordner stehen nach dem Abruf darunter
+  const anna = page
+    .getByRole("listitem")
+    .filter({ hasText: "anna@firma.example (alle Ordner) · IMAP (Microsoft 365)" });
+  await expect(anna).toHaveCount(1);
+  await anna.getByRole("button", { name: "Jetzt abrufen" }).click();
+  await expect(page.getByText("0 neu, 0 schon vorhanden")).toBeVisible();
+  await anna.getByText("Welche Ordner?").click();
+  await expect(anna.getByRole("listitem")).toHaveText(["INBOX", "Gesendete Elemente", "Kunden", "Entwürfe"]);
+  await expect(anna.getByText("Ausgenommen")).toBeVisible();
+  await axeHellUndDunkel(page, "Ordner");
+  await anna
+    .getByRole("button", { name: /ändern$/ })
+    .first()
+    .click();
+  await expect(anna.getByLabel("Name")).toBeVisible();
+  await expect(anna.getByLabel("Ordner", { exact: true })).toHaveCount(0);
+  await anna.getByRole("button", { name: "Abbrechen" }).click();
+
+  // Nur einzelne Ordner: je Ordner eine Zeile
+  await karte.getByLabel("Bernd Birke").check();
+  await karte.getByLabel("Nur Posteingang und Gesendet, ohne Unterordner").check();
+  await expect(karte.getByLabel("Posteingang", { exact: true })).toBeChecked();
+  await expect(karte.getByLabel("Gesendet", { exact: true })).toBeChecked();
+  await axeHellUndDunkel(page, "Einzelne Ordner");
+  await karte.getByRole("button", { name: "1 Postfach anbinden" }).click();
+  await expect(karte.getByRole("listitem").filter({ hasText: "Bernd Birke" })).toContainText(
+    "angebunden: INBOX, Gesendete Elemente",
+  );
+  await expect(page.getByText(/^bernd@firma\.example \(Posteingang\) · IMAP \(Microsoft 365\)/)).toBeVisible();
 });
