@@ -34,6 +34,8 @@ export interface Postfach {
   /** Nachrichten mit UID größer als seitUid, aufsteigend */
   neue(seitUid: number): AsyncIterable<{ uid: number; roh: Uint8Array }>;
   schliessen(): Promise<void>;
+  /** IMAP: Präfix, unter dem der Server persönliche Ordner führt (RFC 2342), etwa „INBOX.“ */
+  praefix?: string;
   /** Alle Ordner des Kontos, für die Wahl des Zielordners */
   ordner?(): Promise<Ordner[]>;
   /** Für Quellen mit allen Ordnern: die Ordner mit Mails, und einen davon statt des bisherigen öffnen, nur lesend */
@@ -313,7 +315,7 @@ async function abrufDurchfuehren(
     ergebnis.anhaengeVorhanden += anhaengeVorhanden;
     if (neu) ergebnis.neu++;
     else ergebnis.doppelt++;
-    if (q.aktion === "keine" || returned || isReturnFolder(adresse.folder)) return;
+    if (q.aktion === "keine" || returned || isReturnFolder(adresse.folder, postfach?.praefix)) return;
     // Was schon im Zielordner liegt, bekäme dort bei jedem Verschieben eine neue UID und käme endlos wieder
     if (q.aktion === "verschieben" && adresse.folder === q.aktionZiel) return;
     // Nach einem Wechsel der Adresse gelten UID und Benutzer nicht mehr: nichts vormerken, was dem alten Postfach gehörte.

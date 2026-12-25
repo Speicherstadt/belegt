@@ -1,4 +1,5 @@
 import type { ImapFlow } from "imapflow";
+import { isReturnFolder, sameFolderName } from "../../shared/api/documents.ts";
 import type { quellen } from "../db/schema.ts";
 import type { Oeffnen, Ordner, Zugang } from "./abruf.ts";
 
@@ -24,8 +25,9 @@ export type StoredAddress = { uidValidity: number; uid: number } | { jmapId: str
 
 export interface MailboxStore {
   folders(): Promise<Ordner[]>;
-  /** Ordner auf der obersten Ebene, bei Bedarf angelegt */
+  /** Ordner auf der obersten Ebene, bei Bedarf angelegt; einer in anderer Schreibweise genügt */
   ensureFolder(name: string): Promise<Ordner>;
+  isReturnFolder(folder: Ordner): boolean;
   /** Ist es der Ordner, der bei einer Quelle eingetragen ist? */
   isConfigured(folder: Ordner, configured: string): boolean;
   /** Gilt für die folgenden Aufrufe */
@@ -70,7 +72,9 @@ export function imapStore(client: ImapFlow): ImapStore {
     async ensureFolder(name) {
       const path = `${client.namespace?.prefix ?? ""}${name}`;
       // Zuerst nachsehen: Nicht jeder Server sagt beim Anlegen mit ALREADYEXISTS, dass es den Ordner schon gibt
-      if ((await client.list()).some((o) => o.path === path)) return path;
+      const paths = (await client.list()).map((o) => o.path);
+      const existing = paths.find((p) => p === path) ?? paths.find((p) => sameFolderName(p, path));
+      if (existing) return existing;
       return (await client.mailboxCreate(path)).path;
     },
     async open(path) {
@@ -112,6 +116,7 @@ export async function openImapStore(access: Zugang, openMailbox: Oeffnen): Promi
       const path = await store.ensureFolder(name);
       return { id: path, pfad: path, papierkorb: false };
     },
+    isReturnFolder: ({ pfad }) => isReturnFolder(pfad, mailbox.praefix),
     // Nur INBOX gilt in jeder Schreibweise (RFC 9051, 5.1)
     isConfigured: ({ id }, configured) =>
       id === configured || (id.toUpperCase() === "INBOX" && configured.toUpperCase() === "INBOX"),

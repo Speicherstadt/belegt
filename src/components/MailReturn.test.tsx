@@ -44,8 +44,12 @@ it("warnt vor Blindkopien als Meldung und verlangt ein Häkchen, das nicht vorge
 
 it("sagt bei einer Mail, die nur gleich aussieht, was Belegt verglichen hat", () => {
   const result = { ergebnis: "vorhanden", postfach: "anna@example.org", ordner: "Aus dem Archiv" } as const;
-  expect(renderToStaticMarkup(<ReturnResult result={{ ...result, unveraendert: null }} />)).toContain(
-    "Verglichen sind",
+  const html = renderToStaticMarkup(<ReturnResult result={{ ...result, unveraendert: null }} />);
+  expect(html).toContain(
+    "Belegt hat Message-ID, Absender, Empfänger, Reply-To, Betreff, Datum, Text, HTML und Anhänge",
   );
-  expect(renderToStaticMarkup(<ReturnResult result={{ ...result, unveraendert: true }} />)).not.toContain("Verglichen");
+  // Auch wahr, wenn JMAP sie eben erst zusätzlich in den Ordner aufgenommen hat
+  expect(html).toContain("Die Mail liegt in „Aus dem Archiv“");
+  expect(html).not.toContain("lag schon");
+  expect(renderToStaticMarkup(<ReturnResult result={{ ...result, unveraendert: true }} />)).not.toContain("verglichen");
 });

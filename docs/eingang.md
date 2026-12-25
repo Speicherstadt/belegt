@@ -370,8 +370,8 @@ Wahl.
 - **Nur einmal:** Liegt die Mail mit gleichem Inhalt schon im Ordner, legt Belegt keine zweite ab, auch wenn der letzte
   Versuch mittendrin abbrach. Verglichen sind Message-ID, Absender, Empfänger, Reply-To, Betreff, Datum, Text, HTML und
   Anhänge; eine andere Mail mit derselben Message-ID zählt nicht. Schreibt der Mailserver mehr um als Kopfzeilen,
-  Umbrüche und Zeichensatz, erkennt Belegt seine eigene Kopie nicht, und ein weiterer Klick legt noch eine ab. Wurde Belegt selbst dabei beendet,
-  geht der nächste Versuch nach fünf Minuten.
+  Umbrüche und Zeichensatz, erkennt Belegt seine eigene Kopie nicht, und ein weiterer Klick legt noch eine ab. Wurde
+  Belegt selbst dabei beendet, geht der nächste Versuch nach fünf Minuten.
 - **JMAP:** Hat der Server die Mail schon in einem anderen Ordner, kommt sie zusätzlich in den gewählten. Lag sie im
   Papierkorb oder Spam, holt Belegt sie dort heraus, sonst nähme das Leeren sie mit.
 - **Der Abruf lässt nichts aus:** Er erkennt eine zurückgelegte Mail an ihren Rohdaten wieder und legt kein zweites
@@ -380,12 +380,12 @@ Wahl.
   gerade ein Abruf läuft, Belegt dazwischen abstürzt oder der Server nicht sagt, wo die Mail liegt.
 - **Sicher vor Aktionen:** Ein Ordner, aus dem Belegt [nach dem Abholen](#nach-dem-abholen) löscht oder verschiebt, ist
   als Ziel gesperrt, ebenso ein Papierkorb. Holt ein Eintrag „alle Ordner“ ab, gilt das für jeden davon außer „Aus dem
-  Archiv“: Was dort liegt, archiviert Belegt, führt aber nie eine Aktion daran aus, auch nicht an Mails, die du selbst
-  hineinlegst. Stellst du eine solche Aktion erst später ein oder schiebst du die Mail selbst in den Posteingang, bekommt
+  Archiv“ auf der obersten Ebene, groß oder klein geschrieben: Was dort liegt, archiviert Belegt, führt aber nie eine
+  Aktion daran aus, auch nicht an Mails, die du selbst hineinlegst. Stellst du eine solche Aktion erst später ein oder schiebst du die Mail selbst in den Posteingang, bekommt
   sie keine Aktion mehr, auch keine schon vorgemerkte (im Protokoll als entfallen). Hat der Mailserver sie verändert,
-  erkennt Belegt sie dort an der Message-ID, am Datum zusammen mit Betreff oder Absender, oder, wenn Datum und Message-ID
-  fehlen, am Betreff. **Grenze:** Hat er alle diese Angaben so verändert, dass keine Regel mehr passt, etwa Message-ID und
-  Datum zugleich, ist sie außerhalb von „Aus dem Archiv“ für Belegt eine neue Mail: Es archiviert sie, und danach greift
+  erkennt Belegt sie dort an der Message-ID, am Datum zusammen mit Betreff oder Absender. Fehlen
+  einer Fassung das Datum und einer die Message-ID, zählen Betreff und Absender zusammen. **Grenze:** Hat er alle diese
+  Angaben so verändert, dass keine Regel mehr passt, etwa Message-ID und Datum zugleich, ist sie außerhalb von „Aus dem Archiv“ für Belegt eine neue Mail: Es archiviert sie, und danach greift
   die eingestellte Aktion. Umgekehrt kann eine andere Mail mit solchen gleichen Angaben im Postfach liegen bleiben. Willst
   du die Mail loswerden, lösche sie im Postfach selbst.
 - **Protokoll:** Person, Mail, Postfach, Ordner, Zeit und Ergebnis stehen im Audit-Log, auch wenn der Mailserver

@@ -46,9 +46,11 @@ interface MailTraits {
 function mayBeSame(a: MailTraits, b: MailTraits): boolean {
   if (a.messageId && a.messageId === b.messageId) return true;
   const sameSubject = a.subject === b.subject;
+  const sameSender = a.sender === b.sender;
   if (a.sentAt !== null && b.sentAt !== null)
-    return a.sentAt === b.sentAt && (sameSubject || (a.sender !== null && a.sender === b.sender));
-  return sameSubject && !(a.messageId && b.messageId);
+    return a.sentAt === b.sentAt && (sameSubject || (a.sender !== null && sameSender));
+  // Ohne den Absender hielte eine Mail ohne Betreff jede andere ohne Betreff im Postfach fest
+  return sameSubject && sameSender && !(a.messageId && b.messageId);
 }
 
 /** Könnte es eine Mail sein, die Belegt in dieses Postfach zurückgelegt hat, auch nur versucht? */

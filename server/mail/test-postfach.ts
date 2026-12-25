@@ -28,6 +28,8 @@ export interface Konto {
   abbruchNachAktion: boolean;
   /** Schreibt eine abgelegte Mail um, wie Exchange es darf */
   umschreiben?: (roh: Uint8Array) => Uint8Array;
+  /** Präfix, unter dem der Server persönliche Ordner führt */
+  praefix?: string;
   /** Lehnt das Ablegen einer Mail ab */
   ablegenFehler?: Error;
   /** Dieser Ordner lässt sich nicht öffnen, mit diesem Fehler */
@@ -73,8 +75,9 @@ function testAblage(
   let offen: Ordner | null = null;
   return {
     async ensureFolder(name) {
-      if (!k.ordner.has(name)) k.ordner.set(name, neuerOrdner());
-      return name;
+      const pfad = `${k.praefix ?? ""}${name}`;
+      if (!k.ordner.has(pfad)) k.ordner.set(pfad, neuerOrdner());
+      return pfad;
     },
     async open(pfad) {
       offen = k.ordner.get(pfad)!;
@@ -158,6 +161,7 @@ export function testPostfaecher() {
     };
     return {
       uidValidity: o.uidValidity,
+      praefix: k.praefix,
       async *neue(seit) {
         for (const [uid, m] of [...o.mails].sort(([a], [b]) => a - b)) if (uid > seit) yield { uid, roh: m.roh };
       },

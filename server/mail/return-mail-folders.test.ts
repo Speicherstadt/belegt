@@ -91,6 +91,53 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Po
     expect(folder(user)).toHaveLength(1);
   });
 
+  it("erkennt „Aus dem Archiv“ unter dem Präfix des Servers, aber keinen gleichnamigen Unterordner", async () => {
+    const user = "alle-praefix@example.org";
+    p.konto(user).praefix = "Mail/";
+    const own = `Mail/${ZIEL}`;
+    const other = `Mail/Projekte/${ZIEL}`;
+    const quelle = await source(user, [other], LOESCHEN);
+    const id = await archive(mailRoh(8, "praefix"));
+    expect(await giveBack(id, quelle)).toMatchObject({ status: 201, body: { ordner: own } });
+    // Auch ausdrücklich gewählt; aus dem Unterordner löscht Belegt dagegen
+    expect(await giveBack(id, quelle, own)).toMatchObject({ status: 200, body: { ergebnis: "vorhanden" } });
+    expect((await giveBack(id, quelle, other)).status).toBe(409);
+    p.einliefern(user, mailRoh(9, "praefix"), own);
+    p.einliefern(user, mailRoh(10, "praefix"), other);
+    expect(await poll(quelle)).toMatchObject({ neu: 2, doppelt: 1, fehler: null });
+    // Von früher vorgemerkt, als noch keine Regel für den Ordner galt
+    await t.sql`update postfach_mails set ordner = ${own} where quelle_id = ${quelle}`;
+    expect(await later(quelle)).toEqual({ ausgefuehrt: 0, entfallen: 1, fehler: 0 });
+    p.einliefern(user, mailRoh(11, "praefix"), other);
+    await poll(quelle);
+    expect(await later(quelle)).toEqual({ ausgefuehrt: 1, entfallen: 0, fehler: 0 });
+    expect(folder(user, own)).toHaveLength(2);
+  });
+
+  it("erkennt „Aus dem Archiv“ auch in anderer Schreibweise", async () => {
+    const user = "alle-schreibweise@example.org";
+    const quelle = await source(user, ["Aus dem archiv"], LOESCHEN);
+    p.einliefern(user, mailRoh(12, "schreibweise"), "Aus dem archiv");
+    expect(await poll(quelle)).toMatchObject({ neu: 1, fehler: null });
+    expect(await later(quelle)).toEqual({ ausgefuehrt: 0, entfallen: 0, fehler: 0 });
+    expect(folder(user, "Aus dem archiv")).toHaveLength(1);
+    const id = await archive(mailRoh(13, "schreibweise"));
+    expect((await giveBack(id, quelle, "Aus dem archiv")).status).toBe(201);
+  });
+
+  it("hält wegen einer Mail ohne Betreff, Datum und Message-ID nur Mails desselben Absenders ohne Betreff fest", async () => {
+    const user = "alle-leer@example.org";
+    const quelle = await source(user, [], LOESCHEN);
+    const bare = (from: string, text: string) => Buffer.from(`From: ${from}\r\nTo: b@example.org\r\n\r\n${text}`);
+    const id = await archive(bare("a@example.org", "leer"));
+    expect((await giveBack(id, quelle)).status).toBe(201);
+    p.einliefern(user, bare("scanner@example.org", "fremd"));
+    p.einliefern(user, bare("a@example.org", "leer, vom Server ergänzt"));
+    expect(await poll(quelle)).toMatchObject({ neu: 2, fehler: null });
+    expect(await later(quelle)).toEqual({ ausgefuehrt: 1, entfallen: 0, fehler: 0 });
+    expect(folder(user, "INBOX")).toHaveLength(1);
+  });
+
   it("rührt eine zurückgelegte Mail nicht an, die der Server ganz umschreibt, solange sie in „Aus dem Archiv“ liegt", async () => {
     const user = "alle-umgeschrieben@example.org";
     const quelle = await source(user, [], LOESCHEN);

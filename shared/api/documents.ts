@@ -295,12 +295,23 @@ export type ExistingDocument = { id: string; asn: number } | { id: null; asn: nu
 
 /** Ordner, den Belegt fürs Zurücklegen von Mails vorschlägt und bei Bedarf anlegt */
 export const RETURN_FOLDER = "Aus dem Archiv";
-/** Manche IMAP-Server legen Ordner nur unter INBOX an */
-export const isReturnFolder = (path: string) => path.replace(/^INBOX[./]/i, "") === RETURN_FOLDER;
+
+/** Viele Mailserver unterscheiden bei Ordnern keine Groß- und Kleinschreibung */
+export const sameFolderName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * Der Ordner fürs Zurücklegen auf der obersten Ebene. Manche IMAP-Server legen Ordner nur unter INBOX an, andere unter
+ * einem eigenen Präfix wie „Mail/“, das nur kennt, wer verbunden ist
+ */
+export const isReturnFolder = (path: string, prefix = "") =>
+  sameFolderName(
+    prefix && path.startsWith(prefix) ? path.slice(prefix.length) : path.replace(/^INBOX[./]/i, ""),
+    RETURN_FOLDER,
+  );
 
 /** POST /api/dokumente/:id/zuruecklegen */
 export interface MailReturn {
-  /** vorhanden: Die Mail lag schon im Ordner, Belegt hat keine zweite abgelegt */
+  /** vorhanden: Das Postfach hatte die Mail schon, Belegt hat keine zweite abgelegt; bei JMAP kam sie nur in den Ordner */
   ergebnis: "abgelegt" | "vorhanden";
   /** Benutzer des Postfachs */
   postfach: string;

@@ -1,7 +1,7 @@
 import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { isReturnFolder, type MailReturn, RETURN_FOLDER } from "../../shared/api/documents.ts";
+import { type MailReturn, RETURN_FOLDER, sameFolderName } from "../../shared/api/documents.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { mails, quellen } from "../db/schema.ts";
@@ -98,9 +98,9 @@ type MailboxRow = typeof quellen.$inferSelect;
  * Dort läuft keine Aktion (abruf.ts, run-actions.ts)
  */
 async function clearsFolder(db: Datenbank, store: MailboxStore, c: MailboxRow, folder: Ordner): Promise<boolean> {
-  if (isReturnFolder(folder.pfad)) return false;
+  if (store.isReturnFolder(folder)) return false;
   // Über JMAP und IMAP heißt derselbe Ordner gleich, seine ID ist aber eine andere
-  if (!c.alleOrdner) return store.isConfigured(folder, c.ordner) || folder.pfad === c.ordner;
+  if (!c.alleOrdner) return store.isConfigured(folder, c.ordner) || sameFolderName(folder.pfad, c.ordner);
   if ([folder.id, folder.pfad].includes(c.aktionZiel ?? "")) return false;
   const known = (await listFetchedFolders(db, c.id))?.find((o) => o.ordner === folder.pfad);
   return !known || known.stand === "abgerufen";
@@ -117,6 +117,8 @@ async function targetFolder(db: Datenbank, store: MailboxStore, q: MailboxRow, w
       400,
       `„${folder.pfad}“ ist ein Papierkorb und leert sich von selbst. Wähle einen anderen.`,
     );
+  // Der eigene Ordner, eben gefunden oder angelegt: Dort läuft keine Aktion
+  if (!wanted) return folder;
   const clearing = await db
     .select()
     .from(quellen)
@@ -243,7 +245,7 @@ async function returnTo(
     ergebnis: placed.placed || earlier ? "abgelegt" : "vorhanden",
     // Nur Geprüftes: Was hier steht, nimmt der Abruf nicht noch einmal auf
     ...(verified ? { sha256Postfach: verified.sha256, ...verified.address } : {}),
-    meldung: earlier ? "Lag schon dort, vermutlich vom früheren Versuch" : null,
+    meldung: earlier ? "Lag schon im Postfach, vermutlich vom früheren Versuch" : null,
   });
   return {
     ergebnis: placed.placed ? "abgelegt" : "vorhanden",

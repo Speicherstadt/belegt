@@ -36,6 +36,8 @@ export interface MailboxActionResult {
 
 /** Eine Aktion an einer Mail im Postfach; IMAP und JMAP setzen sie um (imapAdapter, jmapAdapter) */
 interface MailboxActionAdapter {
+  /** IMAP: Präfix, unter dem der Server persönliche Ordner führt */
+  folderPrefix?: string;
   /** Grund, aus dem der Eintrag in diesem Postfach nicht mehr adressierbar ist (UIDVALIDITY) */
   invalidAddressReason(e: QueuedMail): string | null;
   /** Der Zielordner, IMAP über den Pfad, JMAP über die Mailbox-ID; null, wenn es ihn nicht gibt */
@@ -220,6 +222,7 @@ async function imapAdapter(openMailbox: Oeffnen, connection: Zugang): Promise<Ma
     throw new Error("Das Postfach lässt sich nicht zum Schreiben öffnen");
   }
   return {
+    folderPrefix: mailbox.praefix,
     // UIDs gelten nur zusammen mit UIDVALIDITY (RFC 3501, 2.3.1.1); nach einem Wechsel ordnet der nächste Abruf die
     // Mail neu zu, als doppelt erkannt
     invalidAddressReason: (e) =>
@@ -290,10 +293,6 @@ export async function runMailboxActions(
   const verified: QueuedMail[] = [];
   const RETURNED = "Die Mail wurde aus dem Archiv in ein Postfach zurückgelegt; keine Aktion mehr";
   for (const e of await loadDueMessages(environment, q, now)) {
-    if (isReturnFolder(e.ordner)) {
-      await record(e, "entfallen", `In „${RETURN_FOLDER}“ führt Belegt keine Aktion aus`);
-      continue;
-    }
     if (await wasReturned(environment.db, e.dokumentId)) {
       await record(e, "entfallen", RETURNED);
       continue;
@@ -316,6 +315,10 @@ export async function runMailboxActions(
       const connection = { ...(await zugangZu(environment.db, key, q, actor, options)), ordner: folder };
       adapter =
         q.art === "jmap" ? await jmapAdapter(connection, options.abfragen) : await imapAdapter(openMailbox, connection);
+      if (isReturnFolder(folder, adapter.folderPrefix)) {
+        for (const e of entries) await record(e, "entfallen", `In „${RETURN_FOLDER}“ führt Belegt keine Aktion aus`);
+        continue;
+      }
       await applyActions(adapter, q, entries, record, () => assertActive(environment.db, q.id));
     } catch (err) {
       if (err instanceof MailboxInactiveError) return result;

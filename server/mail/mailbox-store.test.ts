@@ -171,6 +171,14 @@ describe("Mail über IMAP ablegen", () => {
     expect([...server.folders.keys()]).toEqual(["INBOX", "INBOX.Aus dem Archiv"]);
   });
 
+  it("nimmt einen Ordner in anderer Schreibweise, statt einen zweiten anzulegen", async () => {
+    const { store, server } = await connect({ prefix: "Mail." });
+    server.folders.set("Mail.aus dem archiv", []);
+    expect(await store.ensureFolder("Aus dem Archiv")).toBe("Mail.aus dem archiv");
+    server.folders.set("Mail.Aus dem Archiv", []);
+    expect(await store.ensureFolder("Aus dem Archiv")).toBe("Mail.Aus dem Archiv");
+  });
+
   it("kennt die UID auch ohne UIDPLUS", async () => {
     const { store } = await connect({ capabilities: "" });
     await store.open("INBOX");

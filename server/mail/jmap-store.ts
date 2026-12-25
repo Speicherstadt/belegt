@@ -1,3 +1,4 @@
+import { isReturnFolder, sameFolderName } from "../../shared/api/documents.ts";
 import type { Zugang } from "./abruf.ts";
 import { type Abfragen, folderOf, verbinden } from "./jmap.ts";
 import type { MailboxStore, StoredAddress } from "./mailbox-store.ts";
@@ -25,7 +26,8 @@ export async function openJmapStore(access: Zugang, request: Abfragen = fetch): 
   return {
     folders: async () => mailboxes.map(folderOf(mailboxes)),
     async ensureFolder(name) {
-      const existing = mailboxes.find((x) => x.name === name && !x.parentId);
+      const top = mailboxes.filter((x) => !x.parentId);
+      const existing = top.find((x) => x.name === name) ?? top.find((x) => sameFolderName(x.name, name));
       if (existing) return folderOf(mailboxes)(existing);
       const { s } = await jmap.aufrufen([
         ["Mailbox/set", { accountId, create: { folder: { name, parentId: null, isSubscribed: true } } }, "s"],
@@ -35,6 +37,7 @@ export async function openJmapStore(access: Zugang, request: Abfragen = fetch): 
       if (!id) throw new Error("JMAP: Ordner nicht angelegt");
       return { id, pfad: name, papierkorb: false };
     },
+    isReturnFolder: ({ pfad }) => isReturnFolder(pfad),
     isConfigured: ({ id }, configured) => jmap.finden(mailboxes, configured)?.id === id,
     async open(folder) {
       opened.id = folder.id;

@@ -67,6 +67,7 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
   };
   return {
     uidValidity: Number(postfach.uidValidity),
+    praefix: client.namespace?.prefix ?? "",
     async *neue(seitUid: number) {
       // Ein UID-Bereich „n:*“ liefert immer die letzte Nachricht, auch wenn ihre UID kleiner ist; deshalb filtern und
       // erst nur die UIDs holen, sonst kommt die letzte Mail jedes Mal ganz mit. UIDNEXT ist dafür nicht verlässlich:
