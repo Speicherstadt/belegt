@@ -133,7 +133,7 @@ Tage, nicht die am Tag des Speicherns. Die Liste zeigt Korrespondent, Tags und D
 zeigt alle seine Dokumente. Die Suche findet die Namen von Korrespondent, Tags und Dokumenttyp und die Werte der
 Felder vom Typ Text, Auswahl und Link.
 
-Sortiert wird nach Eingang (neueste oder älteste zuerst), Titel, Tag der Entstehung oder Fristende, über die Auswahl „Sortierung“ oder in der Tabelle per Klick auf die Spaltenköpfe Name, Aufbewahrung und Eingang (ein zweiter Klick auf Eingang kehrt die Reihenfolge um). Suche, Filter,
+Sortiert wird nach Eingang (neueste oder älteste zuerst), Titel, Tag der Entstehung oder Fristende, über die Auswahl „Sortierung“ oder in der Tabelle per Klick auf die Spaltenköpfe Name, Aufbewahrung und Eingang (ein zweiter Klick auf Eingang kehrt die Reihenfolge um). Mit einem Suchtext und ohne eigene Wahl stehen die besten Treffer oben: zuerst die gesuchte Archivnummer, dann Titel und Dateinamen, dann der übrige Text; bei mehr als 3.000 Treffern vergleicht Belegt nur den Text der 3.000 neuesten. Kacheln auf der Startseite zeigen ohne eigene Wahl immer die neuesten. Suche, Filter,
 Sortierung, Liste oder Kacheln und die Zahl je Seite stehen in der Adresse des Archivs; so lässt sich jede Ansicht als
 Link weitergeben oder als Lesezeichen ablegen.
 

@@ -32,14 +32,14 @@ const eintrag = "flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left
 export function GlobalSearchResults({ suche, fertig }: { suche: string; fertig: () => void }) {
   const dokumente = useQuery({
     queryKey: documentKeys.quickSearch(suche),
-    queryFn: () => api.dokumente(suche, "alle", "", 1, 25),
+    queryFn: () => api.dokumente(suche, "alle", "", 1, HOECHSTENS, "treffer"),
     staleTime: 10_000,
   });
   const tags = useTags();
   const korrespondenten = useCorrespondents();
   const typen = useDocumentTypes();
 
-  const gefunden = (dokumente.data?.eintraege ?? []).slice(0, HOECHSTENS);
+  const gefunden = dokumente.data?.eintraege ?? [];
   const ordnung: {
     titel: string;
     treffer: { id: string; name: string }[];

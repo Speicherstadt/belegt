@@ -753,6 +753,7 @@
   "sort_title": "Titel oder Dateiname",
   "sort_created": "Entstehung, neueste zuerst",
   "sort_retention": "Fristende, nächstes zuerst",
+  "sort_relevance": "Beste Treffer",
   "per_page_label": "Je Seite",
   "views_current": "Gespeicherte Ansicht: {name}",
   "views_save": "Ansicht speichern",

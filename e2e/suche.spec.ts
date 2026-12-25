@@ -18,6 +18,40 @@ test("Suche in der Kopfzeile: Vorschläge beim Tippen, Enter führt ins Archiv",
   await expect(page).toHaveURL(/\/archiv\?suche=kopfsuche/);
 });
 
+test("mit Suchtext stehen die besten Treffer oben; die eigene Wahl steht in der Adresse", async ({ page }, info) => {
+  const wort = `Rangwort${info.project.name}`;
+  const hochladen = async (name: string) => {
+    const multipart = { datei: { name, mimeType: "text/plain", buffer: Buffer.from(name) } };
+    return (await (await page.request.post("/api/dokumente", { multipart })).json()) as { id: string };
+  };
+  await hochladen(`${wort}.txt`);
+  // Zuletzt eingegangen, nennt das Wort aber nur in einer Notiz
+  const spaeter = await hochladen(`nur-notiz-${info.project.name}.txt`);
+  await page.request.post(`/api/dokumente/${spaeter.id}/notizen`, { data: { text: `Siehe ${wort}` } });
+  const treffer = page.getByRole("link", { name: new RegExp(`^(${wort}|nur-notiz-${info.project.name})\\.txt$`) });
+  const sortierung = page.getByLabel("Sortierung");
+
+  await page.goto("/archiv?darstellung=liste");
+  await expect(sortierung).toHaveValue("neu");
+  await expect(sortierung.getByRole("option", { name: "Beste Treffer" })).toHaveCount(0);
+  await page.getByRole("searchbox", { name: /^Volltext/ }).fill(wort);
+  await expect(sortierung).toHaveValue("treffer");
+  await expect(treffer).toHaveText([`${wort}.txt`, `nur-notiz-${info.project.name}.txt`]);
+  await expect(page).not.toHaveURL(/sortierung=/);
+
+  await sortierung.selectOption({ label: "Zuletzt eingegangen" });
+  await expect(page).toHaveURL(/sortierung=neu/);
+  await expect(treffer).toHaveText([`nur-notiz-${info.project.name}.txt`, `${wort}.txt`]);
+  await page.reload();
+  await expect(sortierung).toHaveValue("neu");
+
+  // Das Blättern auf der Dokumentseite folgt der Reihenfolge der Liste
+  await sortierung.selectOption({ label: "Beste Treffer" });
+  await expect(treffer.first()).toHaveText(`${wort}.txt`);
+  await treffer.first().click();
+  await expect(page.getByText("1 von 2")).toBeVisible();
+});
+
 test.describe("ohne Service Worker", () => {
   // Was er weiterreicht, fängt page.route nicht ab
   test.use({ serviceWorkers: "block" });

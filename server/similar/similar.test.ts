@@ -1,8 +1,11 @@
+import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Datenbank } from "../db/client.ts";
 import { inhalteErzeugen } from "../inhalt/inhalt.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
+import { similarDocuments } from "./similar.ts";
 
 describe.skipIf(!testDatenbankUrl)("Ähnliche Dokumente gegen Postgres", { timeout: 30_000 }, () => {
   let t: Awaited<ReturnType<typeof testApp>>;
@@ -80,6 +83,33 @@ describe.skipIf(!testDatenbankUrl)("Ähnliche Dokumente gegen Postgres", { timeo
       headers: { authorization: `Bearer ${token}` },
     });
     expect(((await res.json()) as { id: string }[]).map((d) => d.id)).toContain(february);
+  });
+
+  it("wertet bei Anhängen fremder Mails nur deren eigenen Text aus", async () => {
+    const letter = await upload("brief.txt", "Kündigung Mustermann Abfindung", "2024-07-01");
+    const file = await upload("liste.txt", "Inventar Regal", "2024-07-01");
+    const mail = await upload("nachricht.txt", "Hallo", "2024-07-01");
+    while ((await inhalteErzeugen(t)).gelesen > 0);
+    const tag = await t.sql.begin(async (tx) => {
+      await tx`select set_config('belegt.actor', 'test', true)`;
+      await tx`insert into mails (dokument_id, verweise, von, an, kopie, betreff, text)
+        values (${mail}, '{}', 'chef@example.org', '{}', '{}', 'Kündigung Mustermann Abfindung', 'x')`;
+      await tx`insert into mail_anhaenge (mail_dokument_id, anhang_dokument_id, eingebettet) values (${mail}, ${file}, false)`;
+      const [{ id }] = (await tx`insert into tags (name) values ('Büro') returning id`) as unknown as [{ id: string }];
+      for (const d of [letter, file]) await tx`insert into dokument_tags (dokument_id, tag_id) values (${d}, ${id})`;
+      // Das gemeinsame Tag soll nicht schon für sich ähnlich machen
+      await tx`update suchtexte set text = replace(text, 'Büro', '') where dokument_id in (${letter}, ${file})`;
+      return id;
+    });
+    const db = drizzle(t.sql) as unknown as Datenbank;
+    const own = async (id: string, sicht?: Parameters<typeof similarDocuments>[2]) =>
+      (await similarDocuments(db, id, sicht)).map((d) => d.id);
+    const leer = { dokumenttypen: [], korrespondenten: [], ohneTags: [], ohneOrdnung: false };
+    const sicht = { nutzerId: "x", bereich: { ...leer, tags: [tag] } };
+    expect(await own(letter)).toContain(file);
+    expect(await own(file)).toContain(letter);
+    expect(await own(letter, { sicht })).toEqual([]);
+    expect(await own(file, { sicht })).not.toContain(letter);
   });
 
   it("lässt gelöschte Dokumente weg", async () => {

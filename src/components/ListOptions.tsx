@@ -2,10 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import {
   type ArchiveView,
+  defaultSort,
   PAGE_SIZE_OPTIONS,
   SORT_ORDERS,
   type SortOrder,
+  sortOf,
   viewToParams,
+  withSort,
 } from "../../shared/archive-view.ts";
 import { api } from "../lib/api.ts";
 import { accessKeys, startKeys } from "../lib/keys.ts";
@@ -19,6 +22,7 @@ export const SORTIERUNG_LABEL: Record<SortOrder, () => string> = {
   titel: () => m.sort_title(),
   entstanden: () => m.sort_created(),
   frist: () => m.sort_retention(),
+  treffer: () => m.sort_relevance(),
 };
 
 const gleich = (a: Record<string, string>, b: Record<string, string>) =>
@@ -63,11 +67,11 @@ export function ListOptions({
         <label className="flex min-w-0 items-center gap-2 font-medium max-sm:flex-1">
           <span className="max-sm:sr-only">{m.sort_label()}</span>
           <select
-            value={ansicht.sortierung}
-            onChange={(e) => setAnsicht({ ...ansicht, sortierung: e.target.value as SortOrder })}
+            value={sortOf(ansicht)}
+            onChange={(e) => setAnsicht(withSort(ansicht, e.target.value as SortOrder))}
             className={`${feldKlasse} max-sm:w-full max-sm:px-2`}
           >
-            {SORT_ORDERS.map((s) => (
+            {SORT_ORDERS.filter((s) => s !== "treffer" || defaultSort(ansicht) === s).map((s) => (
               <option key={s} value={s}>
                 {SORTIERUNG_LABEL[s]()}
               </option>

@@ -48,13 +48,21 @@ const SORTIERT: Record<string, (a: Eintrag, b: Eintrag) => number> = {
   frist: (a, b) => (a.fristBis ?? "9999").localeCompare(b.fristBis ?? "9999"),
 };
 
+/** Beste Treffer wie auf dem Server: Titel oder Dateiname mit dem Suchtext zuerst, sonst nach Eingang */
+function nachTreffern(suche: string) {
+  const text = suche.trim().toLowerCase();
+  const imNamen = (e: Eintrag) => Number([e.titel, e.dateiname].some((n) => n?.toLowerCase().includes(text)));
+  return (a: Eintrag, b: Eintrag) => imNamen(b) - imNamen(a) || b.asn - a.asn;
+}
+
 /** GET /api/dokumente wie der Server: eine Seite der Treffer, die Gesamtzahl in X-Gesamt */
 export function liste(aufnahme: Aufnahme, p: URLSearchParams): Response {
   const gruppe = (GRUPPEN as string[]).includes(p.get("gruppe") ?? "") ? (p.get("gruppe") as Gruppe) : "alle";
   const suche = p.get("suche") ?? "";
+  const sortierung = p.get("sortierung") ?? "neu";
   const treffer = (aufnahme.listen[gruppe] ?? [])
     .filter((e) => passtZurSuche(e, suche) && passtZumFilter(e, p))
-    .sort(SORTIERT[p.get("sortierung") ?? "neu"] ?? SORTIERT.neu);
+    .sort(sortierung === "treffer" ? nachTreffern(suche) : (SORTIERT[sortierung] ?? SORTIERT.neu));
   const proSeite = Math.min(Math.max(Number(p.get("proSeite") ?? p.get("limit") ?? 50) || 50, 1), 200);
   const seite = Math.max(Number(p.get("seite") ?? 1) || 1, 1);
   return json(200, treffer.slice((seite - 1) * proSeite, seite * proSeite), { "x-gesamt": String(treffer.length) });

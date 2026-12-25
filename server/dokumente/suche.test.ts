@@ -63,6 +63,24 @@ describe.skipIf(!testDatenbankUrl)("Volltextsuche gegen Postgres", () => {
     expect(await treffer("aral")).toEqual(["scan-0412.pdf"]);
   });
 
+  it("sortiert ohne Parameter weiter nach Eingang, die besten Treffer nur mit sortierung=treffer", async () => {
+    const upload = async (name: string) => {
+      const form = new FormData();
+      form.append("datei", new File([name], name));
+      return (await (await anfrage("/api/dokumente", { method: "POST", body: form })).json()) as { id: string };
+    };
+    await upload("Leiter.txt");
+    const later = await upload("spaeter.txt");
+    await anfrage(`/api/dokumente/${later.id}/notizen`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: "Siehe Leiter" }),
+    });
+    expect(await treffer("Leiter")).toEqual(["spaeter.txt", "Leiter.txt"]);
+    const best = await (await anfrage("/api/dokumente?suche=Leiter&sortierung=treffer")).json();
+    expect(best.map((d: { dateiname: string }) => d.dateiname)).toEqual(["Leiter.txt", "spaeter.txt"]);
+  });
+
   it("versteht Anführungszeichen und Minus wie eine Suchmaschine und verschluckt sich nicht an Sonderzeichen", async () => {
     expect(await treffer('"kommende Jahr"')).toEqual(["Jahresabrechnung Strom.eml"]);
     expect(await treffer("Jahresabrechnung -Strom")).not.toContain("Jahresabrechnung Strom.eml");

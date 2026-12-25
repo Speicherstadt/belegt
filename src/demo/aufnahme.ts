@@ -16,6 +16,9 @@ export const GRUPPEN: readonly Gruppe[] = [
   "erechnung_ungueltig",
 ];
 
+/** So viele Seiten je Dokument nimmt die Demo auf */
+export const DEMO_SEITEN = 20;
+
 export type Aufgenommen = { status: number; json: unknown } | { status: number; typ: string; datei: string };
 
 export interface Aufnahme {
