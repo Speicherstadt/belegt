@@ -33,6 +33,10 @@ test("die Demo zeigt die Beispieldaten ohne Server und sagt, dass sie nichts än
   await page.getByRole("link", { name: "Rechnung HK-2026-1187", exact: true }).click();
   await expect(page).toHaveURL(/\/demo\/dokumente\//);
   await expect(page.getByRole("heading", { level: 1, name: "Rechnung HK-2026-1187", exact: true })).toBeVisible();
+  // Die Vorschau zeigt die Seite des PDFs als Bild, nicht nur ihren Rahmen
+  const seite = page.locator('img[src*="/dateien/"][srcset]').first();
+  await expect.poll(() => seite.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByText(/lässt sich gerade nicht anzeigen/)).toHaveCount(0);
   await page.getByRole("tab", { name: "Verlauf" }).click();
   await expect(page.getByRole("tab", { name: "Verlauf", selected: true })).toBeVisible();
 
