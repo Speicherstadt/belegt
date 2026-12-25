@@ -3,6 +3,7 @@ import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
 import { readEnv } from "./env.ts";
 import { listenHost, smtpOptions, smtpServer } from "./mail/smtp.ts";
 import { protectProcessMemory } from "./process-memory.ts";
+import { onShutdown } from "./shutdown.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
 
 /*
@@ -30,3 +31,6 @@ server.on("error", async (err) => {
 server.listen(env.SMTP_PORT, listenHost(), () =>
   console.log(`SMTP-Journal auf Port ${env.SMTP_PORT}${options.tls ? " mit STARTTLS" : " ohne TLS"}`),
 );
+
+// Wer gerade eine Mail schickt, bekommt noch seine Quittung; nach closeTimeout (server/mail/smtp.ts) endet jede Verbindung
+onShutdown(() => new Promise<void>((done) => server.close(done)), 8_000);

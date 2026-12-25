@@ -10,10 +10,11 @@ import { zugriffWarnung } from "./db/rollen.ts";
 import { eingerichtet } from "./db/status.ts";
 import { readEnv } from "./env.ts";
 import { clientIpErmittler, proxysLesen } from "./http/client-ip.ts";
+import { releaseHeldLocks } from "./mail/abruf-sperre.ts";
 import { imapOeffnen } from "./mail/imapflow.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
-import { leserSchliessen } from "./pdf/leser.ts";
 import { protectProcessMemory } from "./process-memory.ts";
+import { onShutdown } from "./shutdown.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
 
 protectProcessMemory();
@@ -89,9 +90,5 @@ Bun.serve({
 });
 console.log(`Belegt läuft auf Port ${env.PORT}`);
 
-// Beim Herunterfahren enden die Arbeitsprozesse der Leser für PDFs gleich mit, nicht erst, wenn sie es selbst merken
-for (const signal of ["SIGINT", "SIGTERM"] as const)
-  process.once(signal, () => {
-    leserSchliessen();
-    process.exit(0);
-  });
+// Ein laufender Abruf gibt sein Postfach frei, sonst wartet der nächste Prozess auf die Frist der Sperre
+onShutdown(() => releaseHeldLocks(db));

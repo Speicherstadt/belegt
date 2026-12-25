@@ -52,6 +52,8 @@ export function smtpServer(umgebung: Umgebung, { empfaenger = [], tls, exchangeR
     name: "belegt",
     banner: "Belegt SMTP-Journal",
     size: MAX_UPLOAD,
+    // Beim Beenden: danach bekommen offene Verbindungen 421; kürzer als die 10 Sekunden, die Docker wartet
+    closeTimeout: 5_000,
     authMethods: ["PLAIN", "LOGIN"],
     authOptional: false,
     // Ohne TLS-Zertifikat geht AUTH im Klartext; das ist nur im eigenen Netz vertretbar (docs/eingang.md)

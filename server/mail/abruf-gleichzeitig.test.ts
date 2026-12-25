@@ -120,6 +120,22 @@ describe.skipIf(!testDatenbankUrl)("Abruf: höchstens einer je Postfach", () => 
   const ablaufen = (id: string) =>
     t.sql`update abruf_sperren set seit = now() - interval '11 minutes' where quelle_id = ${id}`;
 
+  it("gibt beim Beenden des Prozesses die Sperre frei: der nächste Abruf holt gleich alles, der alte nichts mehr", async () => {
+    const id = await frischeQuelle();
+    const vorher = await dokumente();
+    const auf = tor();
+    const alter = abruf(id);
+    await vi.waitFor(() => expect(gleichzeitig).toBe(1));
+    expect(await abruf(id)).toMatchObject({ laeuft: true });
+    await sperre.releaseHeldLocks(t.db);
+    const neuer = await abruf(id);
+    expect(neuer).toMatchObject({ fehler: null });
+    expect(neuer.laeuft).toBeUndefined();
+    auf();
+    await alter;
+    expect(await dokumente()).toBe(vorher + neuer.neu);
+  });
+
   it("lässt nie zwei Abrufe zugleich öffnen und meldet den übrigen, dass einer läuft", async () => {
     const id = await frischeQuelle();
     hoechstens = 0;

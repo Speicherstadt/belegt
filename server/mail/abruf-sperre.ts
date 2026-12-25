@@ -12,6 +12,9 @@ import { abrufSperren } from "../db/schema.ts";
 const FRIST = sql`interval '10 minutes'`;
 export const TAKT_MS = 60_000;
 
+/** Die Sperren, die dieser Prozess gerade hält: Kennung des Laufs und Quelle, für releaseHeldLocks */
+const held = new Map<string, string>();
+
 export type Sperre = { art: "frei"; inhaber: string } | { art: "laeuft" } | { art: "unbekannt" };
 
 /** frei: der Aufruf hält die Sperre jetzt (mit seiner Kennung); laeuft: ein anderer Abruf hält sie; unbekannt: keine Quelle */
@@ -26,7 +29,10 @@ export async function sperren(db: Datenbank, quelleId: string): Promise<Sperre> 
       setWhere: sql`${abrufSperren.seit} < now() - ${FRIST}`,
     })
     .returning({ id: abrufSperren.quelleId });
-  if (belegt.length) return { art: "frei", inhaber };
+  if (belegt.length) {
+    held.set(inhaber, quelleId);
+    return { art: "frei", inhaber };
+  }
   const [q] = await db.execute<{ id: string }>(sql`select id from quellen where id = ${quelleId}`);
   return { art: q ? "laeuft" : "unbekannt" };
 }
@@ -44,5 +50,11 @@ export async function herzschlag(db: Datenbank, quelleId: string, inhaber: strin
   return zeilen.length > 0;
 }
 
-export const freigeben = (db: Datenbank, quelleId: string, inhaber: string) =>
-  db.delete(abrufSperren).where(meine(quelleId, inhaber));
+export async function freigeben(db: Datenbank, quelleId: string, inhaber: string): Promise<void> {
+  await db.delete(abrufSperren).where(meine(quelleId, inhaber));
+  held.delete(inhaber);
+}
+
+/** Beim Beenden des Prozesses (server/shutdown.ts): Der nächste ruft gleich weiter ab, statt FRIST abzuwarten */
+export const releaseHeldLocks = (db: Datenbank) =>
+  Promise.all([...held].map(([inhaber, quelleId]) => freigeben(db, quelleId, inhaber)));
