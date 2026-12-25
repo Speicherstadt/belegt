@@ -165,6 +165,8 @@ export async function connectCompanyMailbox(
         })),
       );
     if (!da.gesehen) await tx.update(companyMailboxes).set({ gesehen: true }).where(eq(companyMailboxes.id, id));
-    return { ordner: alleOrdner ? "alle" : [...pfade.keys()] };
+    // Nur, was Belegt jetzt abruft: Ein deaktivierter Ordner bleibt es, bis der Inhaber ihn wieder einschaltet
+    const ruht = (pfad: string) => !umfasst && schonDa.some((q) => !q.aktiv && q.ordner === pfad);
+    return { ordner: alleOrdner ? "alle" : [...pfade.keys()].filter((pfad) => !ruht(pfad)) };
   });
 }

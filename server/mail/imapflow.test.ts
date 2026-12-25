@@ -12,8 +12,6 @@ const client = {
   /** Der Ordner lässt sich nicht öffnen (etwa NONEXISTENT) */
   oeffnenFehler: false,
   geoeffnet: [] as unknown[],
-  /** UIDNEXT beim Öffnen; undefined: Der Server nennt es nicht */
-  uidNext: undefined as number | undefined,
   mails: [] as { uid: number; source: Buffer }[],
 };
 
@@ -31,13 +29,14 @@ vi.mock("imapflow", () => ({
       mailboxOpen: async (pfad: string, { readOnly }: { readOnly: boolean }) => {
         client.geoeffnet.push([pfad, readOnly]);
         if (client.oeffnenFehler) throw new Error("Command failed");
-        return { uidValidity: 7n, ...(client.uidNext === undefined ? {} : { uidNext: client.uidNext }) };
+        return { uidValidity: 7n, uidNext: 1 };
       },
       // „n:*“ liefert immer auch die letzte Mail (RFC 3501, 6.4.8)
-      async *fetch(bereich: string) {
-        client.aufrufe.push(`fetch ${bereich}`);
+      async *fetch(bereich: string, { source }: { source?: boolean }) {
+        client.aufrufe.push(`${source ? "Inhalt" : "UIDs"} ${bereich}`);
         const ab = Number(bereich.split(":")[0]);
-        for (const [i, mail] of client.mails.entries()) if (mail.uid >= ab || i === client.mails.length - 1) yield mail;
+        for (const [i, mail] of client.mails.entries())
+          if (mail.uid >= ab || i === client.mails.length - 1) yield source ? mail : { uid: mail.uid };
       },
       messageDelete: async (range: string) => {
         client.aufrufe.push(`delete ${range}`);
@@ -153,49 +152,27 @@ describe("imapflow: Löschen und Verschieben nur über die UID", () => {
 });
 
 describe("imapflow: neue Mails", () => {
-  const holen = async (postfach: Awaited<ReturnType<typeof imapOeffnen>>, seit: number) => {
+  const holen = async (seit: number) => {
     const uids: number[] = [];
-    for await (const n of postfach.neue(seit)) uids.push(n.uid);
+    for await (const n of (await imapOeffnen({ ...zugang, schreiben: false })).neue(seit)) uids.push(n.uid);
     return uids;
   };
   beforeEach(() => {
     client.aufrufe = [];
-    client.mails = [1, 2, 3].map((uid) => ({ uid, source: Buffer.from(`Mail ${uid}`) }));
-    client.uidNext = 4;
+    client.mails = [1, 2, 7].map((uid) => ({ uid, source: Buffer.from(`Mail ${uid}`) }));
   });
 
-  it("überträgt nichts, wenn der Ordner seit dem letzten Abruf keine neue Mail hat", async () => {
-    const postfach = await imapOeffnen({ ...zugang, schreiben: false });
-    expect(await holen(postfach, 3)).toEqual([]);
-    client.uidNext = 1;
+  it("überträgt keinen Inhalt, wenn der Ordner seit dem letzten Abruf keine neue Mail hat", async () => {
+    expect(await holen(7)).toEqual([]);
     client.mails = [];
-    await postfach.alleOrdner!.oeffnen("Leer");
-    expect(await holen(postfach, 0)).toEqual([]);
-    expect(client.aufrufe).toEqual([]);
+    expect(await holen(0)).toEqual([]);
+    expect(client.aufrufe).toEqual(["UIDs 8:*", "UIDs 1:*"]);
   });
 
-  it("richtet sich nach dem zuletzt geöffneten Ordner und holt nach neuer Nummerierung alles", async () => {
-    const postfach = await imapOeffnen({ ...zugang, schreiben: false });
-    client.uidNext = 9;
-    client.mails.push({ uid: 8, source: Buffer.from("Mail 8") });
-    await postfach.alleOrdner!.oeffnen("Archiv");
-    expect(await holen(postfach, 3)).toEqual([8]);
-    expect(await holen(postfach, 0)).toEqual([1, 2, 3, 8]);
-  });
-
-  it("verliert keine Mail, die nach dem Öffnen ankommt: Der nächste Abruf holt sie", async () => {
-    const postfach = await imapOeffnen({ ...zugang, schreiben: false });
-    client.mails.push({ uid: 4, source: Buffer.from("Mail 4") });
-    expect(await holen(postfach, 3)).toEqual([]);
-    client.uidNext = 5;
-    expect(await holen(await imapOeffnen({ ...zugang, schreiben: false }), 3)).toEqual([4]);
-  });
-
-  it.each([undefined, 0])("fragt nach, wenn der Server UIDNEXT nicht nennt (%s)", async (uidNext) => {
-    client.uidNext = uidNext;
-    const postfach = await imapOeffnen({ ...zugang, schreiben: false });
-    expect(await holen(postfach, 3)).toEqual([]);
-    expect(await holen(postfach, 2)).toEqual([3]);
-    expect(client.aufrufe).toEqual(["fetch 4:*", "fetch 3:*"]);
+  // Der nachgebaute Server nennt immer UIDNEXT 1
+  it("holt neue Mails, auch wenn der Server ein falsches UIDNEXT nennt", async () => {
+    expect(await holen(2)).toEqual([7]);
+    expect(await holen(0)).toEqual([1, 2, 7]);
+    expect(client.aufrufe).toEqual(["UIDs 3:*", "Inhalt 3:*", "UIDs 1:*", "Inhalt 1:*"]);
   });
 });

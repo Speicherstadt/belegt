@@ -143,6 +143,13 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
     expect(await anzahl("quellen")).toBe(2);
   });
 
+  it("nennt beim Anbinden nur Ordner, die es abruft, nicht einen schon angebundenen, aber deaktivierten", async () => {
+    await verbinden(ANNA, ["posteingang"]);
+    await senden("POST", `/api/quellen/${(await quelle(false)).id}/deaktivieren`);
+    const res = await verbinden(ANNA, ["posteingang", "gesendet"]);
+    expect([res.status, await res.json()]).toEqual([201, { ordner: ["Gesendete Elemente"] }]);
+  });
+
   it("wechselt von allen zurück auf einzelne Ordner, sobald „alle Ordner“ deaktiviert ist, und wieder zurück", async () => {
     anlegen("Kunden");
     await verbinden(ANNA, "alle");

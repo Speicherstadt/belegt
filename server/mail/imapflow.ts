@@ -64,15 +64,17 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
       pruefen(await client.messageDelete(String(uid), { uid: true }), "Löschen");
     },
   };
-  const offen = { uidNext: postfach.uidNext };
   return {
     uidValidity: Number(postfach.uidValidity),
     async *neue(seitUid: number) {
-      // Nichts Neues: gar nicht erst fragen, „n:*“ überträgt sonst jedes Mal die letzte Mail. Was seit dem Öffnen ankam,
-      // holt der nächste Abruf, denn der Stand rückt nur mit jeder geholten Mail vor
-      if (offen.uidNext && offen.uidNext <= seitUid + 1) return;
-      // Ein UID-Bereich „n:*“ liefert immer die letzte Nachricht, auch wenn ihre UID kleiner ist; deshalb filtern
-      for await (const n of client.fetch(`${seitUid + 1}:*`, { uid: true, source: true }, { uid: true })) {
+      // Ein UID-Bereich „n:*“ liefert immer die letzte Nachricht, auch wenn ihre UID kleiner ist; deshalb filtern und
+      // erst nur die UIDs holen, sonst kommt die letzte Mail jedes Mal ganz mit. UIDNEXT ist dafür nicht verlässlich:
+      // Nennt ein Server es zu klein, bliebe neue Mail still liegen.
+      const bereich = `${seitUid + 1}:*`;
+      const uids: number[] = [];
+      for await (const n of client.fetch(bereich, { uid: true }, { uid: true })) uids.push(n.uid);
+      if (!uids.some((uid) => uid > seitUid)) return;
+      for await (const n of client.fetch(bereich, { uid: true, source: true }, { uid: true })) {
         if (n.uid > seitUid && n.source) yield { uid: n.uid, roh: new Uint8Array(n.source) };
       }
     },
@@ -89,8 +91,7 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
     alleOrdner: {
       auflisten: async () => mailFolders(await client.list()),
       async oeffnen(pfad) {
-        const { uidValidity, uidNext } = await client.mailboxOpen(pfad, { readOnly: true });
-        offen.uidNext = uidNext;
+        const { uidValidity } = await client.mailboxOpen(pfad, { readOnly: true });
         return { uidValidity: Number(uidValidity) };
       },
     },
