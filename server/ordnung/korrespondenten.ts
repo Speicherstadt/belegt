@@ -62,9 +62,11 @@ export async function korrespondentenListen(
     })
     .from(korrespondenten)
     .orderBy(asc(sql`lower(${korrespondenten.name})`));
-  const alle = zeilen.map((z) => ({ ...z.k, anzahl: Number(z.anzahl) }));
-  // Namen von Geschäftspartnern außerhalb seines Zeitraums sieht der Prüfer nicht
-  return sicht?.zeitraum ? alle.filter((k) => k.anzahl > 0) : imSichtbereich(alle, sicht, "korrespondenten");
+  return imSichtbereich(
+    zeilen.map((z) => ({ ...z.k, anzahl: Number(z.anzahl) })),
+    sicht,
+    "korrespondenten",
+  );
 }
 
 const sauber = <T extends { abgleichText?: string }>(e: T): T =>

@@ -112,7 +112,7 @@ export async function eindeutig<T>(arbeit: Promise<T>): Promise<T> {
 export const inSicht = (spalte: string, sicht?: Sicht) => (sicht ? sql` and ${sichtBedingung(spalte, sicht)}` : sql``);
 
 /**
- * Was ein Mitarbeiter von einer Liste sieht: hat sein Sichtbereich für diese Art Einträge, nur diese, sonst alle außer
+ * Was ein Zugang von einer Liste sieht. Prüfer: nur, was an Dokumenten seines Zeitraums vorkommt. Mitarbeiter: hat sein Sichtbereich für diese Art Einträge, nur diese, sonst alle außer
  * den ausgeschlossenen Tags; mit nurEigeneMails nur, was an seinen Dokumenten vorkommt. Gezählt werden in jedem Fall nur
  * Dokumente in seiner Sicht. Ein Vorschlag hat keine Anzahl; mit nurEigeneMails nennt er deshalb nichts.
  */
@@ -121,6 +121,7 @@ export function imSichtbereich<T extends { id: string; anzahl?: number }>(
   sicht: Sicht | undefined,
   art: "tags" | "dokumenttypen" | "korrespondenten",
 ): T[] {
+  if (sicht?.zeitraum) return liste.filter((e) => !!e.anzahl);
   const b = sicht?.bereich;
   if (!b) return liste;
   if (b.nurEigeneMails) return liste.filter((e) => !!e.anzahl && !b.ohneTags.includes(e.id));
@@ -148,7 +149,7 @@ export function vorschlagImSichtbereich<
   };
 }
 
-/** Tags mit der Zahl ihrer Dokumente; mit Sicht (Prüfer, Mitarbeiter) nur der Dokumente darin */
+/** Tags mit der Zahl ihrer Dokumente; mit Sicht (Prüfer, Mitarbeiter) nur die daraus (imSichtbereich) */
 export async function tagsListen(db: Datenbank, sicht?: Sicht): Promise<(Tag & { anzahl: number })[]> {
   const zeilen = await db
     .select({
@@ -207,7 +208,7 @@ export async function dokumenttypMitNamen(tx: Tx, name: string): Promise<Dokumen
   return t!;
 }
 
-/** Dokumenttypen mit der Zahl ihrer Dokumente; mit Sicht (Prüfer, Mitarbeiter) nur der Dokumente darin */
+/** Dokumenttypen mit der Zahl ihrer Dokumente; mit Sicht wie bei den Tags (tagsListen) */
 export async function dokumenttypenListen(db: Datenbank, sicht?: Sicht): Promise<(Dokumenttyp & { anzahl: number })[]> {
   const zeilen = await db
     .select({

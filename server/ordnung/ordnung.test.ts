@@ -196,7 +196,7 @@ describe.skipIf(!testDatenbankUrl)("Tags, Dokumenttypen und Felder gegen Postgre
     expect((await (await als(inhaber)(`/api/dokumente/${d.id}`)).json()).tags).toEqual([]);
   });
 
-  it("zählt für einen Prüfer nur Dokumente seines Zeitraums", async () => {
+  it("zeigt einem Prüfer nur, was an Dokumenten seines Zeitraums vorkommt", async () => {
     const eng = await einladen(
       { rolle: "pruefer", zeitraum: { von: "2001-01-01", bis: "2001-12-31" } },
       "p2@example.org",
@@ -208,8 +208,9 @@ describe.skipIf(!testDatenbankUrl)("Tags, Dokumenttypen und Felder gegen Postgre
     const anzahl = async (cookie: string, pfad: string, id: string) =>
       ((await (await als(cookie)(pfad)).json()) as { id: string; anzahl: number }[]).find((x) => x.id === id)?.anzahl;
     expect(await anzahl(inhaber, "/api/tags", tag.id)).toBe(1);
-    expect(await anzahl(eng, "/api/tags", tag.id)).toBe(0);
-    expect(await anzahl(eng, "/api/dokumenttypen", typ.id)).toBe(0);
+    // Was in seinem Zeitraum nicht vorkommt, steht nicht in seinen Listen
+    expect(await anzahl(eng, "/api/tags", tag.id)).toBeUndefined();
+    expect(await anzahl(eng, "/api/dokumenttypen", typ.id)).toBeUndefined();
   });
 
   it("filtert die Liste nach Tags, Dokumenttyp und Feldern", async () => {
