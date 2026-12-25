@@ -6,6 +6,7 @@ import type { SortOrder } from "../../shared/archive-view.ts";
 import { parseMailSearch } from "../../shared/mail-search.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
+import { runWithoutJit } from "../db/run-without-jit.ts";
 import { archivnummern, dokumente, dokumentTags, einlieferungen } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import { type Gruppe, gruppenBedingung } from "../einordnung/einordnung.ts";
@@ -14,7 +15,7 @@ import { combineMailFilters } from "../ordnung/mail-filter.ts";
 import { tagMitNamen } from "../ordnung/ordnung.ts";
 import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { ausschnittAus } from "./ausschnitt.ts";
-import { latestClassification, relevance, searchCondition } from "./search.ts";
+import { bestHits, ids, latestClassification, rowsOf, searchHits } from "./search.ts";
 
 /** Was ein Modul braucht: Datenbank und Speicher kommen von außen, nie aus globalen Variablen */
 export interface Umgebung {
@@ -109,7 +110,7 @@ function withMailShortcuts(abfrage: ListenAbfrage): ListenAbfrage {
 const GROUPS_WITHOUT_CLASSIFICATION: Gruppe[] = ["alle", "geloescht", "erechnung_ungueltig"];
 
 /**
- * FROM und WHERE der Liste. Die Suche geht über den Volltext (Postgres, deutsch: „Rechnungen“ findet „Rechnung“) aus
+ * WITH, FROM und WHERE der Liste. Die Suche geht über den Volltext (Postgres, deutsch: „Rechnungen“ findet „Rechnung“) aus
  * Dateiname, Einordnung, Mail, Tags, Dokumenttyp und Textfeldern, dazu über Teile von Dateiname und Titel (findet auch
  * „_100%“ oder Teilwörter), über die Archivnummer („ASN 123“) und auf Wunsch über Notizen (server/dokumente/search.ts).
  */
@@ -119,19 +120,21 @@ function listenQuelle(
 ) {
   // Die neueste Einordnung je Dokument kostet bei vielen Treffern am meisten: nur, wenn Gruppe oder Sortierung sie braucht
   const classified = !GROUPS_WITHOUT_CLASSIFICATION.includes(gruppe) || sort === "titel" || sort === "frist";
-  return sql`
-      from dokumente d
+  const text = suche.trim();
+  const source = sql`
+      from ${text ? rowsOf(sql`dokumente`, "id", ids("hits")) : sql`dokumente`} d
       join archivnummern a on a.dokument_id = d.id
       ${classified ? latestClassification : sql``}
      where ${gruppenBedingung(gruppe, heute)}
        and ${filterBedingung(ordnung, umschlag)}
-       and ${sichtBedingung("d.id", sicht)}
-       and ${searchCondition(suche.trim(), { sicht, notes: notizen })}`;
+       and ${sichtBedingung("d.id", sicht)}`;
+  return { text, source, hits: text ? searchHits(text, { sicht, notes: notizen }) : sql`` };
 }
 
 /** Wie viele Dokumente die Liste mit dieser Suche und diesen Filtern hat, über alle Seiten */
 export async function anzahl(db: Datenbank, abfrage: ListenAbfrage): Promise<number> {
-  const [z] = await db.execute<{ n: string }>(sql`select count(*) as n ${listenQuelle(withMailShortcuts(abfrage))}`);
+  const { hits, source } = listenQuelle(withMailShortcuts(abfrage));
+  const [z] = await runWithoutJit<{ n: string }>(db, sql`${hits} select count(*) as n ${source}`);
   return Number(z?.n ?? 0);
 }
 
@@ -144,10 +147,10 @@ const REIHENFOLGE: Record<Exclude<SortOrder, "treffer">, SQL> = {
   frist: sql`e.frist_bis asc nulls last, d.eingegangen_am desc, d.id desc`,
 };
 
-/** „Beste Treffer“ gibt es nur mit Suchtext; ohne ihn (oder nur mit „von:“ und den übrigen Kürzeln) gilt „neu“ */
-function orderBy(sort: SortOrder, text: string, sicht?: Sicht): SQL {
-  if (sort !== "treffer") return REIHENFOLGE[sort];
-  return text ? sql`${relevance(text, sicht)}, ${REIHENFOLGE.neu}` : REIHENFOLGE.neu;
+/** IDs der Liste in der Reihenfolge der Sortierung; „Beste Treffer“ gibt es nur mit Suchtext, sonst gilt „neu“ */
+function sortedIds(sort: SortOrder, { text, source }: ReturnType<typeof listenQuelle>): SQL {
+  if (sort === "treffer" && text) return bestHits(text, source);
+  return sql`select d.id ${source} order by ${REIHENFOLGE[sort === "treffer" ? "neu" : sort]}`;
 }
 
 /** Ob das Dokument je anders als „frei“ eingeordnet war; dann entsteht beim Löschen ein Antrag (server/loeschung/loeschung.ts) */
@@ -169,9 +172,9 @@ export async function listen(
   }: ListenAbfrage & { limit?: number; versatz?: number; sortierung?: SortOrder },
 ): Promise<Eintrag[]> {
   const abfrage = withMailShortcuts(eingabe);
-  const suche = abfrage.suche?.trim() ?? "";
+  const quelle = listenQuelle(abfrage, sortierung);
   // Erst die Seite, dann ihre Angaben: Sonst holt Postgres Tags und Vorschau zu jedem Treffer
-  const zeilen = await db.execute<{
+  const zeilen = await runWithoutJit<{
     id: string;
     sha256: string;
     groesse: string;
@@ -189,7 +192,9 @@ export async function listen(
     vorschaubild: boolean;
     seiten: number | null;
     ausschnitt: string | null;
-  }>(sql`
+  }>(
+    db,
+    sql`${quelle.hits}
     select d.*, a.nummer as asn, e.art, e.frist_bis::text as frist_bis, e.titel,
            (select coalesce(json_agg(json_build_object('id', t.id, 'name', t.name, 'farbe', t.farbe)
                                      order by lower(t.name)), '[]'::json)
@@ -202,14 +207,14 @@ export async function listen(
              where dk.dokument_id = d.id) as korrespondent,
            exists (select 1 from vorschaubilder v where v.dokument_id = d.id and v.bild is not null) as vorschaubild,
            (select v.seiten from vorschaubilder v where v.dokument_id = d.id) as seiten,
-           ${ausschnittAus(suche)} as ausschnitt
-      from unnest(array(select d.id ${listenQuelle(abfrage, sortierung)}
-                         order by ${orderBy(sortierung, suche, abfrage.sicht)}
+           ${ausschnittAus(quelle.text)} as ausschnitt
+      from unnest(array(${sortedIds(sortierung, quelle)}
                          limit ${limit} offset ${versatz})) with ordinality as page(id, position)
       join dokumente d on d.id = page.id
       join archivnummern a on a.dokument_id = d.id
       ${latestClassification}
-     order by page.position`);
+     order by page.position`,
+  );
   return [...zeilen].map((z) => ({
     id: z.id,
     sha256: z.sha256,

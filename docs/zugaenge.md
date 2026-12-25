@@ -239,5 +239,5 @@ darf, steht in einer Liste (`server/zugang/mitarbeiter.ts`); alles andere lehnt 
 Route der Schnittstelle auf und prüft jede mit einem Dokument außerhalb des Sichtbereichs, eine neue Route fällt dort
 auf, bis sie eingeordnet ist.
 
-Mit 60.000 Dokumenten braucht die Liste eines Mitarbeiters mit Mailadressen rund eine Sekunde länger, weil Postgres die Abfrage
-erst übersetzt (JIT). Wen das stört, der schaltet es für die Datenbank ab: `ALTER DATABASE belegt SET jit = off;`
+Mit 60.000 Dokumenten brauchen Startseite und Tags eines Mitarbeiters mit Mailadressen rund eine Sekunde länger, weil
+Postgres die Abfrage erst übersetzt (JIT); die Liste läuft ohne. Wen das stört, der schaltet es für die Datenbank ab: `ALTER DATABASE belegt SET jit = off;`

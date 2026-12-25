@@ -1,4 +1,5 @@
 import { sql as query } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Scope } from "../../shared/roles.ts";
@@ -68,7 +69,7 @@ describe.skipIf(!testDatenbankUrl)("Wege der Suche und beste Treffer", () => {
       const mail = await add("Einladung.eml");
       await tx`insert into mails (dokument_id, verweise, von, an, kopie, betreff, text)
         values (${mail}, '{}', 'chef@geheim.example', '{}', '{}', 'Kündigung Mustermann', 'Bitte vertraulich behandeln')`;
-      const file = await add("anhang.pdf", { text: "Zeugnis und Abrechnung" });
+      const file = await add("anhang.pdf", { text: "Zeugnis und Abrechnung", titles: ["Akte Hausrat"] });
       await tx`insert into mail_anhaenge (mail_dokument_id, anhang_dokument_id, eingebettet) values (${mail}, ${file}, false)`;
       await tx`insert into dokument_tags (dokument_id, tag_id) values (${file}, ${tag})`;
       // Für die Reihenfolge: das unwichtigste zuletzt eingegangen
@@ -123,6 +124,19 @@ describe.skipIf(!testDatenbankUrl)("Wege der Suche und beste Treffer", () => {
     }
   });
 
+  it.each([
+    ["ein Ausschluss", "-Kündigung", ["anhang", "mit-tag"]],
+    ["Wort und Ausschluss", "Zeugnis -Kündigung", ["anhang"]],
+    ["ein Wort aus dem eigenen Text ausgeschlossen", "-Zeugnis", ["mit-tag"]],
+    ["mit OR", "Fahrrad or -geheim.example", ["anhang", "mit-tag"]],
+    ["eine Wortfolge ausgeschlossen", '-"Kündigung Mustermann"', ["anhang", "mit-tag"]],
+    ["eine Wortfolge über zwei Angaben", '"Hausrat Zeugnis"', ["anhang"]],
+  ])("wertet bei Anhängen fremder Mails nur deren eigenen Text aus: %s", async (_name, suche, expected) => {
+    const sicht = scope({ tags: [tag] });
+    for (const sortierung of ["neu", "treffer"] as const)
+      expect(await hits(suche, { sicht, sortierung })).toEqual(expected);
+  });
+
   it("verrät auch durch die Reihenfolge nichts aus einer Mail, die die Sicht nicht sieht", async () => {
     // Beide treffen über das Tag, mit-tag nennt es öfter; „Kündigung“ steht nur im Betreff der Mail zu anhang
     const suche = "Solaranlage or Kündigung";
@@ -156,9 +170,11 @@ describe.skipIf(!testDatenbankUrl)("Wege der Suche und beste Treffer", () => {
       await tx.execute(query`set local enable_seqscan = off`);
       const explain = {
         execute: async (q: ReturnType<typeof query>) => {
-          for (const r of await tx.execute(query`explain ${q}`)) plan.push(String(r["QUERY PLAN"]));
+          if (!new PgDialect().sqlToQuery(q).sql.startsWith("set "))
+            for (const r of await tx.execute(query`explain ${q}`)) plan.push(String(r["QUERY PLAN"]));
           return [];
         },
+        transaction: (run: (tx: unknown) => unknown) => run(explain),
       } as unknown as Datenbank;
       await anzahl(explain, { suche: "Fahrrad", heute: TODAY, notizen: true });
     });
