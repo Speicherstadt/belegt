@@ -2,10 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { canWrite, type Role } from "../../shared/roles.ts";
+import { DocumentAccesses } from "../components/AccessLog.tsx";
 import { Classification } from "../components/Classification.tsx";
 import { Deletion } from "../components/Deletion.tsx";
 import { Derivations } from "../components/Derivations.tsx";
 import { DocumentDetails, DocumentFacts } from "../components/DocumentDetails.tsx";
+import { DocumentError } from "../components/DocumentError.tsx";
 import { DocumentOrdnung } from "../components/DocumentOrdnung.tsx";
 import { EInvoice } from "../components/EInvoice.tsx";
 import { Forwardings } from "../components/Forwardings.tsx";
@@ -14,7 +16,7 @@ import { Notes } from "../components/Notes.tsx";
 import { OpenWith } from "../components/OpenWith.tsx";
 import { OriginalDownload } from "../components/OriginalDownload.tsx";
 import { PageEditor } from "../components/PageEditor.tsx";
-import { EmptyState, PageHeader } from "../components/PageHeader.tsx";
+import { PageHeader } from "../components/PageHeader.tsx";
 import { PdfPages } from "../components/PdfPages.tsx";
 import { extensionActive, RetentionExtension } from "../components/RetentionExtension.tsx";
 import { SealBadge } from "../components/SealBadge.tsx";
@@ -71,6 +73,16 @@ function MoreTab({ d, role, geloescht }: { d: Doc; role: Role | undefined; geloe
       {!verlaengert && (
         <Deletion dokumentId={d.id} einordnung={d.einordnung} vormalsAnders={d.vormalsAnders} loeschung={d.loeschung} />
       )}
+    </>
+  );
+}
+
+/** Reiter „Verlauf“: Angaben zum Dokument und, für den Inhaber, wer darauf zugriff */
+function HistoryTab({ d, role }: { d: Doc; role: Role | undefined }) {
+  return (
+    <>
+      <DocumentDetails d={d} />
+      {role === "inhaber" && <DocumentAccesses key={d.id} dokumentId={d.id} />}
     </>
   );
 }
@@ -162,7 +174,7 @@ export function DocumentPage() {
     return () => window.removeEventListener("keydown", taste);
   }, [vorher, weiter, folge, navigate]);
 
-  if (dok.error) return <EmptyState title={m.doc_not_found()} text="" />;
+  if (dok.error) return <DocumentError error={dok.error} retry={() => void dok.refetch()} />;
   if (!dok.data) return <p className="text-muted text-sm">{m.loading()}</p>;
   const d = dok.data;
   const geloescht = !!d.loeschung?.bestaetigtAm;
@@ -210,7 +222,7 @@ export function DocumentPage() {
       <Notes dokumentId={d.id} ich={ich.data} geloescht={geloescht} />
     ),
     weiteres: <MoreTab d={d} role={ich.data?.role} geloescht={geloescht} />,
-    verlauf: <DocumentDetails d={d} />,
+    verlauf: <HistoryTab d={d} role={ich.data?.role} />,
   };
   const reiterSichtbar = REITER.filter((r) => r !== "notizen" || (ich.data && ich.data.role !== "pruefer"));
 

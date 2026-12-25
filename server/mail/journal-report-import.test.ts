@@ -231,6 +231,22 @@ describe.skipIf(!testDatenbankUrl)("Journalberichte gegen Postgres", () => {
     expect(forEmployee[0]).not.toContain(BCC);
   });
 
+  it("trägt die enthaltene Mail im Zugriffsprotokoll ein, einen verweigerten Bericht nicht", async () => {
+    const id = await send(exchange, report("Protokolliert"));
+    await t.sql`update zugriffsprotokoll_einstellungen set an = true`;
+    try {
+      expect((await t.anfrage(`/api/dokumente/${id}/datei`, {}, employee)).status).toBe(403);
+      await (await t.anfrage(`/api/dokumente/zip?ids=${id}`, {}, employee)).arrayBuffer();
+      expect([...(await t.sql`select art from zugriffe`)]).toEqual([]);
+      expect((await t.anfrage(`/api/dokumente/${id}/enthaltene-mail`, {}, employee)).status).toBe(200);
+      expect([...(await t.sql`select art, dokument_id from zugriffe`)]).toEqual([
+        { art: "enthaltene_mail", dokument_id: id },
+      ]);
+    } finally {
+      await t.sql`update zugriffsprotokoll_einstellungen set an = false`;
+    }
+  });
+
   it("gibt den Bericht nicht per Link an Dritte; eine gewöhnliche Mail schon", async () => {
     const id = await send(exchange, report("Teilen"));
     const refused = await post(`/api/dokumente/${id}/links`, { tage: 1 });

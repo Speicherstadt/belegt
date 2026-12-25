@@ -19,6 +19,8 @@ export interface AccessField {
 interface ProviderTexts {
   name: string;
   doku: string;
+  /** Steht immer auf der Karte */
+  hinweis?: () => string;
   einleitung: () => string;
   dokuText: () => string;
   felder: (vorhanden: { mandant: string; clientId: string } | null) => AccessField[];
@@ -87,6 +89,7 @@ const microsoft: ProviderTexts = {
 const google: ProviderTexts = {
   name: "Google Workspace",
   doku: "https://belegt.store/eingang.html#firmenpostfaecher-google",
+  hinweis: m.company_google_untested,
   einleitung: m.company_google_lede,
   dokuText: m.company_google_docs,
   felder: () => [

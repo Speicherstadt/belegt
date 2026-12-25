@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ApiFehler, type Quelle } from "../lib/api.ts";
 import { CompanyAccessForm } from "./CompanyAccessForm.tsx";
+import { CompanyMailboxes } from "./CompanyMailboxes.tsx";
 import { FetchedFolderList } from "./FetchedFolderList.tsx";
 import { MailboxAction } from "./MailboxAction.tsx";
 import { MailboxEditForm, quelleAenderung } from "./MailboxEdit.tsx";
@@ -88,6 +89,11 @@ describe("Postfach, das noch nicht ganz abgeholt ist", () => {
 });
 
 describe("Formular des Firmenzugangs", () => {
+  it("sagt auf der Karte, dass Google Workspace noch nicht mit einer echten Domain erprobt ist", () => {
+    expect(zeichnen(<CompanyMailboxes anbieter="google" />)).toContain("nachgebauten Server");
+    expect(zeichnen(<CompanyMailboxes anbieter="microsoft" />)).not.toContain("nachgebauten Server");
+  });
+
   it("fragt je Anbieter, was der Zugang braucht", () => {
     const felder = (html: string) => [...html.matchAll(/<input[^>]* name="(\w+)"/g)].map((x) => x[1]);
     expect(felder(formular("microsoft"))).toEqual(["mandant", "clientId", "geheimnis", "postfach"]);

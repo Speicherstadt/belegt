@@ -351,8 +351,40 @@ describe.skipIf(!testDatenbankUrl)("Mails mit Bcc im Original gegen Postgres", {
     await new Promise<void>((ok) => server.close(ok));
     const contained = async (mail: string, cookie: string) =>
       (await t.anfrage(`/api/dokumente/${mail}/enthaltene-mail`, {}, cookie)).status;
+    await t.sql`update zugriffsprotokoll_einstellungen set an = true`;
     expect([await contained(id, everything), await contained(id, owner)]).toEqual([403, 200]);
+    // Nur die herausgegebene steht im Zugriffsprotokoll
+    expect([...(await t.sql`select u.email, z.art from zugriffe z join "user" u on u.id = z.user_id`)]).toEqual([
+      { email: "anna@example.org", art: "enthaltene_mail" },
+    ]);
+    await t.sql`delete from zugriffe`;
+    await t.sql`update zugriffsprotokoll_einstellungen set an = false`;
     expect(await contained(other, everything)).toBe(200);
+  });
+
+  it("trägt ein gesperrtes Original auf keinem Weg im Zugriffsprotokoll ein, ein freies genau einmal", async () => {
+    const locked = await add(eml("Protokoll gesperrt", [`Bcc: ${BCC}`]));
+    const open = await add(eml("Protokoll frei"));
+    const entries = async () => [...(await t.sql`select art, dokument_id from zugriffe order by id`)];
+    await t.sql`update zugriffsprotokoll_einstellungen set an = true`;
+    try {
+      for (const denied of [recipient, everything]) expect(await status(locked, denied)).toBe(403);
+      expect((await withToken(`/api/dokumente/${locked}/datei`)).status).toBe(403);
+      for (const path of ["links", "freigabe"])
+        expect((await post(`/api/dokumente/${locked}/${path}`, { tage: 1 })).status).toBe(409);
+      expect(Object.keys(await unzip(await zip([locked], recipient)))).toEqual(["nicht-enthalten.txt"]);
+      expect(await entries()).toEqual([]);
+
+      await unzip(await zip([locked, open], recipient));
+      expect(await entries()).toEqual([{ art: "zip", dokument_id: open }]);
+      await t.sql`delete from zugriffe`;
+      // Wer es bekommt, steht auch darin
+      expect(await status(locked, sender)).toBe(200);
+      expect(await entries()).toEqual([{ art: "original", dokument_id: locked }]);
+    } finally {
+      await t.sql`delete from zugriffe`;
+      await t.sql`update zugriffsprotokoll_einstellungen set an = false`;
+    }
   });
 
   it("gibt sie nicht an Dritte: Link, „Öffnen mit …“ und Workflow, auch über einen älteren Link", async () => {
@@ -386,8 +418,11 @@ describe.skipIf(!testDatenbankUrl)("Mails mit Bcc im Original gegen Postgres", {
       await t.sql`insert into weitergaben (dokument_id, workflow_id, workflow_name, position)
         values (${dokument}, ${workflow}, 'Senden', 0)`;
     const sent = vi.fn(async () => new Response("ok"));
+    await t.sql`update zugriffsprotokoll_einstellungen set an = true`;
     await weitergeben(t, { schluessel: t.schluessel, basisUrl: "http://localhost", abfragen: sent });
     expect(sent).toHaveBeenCalledTimes(1);
+    expect([...(await t.sql`select art, dokument_id from zugriffe`)]).toEqual([{ art: "workflow", dokument_id: open }]);
+    await t.sql`update zugriffsprotokoll_einstellungen set an = false`;
     expect(await t.sql`select stand, fehler from weitergaben where dokument_id = ${id}`).toEqual([
       { stand: "entfallen", fehler: expect.stringMatching(/Blindkopien/) },
     ]);

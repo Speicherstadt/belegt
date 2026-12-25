@@ -37,6 +37,8 @@ function ereignis(e: Ereignis): string {
     return e.aktion === "DELETE" ? m.event_field_removed({ name }) : m.event_field_set({ name });
   if (e.tabelle === "notizen") return e.aktion === "DELETE" ? m.event_note_removed() : m.event_note_added();
   if (e.tabelle === "notiz_widerrufe") return e.aktion === "DELETE" ? m.event_note_removed() : m.event_note_withdrawn();
+  if (e.tabelle === "zurueckgelegte_mails")
+    return e.detail ? m.event_mail_returned({ name: e.detail }) : m.event_mail_returned_somewhere();
   if (e.tabelle === "ableitungen")
     return e.richtung === "aus"
       ? m.event_derived_from({ operation: operationLabel(e.detail) })

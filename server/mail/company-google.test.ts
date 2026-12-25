@@ -236,6 +236,22 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Google Workspace", () 
     expect(doku).not.toMatch(/Microsoft 365|bernd@|Bernd/);
   });
 
+  it("nimmt keine Mail aus dem Archiv zurück, denn Belegt darf hier nur lesen", async () => {
+    await einrichten();
+    c.google.einliefern(anna, c.google.mailRoh(1));
+    await verbinden(anna, "alle");
+    await abrufen();
+    const [q] = (await (await c.senden("GET", "/api/quellen")).json()) as { id: string; ablage: boolean }[];
+    // Danach bietet die Oberfläche Postfächer als Ziel an (MailReturn.tsx)
+    expect(q!.ablage).toBe(false);
+    const id = (await c.t.sql`select dokument_id from mails`)[0]!.dokument_id as string;
+    c.google.stand.anfragen.length = 0;
+    const r = await c.senden("POST", `/api/dokumente/${id}/zuruecklegen`, { quelleId: q!.id, ordner: "archiv" });
+    expect([r.status, (await r.json()).fehler]).toEqual([409, expect.stringContaining("nur lesen")]);
+    expect(c.google.stand.anfragen).toEqual([]);
+    expect(await c.t.sql`select 1 from zurueckgelegte_mails`).toHaveLength(0);
+  });
+
   it("zeigt Mitarbeitern ihre eigenen Mails auch von hier und gibt Originale mit Blindkopien nur dem Absender", async () => {
     await einrichten();
     c.google.einliefern(

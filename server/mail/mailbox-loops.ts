@@ -33,7 +33,7 @@ async function pollMailboxesOnce(umgebung: Umgebung, schluessel: Buffer, optione
 }
 
 /**
- * Zwei Schleifen nebeneinander: Eine Runde über viele große Postfächer dauert lange, der Abgleich darf nicht auf sie warten. Fällig ist er
+ * Zwei Schleifen nebeneinander: Ein erster Abruf kann Tage dauern, der Abgleich darf nicht auf ihn warten. Fällig ist er
  * einmal am Tag (syncCompanyMailboxes), nach einem Fehler stündlich wieder. Ein Abruf, der gerade läuft, endet mit der
  * nächsten Mail, wenn der Abgleich sein Postfach als verschwunden meldet (abruf.ts).
  */
@@ -48,7 +48,7 @@ export function mailboxLoops(
         console.error(`Abruf fehlgeschlagen: ${errorMessage(err)}`);
         return false;
       });
-      // Ein großes Postfach macht gleich weiter; dazwischen kamen alle übrigen dran
+      // Ein großes Google-Postfach macht gleich weiter (gmail-source.ts); dazwischen kamen alle übrigen dran
       await schlafen(unfertig ? 1000 : minuten * 60_000);
     }
   };

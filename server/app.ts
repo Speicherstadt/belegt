@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { Status } from "../shared/api/access.ts";
 import { loadOpenInvitation } from "./access/invitations.ts";
 import { eingerichtet } from "./db/status.ts";
+import { accessLogMiddleware, accessLogRoutes } from "./http/access-log.ts";
 import { archiveViewRoutes } from "./http/archive-views.ts";
 import { benachrichtigungenRouten } from "./http/benachrichtigungen.ts";
 import { betriebRouten } from "./http/betrieb.ts";
@@ -85,6 +86,9 @@ export function createApp(umgebung?: AppUmgebung) {
     // Zuerst die Anmeldung, dann die Größe, dann die Bereiche: Die Grenze liest eine Anfrage ohne Längenangabe ganz ein
     zugangPruefen(app, umgebung);
 
+    // Um alle Bereiche herum: Was sie herausgeben, steht vorher im Zugriffsprotokoll, wenn der Inhaber es einschaltet
+    accessLogMiddleware(app, umgebung);
+
     // Bun nimmt für den Export aus Paperless-ngx große Anfragen an (server/index.ts); alle anderen bleiben bei der Grenze
     // für Uploads, auch die, die selbst keine setzen. Öffentliche Wege kommen ohne Nutzer hier an
     app.use("/api/*", (c, next) => {
@@ -93,6 +97,7 @@ export function createApp(umgebung?: AppUmgebung) {
     });
 
     zugangRouten(app, umgebung);
+    accessLogRoutes(app, umgebung);
     kontoRouten(app, umgebung);
     dokumenteRouten(app, umgebung);
     archiveViewRoutes(app, umgebung);

@@ -189,15 +189,6 @@ solange keine [Aktion nach dem Abholen](#nach-dem-abholen) vorgemerkt oder proto
 weil das Protokoll der Aktionen unveränderbar ist. Deaktivieren wirkt sofort: Ein laufender Abruf und laufende Aktionen
 enden vor der nächsten Mail. Nach dem Aktivieren geht es dort weiter.
 
-<span id="abschnitte"></span>**Große Postfächer** holt Belegt in Abschnitten: Nach etwa fünf Minuten kommen die übrigen dran, danach geht es genau
-dort weiter. So lange steht am Postfach „Noch nicht fertig“; das ist kein Fehler. Bei JMAP geht das nicht, dort läuft ein
-Abruf am Stück, ebenso wenn ein IMAP-Server seine Ordner neu nummeriert hat (UIDVALIDITY).
-
-**Kommt eine einzelne Mail nicht an**, macht Belegt mit den übrigen weiter: wenn Google sie nicht herausgibt oder ein
-IMAP-Server sie ohne Inhalt liefert. Am Postfach und auf der Startseite steht, wie viele fehlen, und jeder Abruf versucht
-es wieder. Das Postfach gilt trotzdem als abgerufen. Scheitern bei Google zehn neue in Folge, kommt wegen Netz oder Server
-gar nichts an oder fehlen in einem IMAP-Ordner mehr als hundert, ist es ein Fehler.
-
 Mit der Art **JMAP** (etwa bei Stalwart) holt Belegt die Sitzung unter `https://<Server>:<Port>/.well-known/jmap` und
 meldet sich mit Benutzer und Passwort an. Zeigt die Sitzung für API oder Download auf einen anderen Host oder Port,
 bricht der Abruf ab, damit die Zugangsdaten nur an diesen Server gehen. Der Ordner ist sein Name oder seine Rolle (`INBOX` für den Posteingang).
@@ -266,8 +257,8 @@ steht, gilt für Microsoft 365; [Google Workspace](#firmenpostfaecher-google) ke
 - **Was archiviert wird:** die Mail, wie Exchange sie per IMAP liefert, unverändert. Exchange speichert Mails in einem
   eigenen Format; dass das Byte für Byte der Mail beim Versand entspricht, sichert Microsoft nicht zu. Wer das braucht,
   nimmt für neue Mails das [SMTP-Journal](#smtp-journal).
-- **Erster Abruf:** Der Worker ruft Postfächer nacheinander ab, große in [Abschnitten](#abschnitte). Viele große zugleich
-  dauern entsprechend länger.
+- **Erster Abruf:** Der Worker ruft Postfächer nacheinander ab. Viele große Postfächer zugleich halten die anderen auf;
+  binde sie nach und nach an.
 
 Der Zugang gehört dem Inhaber: Nur er richtet ein, wählt aus und sieht die Liste. Das Geheimnis des Zugangs liegt
 verschlüsselt in der Datenbank und steht in keiner Antwort, keinem Log und keinem Protokoll. Name und Adresse von
@@ -331,6 +322,10 @@ bekommt eine Nummer hinter dem Namen.
 Belegt liest die Mails über die Gmail API mit einem Dienstkonto, nur mit Leserechten. Das geht nur mit einer Domain in
 Google Workspace, nicht mit privaten Gmail-Konten.
 
+!!! note "Noch nicht mit einer echten Domain erprobt"
+    Die Anbindung an Google Workspace ist bisher nur gegen einen nachgebauten Server getestet. Binde zuerst ein einzelnes
+    Postfach an und vergleiche die Zahl der Mails, bevor du dich darauf verlässt.
+
 **In Google Cloud**, als Person mit Rechten im Projekt:
 
 1. Ein eigenes Projekt für Belegt anlegen und darin die **Gmail API** und die **Admin SDK API** aktivieren.
@@ -363,7 +358,12 @@ Eine neue Freigabe kann bis zu 24 Stunden brauchen.
 - **Keine Aktion nach dem Abholen:** Belegt hat nur Leserechte. Markieren, Verschieben oder Löschen bräuchte
   Schreibrechte auf jedes Postfach der Domain.
 - **Dauer:** Google begrenzt die Abfragen je Konto und Minute. Der erste Abruf eines großen Postfachs kann deshalb
-  Stunden bis Tage dauern, in [Abschnitten](#abschnitte) neben den übrigen.
+  Stunden bis Tage dauern. Nach etwa fünf Minuten kommen die übrigen Postfächer dran, danach geht es genau dort weiter.
+  So lange steht am Postfach „Noch nicht fertig“; das ist kein Fehler.
+- **Einzelne Mail kommt nicht an:** Gibt Google eine Mail nicht heraus, macht Belegt mit den übrigen weiter. Am Postfach
+  und auf der Startseite steht, wie viele fehlen, und jeder Abruf versucht es wieder. Das Postfach gilt trotzdem als
+  abgerufen. Scheitern zehn neue in Folge oder kommt wegen Netz oder Server gar nichts an, ist es ein Fehler.
+- **Zurücklegen:** Eine archivierte Mail kann Belegt dort nicht wieder ablegen, auch dafür fehlt das Schreibrecht.
 - **Täglicher Vergleich:** Belegt fragt sonst nur nach Änderungen und liest einmal am Tag die ganze Liste der Kennungen.
   So fällt auf, was die Änderungen nicht nennen.
 - **Was archiviert wird:** die Mail, wie die Gmail API sie als Rohdaten liefert, unverändert. Dass das Byte für Byte der
@@ -386,7 +386,9 @@ gilt die Aktion in jedem abgerufenen Ordner, auch in künftigen, außer im Zielo
 Server den Ordner neu nummeriert (UIDVALIDITY), entfällt sie, und der nächste Abruf ordnet die Mail neu zu. Einen
 Fehler (Zielordner fehlt, Verbindung bricht ab) hält Belegt fest und versucht es höchstens fünfmal, nach 15, 30, 60 und
 120 Minuten. Schaltest du die Aktion ab, entfällt, was noch offen war. Jedes Ergebnis steht unter „Protokoll der
-Aktionen“ am Postfach, in einem Protokoll, das sich nicht ändern lässt, und im Audit-Log.
+Aktionen“ am Postfach, in einem Protokoll, das sich nicht ändern lässt, und im Audit-Log. Eine Mail,
+die du aus dem Archiv [zurückgelegt](#zuruecklegen) hast, bekommt keine Aktion mehr, ebenso nichts im Ordner „Aus dem
+Archiv“.
 
 **Löschen** musst du beim Einstellen ausdrücklich bestätigen; wer und wann, steht am Postfach und in der
 Verfahrensdokumentation. Gelöscht wird frühestens nach einer Wartezeit ab der Archivierung (Vorgabe 24 Stunden, 1 bis
@@ -401,6 +403,54 @@ beim Löschen. Bei JMAP nimmt Löschen eine Mail, die auch in anderen Ordnern li
 Gmail behandelt Löschen über IMAP nach seinen eigenen Einstellungen (oft nur Archivieren); bei IMAP
 ohne UIDPLUS löscht Belegt nicht und verschiebt nur mit MOVE, weil der Server sonst auch andere Mails im Ordner
 entfernen würde, die als gelöscht markiert sind; das Protokoll nennt den Fehler.
+
+### Mail ins Postfach zurücklegen { #zuruecklegen }
+
+Jemand hat eine Mail gelöscht, im Archiv liegt sie noch: Auf ihrer Seite legt der Inhaber sie mit **Ins Postfach
+zurücklegen** in eines der eingerichteten, aktiven Postfächer, auch bei Microsoft 365 (samt Firmenpostfächern) und
+Google. Vorgegeben ist der Ordner „Aus dem Archiv“, den Belegt bei Bedarf anlegt. Belegt verschickt dabei nichts.
+Mitarbeiter, Steuerberatung und API-Tokens können es nicht. Postfächer, die Belegt nur lesen darf, stehen nicht zur
+Wahl.
+
+- **Was ankommt:** das Original, Byte für Byte, als gelesen und mit dem Datum der Mail. Vorher prüft Belegt seinen
+  SHA-256; fehlt es oder passt er nicht, geht nichts ins Postfach. Aus einem [Journalbericht](#journalberichte) kommt
+  nur die enthaltene Mail zurück, denn der Bericht nennt auch Blindkopien. Mails aus einer PST sind aus Feldern
+  nachgebaut und kommen so zurück.
+- **Blindkopien:** Nennt das Original selbst welche (Zeile `Bcc`) oder lässt es sich nicht sicher lesen, warnt der
+  Dialog und legt es erst nach deiner Bestätigung ab, unverändert. Wer das Postfach liest, kann sie dann sehen. Die
+  Bestätigung steht im Audit-Log.
+- **Umgeschrieben:** Exchange speichert Mails in einem eigenen Format und kann die Kopie dabei ändern. Belegt liest sie
+  nach dem Ablegen zurück und sagt es dir, wenn es das sicher weiß.
+- **Nur einmal:** Liegt die Mail mit gleichem Inhalt schon im Ordner, legt Belegt keine zweite ab, auch wenn der letzte
+  Versuch mittendrin abbrach. Verglichen sind Message-ID, Absender, Empfänger, Reply-To, Betreff, Datum, Text, HTML und
+  Anhänge; eine andere Mail mit derselben Message-ID zählt nicht. Schreibt der Mailserver mehr um als Kopfzeilen,
+  Umbrüche und Zeichensatz, erkennt Belegt seine eigene Kopie nicht, und ein weiterer Klick legt noch eine ab. Wurde
+  Belegt selbst dabei beendet, geht der nächste Versuch nach fünf Minuten.
+- **JMAP:** Hat der Server die Mail schon in einem anderen Ordner, kommt sie zusätzlich in den gewählten. Lag sie im
+  Papierkorb oder Spam, holt Belegt sie dort heraus, sonst nähme das Leeren sie mit.
+- **Der Abruf lässt nichts aus:** Er erkennt eine zurückgelegte Mail an ihren Rohdaten wieder und legt kein zweites
+  Dokument an, gleich in welchem Ordner sie liegt, auch nicht für die Fassung, die Belegt nach dem Ablegen zurückgelesen
+  hat. Ist er nicht sicher, archiviert er lieber doppelt. Das kommt vor, wenn der Mailserver die Mail umschreibt und
+  gerade ein Abruf läuft, Belegt dazwischen abstürzt oder der Server nicht sagt, wo die Mail liegt.
+- **Sicher vor Aktionen:** Ein Ordner, aus dem Belegt [nach dem Abholen](#nach-dem-abholen) löscht oder verschiebt, ist
+  als Ziel gesperrt, ebenso ein Papierkorb. Holt ein Eintrag „alle Ordner“ ab, gilt das für jeden davon außer „Aus dem
+  Archiv“ auf der obersten Ebene, groß oder klein geschrieben: Was dort liegt, archiviert Belegt, führt aber nie eine
+  Aktion daran aus, auch nicht an Mails, die du selbst hineinlegst. Stellst du eine solche Aktion erst später ein oder schiebst du die Mail selbst in den Posteingang, bekommt
+  sie keine Aktion mehr, auch keine schon vorgemerkte (im Protokoll als entfallen). Hat der Mailserver sie verändert,
+  erkennt Belegt sie dort an der Message-ID, am Datum zusammen mit Betreff oder Absender. Fehlen
+  einer Fassung das Datum und einer die Message-ID, zählen Betreff und Absender zusammen. **Grenze:** Hat er alle diese
+  Angaben so verändert, dass keine Regel mehr passt, etwa Message-ID und Datum zugleich, ist sie außerhalb von „Aus dem Archiv“ für Belegt eine neue Mail: Es archiviert sie, und danach greift
+  die eingestellte Aktion. Umgekehrt kann eine andere Mail mit solchen gleichen Angaben im Postfach liegen bleiben. Willst
+  du die Mail loswerden, lösche sie im Postfach selbst.
+- **Protokoll:** Person, Mail, Postfach, Ordner, Zeit und Ergebnis stehen im Audit-Log, auch wenn der Mailserver
+  die Mail ablehnt. Scheitert schon die Verbindung oder ist der Ordner gesperrt, ging nichts ins Postfach, und es gibt
+  keinen Eintrag. Der Verlauf der Mail nennt jedes Ablegen. In wessen Postfach sie ging, sieht nur der Inhaber: Verlauf,
+  Nachweis und [Z3-Export](pruefung.md) nennen es anderen Zugängen und API-Tokens nicht. Ist das
+  [Zugriffsprotokoll](zugaenge.md#zugriffsprotokoll) an, steht dort ein Zugriff, ohne das Postfach; lässt er sich nicht
+  eintragen, geht nichts ins Postfach.
+
+Lehnt der Mailserver ab, nennt Belegt den Grund, etwa ein volles Postfach oder fehlende Schreibrechte. Die Rechte aus
+den Anleitungen oben reichen.
 
 ## Regeln
 

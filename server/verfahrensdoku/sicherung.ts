@@ -16,7 +16,7 @@ export function sicherungBeschreiben(b: BackupState): string[] {
   const absaetze: string[] = [];
   if (l)
     absaetze.push(
-      `Der Backup-Container sichert die Datenbank (pg_dump) und die Originale, verschlüsselt mit restic${l.ziel ? ` nach ${l.ziel}` : ""}${l.zeitplan ? `, ${l.zeitplan}` : ""}. Aufbewahrt werden 14 tägliche, 24 monatliche und 11 jährliche Stände. Die letzte Sicherung lief am ${zeit(l.am)}${l.snapshot ? ` (Stand ${l.snapshot})` : ""}.`,
+      `Der Backup-Container sichert die Datenbank (pg_dump, ohne die Einträge des Zugriffsprotokolls) und die Originale, verschlüsselt mit restic${l.ziel ? ` nach ${l.ziel}` : ""}${l.zeitplan ? `, ${l.zeitplan}` : ""}. Aufbewahrt werden 14 tägliche, 24 monatliche und 11 jährliche Stände. Die letzte Sicherung lief am ${zeit(l.am)}${l.snapshot ? ` (Stand ${l.snapshot})` : ""}.`,
     );
   absaetze.push(
     b.letzterTest

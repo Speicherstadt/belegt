@@ -56,6 +56,9 @@ const COMPANY_TEXT: Record<CompanyProvider, { zugriff: string; umfang: string }>
   },
 };
 
+const RETURN_PARAGRAPH =
+  "Einzelne archivierte Mails kann der Inhaber in ein Postfach zurücklegen. Belegt prüft vorher den SHA-256 des Originals; das Archiv ändert sich dabei nicht. Person, Mail, Postfach, Ordner, Zeit und Ergebnis stehen im Protokoll.";
+
 /**
  * Absatz zur Erfassung, wenn die Firma ihre Postfächer gesammelt anbindet. Die angebundenen stehen mit Adresse in der
  * Liste der Quellen; von den übrigen nennt der Text nur die Zahl, denn das Dokument geht auch an Prüfer
@@ -88,7 +91,7 @@ export async function describeMailboxes(
       quellen.length
         ? `Postfächer werden ${abrufMinuten === 1 ? "jede Minute" : `alle ${abrufMinuten} Minuten`} abgerufen (IMAP, JMAP oder Gmail API). Die Zugangsdaten liegen verschlüsselt (AES-256-GCM).`
         : "Es ist kein Postfach für den automatischen Abruf eingerichtet.",
-      quellen.length ? postfachAktionenAbsatz(quellen) : "",
+      quellen.length ? `${postfachAktionenAbsatz(quellen)} ${RETURN_PARAGRAPH}` : "",
       ...firma.map(companyMailboxParagraph),
     ],
     liste: quellen.map(

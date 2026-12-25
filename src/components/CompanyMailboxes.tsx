@@ -102,6 +102,7 @@ function AccessState({
  */
 export function CompanyMailboxes({ anbieter }: { anbieter: CompanyProvider }) {
   const id = `firmenpostfaecher-${anbieter}`;
+  const { name, hinweis } = COMPANY_TEXTS[anbieter];
   const queryClient = useQueryClient();
   const zeile = useRef<HTMLParagraphElement>(null);
   const titel = useRef<HTMLHeadingElement>(null);
@@ -129,8 +130,9 @@ export function CompanyMailboxes({ anbieter }: { anbieter: CompanyProvider }) {
   return (
     <section aria-labelledby={id} className={verwaltungsKarte}>
       <h2 id={id} ref={titel} tabIndex={-1} className="m-0 font-semibold text-base">
-        {m.company_mail_title({ anbieter: COMPANY_TEXTS[anbieter].name })}
+        {m.company_mail_title({ anbieter: name })}
       </h2>
+      {hinweis && <p className="m-0 text-sm">{hinweis()}</p>}
       {formular ? (
         <CompanyAccessForm
           anbieter={anbieter}

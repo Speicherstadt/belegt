@@ -1,5 +1,6 @@
 import type { Oeffnen } from "./abruf.ts";
 import { mailFolders } from "./mail-folders.ts";
+import type { ImapStore } from "./mailbox-store.ts";
 import { isTrashFolderName } from "./trash-folders.ts";
 
 /*
@@ -25,10 +26,14 @@ export interface Konto {
   schreibenFehler: number;
   /** Die nächste Aktion schlägt fehl, nachdem der Server sie ausgeführt hat (Verbindung bricht danach ab) */
   abbruchNachAktion: boolean;
+  /** Schreibt eine abgelegte Mail um, wie Exchange es darf */
+  umschreiben?: (roh: Uint8Array) => Uint8Array;
+  /** Präfix, unter dem der Server persönliche Ordner führt */
+  praefix?: string;
+  /** Lehnt das Ablegen einer Mail ab */
+  ablegenFehler?: Error;
   /** Dieser Ordner lässt sich nicht öffnen, mit diesem Fehler */
   ordnerFehler: Map<string, Error>;
-  /** Diese Mails liefert der Server ohne Inhalt */
-  ohneInhalt: Set<object>;
 }
 
 export const mailRoh = (n: number, kennung = "imap") =>
@@ -61,6 +66,41 @@ const alleMailordner = (k: Konto) =>
     }),
   );
 
+/** Ablegen einer Mail (mailbox-store.ts): sucht nur nach Message-ID oder Größe, wie IMAP SEARCH */
+function testAblage(
+  k: Konto,
+  neuerOrdner: () => Ordner,
+  schreiben: (beschreibung: string, tun: () => void) => Promise<void>,
+): ImapStore {
+  let offen: Ordner | null = null;
+  return {
+    async ensureFolder(name) {
+      const pfad = `${k.praefix ?? ""}${name}`;
+      if (!k.ordner.has(pfad)) k.ordner.set(pfad, neuerOrdner());
+      return pfad;
+    },
+    async open(pfad) {
+      offen = k.ordner.get(pfad)!;
+      return { uidValidity: offen.uidValidity };
+    },
+    async find({ messageId, size }) {
+      return [...offen!.mails]
+        .filter(([, m]) =>
+          messageId ? Buffer.from(m.roh).toString("latin1").includes(messageId) : m.roh.byteLength === size,
+        )
+        .map(([uid]) => uid);
+    },
+    async append(roh) {
+      if (k.ablegenFehler) throw k.ablegenFehler;
+      const uid = offen!.naechste++;
+      const mail = { roh: k.umschreiben?.(roh) ?? roh, flaggen: new Set(["\\Seen"]) };
+      await schreiben(`ablegen ${uid}`, () => offen!.mails.set(uid, mail));
+      return uid;
+    },
+    load: async (uid) => offen!.mails.get(uid)?.roh ?? null,
+  };
+}
+
 export function testPostfaecher() {
   const konten = new Map<string, Konto>();
   const konto = (benutzer: string) => {
@@ -72,7 +112,6 @@ export function testPostfaecher() {
         schreibenFehler: 0,
         abbruchNachAktion: false,
         ordnerFehler: new Map(),
-        ohneInhalt: new Set(),
       };
       konten.set(benutzer, k);
     }
@@ -122,10 +161,9 @@ export function testPostfaecher() {
     };
     return {
       uidValidity: o.uidValidity,
-      async *neue(seit, luecken = []) {
-        for (const uid of luecken) if (!o.mails.has(uid)) yield { uid, roh: null, weg: true };
-        for (const [uid, m] of [...o.mails].sort(([a], [b]) => a - b))
-          if (uid > seit || luecken.includes(uid)) yield { uid, roh: k.ohneInhalt.has(m) ? null : m.roh };
+      praefix: k.praefix,
+      async *neue(seit) {
+        for (const [uid, m] of [...o.mails].sort(([a], [b]) => a - b)) if (uid > seit) yield { uid, roh: m.roh };
       },
       ordner: async () => zielordner(k),
       alleOrdner: {
@@ -155,6 +193,7 @@ export function testPostfaecher() {
                   o.mails.delete(uid);
                 }),
             },
+            ablage: testAblage(k, neuerOrdner, schreiben),
           }
         : {}),
     };

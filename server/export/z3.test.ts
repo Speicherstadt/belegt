@@ -6,7 +6,9 @@ import { mailAufnehmen } from "../mail/import.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { zugangAnlegen } from "../test-zugaenge.ts";
-import { csv } from "./z3.ts";
+import { csv } from "./z3-csv.ts";
+import { deliveryRows, mailRows } from "./z3-mails.ts";
+import { fieldRows, tagRows } from "./z3-organization.ts";
 
 // Ohne ignoreBOM würde der Decoder das BOM still entfernen, das die Tabellen tragen sollen
 const strFromU8 = (bytes: Uint8Array) => new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
@@ -100,6 +102,23 @@ describe.skipIf(!testDatenbankUrl)("Z3-Export gegen Postgres", () => {
     expect((await asUser(owner)(`/api/dokumente/${deleted.id}/loeschung`, { method: "POST" })).status).toBe(201);
   });
   afterAll(() => t?.aufraeumen());
+
+  // Postgres nimmt je Abfrage höchstens 65 535 Parameter
+  it("exportiert auch Zeiträume mit mehr als 65 535 Dokumenten", async () => {
+    const [row] = await t.sql<{ ids: string[] }[]>`
+      select array_agg(gen_random_uuid()) || ${receipt.id}::uuid as ids from generate_series(1, 70000)`;
+    const ids = row!.ids;
+    expect(await mailRows(t.db, ids)).toEqual([]);
+    expect(await deliveryRows(t.db, ids)).toEqual([]);
+    expect((await tagRows(t.db, ids)).map((z) => [z[0], z[2]])).toEqual([
+      [receipt.id, "Auto"],
+      [receipt.id, "Steuer; 2026"],
+    ]);
+    expect((await fieldRows(t.db, ids)).map((z) => [z[0], z[2]])).toEqual([
+      [receipt.id, "Fällig"],
+      [receipt.id, "Summe"],
+    ]);
+  });
 
   it("liefert Originale, CSVs, index.xml, Prüfwert und Prüfsummen für den Zeitraum", async () => {
     const zip = await downloadExport(owner, `${year}-01-01`, `${year}-12-31`);

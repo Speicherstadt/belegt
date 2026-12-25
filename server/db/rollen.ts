@@ -205,7 +205,11 @@ const NUR_MIGRATION = ["belegt_seal_table", "belegt_audit_table", "belegt_seal_f
  * Einstellungen in genau einer Zeile, die die App ändert, aber nie löscht: Ohne die Zeile fiele etwa die Pflicht zum
  * zweiten Faktor still weg (server/access/two-factor.ts)
  */
-export const OHNE_LOESCHEN = ["anmeldung_einstellungen", "benachrichtigung_einstellungen"];
+export const OHNE_LOESCHEN = [
+  "anmeldung_einstellungen",
+  "benachrichtigung_einstellungen",
+  "zugriffsprotokoll_einstellungen",
+];
 
 /**
  * Rechte je Tabelle aus ihren Triggern: Wer per belegt_append_only nur ergänzt werden darf (versiegelte Tabellen ohne

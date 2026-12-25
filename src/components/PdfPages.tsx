@@ -1,6 +1,7 @@
 import { createPdfViewer, type PdfViewerLabels } from "@speicherstadt/pdf/viewer";
 import "@speicherstadt/pdf/viewer.css";
 import { useEffect, useRef } from "react";
+import { ACCESS_NOT_LOGGED } from "../../shared/access-log.ts";
 import { ApiFehler, api, dateiUrl, type Fassung, SEITEN_BREITEN, seiteUrl } from "../lib/api.ts";
 import { m } from "../paraglide/messages.js";
 
@@ -9,7 +10,7 @@ import { m } from "../paraglide/messages.js";
  * Speicher oder ihr Hash stimmt nicht mehr (server/http/seitenbilder.ts): Dann darf die Karte nicht sagen, das
  * Original liege unverändert im Archiv, und bietet es nicht zum Download an.
  */
-function fehlerText(fehler: unknown): { message: string; retry: boolean; download?: boolean } {
+export function pdfErrorText(fehler: unknown): { message: string; retry: boolean; download?: boolean } {
   const code = fehler instanceof ApiFehler ? fehler.code : undefined;
   const sicher = (was: string) => ({ message: `${was}. ${m.pdf_error_safe()}`, retry: false });
   if (fehler instanceof ApiFehler && fehler.status === 409)
@@ -18,6 +19,8 @@ function fehlerText(fehler: unknown): { message: string; retry: boolean; downloa
   if (code === "unreadable") return sicher(m.pdf_error_unreadable());
   if (code === "too-large") return sicher(m.pdf_error_too_large());
   if (code === "timeout" || code === "memory") return sicher(m.pdf_error_limit());
+  // Der Download scheiterte am selben Grund
+  if (code === ACCESS_NOT_LOGGED) return { message: m.access_log_not_logged(), retry: true, download: false };
   const was = fehler instanceof ApiFehler && fehler.status === 503 ? m.pdf_error_busy() : m.pdf_error_other();
   return { message: `${was}. ${m.pdf_error_safe_retry()}`, retry: true };
 }
@@ -92,7 +95,7 @@ export function PdfPages({
       // nicht zu zeigen ist
       download: { url: dateiUrl(dokumentId) },
       toolbar: ["pages", "zoom", "fit", "rotate", "search", "print"],
-      describeError: fehlerText,
+      describeError: pdfErrorText,
     });
     return () => viewer.destroy();
   }, [dokumentId, fassung]);

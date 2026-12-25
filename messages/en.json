@@ -133,6 +133,7 @@
   "event_seal": "Sealed",
   "event_other": "{aktion}",
   "doc_not_found": "This document does not exist.",
+  "doc_load_failed": "This document cannot be opened right now.",
   "audit_check": "Check now",
   "audit_ok": "Chain intact, all seals match.",
   "audit_problems": [
@@ -252,6 +253,26 @@
   "mail_thread": "Conversation",
   "mail_from_mail": "Attachment of the mail",
   "mail_no_subject": "(no subject)",
+  "mail_return_button": "Put back into mailbox",
+  "mail_return_title": "Put mail back into a mailbox",
+  "mail_return_hint": "Belegt stores a copy of the original there and sends nothing. The archive stays as it is.",
+  "mail_return_hint_report": "Belegt stores the contained mail there, not the journal report, and sends nothing. The archive stays as it is.",
+  "mail_return_mailbox": "Mailbox",
+  "mail_return_choose": "Choose a mailbox",
+  "mail_return_none": "There is no active mailbox. Add one under Sources.",
+  "mail_return_mailboxes_failed": "The mailboxes could not be loaded: {meldung}",
+  "mail_return_folder": "Folder",
+  "mail_return_folder_default": "{ordner} (default)",
+  "mail_return_folders_failed": "The other folders could not be loaded: {meldung}",
+  "mail_return_bcc_warning": "Blind copies (BCC): the original names some, or it cannot be read reliably. Belegt stores it unchanged. Anyone who reads this mailbox can see them there.",
+  "mail_return_bcc_confirm": "I understand, put it back anyway",
+  "mail_return_submit": "Put back",
+  "mail_return_running": "Putting back …",
+  "mail_return_close": "Close",
+  "mail_return_done": "The mail is now in “{ordner}” in the mailbox {postfach}.",
+  "mail_return_existing": "The mail is in “{ordner}” in the mailbox {postfach}. Belegt did not add a second one.",
+  "mail_return_compared": "It is not byte for byte identical. Belegt compared message ID, sender, recipients, Reply-To, subject, date, text, HTML and attachments.",
+  "mail_return_rewritten": "The mail server rewrote the copy when storing it. The original in the archive is unchanged.",
   "mail_deliveries": "Deliveries",
   "mail_deliveries_hint": "Sender and recipients the mail server named on delivery, including Bcc. Employees do not see this.",
   "mail_delivery_no_sender": "no sender (<>)",
@@ -725,6 +746,8 @@
   "notes_hint": "A note cannot be changed, only withdrawn. Auditors do not see notes.",
   "notes_add": "Add note",
   "notes_withdraw": "Withdraw",
+  "event_mail_returned": "Put back into mailbox: {name}",
+  "event_mail_returned_somewhere": "Put back into a mailbox",
   "event_note_added": "Note added",
   "event_note_withdrawn": "Note withdrawn",
   "event_note_removed": "Note removed with the deletion",
@@ -1841,6 +1864,7 @@
   "company_mail_remove_text": "Belegt deletes the app’s secret and the list of mailboxes. Archived mail stays. Remove or deactivate connected mailboxes under “Mailboxes” first.",
   "company_mail_removed": "Company access removed.",
   "company_google_lede": "This needs a service account in Google Cloud and an approval in the Admin console, both read-only. Technically the approval covers every mailbox of the domain; Belegt fetches only what you connect.",
+  "company_google_untested": "So far tested only against a simulated server, not yet with a real domain. Connect a single mailbox first and compare the number of messages.",
   "company_google_docs": "Guide for Google Cloud and the Admin console",
   "company_google_key": "Key file of the service account",
   "company_google_key_help": "The JSON file from Google Cloud. Belegt stores the key encrypted and never shows it again; delete the file afterwards.",
@@ -1874,5 +1898,67 @@
         "anzahlPlural=other": "{anzahl} mails did not arrive."
       }
     }
-  ]
+  ],
+  "access_log_not_logged": "Belegt could not log the access, so it does not show the document. Try again in a moment.",
+  "access_log_change_saved": "Your change is saved. Belegt could not log the access, so it does not show the new state. Reload the page in a moment.",
+  "access_log_title": "Access log",
+  "access_log_intro": "Records who opens or downloads which document, including through API tokens and workflows. Without IP addresses or search terms. Only you see it, under “Accesses” and in a document’s history.",
+  "access_log_on": [
+    {
+      "declarations": ["input tage", "local tagePlural = tage: plural"],
+      "selectors": ["tagePlural"],
+      "match": {
+        "tagePlural=one": "On. Belegt deletes each entry after {tage} day.",
+        "tagePlural=other": "On. Belegt deletes each entry after {tage} days."
+      }
+    }
+  ],
+  "access_log_off": "Off. Belegt does not record accesses.",
+  "access_log_before": "Clarify before switching on",
+  "access_log_before_basis": "Legal basis and purpose, because the log contains personal data of your staff.",
+  "access_log_before_council": "Whether the works council has to be involved, if there is one.",
+  "access_log_before_days": "How long the entries are needed. 30 days is only a suggestion.",
+  "access_log_no_advice": "Ask your data protection or employment law expert; Belegt cannot answer this.",
+  "access_log_days": "Retention in days",
+  "access_log_days_hint": "A shorter period deletes older entries immediately, a longer one also applies to existing entries. The backup container leaves the entries out of its backups; other copies of the database may keep them longer.",
+  "access_log_save": "Save period",
+  "access_log_switch_on": "Switch on",
+  "access_log_switch_off": "Switch off",
+  "access_log_show": "View accesses",
+  "access_log_notice": [
+    {
+      "declarations": ["input tage", "local tagePlural = tage: plural"],
+      "selectors": ["tagePlural"],
+      "match": {
+        "tagePlural=one": "Belegt records which documents you open or download. The owner can see this; it is deleted after {tage} day.",
+        "tagePlural=other": "Belegt records which documents you open or download. The owner can see this; it is deleted after {tage} days."
+      }
+    }
+  ],
+  "accesses_title": "Accesses",
+  "accesses_intro": "Who opened or downloaded which document, newest first.",
+  "accesses_settings": "Set up under Access",
+  "accesses_filter_who": "Person or program",
+  "accesses_filter_all": "All",
+  "accesses_filter_reset": "Reset filter",
+  "accesses_one_document": "Only accesses to one document.",
+  "accesses_none": "No accesses",
+  "accesses_none_filter": "There are no entries for this filter.",
+  "accesses_all": "View all {anzahl} accesses",
+  "accesses_deleted": "deleted",
+  "accesses_token": "API token “{name}”",
+  "accesses_workflow": "Workflow “{name}”",
+  "accesses_withdrawn": "{name} (withdrawn)",
+  "accesses_kind_opened": "Opened",
+  "accesses_kind_original": "Original downloaded",
+  "accesses_kind_contained_mail": "Contained mail downloaded",
+  "accesses_kind_searchable": "Searchable PDF downloaded",
+  "accesses_kind_view": "PDF view downloaded",
+  "accesses_kind_zip": "Downloaded in a ZIP",
+  "accesses_kind_z3": "In the Z3 export",
+  "accesses_kind_open_with": "Opened with another program",
+  "accesses_kind_returned": "Sent to a mailbox to put it back",
+  "accesses_kind_mcp": "Read through MCP",
+  "accesses_kind_workflow": "Original sent",
+  "accesses_kind_workflow_unanswered": "Sending attempted, no reply from the recipient yet"
 }

@@ -13,8 +13,13 @@ const FULL_LIST_MS = 24 * 3_600_000;
 const MAX_FAILURES_IN_A_ROW = 10;
 /** So oft gilt ein Netz- oder Serverfehler bei derselben Mail als Störung; danach liegt es wohl an ihr */
 const MAX_DISRUPTIONS = 10;
+/**
+ * Nach dieser Zeit kommen die übrigen Postfächer dran, und der nächste Abruf macht dort weiter: Der erste Abruf eines
+ * großen Postfachs dauert sonst Tage, in denen anderswo gelöschte Mails verloren gingen
+ */
+const SLICE_MS = 5 * 60_000;
 const CHUNK = 1000;
-/** So viele wartende Kennungen lädt ein Abruf höchstens; mehr schafft ein Abschnitt kaum (fetch-slice.ts) */
+/** So viele wartende Kennungen lädt ein Abruf höchstens; mehr schafft er in seiner Zeit kaum */
 const PAGE = 2000;
 
 type SourceRow = Pick<
@@ -25,10 +30,6 @@ type SourceRow = Pick<
 export interface GmailSteps {
   aufnehmen: (roh: Uint8Array, id: string) => Promise<void>;
   speichern: (stand: { jmapStand: string; vollabgleichAm?: Date }) => Promise<unknown>;
-  /** Die Zeit dieses Abschnitts ist um (fetch-slice.ts) */
-  zeitUm: () => boolean;
-  /** Es warten noch welche auf den nächsten Abruf */
-  unfertig: () => void;
 }
 
 const hier = (quelleId: string, id: string) => and(eq(gmailMessages.quelleId, quelleId), eq(gmailMessages.gmailId, id));
@@ -55,15 +56,16 @@ const pending = (db: Datenbank, quelleId: string) =>
  * Holt neue Mails einer Quelle aus Google Workspace. Erst kommen alle neuen Kennungen in die Warteschlange
  * (quellen_gmail_mails), dann rückt der Stand vor, dann holt Belegt sie einzeln: So überspringt weder ein Abbruch noch das
  * Ende eines Abschnitts etwas. Eine Mail, die Google nicht hergibt, bleibt eingereiht und steht für sich am Postfach
- * (missing-mails.ts), denn der Abruf selbst ist gelungen
+ * (missing-mails.ts), denn der Abruf selbst ist gelungen. unfertig: Es warten noch welche auf den nächsten Abruf
  */
 export async function fetchGmailSource(
   db: Datenbank,
   q: SourceRow,
   geheimnis: string,
-  { aufnehmen, speichern, zeitUm, unfertig }: GmailSteps,
-  optionen: GmailOptions,
-): Promise<void> {
+  { aufnehmen, speichern }: GmailSteps,
+  { abschnittMs = SLICE_MS, ...optionen }: GmailOptions & { abschnittMs?: number },
+): Promise<{ unfertig: boolean }> {
+  const ende = Date.now() + abschnittMs;
   const label = q.alleOrdner ? null : q.ordner;
   const gmail = openGmail(geheimnis, q.benutzer, label, optionen);
   const jetzt = new Date();
@@ -74,13 +76,13 @@ export async function fetchGmailSource(
   await speichern({ jmapStand: stand, ...(geaendert ? {} : { vollabgleichAm: jetzt }) });
 
   const offen = await pending(db, q.id);
-  const lauf = { neueInFolge: 0, inFolge: 0, angekommen: 0 };
+  const lauf = { neueInFolge: 0, inFolge: 0, angekommen: 0, nochNeue: false };
   /** Netz oder Server; am Postfach steht der Grund, solange sonst nichts ankommt */
   const stoerung: { fehler?: unknown } = {};
   for (const [i, { id, pruefen, versuche }] of offen.entries()) {
     // Mindestens eine je Abschnitt, sonst käme er nie voran
-    if (i > 0 && zeitUm()) {
-      if (versuche === 0) unfertig();
+    if (i > 0 && Date.now() >= ende) {
+      lauf.nochNeue = versuche === 0;
       break;
     }
     const mail = await gmail.load(id, pruefen).catch((fehler: unknown) => {
@@ -109,5 +111,5 @@ export async function fetchGmailSource(
   if (stoerung.fehler && (nichtsGeht || !lauf.angekommen)) throw stoerung.fehler;
   if (nichtsGeht) throw new Error("Google gibt gerade keine Mails heraus; der nächste Abruf versucht es wieder");
   // Eine volle Seite: Dahinter warten wohl noch ungeholte
-  if (offen.length === PAGE && offen.at(-1)?.versuche === 0) unfertig();
+  return { unfertig: lauf.nochNeue || (offen.length === PAGE && offen.at(-1)?.versuche === 0) };
 }

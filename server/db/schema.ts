@@ -25,6 +25,7 @@ import { companyMailboxes } from "./schema-company-mail.ts";
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 export * from "./auth-schema.ts";
+export * from "./schema-access-log.ts";
 export * from "./schema-alltag.ts";
 export * from "./schema-archivfassung.ts";
 export * from "./schema-betrieb.ts";
@@ -249,14 +250,12 @@ export const quellen = pgTable(
     /** Alle Ordner mit Mails statt nur ordner; der Stand je Ordner steht dann in quellen_ordner (server/mail/all-folders.ts) */
     alleOrdner: boolean("alle_ordner").notNull().default(false),
     letzteUid: bigint("letzte_uid", { mode: "number" }).notNull().default(0),
-    /** Bis letzte_uid übersprungen und noch zu holen (server/mail/fetch-folder.ts) */
-    fehlendeUids: bigint("fehlende_uids", { mode: "number" }).array().notNull().default(sql`'{}'::bigint[]`),
     uidValidity: bigint("uid_validity", { mode: "number" }),
     letzterAbruf: timestamp("letzter_abruf", { withTimezone: true }),
     letzterFehler: text("letzter_fehler"),
     /** Letzter Abruf ohne Fehler; für die Benachrichtigung „seit X Tagen nicht abgerufen“ */
     letzterErfolg: timestamp("letzter_erfolg", { withTimezone: true }),
-    /** Der letzte Abruf hörte nach seiner Zeit auf und ist noch nicht fertig (server/mail/fetch-slice.ts); kein Fehler */
+    /** Gmail: Der letzte Abruf hörte nach seiner Zeit auf und ist noch nicht fertig (server/mail/gmail-source.ts); kein Fehler */
     abrufUnfertig: boolean("abruf_unfertig").notNull().default(false),
     aktiv: boolean("aktiv").notNull().default(true),
     erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
@@ -343,8 +342,6 @@ export const mailboxFolders = pgTable(
     /** null: noch nicht abgerufen */
     uidValidity: bigint("uid_validity", { mode: "number" }),
     letzteUid: bigint("letzte_uid", { mode: "number" }).notNull().default(0),
-    /** Bis letzte_uid übersprungen und noch zu holen (server/mail/fetch-folder.ts) */
-    fehlendeUids: bigint("fehlende_uids", { mode: "number" }).array().notNull().default(sql`'{}'::bigint[]`),
     fehler: text("fehler"),
   },
   (t) => [primaryKey({ columns: [t.quelleId, t.ordnerHash] })],

@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { isReturnFolder } from "../../shared/api/documents.ts";
 import type { FetchResult, MailboxFolder, MailSource } from "../../shared/api/operations.ts";
 import { canWriteToMailbox } from "../../shared/mailbox-kinds.ts";
 import { decrypt, encrypt } from "../crypto.ts";
@@ -13,31 +14,38 @@ import { fetchAllFolders } from "./all-folders.ts";
 import { assertCompanyMailbox, loadCompanyApp } from "./company-access.ts";
 import { CompanyAccessError, NO_COMPANY_ACCESS } from "./company-access-error.ts";
 import { microsoftMailToken } from "./company-providers.ts";
-import { fetchFolder, type NewMail } from "./fetch-folder.ts";
-import { SliceEndError, startSlice } from "./fetch-slice.ts";
+import { fetchFolder } from "./fetch-folder.ts";
 import { fetchGmailSource, GMAIL_READ_ONLY } from "./gmail-source.ts";
 import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
 import type { MailFolder } from "./mail-folders.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
+import type { ImapStore } from "./mailbox-store.ts";
 import { missingMails } from "./missing-mails.ts";
 import { accessToken, type OAuthKonfig } from "./oauth.ts";
 import { abrufFehler } from "./pruefen.ts";
+import { returnedMail } from "./returned-mails.ts";
 import { type Bearbeiten, type MailboxActionResult, runMailboxActions } from "./run-actions.ts";
 
 /** Ein geöffnetes Postfach; die Umsetzung mit imapflow steht in imapflow.ts, Tests nehmen eine eigene */
 export interface Postfach {
   uidValidity: number;
-  /** Erst die fehlenden (FolderState) noch einmal, dann Nachrichten mit UID größer als seitUid */
-  neue(seitUid: number, fehlende?: number[]): AsyncIterable<NewMail>;
+  /** Nachrichten mit UID größer als seitUid, aufsteigend */
+  neue(seitUid: number): AsyncIterable<{ uid: number; roh: Uint8Array }>;
   schliessen(): Promise<void>;
+  /** IMAP: Präfix, unter dem der Server persönliche Ordner führt (RFC 2342), etwa „INBOX.“ */
+  praefix?: string;
   /** Alle Ordner des Kontos, für die Wahl des Zielordners */
   ordner?(): Promise<Ordner[]>;
   /** Für Quellen mit allen Ordnern: die Ordner mit Mails, und einen davon statt des bisherigen öffnen, nur lesend */
   alleOrdner?: { auflisten(): Promise<MailFolder[]>; oeffnen(pfad: string): Promise<{ uidValidity: number }> };
   /** Nur mit schreiben geöffnet: Aktionen nach dem Abholen (server/mail/run-actions.ts), je Mail über die UID */
   bearbeiten?: Bearbeiten;
+  /** Nur mit schreiben geöffnet: eine archivierte Mail ablegen (server/mail/return-mail.ts) */
+  ablage?: ImapStore;
 }
+
+export type { Bearbeiten };
 
 /**
  * Ein Ordner des Kontos: id ist bei IMAP der volle Pfad, bei JMAP die Mailbox-ID; pfad zum Anzeigen; papierkorb, wenn
@@ -66,7 +74,7 @@ export interface AbrufOptionen {
   oauth?: OAuthKonfig;
   /** Pause, wenn Google die Anfragen begrenzt (gmail.ts); für Tests */
   warten?: (ms: number) => Promise<unknown>;
-  /** Wie lange ein Abruf je Postfach am Stück läuft (fetch-slice.ts); für Tests */
+  /** Wie lange ein Abruf je Google-Postfach am Stück läuft (gmail-source.ts); für Tests */
   abschnittMs?: number;
 }
 
@@ -86,11 +94,10 @@ export const QuelleEingabe = z.object({
 
 /** Quelle ohne Chiffrat, für Antworten an die Oberfläche */
 export type QuelleOhneGeheimnis = MailSource;
-export const ohneGeheimnis = ({
-  ciphertext: _,
-  fehlendeUids: __,
-  ...q
-}: typeof quellen.$inferSelect): QuelleOhneGeheimnis => q;
+export const ohneGeheimnis = ({ ciphertext: _, ...q }: typeof quellen.$inferSelect): QuelleOhneGeheimnis => ({
+  ...q,
+  ablage: canWriteToMailbox(q),
+});
 
 export async function anlegen(
   db: Datenbank,
@@ -278,10 +285,6 @@ async function abrufDurchfuehren(
   if (!q) throw new Error("Quelle nicht gefunden");
   const akteur = quellenAkteur(q);
   const ergebnis: AbrufErgebnis = { neu: 0, doppelt: 0, anhaengeVorhanden: 0, fehler: null };
-  const unfertig = () => {
-    ergebnis.unfertig = true;
-  };
-  const { zeitUm, neuNummeriert } = startSlice(optionen.abschnittMs);
   // Stand nur fortschreiben, solange das Postfach noch dort liegt, wo der Abruf begann (sonst hat ein Ändern ihn zurückgesetzt)
   // und dieser Lauf die Sperre hält (sonst schreibt ein verdrängter Lauf über den Stand des anderen)
   const unveraendert = and(
@@ -294,8 +297,6 @@ async function abrufDurchfuehren(
   );
   // Erst nach der Aufnahme (Transaktion festgeschrieben) vorgemerkt; scheitert die Aufnahme, gibt es keine Aktion
   const aufnehmen = async (roh: Uint8Array, adresse: MailboxMessageAddress) => {
-    // JMAP merkt sich den Stand erst am Ende und finge von vorn an; Gmail hört selbst auf (gmail-source.ts)
-    if (q.art === "imap" && ergebnis.neu + ergebnis.doppelt > 0 && zeitUm()) throw new SliceEndError();
     // Hat ein anderer Abruf die Sperre übernommen, nimmt dieser nichts mehr auf
     // Ein Datenbankfehler hier trägt die Anweisung samt Parametern: nur ein fester Satz geht ins Ergebnis und ins Audit-Log
     const gehalten = await herzschlag(db, q.id, inhaber).catch(() => {
@@ -304,11 +305,17 @@ async function abrufDurchfuehren(
     if (!gehalten) throw new Error("Ein anderer Abruf hat das Postfach übernommen");
     await assertActive(db, q.id);
     if (q.firmenpostfachId) await assertCompanyMailbox(db, q.id);
+    // Aus dem Archiv zurückgelegt: Der Mailserver kann sie umgeschrieben haben, und keine Aktion darf sie wieder wegräumen
+    const returned = await returnedMail(db, q, roh, adresse);
+    if (returned?.archived) {
+      ergebnis.doppelt++;
+      return;
+    }
     const { id, neu, anhaengeVorhanden } = await mailAufnehmen(umgebung, roh, "mail", akteur);
     ergebnis.anhaengeVorhanden += anhaengeVorhanden;
     if (neu) ergebnis.neu++;
     else ergebnis.doppelt++;
-    if (q.aktion === "keine") return;
+    if (q.aktion === "keine" || returned || isReturnFolder(adresse.folder, postfach?.praefix)) return;
     // Was schon im Zielordner liegt, bekäme dort bei jedem Verschieben eine neue UID und käme endlos wieder
     if (q.aktion === "verschieben" && adresse.folder === q.aktionZiel) return;
     // Nach einem Wechsel der Adresse gelten UID und Benutzer nicht mehr: nichts vormerken, was dem alten Postfach gehörte.
@@ -327,8 +334,8 @@ async function abrufDurchfuehren(
       mitAkteur(db, akteur, (tx) => tx.update(quellen).set(stand).where(unveraendert));
     const mitKennung = (roh: Uint8Array, id: string) => aufnehmen(roh, { folder: q.ordner, jmapId: id });
     if (q.art === "gmail") {
-      const schritte = { aufnehmen: mitKennung, speichern: standSetzen, zeitUm, unfertig };
-      await fetchGmailSource(db, q, geheimnisse[0]!, schritte, optionen);
+      const schritte = { aufnehmen: mitKennung, speichern: standSetzen };
+      if ((await fetchGmailSource(db, q, geheimnisse[0]!, schritte, optionen)).unfertig) ergebnis.unfertig = true;
       return ergebnis;
     }
     const zugang = await zugangZu(db, schluessel, q, akteur, optionen);
@@ -339,23 +346,18 @@ async function abrufDurchfuehren(
       return ergebnis;
     }
     postfach = await oeffnen(zugang);
-    if (q.alleOrdner)
-      await fetchAllFolders({ db, q, inhaber, geheimnisse }, postfach, { aufnehmen, neuNummeriert, unfertig });
+    if (q.alleOrdner) await fetchAllFolders({ db, q, inhaber, geheimnisse }, postfach, aufnehmen);
     else
       await fetchFolder(postfach.neue, q.ordner, postfach.uidValidity, q, {
         aufnehmen,
-        neuNummeriert,
         speichern: (stand) => mitAkteur(db, akteur, (tx) => tx.update(quellen).set(stand).where(unveraendert)),
       });
   } catch (err) {
     if (err instanceof MailboxInactiveError) ergebnis.deaktiviert = true;
-    else if (err instanceof SliceEndError) unfertig();
     // Nie das Objekt, nie die Rohantwort des Servers: bei erkanntem Grund ein fester Satz
     else ergebnis.fehler = abrufFehler(err, geheimnisse);
   } finally {
     await postfach?.schliessen().catch(() => {});
-    // Nach einem Fehler nicht gleich weiter, sondern im normalen Abstand (mailbox-loops.ts)
-    if (ergebnis.fehler) delete ergebnis.unfertig;
     await mitAkteur(db, akteur, (tx) =>
       tx
         .update(quellen)

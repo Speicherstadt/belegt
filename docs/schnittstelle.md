@@ -14,7 +14,7 @@ unter `/api/openapi.json`; alle Aufrufe stehen in [`api.md`](api.md).
 Unter **Quellen › Schnittstelle** legt der Inhaber ein Token an und kopiert es einmal (Knopf „Kopieren“). Das Programm schickt es als
 `Authorization: Bearer belegt_…`. Mit dem Recht **Lesen** liest es Dokumente, Originale, Mails und Verlauf, mit
 **Lesen, aufnehmen und einordnen** nimmt es zusätzlich Dateien und Mails auf und ordnet ein. Löschen, bestätigen und
-Einstellungen ändern kann kein Token, und die [Empfänger im Umschlag einer Mail](eingang.md#umschlag) (BCC) sieht keins und findet auch keins über `mailTo` oder `an:`; statt eines [Journalberichts von Exchange](eingang.md#journalberichte) liest es die enthaltene Mail, und Originale mit Blindkopien bekommt es [nicht](#originale-mit-blindkopien). Im Protokoll steht `token:<Name>`.
+Einstellungen ändern kann kein Token, und die [Empfänger im Umschlag einer Mail](eingang.md#umschlag) (BCC) sieht keins und findet auch keins über `mailTo` oder `an:`; statt eines [Journalberichts von Exchange](eingang.md#journalberichte) liest es die enthaltene Mail, und Originale mit Blindkopien bekommt es [nicht](#originale-mit-blindkopien). Im Protokoll steht `token:<Name>`. Ist das [Zugriffsprotokoll](zugaenge.md#zugriffsprotokoll) an, steht dort auch jedes Dokument, das ein Token liest, auch über MCP.
 
 ### Originale mit Blindkopien { #originale-mit-blindkopien }
 

@@ -22,6 +22,7 @@ const quelle: Quelle = {
   letzterAbruf: null,
   letzterFehler: null,
   aktiv: true,
+  ablage: true,
   aktion: "keine",
   aktionZiel: null,
   aktionZielPfad: null,

@@ -67,7 +67,6 @@ describe.skipIf(!testDatenbankUrl)("Migration der Firmenpostfächer", () => {
           alle_ordner: false,
           abruf_unfertig: false,
           vollabgleich_am: null,
-          fehlende_uids: [],
         })),
       );
       expect([...(await sql`select * from belegt_integrity_problems(100)`)]).toEqual([...kette]);
@@ -125,10 +124,9 @@ describe.skipIf(!testDatenbankUrl)("Migration der Firmenpostfächer", () => {
       ];
       const [quellen, ordnerVorher, kette, log] = await lesen();
       await migrieren(bestand);
-      const neu = { fehlende_uids: [] };
       expect(await lesen()).toEqual([
-        quellen!.map((q) => ({ ...q, ...neu, abruf_unfertig: false, vollabgleich_am: null })),
-        ordnerVorher!.map((o) => ({ ...o, ...neu })),
+        quellen!.map((q) => ({ ...q, abruf_unfertig: false, vollabgleich_am: null })),
+        ordnerVorher,
         kette,
         log,
       ]);

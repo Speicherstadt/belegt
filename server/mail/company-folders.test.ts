@@ -221,41 +221,6 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
     expect((await ordner()).filter((o) => o.fehler).map((o) => o.ordner)).toEqual([lang]);
   });
 
-  it("holt in Abschnitten: Nach einem kommt das nächste Postfach, der nächste Abruf macht genau dort weiter", async () => {
-    anlegen("Kunden");
-    for (const ordner of ["INBOX", "INBOX", "Kunden", "Kunden"]) einliefern(ordner);
-    await verbinden(ANNA, "alle");
-    const abschnitt = async () =>
-      Object.values(
-        await alleAbrufen(c.t, c.t.schluessel, c.ms.oeffnen, { abfragen: c.ms.abfragen, abschnittMs: 0 }),
-      ).map((r) => [r.neu, r.doppelt, r.fehler, r.unfertig ?? false]);
-    expect(await abschnitt()).toEqual([[1, 0, null, true]]);
-    expect(await abschnitt()).toEqual([[1, 0, null, true]]);
-    expect(await abschnitt()).toEqual([[1, 0, null, true]]);
-    expect((await quelle()).letzter_fehler).toBeNull();
-    expect(await abschnitt()).toEqual([[1, 0, null, false]]);
-    expect(await abschnitt()).toEqual([[0, 0, null, false]]);
-    expect(await anzahl("mails")).toBe(4);
-  });
-
-  it("holt ohne Abschnitte zu Ende, wenn der Server bei jeder Sitzung neu nummeriert", async () => {
-    anlegen("Kunden");
-    for (const ordner of ["INBOX", "INBOX", "Kunden", "Kunden"]) einliefern(ordner);
-    await verbinden(ANNA, "alle");
-    const abschnitt = async () => {
-      for (const o of konto().values()) o.uidValidity++;
-      const [r] = Object.values(
-        await alleAbrufen(c.t, c.t.schluessel, c.ms.oeffnen, { abfragen: c.ms.abfragen, abschnittMs: 0 }),
-      );
-      return [r!.fehler, r!.unfertig ?? false];
-    };
-    expect(await abschnitt()).toEqual([null, true]);
-    // Sonst finge jeder Abschnitt von vorn an, und der Worker machte ohne Pause weiter
-    expect(await abschnitt()).toEqual([null, false]);
-    expect(await anzahl("mails")).toBe(4);
-    expect(await abschnitt()).toEqual([null, false]);
-  });
-
   it("hört auf, sobald es deaktiviert ist, auch zwischen zwei Ordnern, und sagt es in der Liste", async () => {
     anlegen("Kunden");
     for (const o of ["INBOX", "Kunden"]) einliefern(o);
@@ -319,34 +284,5 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
     expect(doku).toContain("auf outlook.office365.com, alle Ordner; nach dem Abholen");
     expect(doku).toContain("angebunden: 1 (Liste unten)");
     expect(doku).not.toContain("Privat");
-  });
-
-  it("hält eine Mail, die der Server ohne Inhalt liefert, am Postfach sichtbar und holt sie später nach", async () => {
-    anlegen("Kunden");
-    const uid = einliefern("Kunden");
-    einliefern("Kunden");
-    einliefern("INBOX");
-    const mail = konto().get("Kunden")!.mails.get(uid)!;
-    c.ms.postfach(ANNA, { gesendet: "" }).ohneInhalt.add(mail);
-    await verbinden(ANNA, "alle");
-    const lauf = async () => Object.values(await abrufen()).map((r) => [r.neu, r.doppelt, r.fehler, r.refused ?? 0]);
-    const sichtbar = async () => (await (await senden("GET", "/api/quellen")).json())[0].refusedMails;
-    expect(await lauf()).toEqual([[2, 0, null, 1]]);
-    expect(await lauf()).toEqual([[0, 0, null, 1]]);
-    expect(await sichtbar()).toBe(1);
-    c.ms.postfach(ANNA, { gesendet: "" }).ohneInhalt.clear();
-    expect(await lauf()).toEqual([[1, 0, null, 0]]);
-    expect(await sichtbar()).toBe(0);
-    expect(await anzahl("mails")).toBe(3);
-  });
-
-  it("hält an, wenn der Server viele Mails ohne Inhalt liefert, statt sich alle zu merken", async () => {
-    const kaputt = c.ms.postfach(ANNA, { gesendet: "" }).ohneInhalt;
-    for (const _ of Array.from({ length: 105 })) kaputt.add(konto().get("INBOX")!.mails.get(einliefern("INBOX"))!);
-    await verbinden(ANNA, "alle");
-    const [r] = Object.values(await abrufen());
-    expect(r).toMatchObject({ refused: 100, fehler: expect.stringContaining("ohne Inhalt") });
-    kaputt.clear();
-    expect(Object.values(await abrufen())).toMatchObject([{ neu: 105, fehler: null }]);
   });
 });

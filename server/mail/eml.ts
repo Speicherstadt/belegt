@@ -30,6 +30,8 @@ export interface Mail {
   von: Person | null;
   an: Person[];
   kopie: Person[];
+  /** „Reply-To“ */
+  antwortAn: Person[];
   betreff: string;
   /** Sendezeit als ISO 8601; null, wenn der Kopf fehlt oder kein Datum ist */
   datum: string | null;
@@ -38,6 +40,8 @@ export interface Mail {
   /** Message-IDs aus References, für den Verlauf einer Unterhaltung */
   verweise: string[];
   text: string;
+  /** HTML-Teil, wie er in der Mail steht; leer ohne */
+  html: string;
   anhaenge: Anhang[];
   /** Was von der Mail nicht gelesen ist und warum, für das Log; nennt nie Inhalt der Mail. null: alles gelesen */
   ungelesen: string | null;
@@ -170,12 +174,14 @@ async function zerlegen(roh: Uint8Array): Promise<Mail> {
     von: von && kurz(von.adresse) ? von : null,
     an: personen(mail.to as Adresse[] | undefined),
     kopie: personen(mail.cc as Adresse[] | undefined),
+    antwortAn: personen(mail.replyTo as Adresse[] | undefined),
     betreff: ohneNull(mail.subject)?.trim().slice(0, MAX_NAME) ?? "",
     datum: isoDatum(mail.date),
     messageId: kurz(messageId),
     antwortAuf: messageIds(mail.inReplyTo)[0] ?? null,
     verweise: messageIds(mail.references),
     text,
+    html: mail.html ?? "",
     anhaenge: mail.attachments.map((a) => {
       const bytes = typeof a.content === "string" ? new TextEncoder().encode(a.content) : new Uint8Array(a.content);
       return {
@@ -206,12 +212,14 @@ export const ohneAngaben = (roh: Uint8Array, ungelesen: string): Mail => ({
   von: null,
   an: [],
   kopie: [],
+  antwortAn: [],
   betreff: "",
   datum: null,
   messageId: null,
   antwortAuf: null,
   verweise: [],
   text: "",
+  html: "",
   anhaenge: [],
   ungelesen,
   zerlegt: false,
@@ -233,7 +241,7 @@ export async function emlLesen(roh: Uint8Array): Promise<Mail> {
     const grund = `Text und Anhänge (${(err as { code?: string }).code ?? "nicht zerlegbar"})`;
     try {
       const kopf = await zerlegen(kopfVon(roh));
-      return { ...kopf, sha256: sha256(roh), text: "", anhaenge: [], ungelesen: grund, zerlegt: false };
+      return { ...kopf, sha256: sha256(roh), text: "", html: "", anhaenge: [], ungelesen: grund, zerlegt: false };
     } catch (kopfFehler) {
       if (outOfMemory(kopfFehler)) throw kopfFehler;
       return ohneAngaben(roh, `alle Angaben und ${grund}`);
