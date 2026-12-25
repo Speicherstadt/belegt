@@ -93,7 +93,7 @@ gesperrt ist und was gelöscht werden dürfte.
 
 Ist die Frist abgelaufen, gilt keine [Verlängerung](#verlaengern) mehr und liegt keine Sperre über dem Dokument, beantragt der Inhaber auf der Seite des Dokuments
 die Löschung. Eine zweite Person (die Steuerberatung) bestätigt sie unter Fristen › Übersicht › Offene Löschungen; wer beantragt
-hat, kann nicht selbst bestätigen. Wer allein arbeitet, lädt dafür unter Zugänge die Steuerberatung ein. Vor dem
+hat, kann nicht selbst bestätigen. Wer allein arbeitet, lädt dafür unter Zugänge die Steuerberatung ein; der Hinweis mit Link steht auch bei den offenen Löschungen, solange niemand sonst bestätigen darf. Vor dem
 endgültigen Schritt fragt Belegt nach (bei „Löschung bestätigen“ mit Häkchen). Frei Abgelegtes löscht der Inhaber mit
 „Jetzt löschen“ nach einer Rückfrage sofort; war es je anders eingeordnet, gilt der normale Antrag mit zweiter Person.
 

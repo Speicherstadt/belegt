@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { extractEmbeddedXml } from "@speicherstadt/einvoice/read-pdf";
 import type { PdfReader } from "@speicherstadt/pdf";
 import { eq, sql } from "drizzle-orm";
-import { inhalte } from "../db/schema.ts";
+import { inhalte, vorschaubilder } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import { OFFICE_MIME_TYPES, officeText } from "../documents/office.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
@@ -10,7 +10,7 @@ import { looksLikeMail } from "../mail/bcc.ts";
 import { withoutBcc } from "../mail/mail-head.ts";
 import { eingedeutscht, pdfText, voruebergehend } from "../pdf/leser.ts";
 import { type ERechnung, eRechnungLesen, speicherbar } from "./erechnung.ts";
-import { ausfuehren, bildText, ocrVerfuegbar, pdfScanText } from "./ocr.ts";
+import { ausfuehren, bildText, MAX_SEITEN, ocrVerfuegbar, pdfScanText } from "./ocr.ts";
 
 const OFFICE: string[] = Object.values(OFFICE_MIME_TYPES);
 /** Was der Worker immer liest (ohne Texterkennung); unbekannte Dateien prüft er auf Office oder Text */
@@ -229,10 +229,20 @@ export async function inhaltZu(db: Umgebung["db"], dokumentId: string) {
       fehler: inhalte.fehler,
       ocr: inhalte.ocr,
       textLaenge: sql<number>`length(${inhalte.text})`,
+      seiten: vorschaubilder.seiten,
     })
     .from(inhalte)
+    // Die Seitenzahl zählt das Vorschaubild mit; ohne sie (Bild noch nicht erzeugt oder nicht möglich) fehlt der Hinweis
+    .leftJoin(vorschaubilder, eq(vorschaubilder.dokumentId, inhalte.dokumentId))
     .where(eq(inhalte.dokumentId, dokumentId));
-  return i ? { ...i, erechnung: i.erechnung as ERechnung | null, textLaenge: Number(i.textLaenge) } : null;
+  if (!i) return null;
+  const { seiten, ...rest } = i;
+  return {
+    ...rest,
+    erechnung: i.erechnung as ERechnung | null,
+    textLaenge: Number(i.textLaenge),
+    ocrSeiten: i.ocr && !i.fehler && seiten && seiten > MAX_SEITEN ? { gelesen: MAX_SEITEN, gesamt: seiten } : null,
+  };
 }
 
 /** Ein Ausschnitt des gelesenen Texts, für Programme, die nicht alles auf einmal brauchen */

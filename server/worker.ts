@@ -25,6 +25,7 @@ import { speicherAusEnv } from "./speicher/auswahl.ts";
 import { sperrenAbgleichen } from "./speicher/objektsperren.ts";
 import type { SperrbarerSpeicher } from "./speicher/s3.ts";
 import { dateiTeilen } from "./trennen/trennen.ts";
+import { checkForUpdate } from "./version-check/version-check.ts";
 import { vorschaubilderErzeugen } from "./vorschaubild/vorschaubild.ts";
 import { zustellen } from "./webhooks/webhooks.ts";
 import { weitergeben } from "./weitergabe/weitergabe.ts";
@@ -319,6 +320,19 @@ async function accessLogCleanupLoop() {
 }
 
 /**
+ * Wenn der Inhaber es einschaltet: einmal am Tag nach einer neuen Version fragen. Der Blick in die Datenbank jede Minute
+ * sorgt nur dafür, dass die erste Antwort bald nach dem Einschalten da ist.
+ */
+async function versionCheckLoop() {
+  for (;;) {
+    await checkForUpdate(db).catch((err) =>
+      console.log(`Neue Version: Nachsehen fehlgeschlagen (${errorMessage(err)})`),
+    );
+    await Bun.sleep(60_000);
+  }
+}
+
+/**
  * Mit MAIL_SMTP_URL: Benachrichtigungen alle 15 Minuten; die Kette aus ihrem letzten Lauf. Ins Log kommen nur Zahlen,
  * nie Adresse oder Passwort des SMTP-Servers.
  */
@@ -360,6 +374,7 @@ await Promise.all([
   fileRemovalLoop(),
   chainCheckLoop(),
   accessLogCleanupLoop(),
+  versionCheckLoop(),
   thumbnailLoop(),
   ...(env.ARCHIVFASSUNG && ocrVerfuegbar() ? [archiveCopyLoop()] : []),
   ...(lockableStorage ? [objectLockLoop(lockableStorage)] : []),

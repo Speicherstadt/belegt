@@ -5,8 +5,9 @@ import type {
   DatabaseProblem,
   Health,
   TablePrivileges,
+  VersionCheck,
 } from "../../shared/api/health.ts";
-import { aufruf } from "./api-aufruf.ts";
+import { aufruf, json } from "./api-aufruf.ts";
 
 /* Stand des Betriebs (GET /api/betrieb): wirksame Rechte der Datenbankanmeldung und Stand der Sicherung (docs/betrieb.md) */
 
@@ -20,4 +21,6 @@ export type Betriebsstand = Health;
 
 export const standApi = {
   betrieb: () => aufruf<Betriebsstand>("/api/betrieb"),
+  versionCheck: () => aufruf<VersionCheck>("/api/versionspruefung"),
+  saveVersionCheck: (an: boolean) => aufruf<VersionCheck>("/api/versionspruefung", { ...json({ an }), method: "PUT" }),
 };

@@ -4,6 +4,7 @@ import { api } from "../../lib/api.ts";
 import { operationKeys } from "../../lib/keys.ts";
 import { m } from "../../paraglide/messages.js";
 import { BackupStatus } from "../BackupStatus.tsx";
+import { VersionNotice } from "./VersionNotice.tsx";
 
 const kachel = "flex flex-col gap-2 rounded-lg border border-border p-4";
 const fehler = "m-0 text-red-700 text-sm dark:text-red-400";
@@ -34,6 +35,7 @@ export function OperationStatus({ inhaber = false }: { inhaber?: boolean }) {
           </Link>
         </p>
       )}
+      {inhaber && <VersionNotice />}
       <Link to="/pruefung" className="text-sm underline underline-offset-2">
         {m.start_operation_link()}
       </Link>

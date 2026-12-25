@@ -4,6 +4,8 @@ import { useState } from "react";
 import { api } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
 import { accessKeys, documentKeys } from "../lib/keys.ts";
+import { useAccesses } from "../lib/queries.ts";
+import { alleinInhaber } from "../lib/rollen.ts";
 import { m } from "../paraglide/messages.js";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { kannBestaetigen } from "./Deletion.tsx";
@@ -12,6 +14,7 @@ import { kannBestaetigen } from "./Deletion.tsx";
 export function OpenDeletions() {
   const queryClient = useQueryClient();
   const ich = useQuery({ queryKey: accessKeys.me, queryFn: api.ich });
+  const zugaenge = useAccesses(ich.data?.role === "inhaber");
   const liste = useQuery({ queryKey: documentKeys.deletions, queryFn: api.loeschungen });
   const bestaetigen = useMutation({
     mutationFn: api.loeschungBestaetigen,
@@ -20,6 +23,7 @@ export function OpenDeletions() {
   const [fragen, setFragen] = useState<string | null>(null);
   const gewaehlt = liste.data?.find((l) => l.id === fragen);
   const offen = liste.data?.filter((l) => !l.bestaetigtAm) ?? [];
+  const ohneZweitePerson = alleinInhaber(zugaenge.data, ich.data) && offen.some((l) => !kannBestaetigen(l, ich.data));
   return (
     <section aria-labelledby="offene-loeschungen" className="flex flex-col gap-3">
       <h2 id="offene-loeschungen" className="m-0 font-semibold text-base">
@@ -56,6 +60,15 @@ export function OpenDeletions() {
           </li>
         ))}
       </ul>
+      {ohneZweitePerson && (
+        <p className="m-0 text-sm">
+          {m.delete_open_alone()}{" "}
+          <Link to="/zugaenge" className="underline underline-offset-2">
+            {m.nav_access()}
+          </Link>
+          .
+        </p>
+      )}
       <ConfirmDialog
         open={fragen !== null}
         titel={m.delete_open_confirm_title({ name: gewaehlt?.dateiname ?? m.unnamed() })}
