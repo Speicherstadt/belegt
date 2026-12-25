@@ -11,7 +11,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 const ICH = "anna@example.org";
-const HINWEIS = "Du bist hier die einzige Person, die bestätigen darf.";
+const HINWEIS = "Deinen eigenen Antrag kannst du nicht bestätigen, und sonst darf es hier niemand.";
 
 function render(
   konten: { email: string; rolle: Role; entzogenAm?: string }[],

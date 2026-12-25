@@ -326,7 +326,7 @@ async function accessLogCleanupLoop() {
 async function versionCheckLoop() {
   for (;;) {
     await checkForUpdate(db).catch((err) =>
-      console.log(`Neue Version: keine Antwort von GitHub (${errorMessage(err)}), morgen noch einmal`),
+      console.log(`Neue Version: Nachsehen fehlgeschlagen (${errorMessage(err)})`),
     );
     await Bun.sleep(60_000);
   }
