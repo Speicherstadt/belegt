@@ -143,6 +143,33 @@ networks:
           ip_range: 10.124.0.4/30
 ```
 
+## Eigene Volumes { #eigene-volumes }
+
+Eigene Ordner hängst du in `compose.override.yml` neben `compose.yml` ein. Compose liest sie von selbst dazu, die Volumes
+aus `compose.yml` bleiben, und ein neues `compose.yml` beim Update lässt sie unberührt. Nimm nur, was du brauchst:
+
+```yaml
+services:
+  # Eingangsordner, mit EINGANG_ORDNER=/var/lib/belegt/eingang in .env
+  worker:
+    volumes:
+      - ./eingang:/var/lib/belegt/eingang
+  # STARTTLS für das SMTP-Journal, mit SMTP_TLS_KEY=/tls/key.pem und SMTP_TLS_CERT=/tls/cert.pem in .env;
+  # die Dateien muss UID 1000 lesen können
+  smtp:
+    volumes:
+      - ./tls:/tls:ro
+  # SSH-Schlüssel für eine Sicherung über sftp
+  backup:
+    volumes:
+      - ~/.ssh:/root/.ssh:ro
+  restore:
+    volumes:
+      - ~/.ssh:/root/.ssh:ro
+```
+
+`docker compose config` zeigt, was zusammen gilt.
+
 ## Getrennte Datenbankrollen
 
 Server, Worker und SMTP-Journal melden sich mit der Rolle `belegt_app` an (`DATABASE_URL`). Sie besitzt keine Tabelle,
@@ -261,7 +288,7 @@ beschädigt sind, stellt `restore latest --trotz-befunden` trotzdem wieder her. 
 App-Rolle neu (auf einem neuen Server die Rolle vorher anlegen, siehe
 [Getrennte Datenbankrollen](#getrennte-datenbankrollen)). Dann unter „Prüfung“ mit „Auch alle Dateien prüfen“ prüfen.
 Text, Vorschau und durchsuchbares PDF, die wegen einer fehlenden oder beschädigten Datei ausblieben, erzeugt der Worker
-nach dem Start neu.
+nach dem Start neu, im laufenden Betrieb innerhalb einer Stunde.
 
 Ohne den Container geht es auch von Hand, dann ohne Test-Restore und ohne Eintrag in der App:
 
@@ -319,28 +346,43 @@ bleiben wie sonst.
 
 ## Aktualisieren
 
-Erst [sichern](#sichern): Nur mit dieser Sicherung kommst du [zurück](#zurueck). Dann:
+1. [Sichern](#sichern): Nur mit dieser Sicherung kommst du [zurück](#zurueck).
 
-```bash
-docker compose exec backup backup.sh
-docker compose pull
-docker compose up -d
-```
+    ```bash
+    docker compose exec backup backup.sh
+    ```
+
+2. Die Version von PostgreSQL ansehen. Installationen von vor 0.1.1 haben 18, `compose.yml` startet heute 19:
+
+    ```bash
+    docker compose exec postgres postgres --version
+    ```
+
+    Steht dort 18, trag **vor** dem nächsten Schritt `POSTGRES_VERSION=18` in `.env` ein, oder
+    [zieh um](#postgres-version).
+
+3. `compose.yml` neu laden, denn sie kommt nicht mit dem Image, und neue Einstellungen in `.env` wirken erst, wenn die
+   Datei sie weitergibt. Das überschreibt sie: Hast du sie geändert, etwa ein Volume einkommentiert, übertrag das erst
+   nach [`compose.override.yml`](#eigene-volumes). `.env` bleibt, wie sie ist.
+
+    ```bash
+    curl -O https://raw.githubusercontent.com/Speicherstadt/belegt/main/deploy/compose.yml
+    ```
+
+4. Neue Images laden und starten:
+
+    ```bash
+    docker compose pull
+    docker compose up -d
+    ```
 
 Profile gibst du bei `pull` und `up` wieder an (etwa `docker compose --profile backup --profile journal pull`), oder du
 trägst sie einmal in `.env` ein (`COMPOSE_PROFILES=backup,journal`). Sonst bleiben diese Container auf der alten Version.
 Server und Backup-Container brauchen dieselbe Version.
 
 Mit `BELEGT_VERSION` in `.env` bleibt Belegt auf einer Version (etwa `0.1.0`), sonst folgt es `latest`. Aus dem
-Quellcode gebaut (das `compose.yml` im Repository): `git pull` und `docker compose up -d --build`. Welche Version läuft,
-steht unten in der Navigation und in `/api/status`.
-
-`compose.yml` kommt nicht mit dem Image. Neue Einstellungen in `.env` wirken erst, wenn die Datei sie weitergibt: Lade sie
-beim Update neu, nur sie, nicht `.env` (eigene Änderungen gehören in `compose.override.yml`):
-
-```bash
-curl -O https://raw.githubusercontent.com/Speicherstadt/belegt/main/deploy/compose.yml
-```
+Quellcode gebaut (das `compose.yml` im Repository): statt Schritt 3 und 4 `git pull` und `docker compose up -d --build`.
+Welche Version läuft, steht unten in der Navigation und in `/api/status`.
 
 Die Migrationen laufen beim Start des Servers; der Worker startet erst, wenn der Server bereit ist. Solange ist Belegt
 nicht erreichbar, meist einige Sekunden. Prüft eine Migration das ganze Archiv, dauert es länger: gemessen etwa eine
@@ -348,11 +390,23 @@ Minute bei 50.000 Dokumenten. Bricht sie ab, etwa durch einen Neustart, bleibt d
 nächste Start beginnt von vorn. Meldet Compose den Server nach 15 Minuten als ungesund, startet es den Worker nicht: Sieh
 mit `docker compose logs server` nach, warte auf „Belegt läuft“ und ruf `docker compose up -d` noch einmal auf.
 
-**Neue PostgreSQL-Hauptversion** (etwa `postgres:18` auf `postgres:19`): Das neue Image legt im Volume ein eigenes
-Datenverzeichnis an und liest die Daten der Vorgängerversion nicht direkt. Vor dem Wechsel eine Sicherung erstellen
-([Sichern](#sichern)), Belegt stoppen, das Postgres-Image umstellen, die Datenbank neu starten und die Sicherung mit
-`restore` (oder `pg_restore`) einspielen; das [Zugriffsprotokoll](zugaenge.md#zugriffsprotokoll) ist danach leer. Wer nicht sofort umsteigen will, lässt in `compose.yml` vorerst die bisherige
-Postgres-Version stehen.
+### Neue PostgreSQL-Hauptversion { #postgres-version }
+
+Jede Hauptversion hat im Volume ein eigenes Datenverzeichnis und liest das der vorigen nicht. Liegen dort nur Daten einer
+anderen Version, startet der Container `postgres` nicht und nennt im Log die Zeile für `.env`. Mit `POSTGRES_VERSION=18`
+bleibt alles, wie es ist. Der Umzug von 18 auf 19 geht über die [Sicherung](#sichern):
+
+```bash
+docker compose exec backup backup.sh
+docker compose --profile '*' stop
+docker compose run --rm --no-deps --entrypoint mv postgres /var/lib/postgresql/18 /var/lib/postgresql/alt-18
+# in .env POSTGRES_VERSION=18 entfernen
+docker compose run --rm restore latest
+docker compose up -d   # mit den Profilen wie sonst
+```
+
+Das [Zugriffsprotokoll](zugaenge.md#zugriffsprotokoll) ist danach leer. `alt-18` ist die alte Datenbank; lösch sie, wenn
+alles stimmt.
 
 ### Zurück auf die vorige Version { #zurueck }
 
@@ -411,7 +465,7 @@ gibst ihn dem Benutzer des Containers (UID 1000), denn der Worker entfernt aufge
 mkdir eingang && sudo chown 1000 eingang
 ```
 
-Dann in `compose.yml` beim Worker die Zeile `- ./eingang:/var/lib/belegt/eingang` einkommentieren, in `.env`
+Dann den Ordner in [`compose.override.yml`](#eigene-volumes) beim Worker einhängen, in `.env`
 `EINGANG_ORDNER=/var/lib/belegt/eingang` setzen und `docker compose up -d`. Was dort ankommt, beschreibt
 [Eingang](eingang.md#eingangsordner); Fehler stehen im Log des Workers (`docker compose logs worker`). Stapel mit
 [Trennblättern](eingang.md#trennblätter) teilt der Worker; einen eigenen Code für die Trennblätter setzt
