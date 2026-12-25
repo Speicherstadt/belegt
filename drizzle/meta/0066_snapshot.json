@@ -1,5 +1,5 @@
 {
-  "id": "77238944-6d33-40af-8760-3d38f1f7427c",
+  "id": "eefb8a7e-74b1-46fe-8a7e-a72cfeeaf582",
   "prevId": "f1cf19d8-af34-41a9-9794-c3038eb74c39",
   "version": "7",
   "dialect": "postgresql",
@@ -162,201 +162,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.zugriffsprotokoll_einstellungen": {
-      "name": "zugriffsprotokoll_einstellungen",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "smallint",
-          "primaryKey": true,
-          "notNull": true,
-          "default": 1
-        },
-        "an": {
-          "name": "an",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "tage": {
-          "name": "tage",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 30
-        },
-        "geaendert_am": {
-          "name": "geaendert_am",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "zugriffsprotokoll_einstellungen_eine_zeile": {
-          "name": "zugriffsprotokoll_einstellungen_eine_zeile",
-          "value": "\"zugriffsprotokoll_einstellungen\".\"id\" = 1"
-        },
-        "zugriffsprotokoll_einstellungen_tage": {
-          "name": "zugriffsprotokoll_einstellungen_tage",
-          "value": "\"zugriffsprotokoll_einstellungen\".\"tage\" between 1 and 3650"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.zugriffe": {
-      "name": "zugriffe",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigserial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "zeit": {
-          "name": "zeit",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "art": {
-          "name": "art",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dokument_id": {
-          "name": "dokument_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "token_id": {
-          "name": "token_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "weitergabe_id": {
-          "name": "weitergabe_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "zugriffe_dokument": {
-          "name": "zugriffe_dokument",
-          "columns": [
-            {
-              "expression": "dokument_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "zeit",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "zugriffe_zeit": {
-          "name": "zugriffe_zeit",
-          "columns": [
-            {
-              "expression": "zeit",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "zugriffe_dokument_id_dokumente_id_fk": {
-          "name": "zugriffe_dokument_id_dokumente_id_fk",
-          "tableFrom": "zugriffe",
-          "tableTo": "dokumente",
-          "columnsFrom": ["dokument_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "zugriffe_user_id_user_id_fk": {
-          "name": "zugriffe_user_id_user_id_fk",
-          "tableFrom": "zugriffe",
-          "tableTo": "user",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "zugriffe_token_id_api_tokens_id_fk": {
-          "name": "zugriffe_token_id_api_tokens_id_fk",
-          "tableFrom": "zugriffe",
-          "tableTo": "api_tokens",
-          "columnsFrom": ["token_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "zugriffe_weitergabe_id_weitergaben_id_fk": {
-          "name": "zugriffe_weitergabe_id_weitergaben_id_fk",
-          "tableFrom": "zugriffe",
-          "tableTo": "weitergaben",
-          "columnsFrom": ["weitergabe_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "zugriffe_weitergabe": {
-          "name": "zugriffe_weitergabe",
-          "nullsNotDistinct": false,
-          "columns": ["weitergabe_id"]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "zugriffe_wer": {
-          "name": "zugriffe_wer",
-          "value": "num_nonnulls(\"zugriffe\".\"user_id\", \"zugriffe\".\"token_id\", \"zugriffe\".\"weitergabe_id\") = 1"
-        },
-        "zugriffe_art_workflow": {
-          "name": "zugriffe_art_workflow",
-          "value": "(\"zugriffe\".\"art\" = 'workflow') = (\"zugriffe\".\"weitergabe_id\" is not null)"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.account": {
@@ -3599,6 +3404,81 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.quellen_ordner": {
+      "name": "quellen_ordner",
+      "schema": "",
+      "columns": {
+        "quelle_id": {
+          "name": "quelle_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordner": {
+          "name": "ordner",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordner_hash": {
+          "name": "ordner_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "as": "md5(ordner)",
+            "type": "stored"
+          }
+        },
+        "ausgenommen": {
+          "name": "ausgenommen",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uid_validity": {
+          "name": "uid_validity",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "letzte_uid": {
+          "name": "letzte_uid",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "fehler": {
+          "name": "fehler",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "quellen_ordner_quelle_id_quellen_id_fk": {
+          "name": "quellen_ordner_quelle_id_quellen_id_fk",
+          "tableFrom": "quellen_ordner",
+          "tableTo": "quellen",
+          "columnsFrom": ["quelle_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "quellen_ordner_quelle_id_ordner_hash_pk": {
+          "name": "quellen_ordner_quelle_id_ordner_hash_pk",
+          "columns": ["quelle_id", "ordner_hash"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.mails": {
       "name": "mails",
       "schema": "",
@@ -4613,6 +4493,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "alle_ordner": {
+          "name": "alle_ordner",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "letzte_uid": {
           "name": "letzte_uid",
           "type": "bigint",
@@ -4749,6 +4636,10 @@
         "quellen_geheimnis": {
           "name": "quellen_geheimnis",
           "value": "case when \"quellen\".\"ciphertext\" is null then \"quellen\".\"firmenpostfach_id\" is not null or not \"quellen\".\"aktiv\" else \"quellen\".\"firmenpostfach_id\" is null end"
+        },
+        "quellen_alle_ordner": {
+          "name": "quellen_alle_ordner",
+          "value": "not \"quellen\".\"alle_ordner\" or \"quellen\".\"art\" = 'imap'"
         },
         "quellen_port": {
           "name": "quellen_port",

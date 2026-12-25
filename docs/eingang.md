@@ -184,7 +184,7 @@ vor der Anmeldung ab. Server, Port, Benutzer oder das Abschalten von TLS eines P
 einem neuen Passwort, damit das gespeicherte nicht an einen anderen Server oder (bei JMAP) unverschlüsselt geht. Ändert sich Server, Port, Benutzer oder Ordner,
 beginnt der Abruf von vorn; bei einem anderen Server, Port oder Benutzer entfallen zudem die noch vorgemerkten Aktionen
 (im Protokoll als entfallen), weil ihre UIDs zum alten Postfach gehörten. Bei einem Postfach
-über Microsoft oder Google gehen nur Name und Ordner; Passwort, Server, Port, TLS und Benutzer bleiben. Entfernen geht,
+über Microsoft oder Google gehen nur Name und Ordner (mit allen Ordnern nur der Name); Passwort, Server, Port, TLS und Benutzer bleiben. Entfernen geht,
 solange keine [Aktion nach dem Abholen](#nach-dem-abholen) vorgemerkt oder protokolliert wurde; danach nur Deaktivieren,
 weil das Protokoll der Aktionen unveränderbar ist. Deaktivieren wirkt sofort: Ein laufender Abruf und laufende Aktionen
 enden vor der nächsten Mail. Nach dem Aktivieren geht es dort weiter.
@@ -215,15 +215,31 @@ wie ein Passwort; vor jedem Abruf holt Belegt damit ein Access-Token.
 
 Mit Microsoft 365 bindest du alle Postfächer einer Firma auf einmal an, ohne dass sich jede Person anmeldet: Unter
 Quellen, **Ganze Firma aus Microsoft 365**, hinterlegt der Inhaber einmal den Zugang einer App, sieht danach die Liste
-der Postfächer und wählt aus, welche Belegt archiviert, je Posteingang und Gesendet (Vorgabe: beide). Jeder Ordner steht dann
-unter Postfächer wie jedes andere und wird genauso abgerufen, nur lesend. Google Workspace geht so noch nicht.
+der Postfächer und wählt aus, welche Belegt archiviert, mit allen Ordnern (Vorgabe) oder nur Posteingang und Gesendet.
+Sie stehen dann unter Postfächer und werden wie jedes andere abgerufen, nur lesend. Google Workspace geht so noch nicht.
 
-- **Nicht archiviert:** Unterordner und andere Ordner, auch solche, in die eine Regel in Outlook Mails verschiebt, und das
-  Online-Archiv. Mails, die eine Regel sofort aus dem Posteingang verschiebt, kommen so nicht ins Archiv; das
-  [SMTP-Journal](#smtp-journal) erfasst neue Mails unabhängig vom Ordner.
+- **Alle Ordner:** auch Unterordner, selbst angelegte und solche, in die eine Regel in Outlook Mails verschiebt. Belegt
+  liest die Ordnerliste bei jedem Abruf neu, ein neuer Ordner kommt also ohne Klick dazu. Das Postfach bleibt ein
+  Eintrag; „Welche Ordner?“ zeigt dem Inhaber, was abgerufen wird, was nicht, und Fehler einzelner Ordner. Ein Fehler in
+  einem Ordner hält die übrigen nicht auf.
+- **Ausgenommen:** Entwürfe, Papierkorb, Spam, Postausgang, Kalender, Kontakte, Aufgaben und Notizen, je mit
+  Unterordnern. Exchange kennzeichnet sie nicht, Belegt erkennt sie am Namen auf der obersten Ebene, in den verbreiteten
+  Sprachen. Kennt es einen Namen nicht, ruft es den Ordner ab. Heißt ein selbst angelegter Ordner ganz oben genauso, etwa
+  „Notizen“, fehlt er: Schau nach dem ersten Abruf unter „Welche Ordner?“ nach.
+- **Verschoben, umbenannt, gelöscht:** Eine verschobene Mail kommt nicht doppelt ins Archiv. Einen umbenannten Ordner holt
+  Belegt noch einmal ab und erkennt seine Mails als vorhanden. Ein gelöschter fällt weg, Archiviertes bleibt. Löscht jemand
+  eine Mail, bevor Belegt sie abgeholt hat, fehlt sie; das [SMTP-Journal](#smtp-journal) erfasst neue Mails unabhängig davon.
+- **Nur Posteingang und Gesendet:** Jeder Ordner wird ein eigener Eintrag, ohne Unterordner; was eine Regel in Outlook
+  verschiebt, fehlt. Später lassen sich alle Ordner dazunehmen: Die einzelnen bleiben, solange sie aktiv sind, bei ihrem Eintrag.
+- **Zurück auf einzelne Ordner:** Deaktiviere oder entferne unter Postfächer den Eintrag mit allen Ordnern, dann wähl das
+  Postfach noch einmal aus, mit „Nur Posteingang und Gesendet“. Schaltest du „alle Ordner“ wieder ein, holt der Eintrag
+  nach, was inzwischen in die übrigen Ordner kam.
+- **Ordner anderer:** Listet der Server im Postfach auch öffentliche Ordner oder Ordner anderer Personen, ruft Belegt sie
+  bei „alle Ordner“ mit ab. Ob Exchange Online das tut, ist nicht geprüft; schau unter „Welche Ordner?“ nach.
+- **Online-Archiv:** archiviert Belegt nicht.
 - **Gesendet:** Exchange kennzeichnet den Ordner nicht, Belegt erkennt ihn am Namen, etwa „Gesendete Elemente“ oder „Sent
   Items“. Hat ein Postfach mehrere, etwa zusätzlich „Sent“ von einem anderen Mailprogramm, bindet Belegt alle an. Kommt
-  später einer dazu, wähl das Postfach noch einmal aus; schon Angebundenes bleibt.
+  später einer dazu, kommt er bei „alle Ordner“ von selbst mit, sonst wähl das Postfach noch einmal aus; schon Angebundenes bleibt.
 - **Neu und verschwunden:** Einmal am Tag gleicht Belegt die Liste ab, auch während ein langer Abruf läuft, sofort mit „Jetzt abgleichen“. Neue und
   verschwundene Postfächer meldet es auf der Seite und per [Benachrichtigung](betrieb.md#benachrichtigungen). Archiviert
   wird ein neues erst, wenn du es auswählst. Ein verschwundenes ruft Belegt nicht mehr ab, ein laufender
@@ -311,7 +327,8 @@ Wahl dem Ordner selbst, auch wenn es den Namen mehrfach gibt); einen, den es nic
 Die Aktion läuft im Worker nach dem Abruf, und nur für eine Mail, die nachweislich im Archiv liegt: Die Aufnahme ist in
 der Datenbank festgeschrieben, die Mail ist im Archiv nicht gelöscht, und vor der Aktion liest Belegt das Original aus
 dem Speicher und vergleicht seinen SHA-256. Scheitert das, bleibt die Mail im Postfach unberührt. Eine Mail, die schon vorher im Archiv lag (doppelt), gilt
-als archiviert und bekommt die Aktion auch. Jede Mail bekommt die Aktion einmal: Ist sie inzwischen weg oder hat der
+als archiviert und bekommt die Aktion auch. Bei einem Postfach mit allen Ordnern
+gilt die Aktion in jedem abgerufenen Ordner, auch in künftigen, außer im Zielordner selbst. Jede Mail bekommt die Aktion einmal: Ist sie inzwischen weg oder hat der
 Server den Ordner neu nummeriert (UIDVALIDITY), entfällt sie, und der nächste Abruf ordnet die Mail neu zu. Einen
 Fehler (Zielordner fehlt, Verbindung bricht ab) hält Belegt fest und versucht es höchstens fünfmal, nach 15, 30, 60 und
 120 Minuten. Schaltest du die Aktion ab, entfällt, was noch offen war. Jedes Ergebnis steht unter „Protokoll der
@@ -436,8 +453,8 @@ Kürzel `an:` ([Mails suchen](ordnung.md#mails)). Mitarbeiter und API-Tokens seh
   steht dort nur diese Adresse. Für BCC muss er die Kopie mit den ursprünglichen Empfängern im Umschlag schicken.
 - `SMTP_EMPFAENGER` muss dann alle diese Empfänger enthalten oder leer sein: Was nicht in der Liste steht, lehnt Belegt
   ab, und es fehlt in der Zustellung.
-- Schreibt ein Mailprogramm eine Zeile `Bcc:` in die Mail selbst, steht sie im Original, und jeder, der die Datei öffnen
-  darf, kann sie lesen.
+- Schreibt ein Mailprogramm eine Zeile `Bcc:` in die Mail selbst, steht sie im Original. Mitarbeiter und API-Tokens
+  bekommen ein solches Original nicht, außer der Mitarbeiter ist der Absender ([Zugänge](zugaenge.md#blindkopien)).
 - Mails aus Postfächern und Importen haben keine Zustellung, ebenso Mails, die vor dieser Funktion ankamen. Der Umschlag
   lässt sich nicht nachträglich ermitteln.
 - Nach der Löschung einer Mail bleiben ihre Zustellungen erhalten, wie der Kopf der Mail.

@@ -16,6 +16,7 @@ import { api } from "../lib/api.ts";
 import { tag, zeitpunkt } from "../lib/format.ts";
 import { accessKeys } from "../lib/keys.ts";
 import { rolleLabel } from "../lib/rollen.ts";
+import { isScopeComplete, scopeToSave } from "../lib/scope.ts";
 import { m } from "../paraglide/messages.js";
 
 const zeitraumText = (von: string, bis: string) => m.access_period({ von: tag(von), bis: tag(bis) });
@@ -41,7 +42,7 @@ export function AccessPage() {
         rolle === "pruefer"
           ? { rolle, zeitraum: { von, bis } }
           : rolle === "mitarbeiter"
-            ? { rolle, ...mitarbeiter }
+            ? { rolle, recht: mitarbeiter.recht, sichtbereich: scopeToSave(mitarbeiter.sichtbereich) }
             : { rolle },
       ),
     onSuccess: async (e) => {
@@ -121,7 +122,7 @@ export function AccessPage() {
           )}
           <button
             type="button"
-            disabled={!zeitraumOk}
+            disabled={!zeitraumOk || (rolle === "mitarbeiter" && !isScopeComplete(mitarbeiter.sichtbereich))}
             onClick={() => einladen.mutate()}
             className="h-9 rounded-md bg-primary px-4 font-medium text-onprimary text-sm disabled:opacity-60"
           >

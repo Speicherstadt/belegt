@@ -5,9 +5,10 @@ import type {
   AuditReport,
   ChainCheck,
   ChainState,
-  CompanyFolder,
+  CompanyFolderChoice,
   CompanyMailboxes,
   CompanySettings,
+  FetchedFolders,
   FetchResult,
   Finding,
   ListedRule,
@@ -125,6 +126,7 @@ export const betriebApi = {
     }),
   quelleAktion: ({ id, ...e }: AktionEingabe & { id: string }) => aufruf<Quelle>(`/api/quellen/${id}/aktion`, json(e)),
   quelleOrdner: (id: string) => aufruf<MailboxFolders>(`/api/quellen/${id}/ordner`),
+  fetchedFolders: (id: string) => aufruf<FetchedFolders>(`/api/quellen/${id}/abgerufene-ordner`),
   quelleAktionen: (id: string) => aufruf<AktionenProtokoll>(`/api/quellen/${id}/aktionen`),
   companyMailboxes: () => aufruf<CompanyMailboxList>("/api/firmenzugang"),
   saveCompanyAccess: (e: CompanyAccessInput) =>
@@ -136,8 +138,8 @@ export const betriebApi = {
   markMailboxesSeen: async (ids: string[]) => {
     await antwort("/api/firmenpostfaecher/gesehen", json({ ids }));
   },
-  connectCompanyMailbox: (id: string, ordner: CompanyFolder[]) =>
-    aufruf<{ ordner: string[] }>(`/api/firmenpostfaecher/${id}/verbinden`, json({ ordner })),
+  connectCompanyMailbox: (id: string, ordner: CompanyFolderChoice) =>
+    aufruf<{ ordner: CompanyFolderChoice | string[] }>(`/api/firmenpostfaecher/${id}/verbinden`, json({ ordner })),
   oauthAnbieter: () => aufruf<OAuthProviders>("/api/oauth"),
   webhooks: () => aufruf<Webhook[]>("/api/webhooks"),
   webhookAnlegen: (w: { name: string; url: string; arten: Ereignisart[] }) =>

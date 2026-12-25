@@ -41,6 +41,7 @@ const WITHOUT_DOCUMENTS = [
   "/api/regeln",
   "/api/quellen",
   "/api/quellen/:id/ordner",
+  "/api/quellen/:id/abgerufene-ordner",
   "/api/quellen/:id/aktionen",
   "/api/einstellungen",
   "/api/verfahrensdoku",

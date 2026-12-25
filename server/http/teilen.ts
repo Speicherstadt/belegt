@@ -3,7 +3,7 @@ import type { NewSharedLink } from "../../shared/api/documents.ts";
 import { laden } from "../dokumente/dokumente.ts";
 import { abrufFesthalten, einloesenGeteilt, geteilteListen, TAGE, teilen, widerrufen } from "../freigabe/teilen.ts";
 import { fuerDokument } from "../loeschung/loeschung.ts";
-import { journalReportOf } from "../mail/deliveries.ts";
+import { originalWithheld, WITHHELD } from "../mail/original-access.ts";
 import { type App, type AppUmgebung, akteur, dateinameKodiert, Id } from "./gemeinsam.ts";
 
 const Eingabe = z.object({ tage: z.union(TAGE.map((t) => z.literal(t))) });
@@ -37,11 +37,13 @@ export function teilenRouten(app: App, umgebung: AppUmgebung) {
     if (!dokument) return c.json({ fehler: "Nicht gefunden" }, 404);
     if ((await fuerDokument(umgebung.db, dokument.id))?.bestaetigtAm)
       return c.json({ fehler: "Das Dokument ist gelöscht" }, 410);
-    if (await journalReportOf(umgebung.db, dokument.id))
-      return c.json(
-        { fehler: "Das Original ist ein Journalbericht und nennt auch BCC; ein Link gäbe sie weiter" },
-        409,
+    const load = () =>
+      umgebung.speicher.laden(dokument.sha256).then(
+        (bytes) => new Uint8Array(bytes),
+        () => null,
       );
+    const withheld = await originalWithheld(umgebung.db, dokument, null, load);
+    if (withheld) return c.json({ fehler: `${WITHHELD[withheld]}; ein Link gäbe sie weiter` }, 409);
     const link = await teilen(umgebung.db, dokument.id, akteur(c.get("nutzer")), eingabe.data.tage);
     // Den Link gibt es nur in dieser Antwort; gespeichert ist nur sein Hash
     return c.json(
@@ -85,6 +87,9 @@ export function teilenRouten(app: App, umgebung: AppUmgebung) {
     if (c.req.method === "HEAD") return c.body(null, 200, kopf);
     const bytes = await umgebung.speicher.laden(dokument.sha256).catch(() => null);
     if (!bytes) return text("Die Datei fehlt oder wurde verändert.", 409);
+    // Auch für Links, die es schon vor dieser Regel gab
+    if (await originalWithheld(umgebung.db, dokument, null, async () => new Uint8Array(bytes)))
+      return text("Diese Datei wird nicht über einen Link weitergegeben.", 409);
     if (!(await abrufFesthalten(umgebung.db, link.freigabeId)))
       return text("Der Link ist ungültig, abgelaufen oder widerrufen.", 404);
     return c.body(new Uint8Array(bytes), 200, kopf);

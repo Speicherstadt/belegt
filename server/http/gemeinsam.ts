@@ -1,6 +1,6 @@
 import type { Context, Hono } from "hono";
 import { z } from "zod";
-import { PERMISSIONS } from "../../shared/roles.ts";
+import { MAX_SCOPE_ADDRESSES, PERMISSIONS, scopeAddress } from "../../shared/roles.ts";
 
 export { auditActorFor as akteur, MAX_UPLOAD, todayInBerlin as heute, VERSION } from "../runtime.ts";
 
@@ -87,8 +87,30 @@ export const SichtbereichEingabe = z.object({
   korrespondenten: Ids,
   ohneTags: Ids,
   ohneOrdnung: z.boolean().default(false),
+  mailadressen: z
+    .array(
+      z.string().transform((text, ctx) => {
+        const address = scopeAddress(text);
+        if (!address) ctx.addIssue({ code: "custom", message: "Keine Mailadresse" });
+        return address ?? "";
+      }),
+    )
+    .max(MAX_SCOPE_ADDRESSES)
+    .transform((addresses) => [...new Set(addresses)])
+    .default([]),
+  nurEigeneMails: z.boolean().default(false),
 });
-export const MitarbeiterEingabe = z.object({ recht: z.enum(PERMISSIONS), sichtbereich: SichtbereichEingabe });
+/** „Nur eigene Mails“ braucht eine Adresse und verträgt keine andere Auswahl, sonst wäre nicht klar, was gilt */
+const EindeutigerSichtbereich = SichtbereichEingabe.refine(
+  (b) =>
+    !b.nurEigeneMails ||
+    (b.mailadressen.length > 0 &&
+      !b.ohneOrdnung &&
+      !b.tags.length &&
+      !b.dokumenttypen.length &&
+      !b.korrespondenten.length),
+);
+export const MitarbeiterEingabe = z.object({ recht: z.enum(PERMISSIONS), sichtbereich: EindeutigerSichtbereich });
 export const ZugangEingabe = z.discriminatedUnion("rolle", [
   z.object({ rolle: z.literal("steuerberatung") }),
   z.object({ rolle: z.literal("pruefer"), zeitraum: Zeitraum }),

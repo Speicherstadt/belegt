@@ -56,8 +56,16 @@ export function sichtbereichText(b: Scope, namen: Map<string, string>): string {
     b.dokumenttypen.length ? `Dokumenttyp ${liste(b.dokumenttypen)}` : "",
     b.korrespondenten.length ? `Korrespondent ${liste(b.korrespondenten)}` : "",
   ].filter(Boolean);
+  const mails = b.mailadressen?.length
+    ? `Mails von oder an ${b.mailadressen.map((a) => `„${a}“`).join(" oder ")} mit ihren Anhängen`
+    : "";
+  if (b.nurEigeneMails)
+    return [`sieht nur ${mails}`, b.ohneTags.length ? `außer mit Tag ${liste(b.ohneTags)}` : ""]
+      .filter(Boolean)
+      .join(", ");
   return [
     teile.length ? `sieht Dokumente mit ${teile.join(" und ")}` : "sieht alle Dokumente",
+    mails && `dazu ${mails}`,
     b.ohneTags.length ? `außer mit Tag ${liste(b.ohneTags)}` : "",
     b.ohneOrdnung ? "dazu Dokumente ohne Tag, Typ und Korrespondent" : "",
   ]

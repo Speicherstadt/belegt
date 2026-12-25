@@ -44,7 +44,7 @@ export function companyTest() {
     postfach,
     einrichten: (mehr: object = {}) =>
       senden("PUT", "/api/firmenzugang", { ...TEST_APP, postfach: "anna@firma.example", ...mehr }),
-    verbinden: async (adresse: string, ordner = ["posteingang", "gesendet"]) =>
+    verbinden: async (adresse: string, ordner: "alle" | string[] = ["posteingang", "gesendet"]) =>
       senden("POST", `/api/firmenpostfaecher/${(await postfach(adresse)).id}/verbinden`, { ordner }),
     abgleichen: () => senden("POST", "/api/firmenzugang/abgleichen"),
     abrufen: () => alleAbrufen(c.t, c.t.schluessel, c.ms.oeffnen, { abfragen: c.ms.abfragen }),

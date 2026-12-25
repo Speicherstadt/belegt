@@ -139,6 +139,7 @@ const ROUTEN: Record<string, "offen" | "dokument" | "sicht" | "verboten"> = {
   "PATCH /api/quellen/:id": "verboten",
   "DELETE /api/quellen/:id": "verboten",
   "POST /api/quellen/:id/abrufen": "verboten",
+  "GET /api/quellen/:id/abgerufene-ordner": "verboten",
   "GET /api/quellen/:id/ordner": "verboten",
   "POST /api/quellen/:id/aktion": "verboten",
   "GET /api/quellen/:id/aktionen": "verboten",

@@ -183,7 +183,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
       .safeParse((c.req.query("ids") ?? "").split(",").filter(Boolean));
     if (!ids.success)
       return c.json({ fehler: `ids: 1 bis ${ZIP_MAX_DOCUMENTS} Dokument-IDs, mit Komma getrennt` }, 400);
-    const zip = await exportSelectedDocuments(umgebung, ids.data, sichtVon(c.get("nutzer")), {
+    const zip = await exportSelectedDocuments(umgebung, ids.data, c.get("nutzer"), {
       onDocument: accessReporter(c, umgebung.db, "zip"),
     });
     if (!zip.ok)
