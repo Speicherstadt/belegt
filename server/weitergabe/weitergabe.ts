@@ -4,6 +4,7 @@ import { decrypt } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import { weitergaben, workflowGeheimnisse, workflows } from "../db/schema.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
+import { originalWithheld, WITHHELD } from "../mail/original-access.ts";
 import type { Aktion } from "../workflows/workflows.ts";
 
 /*
@@ -75,16 +76,15 @@ async function angaben(db: Umgebung["db"], dokumentId: string, basisUrl: string)
     korrespondent: string | null;
     dokumenttyp: string | null;
     geloescht: boolean;
-    bericht: boolean;
+    mime_type: string;
   }>(sql`
-    select d.id, d.sha256, a.nummer as asn, d.dateiname, e.titel, e.entstanden::text as entstanden, e.art,
+    select d.id, d.sha256, d.mime_type, a.nummer as asn, d.dateiname, e.titel, e.entstanden::text as entstanden, e.art,
            (d.eingegangen_am at time zone 'Europe/Berlin')::date::text as eingang,
            (select k.name from dokument_korrespondenten dk join korrespondenten k on k.id = dk.korrespondent_id
              where dk.dokument_id = d.id) as korrespondent,
            (select ty.name from dokument_dokumenttypen dd join dokumenttypen ty on ty.id = dd.dokumenttyp_id
              where dd.dokument_id = d.id) as dokumenttyp,
-           exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null) as geloescht,
-           exists (select 1 from mail_zustellungen mz where mz.dokument_id = d.id and mz.herkunft <> 'umschlag') as bericht
+           exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null) as geloescht
       from dokumente d join archivnummern a on a.dokument_id = d.id
       left join lateral (select * from einordnungen x where x.dokument_id = d.id
                           order by x.erstellt_am desc, x.id desc limit 1) e on true
@@ -93,7 +93,7 @@ async function angaben(db: Umgebung["db"], dokumentId: string, basisUrl: string)
   return {
     sha256: z.sha256,
     geloescht: z.geloescht,
-    bericht: z.bericht,
+    mimeType: z.mime_type,
     angaben: {
       id: z.id,
       asn: Number(z.asn),
@@ -200,16 +200,18 @@ export async function weitergeben(
       });
       continue;
     }
-    if (dok.bericht) {
-      // Sein Text nennt auch BCC; ein Programm bekommt sie nie (docs/zugaenge.md)
-      await festhalten(db, z.id, { stand: "entfallen", fehler: "Journalbericht mit vertraulichen Empfängern" });
-      continue;
-    }
     const versuche = z.versuche + 1;
     let status: number | null = null;
     let text: string | null = null;
     try {
-      const bytes = new Uint8Array(await speicher.laden(dok.sha256));
+      const load = async () => new Uint8Array(await speicher.laden(dok.sha256));
+      // Blindkopien bekommt ein Programm nie (docs/zugaenge.md)
+      const withheld = await originalWithheld(db, { ...dok.angaben, mimeType: dok.mimeType }, null, load);
+      if (withheld) {
+        await festhalten(db, z.id, { stand: "entfallen", fehler: WITHHELD[withheld] });
+        continue;
+      }
+      const bytes = await load();
       const kopfwert = await kopfwertZu(db, schluessel, w.id, z.position);
       const { url, init } = anfrageBauen(aktion, bytes, dok.angaben, kopfwert);
       const res = await abfragen(url, { ...init, signal: AbortSignal.timeout(zeitlimit) });

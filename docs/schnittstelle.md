@@ -14,7 +14,18 @@ unter `/api/openapi.json`; alle Aufrufe stehen in [`api.md`](api.md).
 Unter **Quellen › Schnittstelle** legt der Inhaber ein Token an und kopiert es einmal (Knopf „Kopieren“). Das Programm schickt es als
 `Authorization: Bearer belegt_…`. Mit dem Recht **Lesen** liest es Dokumente, Originale, Mails und Verlauf, mit
 **Lesen, aufnehmen und einordnen** nimmt es zusätzlich Dateien und Mails auf und ordnet ein. Löschen, bestätigen und
-Einstellungen ändern kann kein Token, und die [Empfänger im Umschlag einer Mail](eingang.md#umschlag) (BCC) sieht keins und findet auch keins über `mailTo` oder `an:`; statt eines [Journalberichts von Exchange](eingang.md#journalberichte) liest es die enthaltene Mail. Im Protokoll steht `token:<Name>`.
+Einstellungen ändern kann kein Token, und die [Empfänger im Umschlag einer Mail](eingang.md#umschlag) (BCC) sieht keins und findet auch keins über `mailTo` oder `an:`; statt eines [Journalberichts von Exchange](eingang.md#journalberichte) liest es die enthaltene Mail, und Originale mit Blindkopien bekommt es [nicht](#originale-mit-blindkopien). Im Protokoll steht `token:<Name>`.
+
+### Originale mit Blindkopien { #originale-mit-blindkopien }
+
+Nennt das Original einer Mail Blindkopien (eine Zeile `Bcc` im Kopf, etwa bei Mails aus „Gesendet“), bekommt ein Token die
+Datei nicht (`403` mit `code: "bcc"`), auch nicht mit dem Recht zum Schreiben. Dasselbe gilt für eine Mail, die sich nicht
+sicher lesen lässt. Angaben, Text und Anhänge der Mail liest es weiter; im ZIP steht der Grund in `nicht-enthalten.txt`.
+Die ganze Regel steht unter [Zugänge](zugaenge.md#blindkopien).
+
+Wer wirklich alle Originale braucht, etwa für einen Umzug oder eine Kopie an einem zweiten Ort, nimmt kein Token, sondern
+die [Sicherung](betrieb.md#sichern) oder den [Z3-Export](pruefung.md#datenträger-für-die-betriebsprüfung-z3), den der Inhaber
+herunterlädt.
 
 ## Öffnen mit einer anderen App
 
@@ -28,7 +39,7 @@ OEFFNEN_MIT_URL=https://office.firma.de/oeffnen?datei={url}&name={name}
 
 Beim Klick legt Belegt einen Link auf das Original an und öffnet die Adresse in einem neuen Tab, mit dem Link für
 `{url}` und dem Dateinamen für `{name}`. Über den Link holt die App die Datei ohne Anmeldung, zehn Minuten lang und nur
-dieses eine Dokument; nur ihr Origin darf die Antwort im Browser lesen. Inhaber und Steuerberatung dürfen das, der
+dieses eine Dokument, aber keine Mail [mit Blindkopien](zugaenge.md#blindkopien); nur ihr Origin darf die Antwort im Browser lesen. Inhaber und Steuerberatung dürfen das, der
 Prüfer nicht. Wer wann einen Link anlegte, steht im Protokoll, der Link selbst nicht.
 
 Die App bearbeitet eine Kopie. Was sie speichern will, nimmt sie als neues Dokument mit einem API-Token auf; das Original

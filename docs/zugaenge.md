@@ -1,7 +1,7 @@
 ---
 title: "Zugänge und Mitarbeiter"
 description: >-
-  Wer auf Belegt zugreift: Inhaber, Steuerberatung, Prüfer und Mitarbeiter mit Sichtbereich nach Tags, Dokumenttypen und Korrespondenten.
+  Wer auf Belegt zugreift: Inhaber, Steuerberatung, Prüfer und Mitarbeiter mit Sichtbereich nach Tags, Dokumenttypen, Korrespondenten und eigenen Mails.
 ---
 
 # Zugänge
@@ -80,11 +80,12 @@ Link aus `BETTER_AUTH_URL`, gibt ihn einmal auf der Konsole aus und steht als `s
 Für Mitarbeiter wählst du beim Einladen ein Recht und einen Sichtbereich; beides lässt sich später mit
 **Sichtbereich ändern** anpassen und gilt sofort. Jede Änderung steht mit dir als Akteur im Protokoll.
 
-Der Sichtbereich besteht aus erlaubten Tags, Dokumenttypen und Korrespondenten
+Der Sichtbereich besteht aus erlaubten Tags, Dokumenttypen und Korrespondenten, dazu [Mailadressen](#eigene-mails)
 ([Ordnung](ordnung.md)). Innerhalb einer Art genügt einer davon, zwischen den Arten müssen alle passen; eine Art ohne
 Auswahl schränkt nicht ein. Dazu kommen:
 
-- **Ausgeschlossene Tags**: Ein Dokument mit einem davon sieht der Mitarbeiter nie, auch wenn es sonst passt. Löschst
+- **Ausgeschlossene Tags**: Ein Dokument mit einem davon sieht der Mitarbeiter nie, auch wenn es sonst passt, und auch
+  keine Mail, in der es steckt, selbst wenn es an einer Mail hängt, die ihrerseits angehängt ist. Löschst
   du einen solchen Tag, verlieren seine Dokumente ihn, und der Mitarbeiter sieht sie, wenn sie sonst passen; beim
   Löschen weist Belegt darauf hin.
 - **Auch Dokumente ohne Tag, Typ und Korrespondent**: etwa damit er den Eingang mit abarbeitet.
@@ -96,6 +97,54 @@ Beispiele:
 | alles außer Personalunterlagen | ausgeschlossener Tag „Personal“, sonst nichts gewählt |
 | Eingangsrechnungen von Projekt X | Dokumenttyp „Eingangsrechnung“ und Tag „Projekt X“ |
 | Rechnungen der Stadtwerke und der Telekom | Korrespondenten „Stadtwerke“ und „Telekom“ |
+| nur die eigenen Mails | Mailadresse `mia@example.org` und „Nur diese Mails zeigen“ |
+| Projekt X und die eigenen Mails | Tag „Projekt X“ und Mailadresse `mia@example.org` |
+
+### Eigene Mails { #eigene-mails }
+
+Unter **Eigene Mails** trägst du eine oder mehrere Mailadressen ein, auch gemeinsame wie `info@example.org`, höchstens
+50. Der Mitarbeiter sieht dann Mails, in denen eine davon als Absender, „An“ oder „Cc“ steht, samt ihren Anhängen. Die
+Adresse seines Kontos schlägt Belegt beim Ändern vor; sie gilt erst, wenn du sie übernimmst. Nur der Inhaber ändert die
+Adressen, und jede Änderung steht im Protokoll.
+
+- **Zusätzlich oder nur**: Die Mails kommen zum übrigen Sichtbereich dazu. Ein leerer Sichtbereich zeigt aber schon alle
+  Dokumente. Soll der Mitarbeiter nur seine Mails sehen, schalte **Nur diese Mails zeigen** ein. Dann sieht er außer ihnen
+  nur, was er selbst hochlädt, bis es eine Ordnung bekommt, und von Tags, Typen und Korrespondenten nur die an seinen
+  Dokumenten.
+- **Ausgeschlossene Tags gehen vor**: Trägt die Mail oder einer ihrer Anhänge einen davon, sieht er sie nicht, auch nicht
+  ihre übrigen Anhänge.
+- **Gemeinsame Anhänge**: Hängt eine Datei auch an einer fremden Mail, sieht er die Datei, aber nicht die fremde Mail. Ist
+  eine archivierte Mail selbst an eine eigene angehängt (Weiterleitung als Anhang), sieht er auch sie. Die Datei gibt es im
+  Archiv nur einmal, deshalb sieht er an ihr auch Notizen, Tags und Verlauf, die von anderen stammen, und ordnet sie mit dem
+  Recht **bearbeiten** für alle.
+- **Ganze Adresse**: Groß- und Kleinschreibung zählt nicht, Teile einer Adresse oder `*` gehen nicht.
+- **Blindkopien zählen nicht**: Wer nur im [Umschlag](eingang.md#umschlag) steht (BCC), sieht die Mail nicht, denn Umschläge
+  sieht ein Mitarbeiter nie. Bei Mails, zu denen Belegt „Cc“ nicht erfasst hat, zählen nur Absender und „An“.
+
+**Absender lassen sich fälschen.** Belegt vergleicht, was in den Kopfzeilen steht. Kommt eine Mail von außen mit der Adresse
+des Mitarbeiters als Absender, sieht er sie wie eine eigene.
+
+### Blindkopien im Original { #blindkopien }
+
+Eine Mail aus dem Ordner „Gesendet“ kann im Kopf eine Zeile `Bcc` haben. Inhaber, Steuerberatung und Prüfer laden ein solches
+Original wie jedes andere. Mitarbeiter sehen die Mail, bekommen die Datei aber nur, wenn die Mail von einer ihrer
+eingetragenen Mailadressen kommt; sonst antwortet Belegt mit einem Hinweis (`403`). API-Tokens bekommen sie nie, und über
+[Links](teilen.md), „Öffnen mit …“ und [Workflows](workflows.md#original-an-adresse-senden) geht sie nicht an Dritte, auch
+nicht für den Inhaber. Im ZIP steht sie in `nicht-enthalten.txt`.
+
+- Belegt liest die Zeile bei jedem Zugriff aus dem Original, die Regel gilt also auch für Mails, die schon im Archiv liegen.
+  Eine Zeile, die niemanden nennt, zählt nicht: leer oder `undisclosed-recipients:;`. `Resent-Bcc` zählt wie `Bcc`; dort ist
+  Absender, wer die Mail weitergeschickt hat.
+- Sie gilt ebenso für eine Mail, die an einer anderen hängt, für die äußere Mail und für eine `.eml`, die als Datei
+  hochgeladen wurde. Lässt sich eine Mail nicht sicher lesen, gibt Belegt sie wie eine mit Blindkopien nicht heraus, etwa wenn vor dem
+  Kopf eine Leerzeile steht oder er länger ist als 1 MiB. Eine Textdatei, die nur zufällig mit `From:` und `To:` beginnt,
+  bleibt frei.
+- Im Text für Anzeige, Suche, Ausschnitt, Vorschläge, Workflows, API und MCP stehen die Zeilen nicht, auch nicht für den
+  Inhaber und auch nicht aus einer Mail, die direkt im Text einer anderen weitergeleitet ist. Bei älteren Mails, die nur
+  HTML enthalten, kann die Adresse noch im Text stehen, weil dort die Zeilen fehlen.
+  Umgekehrt kann eine von Hand geschriebene Zeile „Bcc: …“ in Anzeige oder Suche fehlen: in hochgeladenen `.eml` jede am
+  Zeilenanfang, sonst nur zwischen zwei langen Strichlinien, wie sie weitergeleitete Mails haben. Im Original steht sie.
+- Dateien, die Belegt nicht als Mail liest, prüft es nicht: Outlook-Dateien (`.msg`) und Archive wie ZIP oder MBOX.
 
 Ein Dokument außerhalb gibt es für den Mitarbeiter nicht: Er findet es weder in Liste, Suche und Startseite noch über
 seine Adresse (`404`), Zahlen bei Tags, Typen und Korrespondenten zählen nur seine Dokumente, ähnliche Dokumente,
@@ -104,21 +153,22 @@ erlaubten, oder alle außer den ausgeschlossenen Tags, wenn für die Art nichts 
 
 Mail und Anhänge gibt es nur gemeinsam: Die Datei einer Mail (`.eml`) enthält ihre Anhänge, deshalb sieht er eine Mail
 nur, wenn auch jeder ihrer Anhänge in seinem Sichtbereich liegt, auch einer, der als schon vorhandenes Dokument
-[verweist](eingang.md#doppelte-dateien). Einen sichtbaren Anhang einer Mail außerhalb findet die
+[verweist](eingang.md#doppelte-dateien); bei [eigenen Mails](#eigene-mails) genügt die Mailadresse. Einen sichtbaren Anhang einer Mail außerhalb findet die
 Suche nur über seinen eigenen Text, nicht über Absender und Betreff der Mail. Für Prüfer gilt dasselbe mit ihrem
 Zeitraum.
 
 Mit dem Recht **lesen** öffnet und lädt er Dokumente herunter und liest Notizen. Mit **bearbeiten** nimmt er
 zusätzlich Dokumente auf, ordnet sie ein, setzt Tags, Typ, Korrespondent und Felder (auch für mehrere zugleich) und
 schreibt Notizen. Eine Änderung, nach der das Dokument außerhalb seines Sichtbereichs läge, lehnt Belegt ab und ändert
-nichts; das darf nur der Inhaber. Was er selbst hochlädt, sieht er, bis es eine Ordnung bekommt; danach gilt sein
+nichts; das darf nur der Inhaber. Ebenso, wenn er danach eine Mail sähe, die er bisher nicht sieht, weil ihr Anhang nun in
+seinen Sichtbereich fiele. Was er selbst hochlädt, sieht er, bis es eine Ordnung bekommt; danach gilt sein
 Sichtbereich wie für alle anderen Dokumente. Lädt er eine Datei hoch, die schon im Archiv liegt, erfährt er bei einem Dokument
 außerhalb seines Sichtbereichs nur, dass sie vorliegt, ohne Archivnummer.
 
 Nie: Löschung beantragen oder bestätigen, Aufbewahrung verlängern, Sperren, Fristen, Prüfung, Z3-Export, Seiten
 bearbeiten, teilen per Link, „Öffnen mit …“, Mails importieren, Tags und andere Listen anlegen oder ändern, Regeln,
 Workflows, Quellen, Import aus Paperless-ngx, Einstellungen, Zugänge, API-Tokens, Webhooks und MCP. Auch die Empfänger
-aus dem [Umschlag einer Mail](eingang.md#umschlag) sieht und findet er nie, denn dort stehen Blindkopien (BCC); Cc sieht er. Statt eines [Journalberichts von Exchange](eingang.md#journalberichte) lädt er die enthaltene Mail herunter. Das eigene Konto
+aus dem [Umschlag einer Mail](eingang.md#umschlag) sieht und findet er nie, denn dort stehen Blindkopien (BCC); Cc sieht er. Statt eines [Journalberichts von Exchange](eingang.md#journalberichte) lädt er die enthaltene Mail herunter, und für Originale mit einer Zeile `Bcc` gilt [eine eigene Regel](#blindkopien). Das eigene Konto
 (zweiter Faktor) pflegt jede Rolle. API-Tokens gehören dem Inhaber und sehen alle Dokumente, finden und sehen aber ebenfalls keine Umschlagempfänger: Wer die
 Ausgabe des Programms dahinter liest, weiß Belegt nicht. Mitarbeiter bekommen keine Tokens.
 
@@ -130,3 +180,6 @@ jedem Aufruf unter `/api/dokumente/:id/…` prüft die Anmeldung das Dokument. W
 darf, steht in einer Liste (`server/zugang/mitarbeiter.ts`); alles andere lehnt der Server ab. Ein Test führt jede
 Route der Schnittstelle auf und prüft jede mit einem Dokument außerhalb des Sichtbereichs, eine neue Route fällt dort
 auf, bis sie eingeordnet ist.
+
+Mit 60.000 Dokumenten braucht die Liste eines Mitarbeiters mit Mailadressen rund eine Sekunde länger, weil Postgres die Abfrage
+erst übersetzt (JIT). Wen das stört, der schaltet es für die Datenbank ab: `ALTER DATABASE belegt SET jit = off;`

@@ -32,7 +32,7 @@ export async function hashSperren(tx: Tx, sha256: string): Promise<void> {
  */
 export async function vorhandenes(db: Datenbank | Tx, sha256: string, sicht?: Sicht): Promise<Vorhanden | null> {
   const [z] = await db.execute<{ id: string; asn: string; sichtbar: boolean }>(sql`
-    select d.id, a.nummer as asn, ${sichtBedingung("d.id", sicht)} as sichtbar
+    select d.id, a.nummer as asn, ${sichtBedingung("d.id", sicht, "few")} as sichtbar
       from dokumente d join archivnummern a on a.dokument_id = d.id
      where d.sha256 = ${sha256}
        and not exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null)

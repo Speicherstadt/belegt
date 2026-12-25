@@ -505,8 +505,8 @@ Kürzel `an:` ([Mails suchen](ordnung.md#mails)). Mitarbeiter und API-Tokens seh
   steht dort nur diese Adresse. Für BCC muss er die Kopie mit den ursprünglichen Empfängern im Umschlag schicken.
 - `SMTP_EMPFAENGER` muss dann alle diese Empfänger enthalten oder leer sein: Was nicht in der Liste steht, lehnt Belegt
   ab, und es fehlt in der Zustellung.
-- Schreibt ein Mailprogramm eine Zeile `Bcc:` in die Mail selbst, steht sie im Original, und jeder, der die Datei öffnen
-  darf, kann sie lesen.
+- Schreibt ein Mailprogramm eine Zeile `Bcc:` in die Mail selbst, steht sie im Original. Mitarbeiter und API-Tokens
+  bekommen ein solches Original nicht, außer der Mitarbeiter ist der Absender ([Zugänge](zugaenge.md#blindkopien)).
 - Mails aus Postfächern und Importen haben keine Zustellung, ebenso Mails, die vor dieser Funktion ankamen. Der Umschlag
   lässt sich nicht nachträglich ermitteln.
 - Nach der Löschung einer Mail bleiben ihre Zustellungen erhalten, wie der Kopf der Mail.

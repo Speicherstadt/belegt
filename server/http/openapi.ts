@@ -220,7 +220,7 @@ export const openapi = {
         ],
         responses: {
           "200": { description: "Datei", content: { "application/octet-stream": {} } },
-          "403": { ...fehler, description: "Journalbericht: Mitarbeiter und API-Tokens nehmen enthaltene-mail" },
+          "403": { ...fehler, description: "Mitarbeiter und API-Tokens: Das Original nennt Blindkopien (code)" },
           "409": fehler,
           "410": fehler,
         },
