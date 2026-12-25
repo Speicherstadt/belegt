@@ -92,6 +92,8 @@ Das Original bleibt dabei Byte für Byte, wie es ist. Jede Änderung legt ein **
 Archivnummer und der Quelle „abgeleitet“; es kommt in den Eingang und wird wie jedes andere eingeordnet. Beim Teilen
 entstehen zwei. Tags, Dokumenttyp und Felder der Quelle übernimmt es nicht von selbst, denn es kann etwas anderes
 sein; „Tags und Felder der Quelle übernehmen“ setzt sie auf Wunsch.
+Wer es sieht, richtet sich wie bei jedem Dokument nach seinen eigenen Tags, seinem Typ und Korrespondenten
+([Mitarbeiter](zugaenge.md#mitarbeiter)): Übernimm sie, wenn dieselben Personen es sehen sollen wie die Quelle.
 
 Auf beiden Seiten steht die Verknüpfung unter **Ableitungen**: „Abgeleitet aus …“ und „Daraus abgeleitet …“, mit
 Operation, Person und Zeitpunkt. Sie ist wie das Dokument versiegelt und steht im Verlauf und im Audit-Log, samt den
