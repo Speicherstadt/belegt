@@ -255,13 +255,13 @@ export const quellen = pgTable(
     letzterErfolg: timestamp("letzter_erfolg", { withTimezone: true }),
     aktiv: boolean("aktiv").notNull().default(true),
     erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
-    /** imap oder jmap */
-    art: text("art", { enum: ["imap", "jmap"] })
+    /** imap, jmap oder gmail: Gmail API, nur bei Firmenpostfächern aus Google Workspace (server/mail/gmail.ts) */
+    art: text("art", { enum: ["imap", "jmap", "gmail"] })
       .notNull()
       .default("imap"),
-    /** JMAP: Stand (state) nach dem letzten vollständigen Abruf */
+    /** JMAP und Gmail: Stand (state, historyId) nach dem letzten vollständigen Abruf */
     jmapStand: text("jmap_stand"),
-    /** IMAP mit OAuth: microsoft oder google; ciphertext hält dann das Refresh-Token statt eines Passworts */
+    /** Anmeldung per OAuth: microsoft oder google; ciphertext hält dann das Refresh-Token statt eines Passworts */
     oauth: text("oauth", { enum: ["microsoft", "google"] }),
     /** Aktion im Postfach, nachdem eine Mail archiviert ist (server/mail/actions.ts); keine ist die Vorgabe */
     aktion: text("aktion", { enum: ["keine", "gelesen", "markieren", "verschieben", "loeschen"] })
@@ -286,10 +286,15 @@ export const quellen = pgTable(
       "quellen_geheimnis",
       sql`case when ${t.ciphertext} is null then ${t.firmenpostfachId} is not null or not ${t.aktiv} else ${t.firmenpostfachId} is null end`,
     ),
-    check("quellen_alle_ordner", sql`not ${t.alleOrdner} or ${t.art} = 'imap'`),
+    check("quellen_alle_ordner", sql`not ${t.alleOrdner} or ${t.art} in ('imap', 'gmail')`),
+    // Belegt hat dort nur Leserechte (server/mail/gmail.ts)
+    check("quellen_gmail_nur_lesend", sql`${t.art} <> 'gmail' or ${t.aktion} = 'keine'`),
     check("quellen_port", sql`${t.port} between 1 and 65535`),
-    check("quellen_art", sql`${t.art} in ('imap', 'jmap')`),
-    check("quellen_oauth", sql`${t.oauth} is null or (${t.oauth} in ('microsoft', 'google') and ${t.art} = 'imap')`),
+    check("quellen_art", sql`${t.art} in ('imap', 'jmap', 'gmail')`),
+    check(
+      "quellen_oauth",
+      sql`case when ${t.art} = 'gmail' then ${t.oauth} is not distinct from 'google' else ${t.oauth} is null or (${t.oauth} in ('microsoft', 'google') and ${t.art} = 'imap') end`,
+    ),
     check("quellen_aktion", sql`${t.aktion} in ('keine', 'gelesen', 'markieren', 'verschieben', 'loeschen')`),
     check("quellen_aktion_ziel", sql`(${t.aktion} = 'verschieben') = (${t.aktionZiel} is not null)`),
     check(
@@ -336,6 +341,21 @@ export const mailboxFolders = pgTable(
     fehler: text("fehler"),
   },
   (t) => [primaryKey({ columns: [t.quelleId, t.ordnerHash] })],
+);
+
+/**
+ * Kennungen der Mails, die eine Quelle über die Gmail API schon geholt hat: damit ein abgebrochener erster Abruf
+ * weitermacht und keine Mail wegen eines neuen Labels noch einmal kommt. Kein Audit-Log, wie quellen_ordner
+ */
+export const gmailMessages = pgTable(
+  "quellen_gmail_mails",
+  {
+    quelleId: uuid("quelle_id")
+      .notNull()
+      .references(() => quellen.id, { onDelete: "cascade" }),
+    gmailId: text("gmail_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.quelleId, t.gmailId] })],
 );
 
 /**

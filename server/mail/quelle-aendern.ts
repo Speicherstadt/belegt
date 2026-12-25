@@ -38,6 +38,8 @@ export async function aendern(
     if (!alt) return null;
     if (alt.alleOrdner && felder.ordner !== undefined)
       return { fehler: "Dieses Postfach ist mit allen Ordnern angebunden, ein einzelner lässt sich nicht wählen" };
+    if (alt.art === "gmail" && felder.ordner !== undefined)
+      return { fehler: "Bei Google Workspace lässt sich das Label nicht ändern. Binde das Postfach neu an." };
     const andererServer = (["host", "port", "benutzer"] as const).some(
       (k) => felder[k] !== undefined && felder[k] !== alt[k],
     );

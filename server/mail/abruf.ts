@@ -9,14 +9,11 @@ import type { Umgebung } from "../dokumente/dokumente.ts";
 import { freigeben, herzschlag, sperren, TAKT_MS } from "./abruf-sperre.ts";
 import { type MailboxMessageAddress, queueMailboxAction } from "./actions.ts";
 import { fetchAllFolders } from "./all-folders.ts";
-import {
-  assertCompanyMailbox,
-  CompanyAccessError,
-  companyMailboxToken,
-  loadCompanyApp,
-  NO_COMPANY_ACCESS,
-} from "./company-access.ts";
+import { assertCompanyMailbox, loadCompanyApp } from "./company-access.ts";
+import { CompanyAccessError, NO_COMPANY_ACCESS } from "./company-access-error.ts";
+import { microsoftMailToken } from "./company-providers.ts";
 import { fetchFolder } from "./fetch-folder.ts";
+import { fetchGmailSource, GMAIL_READ_ONLY } from "./gmail-source.ts";
 import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
 import type { MailFolder } from "./mail-folders.ts";
@@ -74,6 +71,8 @@ export interface Zugang {
 export interface AbrufOptionen {
   abfragen?: Abfragen;
   oauth?: OAuthKonfig;
+  /** Pause, wenn Google die Anfragen begrenzt (gmail.ts); für Tests */
+  warten?: (ms: number) => Promise<unknown>;
 }
 
 export type Oeffnen = (zugang: Zugang) => Promise<Postfach>;
@@ -205,8 +204,9 @@ export async function zugangZu(
   { abfragen, oauth }: AbrufOptionen = {},
 ): Promise<Zugang> {
   const zugang = { host: q.host, port: q.port, tls: q.tls, benutzer: q.benutzer, ordner: q.ordner };
+  if (q.art === "gmail") throw new CompanyAccessError(GMAIL_READ_ONLY);
   if (q.firmenpostfachId) {
-    const token = await companyMailboxToken(await loadCompanyApp(db, schluessel, q.firmenpostfachId), abfragen);
+    const token = await microsoftMailToken((await loadCompanyApp(db, schluessel, q.firmenpostfachId)).app, abfragen);
     return { ...zugang, passwort: "", accessToken: token };
   }
   const geheimnis = await geheimnisZu(db, schluessel, q);
@@ -314,6 +314,13 @@ async function abrufDurchfuehren(
   try {
     // Das gespeicherte Geheimnis (Passwort oder Refresh-Token) gilt auch, wenn schon zugangZu scheitert
     geheimnisse = [await geheimnisZu(db, schluessel, q)];
+    const standSetzen = (jmapStand: string) =>
+      mitAkteur(db, akteur, (tx) => tx.update(quellen).set({ jmapStand }).where(unveraendert));
+    if (q.art === "gmail") {
+      const merken = (roh: Uint8Array, id: string) => aufnehmen(roh, { folder: q.ordner, jmapId: id });
+      await standSetzen(await fetchGmailSource(db, q, geheimnisse[0]!, merken, optionen));
+      return ergebnis;
+    }
     const zugang = await zugangZu(db, schluessel, q, akteur, optionen);
     geheimnisse.push(zugang.passwort, zugang.accessToken ?? "", zugang.refreshToken ?? "");
     if (q.art === "jmap") {
@@ -323,7 +330,7 @@ async function abrufDurchfuehren(
         (roh, jmapId) => aufnehmen(roh, { folder: q.ordner, jmapId }),
         optionen.abfragen,
       );
-      await mitAkteur(db, akteur, (tx) => tx.update(quellen).set({ jmapStand: stand }).where(unveraendert));
+      await standSetzen(stand);
       return ergebnis;
     }
     postfach = await oeffnen(zugang);

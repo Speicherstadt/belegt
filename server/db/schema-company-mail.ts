@@ -5,17 +5,18 @@ const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 /**
  * Zugang als Anwendung zu den Postfächern der ganzen Firma, einer je Anbieter (server/mail/company-access.ts). Das
- * Geheimnis der App liegt nur verschlüsselt in ciphertext (server/crypto.ts), das Audit-Log lässt die Spalte aus.
+ * Geheimnis der App (bei Google der Schlüssel des Dienstkontos samt Konto für die Liste) liegt nur verschlüsselt in ciphertext (server/crypto.ts), das Audit-Log lässt die Spalte aus.
  */
 export const companyAccess = pgTable(
   "firmenzugaenge",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    anbieter: text("anbieter", { enum: ["microsoft"] })
+    anbieter: text("anbieter", { enum: ["microsoft", "google"] })
       .notNull()
       .unique(),
-    /** Microsoft: ID oder Domain des Mandanten */
+    /** Microsoft: ID oder Domain des Mandanten; Google: Domain des Kontos, mit dem Belegt die Liste liest */
     mandant: text("mandant").notNull(),
+    /** Microsoft: Anwendungs-ID; Google: Client-ID des Dienstkontos */
     clientId: text("client_id").notNull(),
     ciphertext: bytea("ciphertext").notNull(),
     erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
@@ -23,7 +24,7 @@ export const companyAccess = pgTable(
     abgeglichenAm: timestamp("abgeglichen_am", { withTimezone: true }).notNull().defaultNow(),
     letzterFehler: text("letzter_fehler"),
   },
-  (t) => [check("firmenzugaenge_anbieter", sql`${t.anbieter} = 'microsoft'`)],
+  (t) => [check("firmenzugaenge_anbieter", sql`${t.anbieter} in ('microsoft', 'google')`)],
 );
 
 /**

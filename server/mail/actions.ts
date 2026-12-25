@@ -100,6 +100,12 @@ export async function queueMailboxAction(
     .onConflictDoNothing();
 }
 
+/** Bei einem Postfach aus Google Workspace gibt es keine Aktion, denn Belegt hat dort nur Leserechte (gmail-source.ts) */
+export async function isReadOnlySource(db: Datenbank, sourceId: string): Promise<boolean> {
+  const [q] = await db.select({ art: quellen.art }).from(quellen).where(eq(quellen.id, sourceId));
+  return q?.art === "gmail";
+}
+
 /** Ordner des Kontos für die Wahl des Zielordners; wirft, wenn das Postfach nicht erreichbar ist */
 export async function listMailboxFolders(
   { db }: Umgebung,

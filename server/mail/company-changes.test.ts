@@ -190,7 +190,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenzugang ändern und entfernen", () => {
       "http://graph.microsoft.com/v1.0/users",
       "https://graph.microsoft.com/v1.0/fehlt",
     ]) {
-      const r = await syncCompanyMailboxes(c.t.db, c.t.schluessel, "system:abgleich", {
+      const r = await syncCompanyMailboxes(c.t.db, c.t.schluessel, "microsoft", "system:abgleich", {
         abfragen: async (url, init) => {
           hosts.add(new URL(url).origin);
           if (url.endsWith("/fehlt")) return Response.json({ error: { code: "serviceNotAvailable" } }, { status: 503 });

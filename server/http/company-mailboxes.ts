@@ -1,10 +1,5 @@
 import type { CompanyMailboxes } from "../../shared/api/operations.ts";
-import {
-  CompanyAccessInput,
-  loadCompanyMailboxes,
-  removeCompanyAccess,
-  saveCompanyAccess,
-} from "../mail/company-access.ts";
+import { loadCompanyMailboxes, removeCompanyAccess, saveCompanyAccess } from "../mail/company-access.ts";
 import {
   ConnectInput,
   connectCompanyMailbox,
@@ -12,13 +7,18 @@ import {
   SeenInput,
   syncCompanyMailboxes,
 } from "../mail/company-mailboxes.ts";
+import { COMPANY_PROVIDERS, type CompanyProvider } from "../mail/company-providers.ts";
+import { ANBIETER } from "../mail/oauth.ts";
 import { type App, type AppUmgebung, akteur, Id, nurInhaber } from "./gemeinsam.ts";
 
 const KEIN_SCHLUESSEL = { fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" };
 
+/** ?anbieter=microsoft (Vorgabe) oder google; null, wenn es ihn nicht gibt */
+const providerOf = (wert = "microsoft"): CompanyProvider | null => ANBIETER.find((a) => a === wert) ?? null;
+
 /**
  * Alle Postfächer einer Firma (server/mail/company-access.ts). Alles nur für den Inhaber mit Sitzung, auch das Lesen: Die
- * Liste nennt jede Person der Firma. Das Geheimnis der App geht nur hinein.
+ * Liste nennt jede Person der Firma. Das Geheimnis geht nur hinein.
  */
 export function companyMailboxRoutes(app: App, umgebung: AppUmgebung) {
   const { db, schluessel, oeffnen, abfragen, pruefZeitMs: zeitMs } = umgebung;
@@ -29,11 +29,18 @@ export function companyMailboxRoutes(app: App, umgebung: AppUmgebung) {
       return next();
     });
 
-  app.get("/api/firmenzugang", async (c) => c.json((await loadCompanyMailboxes(db)) satisfies CompanyMailboxes));
+  app.use("/api/firmenzugang/*", async (c, next) =>
+    providerOf(c.req.query("anbieter")) ? next() : c.json({ fehler: "Anbieter: microsoft oder google" }, 400),
+  );
+  const liste = async (anbieter: CompanyProvider) =>
+    (await loadCompanyMailboxes(db, anbieter)) satisfies CompanyMailboxes;
+
+  app.get("/api/firmenzugang", async (c) => c.json(await liste(providerOf(c.req.query("anbieter"))!)));
 
   app.put("/api/firmenzugang", async (c) => {
+    const anbieter = providerOf(c.req.query("anbieter"))!;
     if (!schluessel || !oeffnen) return c.json(KEIN_SCHLUESSEL, 503);
-    const eingabe = CompanyAccessInput.safeParse(await c.req.json().catch(() => null));
+    const eingabe = await COMPANY_PROVIDERS[anbieter].eingabe.safeParseAsync(await c.req.json().catch(() => null));
     if (!eingabe.success)
       return c.json(
         {
@@ -42,7 +49,7 @@ export function companyMailboxRoutes(app: App, umgebung: AppUmgebung) {
         },
         400,
       );
-    const r = await saveCompanyAccess(db, schluessel, eingabe.data, akteur(c.get("nutzer")), {
+    const r = await saveCompanyAccess(db, schluessel, anbieter, eingabe.data, akteur(c.get("nutzer")), {
       oeffnen,
       abfragen,
       zeitMs,
@@ -50,16 +57,16 @@ export function companyMailboxRoutes(app: App, umgebung: AppUmgebung) {
     if (r !== "ok" && "belegt" in r)
       return c.json(
         {
-          fehler: `Eingetragen ist der Mandant „${r.belegt}“, und Postfächer daraus sind noch angebunden. Ist es derselbe, trag ihn genau so ein; für einen anderen entferne oder deaktiviere sie zuerst.`,
+          fehler: `Eingetragen ist „${r.belegt}“ (${COMPANY_PROVIDERS[anbieter].mandant}), und Postfächer daraus sind noch angebunden. Ist es dieselbe Firma, nimm genau diese Angabe; für eine andere entferne oder deaktiviere sie zuerst.`,
         },
         409,
       );
     if (r !== "ok") return c.json(r, 422);
-    return c.json((await loadCompanyMailboxes(db)) satisfies CompanyMailboxes);
+    return c.json(await liste(anbieter));
   });
 
   app.delete("/api/firmenzugang", async (c) => {
-    const r = await removeCompanyAccess(db, akteur(c.get("nutzer")));
+    const r = await removeCompanyAccess(db, providerOf(c.req.query("anbieter"))!, akteur(c.get("nutzer")));
     if (r === "unbekannt") return c.json({ fehler: "Nicht gefunden" }, 404);
     if (r !== "entfernt")
       return c.json(
@@ -71,10 +78,11 @@ export function companyMailboxRoutes(app: App, umgebung: AppUmgebung) {
 
   app.post("/api/firmenzugang/abgleichen", async (c) => {
     if (!schluessel) return c.json(KEIN_SCHLUESSEL, 503);
-    const r = await syncCompanyMailboxes(db, schluessel, akteur(c.get("nutzer")), { abfragen });
+    const anbieter = providerOf(c.req.query("anbieter"))!;
+    const r = await syncCompanyMailboxes(db, schluessel, anbieter, akteur(c.get("nutzer")), { abfragen });
     if (!r) return c.json({ fehler: "Nicht gefunden" }, 404);
     if (r.fehler) return c.json({ fehler: r.fehler }, 502);
-    return c.json((await loadCompanyMailboxes(db)) satisfies CompanyMailboxes);
+    return c.json(await liste(anbieter));
   });
 
   app.post("/api/firmenpostfaecher/gesehen", async (c) => {

@@ -20,8 +20,10 @@ it("gleicht die Firmenpostfächer weiter ab, auch nach einem Fehler, solange ein
     // Drei Runden, dann Schluss: Danach wartet die Schleife für immer
     schlafen: (ms) => (pausen.push(ms) < 3 ? Promise.resolve() : new Promise(() => {})),
   });
-  await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(3));
+  await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(6));
+  // Je Runde beide Anbieter; der Fehler bei dem einen hält den anderen nicht auf
+  expect((sync.mock.calls as unknown[][]).map((a) => a[2])).toEqual([1, 2, 3].flatMap(() => ["microsoft", "google"]));
   expect(abruf).toHaveBeenCalledTimes(1);
-  expect(fehler).toHaveBeenCalledWith("Abgleich der Firmenpostfächer fehlgeschlagen: Datenbank weg");
+  expect(fehler).toHaveBeenCalledWith("Abgleich der Firmenpostfächer (microsoft) fehlgeschlagen: Datenbank weg");
   expect(new Set(pausen)).toEqual(new Set([3_600_000]));
 });
