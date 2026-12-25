@@ -18,7 +18,9 @@ else
     || fail "Die Originale unter $pfad stehen nicht in BACKUP_PATHS (${BACKUP_PATHS:-leer}); Backup abgebrochen."
   echo "$pfad" > "$stand/dokumente"
 fi
-"$(pg_bin pg_dump)" --format=custom --file="$stand/belegt.dump"
+# Ohne die Einträge des Zugriffsprotokolls: Sie sind personenbezogen und werden nach ihrer Frist gelöscht, Stände bleiben
+# bis zu elf Jahre. Tabelle und Einstellung sind dabei, nach dem Einspielen ist das Protokoll leer.
+"$(pg_bin pg_dump)" --exclude-table-data=public.zugriffe --format=custom --file="$stand/belegt.dump"
 # Ein abgebrochener Dump darf nicht als Backup durchgehen: pg_restore liest das Inhaltsverzeichnis
 "$(pg_bin pg_restore)" --list "$stand/belegt.dump" > /dev/null \
   || fail "Dump unvollständig oder beschädigt, Backup abgebrochen."

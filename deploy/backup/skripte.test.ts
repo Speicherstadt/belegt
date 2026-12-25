@@ -120,6 +120,13 @@ describe.skipIf(!testDatenbankUrl || !hatWerkzeuge)(
       mkdirSync(dokumente);
       await dokumentAnlegen("Rechnung 1");
       await dokumentAnlegen("Rechnung 2");
+      // Ein Zugriffsprotokoll mit Einträgen: In keine Sicherung gehören sie (docs/zugaenge.md#zugriffsprotokoll)
+      await admin.begin(async (tx) => {
+        await tx`select set_config('belegt.actor', 'test:backup', true)`;
+        await tx`update zugriffsprotokoll_einstellungen set an = true, tage = 90`;
+        await tx`insert into "user" (id, name, email, role) values ('u1', 'Mia', 'mia@example.org', 'steuerberatung')`;
+        await tx`insert into zugriffe (art, dokument_id, user_id) select 'original', id, 'u1' from dokumente`;
+      });
     });
 
     afterAll(async () => {
@@ -144,6 +151,15 @@ describe.skipIf(!testDatenbankUrl || !hatWerkzeuge)(
         });
         expect(readFileSync(join(stand, "dokumente"), "utf8").trim()).toBe("s3");
         expect(existsSync(join(snapshot, env.DOKUMENTE_DIR!))).toBe(false);
+      });
+
+      it("lässt die Einträge des Zugriffsprotokolls weg, nicht aber Tabelle und Einstellung", () => {
+        const dump = join(sichern().stand, "belegt.dump");
+        const inhalt = spawnSync("pg_restore", ["--list", dump], { env, encoding: "utf8" }).stdout;
+        expect(inhalt).toMatch(/ TABLE public zugriffe /);
+        expect(inhalt).toMatch(/ TABLE DATA public zugriffsprotokoll_einstellungen /);
+        expect(inhalt).toMatch(/ TABLE DATA public dokumente /);
+        expect(inhalt).not.toMatch(/ TABLE DATA public zugriffe /);
       });
 
       it("bricht ab, wenn die Originale fehlen oder BACKUP_PATHS sie nicht sichert", () => {
@@ -223,6 +239,17 @@ describe.skipIf(!testDatenbankUrl || !hatWerkzeuge)(
         });
         expect(pruefung.status, pruefung.stderr).toBe(0);
         expect(JSON.parse(pruefung.stdout)).toMatchObject({ ok: true, dokumente: 2, dateienGeprueft: 2 });
+      });
+
+      it("beginnt nach dem Einspielen mit leerem Zugriffsprotokoll und derselben Einstellung", async () => {
+        const offen = zielDb();
+        try {
+          expect(await offen`select * from zugriffe`).toEqual([]);
+          expect(await offen`select an, tage from zugriffsprotokoll_einstellungen`).toEqual([{ an: true, tage: 90 }]);
+          await offen`insert into zugriffe (art, dokument_id, user_id) select 'original', id, 'u1' from dokumente`;
+        } finally {
+          await offen.end();
+        }
       });
 
       it("ersetzt nichts, solange jemand mit der Datenbank verbunden ist", async () => {

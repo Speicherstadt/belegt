@@ -48,7 +48,10 @@ export async function loadAccessLogSettings(db: Datenbank): Promise<AccessLogSet
   return s ?? { an: false, tage: SUGGESTED_DAYS };
 }
 
-/** Schaltet ein oder aus und setzt die Frist; steht mit Person im Audit-Log */
+/**
+ * Schaltet ein oder aus und setzt die Frist; steht mit Person im Audit-Log. Löscht gleich, was die neue Frist nicht mehr
+ * zulässt; gelingt das nicht, holt es der Worker nach, und die Einstellung gilt trotzdem.
+ */
 export async function saveAccessLogSettings(
   db: Datenbank,
   input: z.infer<typeof AccessLogInput>,
@@ -59,6 +62,9 @@ export async function saveAccessLogSettings(
       .insert(accessLogSettings)
       .values({ id: 1, ...input })
       .onConflictDoUpdate({ target: accessLogSettings.id, set: { ...input, geaendertAm: sql`now()` } }),
+  );
+  await deleteExpiredAccesses(db).catch((err) =>
+    console.error("Zugriffsprotokoll: Löschen fehlgeschlagen:", err instanceof Error ? (err.cause ?? err) : err),
   );
   return input;
 }
@@ -122,12 +128,19 @@ export async function deleteExpiredAccesses(db: Datenbank): Promise<number> {
 
 export const PAGE_SIZE = 50;
 
+/** Ein Tag, den auch Postgres kennt: Das Jahr 0 gibt es dort nicht */
+const Day = z.iso.date().refine((d) => d >= "0001-01-01");
+
 export const AccessFilter = z.object({
   dokument: z.uuid().optional(),
   /** ID einer Person, eines API-Tokens oder eines Workflows */
-  wer: z.string().max(200).optional(),
-  von: z.iso.date().optional(),
-  bis: z.iso.date().optional(),
+  wer: z
+    .string()
+    .max(200)
+    .refine((s) => !s.includes("\0"))
+    .optional(),
+  von: Day.optional(),
+  bis: Day.optional(),
   seite: z.coerce.number().int().min(1).max(1_000_000).default(1),
 });
 
@@ -139,6 +152,7 @@ type AccessRow = {
   wer_id: string;
   wer_name: string;
   entzogen: boolean;
+  ohne_antwort: boolean;
   dokument_id: string;
   asn: string;
   name: string | null;
@@ -152,7 +166,8 @@ const RETAINED = sql`
          case when z.user_id is not null then 'person' when z.token_id is not null then 'token' else 'workflow' end as wer_art,
          coalesce(z.user_id, z.token_id::text, w.workflow_id::text) as wer_id,
          coalesce(u.email, k.name, w.workflow_name) as wer_name,
-         (u.entzogen_am is not null or k.widerrufen_am is not null) as entzogen
+         (u.entzogen_am is not null or k.widerrufen_am is not null) as entzogen,
+         coalesce(w.stand <> 'gesendet' and w.http_status is null, false) as ohne_antwort
     from zugriffe z
     join zugriffsprotokoll_einstellungen e on e.id = 1 and z.zeit >= now() - make_interval(days => e.tage)
     left join "user" u on u.id = z.user_id
@@ -190,6 +205,7 @@ export async function listAccesses(db: Datenbank, filter: z.infer<typeof AccessF
       zeit: new Date(r.zeit).toISOString(),
       art: r.art,
       wer: { art: r.wer_art, id: r.wer_id, name: r.wer_name, entzogen: r.entzogen },
+      ohneAntwort: r.ohne_antwort,
       dokument: { id: r.dokument_id, asn: Number(r.asn), name: r.name, geloescht: r.geloescht },
     })),
     gesamt: count?.n ?? 0,

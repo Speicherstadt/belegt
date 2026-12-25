@@ -4,11 +4,11 @@ import { registeredRoutes } from "../test-routes.ts";
 import { ROUTE_RULES } from "./routes.ts";
 
 /*
- * Jede Route, die lesen lässt, ist eingeordnet: entweder in ROUTE_RULES, weil sie etwas aus einem Dokument herausgibt,
- * oder hier, weil sie das nicht tut. Kommt eine dazu, schlägt der Test fehl, bis jemand darüber entschieden hat; sonst
+ * Jede Route ist eingeordnet, auch die schreibenden, denn auch ihre Antwort kann etwas aus einem Dokument enthalten:
+ * entweder in ROUTE_RULES, weil sie zu einem Dokument gehört, oder hier, weil sie nichts daraus herausgibt. Kommt eine dazu, schlägt der Test fehl, bis jemand darüber entschieden hat; sonst
  * fehlte sie still im Zugriffsprotokoll.
  */
-const WITHOUT_DOCUMENTS = [
+const READS_WITHOUT_DOCUMENTS = [
   "/healthz",
   "/*",
   "/api/auth/*",
@@ -62,15 +62,87 @@ const WITHOUT_DOCUMENTS = [
   "/api/paperless/zuordnungen",
 ].map((path) => `GET ${path}`);
 
-/** Alles, was liest, und alles unter den Dokumenten, auch wenn es schreibt */
-const mustBeClassified = (route: string) => route.startsWith("GET ") || / \/api\/(dokumente|mcp)(\/|$)/.test(route);
+/** Antworten nur mit dem, was sie geändert haben: Zugänge, Einstellungen, Ordnung, Abläufe, IDs neuer Dokumente */
+const WRITES_WITHOUT_DOCUMENTS = [
+  "POST /api/auth/*",
+  "POST /api/einladungen",
+  "POST /api/einladungen/:id/zurueckziehen",
+  "PATCH /api/zugaenge/:id",
+  "POST /api/zugaenge/:id/entziehen",
+  "POST /api/tokens",
+  "POST /api/tokens/:id/widerrufen",
+  "PUT /api/zugriffsprotokoll",
+  "POST /api/konto/qr",
+  "PUT /api/zwei-faktor",
+  "POST /api/zugaenge/:id/zwei-faktor-zuruecksetzen",
+  "POST /api/zugaenge/:id/passwort-zuruecksetzen",
+  "POST /api/passwort/:token",
+  "POST /api/loeschungen/:id/bestaetigen",
+  "DELETE /api/loeschungen/:id",
+  "POST /api/sperren",
+  "POST /api/sperren/:id/aufheben",
+  "POST /api/ansichten",
+  "POST /api/ansichten/reihenfolge",
+  "PATCH /api/ansichten/:id",
+  "DELETE /api/ansichten/:id",
+  "PUT /api/start/kacheln",
+  "POST /api/workflows",
+  "POST /api/workflows/reihenfolge",
+  "POST /api/workflows/:id/:schalter{aktivieren|deaktivieren}",
+  "DELETE /api/workflows/:id",
+  "POST /api/fristvorlagen",
+  "DELETE /api/fristvorlagen/:id",
+  "POST /api/tags",
+  "PATCH /api/tags/:id",
+  "DELETE /api/tags/:id",
+  "POST /api/dokumenttypen",
+  "PATCH /api/dokumenttypen/:id",
+  "DELETE /api/dokumenttypen/:id",
+  "POST /api/korrespondenten",
+  "PATCH /api/korrespondenten/:id",
+  "DELETE /api/korrespondenten/:id",
+  "POST /api/korrespondenten/:id/zusammenfuehren",
+  "POST /api/felder",
+  "PATCH /api/felder/:id",
+  "DELETE /api/felder/:id",
+  "POST /api/mails",
+  "POST /api/regeln",
+  "POST /api/regeln/:id/:schalter{aktivieren|deaktivieren}",
+  "POST /api/quellen",
+  "PATCH /api/quellen/:id",
+  "DELETE /api/quellen/:id",
+  "POST /api/quellen/:id/abrufen",
+  "POST /api/quellen/:id/aktion",
+  "POST /api/quellen/:id/:schalter{aktivieren|deaktivieren}",
+  "PUT /api/firmenzugang",
+  "DELETE /api/firmenzugang",
+  "POST /api/firmenzugang/abgleichen",
+  "POST /api/firmenpostfaecher/gesehen",
+  "POST /api/firmenpostfaecher/:id/verbinden",
+  "POST /api/einstellungen",
+  "POST /api/kette/pruefen",
+  "PUT /api/benachrichtigungen",
+  "POST /api/benachrichtigungen/test",
+  "POST /api/webhooks",
+  "PATCH /api/webhooks/:id",
+  "DELETE /api/webhooks/:id",
+  "POST /api/webhooks/:id/aktivieren",
+  "POST /api/webhooks/:id/deaktivieren",
+  "POST /api/paperless/quellen",
+  "POST /api/paperless/quellen/:id/starten",
+  "POST /api/paperless/export",
+  "POST /api/paperless/importe/:id/abbrechen",
+  "POST /api/paperless/zuordnungen",
+  "DELETE /api/paperless/zuordnungen/:id",
+  "POST /teilen",
+];
 
 describe("Zugriffsprotokoll und Routen", () => {
-  it("ordnet jede Route ein, die etwas aus einem Dokument herausgeben kann", () => {
-    const known = new Set([...Object.keys(ROUTE_RULES), ...WITHOUT_DOCUMENTS]);
+  it("ordnet jede Route mit jeder Methode ein", () => {
+    const known = new Set([...Object.keys(ROUTE_RULES), ...READS_WITHOUT_DOCUMENTS, ...WRITES_WITHOUT_DOCUMENTS]);
     const registered = registeredRoutes();
     expect({
-      neu: registered.filter((r) => mustBeClassified(r) && !known.has(r)),
+      neu: registered.filter((r) => !known.has(r)),
       weg: [...known].filter((r) => !registered.includes(r)),
     }).toEqual({ neu: [], weg: [] });
   });

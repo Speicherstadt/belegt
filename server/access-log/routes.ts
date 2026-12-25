@@ -1,7 +1,7 @@
 import type { AccessKind } from "../../shared/access-log.ts";
 
 /*
- * Wie jede Route zählt, die etwas aus einem Dokument herausgibt (docs/zugaenge.md#zugriffsprotokoll). Eine neue Route
+ * Wie jede Route zählt, die zu einem Dokument gehört (docs/zugaenge.md#zugriffsprotokoll). Eine neue Route
  * gehört hierher; routes.test.ts schlägt fehl, bis sie eingeordnet ist.
  */
 
@@ -15,7 +15,6 @@ export type RouteRule =
 
 const opened: RouteRule = { kind: "geoeffnet", documents: "path" };
 const download = (kind: AccessKind): RouteRule => ({ kind, documents: "path" });
-const PAGE = { not: "einzelne Seite oder Vorschaubild" };
 const LIST = { not: "nennt andere Dokumente wie eine Liste" };
 const WRITES = { not: "ändert etwas; das steht mit Person im Audit-Log" };
 
@@ -29,8 +28,12 @@ export const ROUTE_RULES: Record<string, RouteRule> = {
   "GET /api/dokumente/:id/notizen": opened,
   "GET /api/dokumente/:id/nachweis": opened,
   "GET /api/dokumente/:id/nachweis.pdf": opened,
-  // Damit beginnt die Vorschau eines PDFs, auch die schnelle aus der Liste, die keine Angaben lädt
+  // Damit beginnt die Vorschau eines PDFs, auch die schnelle aus der Liste, die keine Angaben lädt. Bild und Text einer
+  // Seite und die Suche geben auch direkt aufgerufen Inhalt heraus; in der Vorschau gehören sie zum selben Öffnen
   "GET /api/dokumente/:id/seiten": opened,
+  "GET /api/dokumente/:id/seiten/:nr": opened,
+  "GET /api/dokumente/:id/seiten/:nr/text": opened,
+  "GET /api/dokumente/:id/suche": opened,
 
   "GET /api/dokumente/:id/datei": download("original"),
   "GET /api/dokumente/:id/enthaltene-mail": download("enthaltene_mail"),
@@ -47,10 +50,7 @@ export const ROUTE_RULES: Record<string, RouteRule> = {
   "POST /api/mcp": { not: "trägt je Werkzeug ein (server/mcp/protokoll.ts)" },
   "DELETE /api/mcp": { not: "liefert nichts" },
 
-  "GET /api/dokumente/:id/seiten/:nr": PAGE,
-  "GET /api/dokumente/:id/seiten/:nr/text": PAGE,
-  "GET /api/dokumente/:id/vorschaubild": PAGE,
-  "GET /api/dokumente/:id/suche": { not: "Fundstellen in der Vorschau, die schon zählt" },
+  "GET /api/dokumente/:id/vorschaubild": { not: "kleines Bild in Listen" },
   "GET /api/dokumente": LIST,
   "GET /api/dokumente/:id/aehnliche": LIST,
   "GET /api/dokumente/:id/ableitungen": LIST,

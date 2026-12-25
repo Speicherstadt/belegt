@@ -33,7 +33,7 @@ export function AccessEntries({ entries, withDocument }: { entries: AccessEntry[
         >
           <span className="font-medium [overflow-wrap:anywhere]">{who(e.wer)}</span>
           <span className="min-w-0 [overflow-wrap:anywhere]">
-            {KIND_LABEL[e.art]()}
+            {e.ohneAntwort ? m.accesses_kind_workflow_unanswered() : KIND_LABEL[e.art]()}
             {withDocument && (
               <>
                 {": "}

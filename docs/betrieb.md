@@ -264,8 +264,11 @@ App-Rolle neu (auf einem neuen Server die Rolle vorher anlegen, siehe
 Ohne den Container geht es auch von Hand, dann ohne Test-Restore und ohne Eintrag in der App:
 
 ```bash
-docker compose exec -T postgres pg_dump -U belegt -Fc belegt > belegt.dump
+docker compose exec -T postgres pg_dump -U belegt -Fc --exclude-table-data=public.zugriffe belegt > belegt.dump
 ```
+
+Die Einträge des [Zugriffsprotokolls](zugaenge.md#zugriffsprotokoll) fehlen in beiden Fällen, damit sie nicht länger liegen als ihre
+Frist; nach dem Wiederherstellen ist es leer. Kopien des Volumes oder der Maschine und `pg_basebackup` enthalten sie.
 
 Löscht Belegt Mails in einem Postfach ([Nach dem Abholen](eingang.md#nach-dem-abholen)), wähle die Wartezeit dort
 länger als den Abstand zwischen zwei Sicherungen. Beschreibe die Sicherung unter Verfahrensdokumentation › Angaben (wer die
@@ -328,7 +331,7 @@ Die Migrationen laufen beim Start des Servers; der Worker startet erst, wenn der
 **Neue PostgreSQL-Hauptversion** (etwa `postgres:18` auf `postgres:19`): Das neue Image legt im Volume ein eigenes
 Datenverzeichnis an und liest die Daten der Vorgängerversion nicht direkt. Vor dem Wechsel eine Sicherung erstellen
 ([Sichern](#sichern)), Belegt stoppen, das Postgres-Image umstellen, die Datenbank neu starten und die Sicherung mit
-`restore` (oder `pg_restore`) einspielen. Wer nicht sofort umsteigen will, lässt in `compose.yml` vorerst die bisherige
+`restore` (oder `pg_restore`) einspielen; das [Zugriffsprotokoll](zugaenge.md#zugriffsprotokoll) ist danach leer. Wer nicht sofort umsteigen will, lässt in `compose.yml` vorerst die bisherige
 Postgres-Version stehen.
 
 ## Ansicht für Office-Dateien

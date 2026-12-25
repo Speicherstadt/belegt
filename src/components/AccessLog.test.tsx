@@ -17,6 +17,7 @@ const entry = (id: number, change: Partial<AccessEntry> = {}): AccessEntry => ({
   zeit: "2026-12-25T10:00:00.000Z",
   art: "geoeffnet",
   wer: { art: "person", id: "u1", name: "mia@example.org", entzogen: false },
+  ohneAntwort: false,
   dokument: { id: "d1", asn: 7, name: "Vertrag", geloescht: false },
   ...change,
 });
@@ -41,6 +42,7 @@ describe("Einstellung", () => {
   it("bietet eingeschaltet Frist und Ausschalten an", () => {
     const html = render(<AccessLogSettings />, { an: true, tage: 1 });
     expect(html).toContain("Belegt löscht jeden Eintrag nach 1 Tag.");
+    expect(html).toContain("andere Kopien der Datenbank können sie länger enthalten");
     expect(html).toContain(">Frist speichern<");
     expect(html).toContain(">Ausschalten<");
     expect(html).not.toContain("Betriebsrat");
@@ -65,6 +67,12 @@ describe("am Dokument", () => {
 });
 
 describe("Einträge", () => {
+  it("nennt eine Weitergabe ohne Antwort einen Versuch, nicht gesendet", () => {
+    const html = renderToStaticMarkup(<AccessEntries entries={[entry(1, { art: "workflow", ohneAntwort: true })]} />);
+    expect(html).toContain("Senden versucht, noch ohne Antwort des Empfängers");
+    expect(html).not.toContain("Original gesendet");
+  });
+
   it("benennt jede Art, Programme, Entzogenes und Gelöschtes", () => {
     const labels = ACCESS_KINDS.map((art, i) => renderToStaticMarkup(<AccessEntries entries={[entry(i, { art })]} />));
     expect(new Set(labels).size).toBe(ACCESS_KINDS.length);

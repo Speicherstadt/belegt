@@ -21,6 +21,8 @@ export interface AccessEntry {
   zeit: string;
   art: AccessKind;
   wer: AccessPerson & { entzogen: boolean };
+  /** Weitergabe durch einen Workflow, auf die der Empfänger beim letzten Versuch nicht geantwortet hat */
+  ohneAntwort: boolean;
   dokument: { id: string; asn: number; name: string | null; geloescht: boolean };
 }
 

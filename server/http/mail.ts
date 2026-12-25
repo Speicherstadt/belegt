@@ -81,7 +81,7 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
   app.get("/api/dokumente/:id/zustellungen", async (c) => {
     if (!canSeeEnvelopes(c.get("nutzer"))) return c.json({ fehler: "Nicht für diesen Zugang" }, 403);
     const id = Id.safeParse(c.req.param("id"));
-    if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
+    if (!id.success || !(await laden(umgebung.db, id.data))) return c.json({ fehler: "Nicht gefunden" }, 404);
     return c.json(await listDeliveries(umgebung.db, id.data));
   });
 

@@ -239,16 +239,15 @@ export async function exportZ3(
   /** Prüferzugang: im Protokoll nur Einträge zu Dokumenten des Zeitraums, keine Sperren, Regeln oder Zugänge */
   {
     onlyPeriodDocuments = false,
-    onDocuments,
+    onDocument,
   }: {
     onlyPeriodDocuments?: boolean;
-    /** Bekommt alle Dokumente des Exports, bevor er beginnt; scheitert das, gibt es keinen */
-    onDocuments?: (ids: string[]) => Promise<void>;
+    /** Bekommt jedes Dokument, bevor es ins ZIP geht; scheitert das, bricht der Export ab */
+    onDocument?: (ids: string[]) => Promise<void>;
   } = {},
 ): Promise<ReadableStream<Uint8Array>> {
   const documents = await loadDocumentsInRange(environment, dateRange);
   const ids = documents.map((d) => d.id);
-  await onDocuments?.(ids);
   const companySettings = await loadSettings(environment.db);
   const timestamps = await zeitstempelListen(environment.db);
   const paths = new Map(
@@ -333,6 +332,7 @@ export async function exportZ3(
       const name = paths.get(d.id)!;
       // Der Hash steht schon versiegelt in der Datenbank; laden hat ihn eben geprüft
       checksums.push(`${d.sha256}  ${name}`);
+      await onDocument?.([d.id]);
       yield { name, input: new Uint8Array(bytes), lastModified: new Date(d.eingegangen_am) };
     }
     yield { name: "pruefsummen.sha256", input: `${checksums.join("\n")}\n`, lastModified: new Date() };

@@ -190,23 +190,31 @@ Personen sehen auf jeder Seite, dass und wie lange protokolliert wird, also auch
 
 | Zugriff | Eintrag |
 | --- | --- |
-| Dokument, Mail, Text, Notizen, Verlauf, Nachweis oder Vorschau öffnen | „Geöffnet“, einer in zehn Minuten je Person und Dokument |
+| Dokument, Mail, Text, Notizen, Verlauf, Nachweis oder Vorschau öffnen, auch einzelne Seiten und die Suche im Dokument | „Geöffnet“, einer in zehn Minuten je Person und Dokument |
 | Original, enthaltene Mail, durchsuchbares PDF, Ansicht als PDF | einer je Download |
 | [ZIP](ordnung.md#zip) und [Z3-Export](pruefung.md) | einer je Dokument, dessen Datei darin liegt |
 | [„Öffnen mit …“](schnittstelle.md#öffnen-mit-einer-anderen-app) | einer beim Anlegen des Links, denn danach ist die Person nicht mehr bekannt |
 | API-Token | wie eine Person, unter dem Namen des Tokens |
 | [MCP](schnittstelle.md#ki-assistenten-mcp) | „Über MCP gelesen“, einer in zehn Minuten je Token und Dokument |
-| [Workflow](workflows.md#original-an-adresse-senden), der das Original sendet | einer je Weitergabe, auch wenn sie erst beim zweiten Versuch gelingt |
+| [Workflow](workflows.md#original-an-adresse-senden), der das Original sendet | einer je Weitergabe, auch wenn sie erst beim zweiten Versuch gelingt. „Senden versucht, noch ohne Antwort des Empfängers“ heißt: Belegt weiß nicht, ob das Original ankam |
 
 - **Zehn Minuten**: Eine Seite lädt Angaben, Mail, Text und Verlauf einzeln und beim Zurückkehren in den Tab noch einmal.
-  Das ist ein Öffnen, nicht acht. Die Zeit zählt ab dem ersten Eintrag; danach ist es ein neues Öffnen.
-- **Kein Eintrag**: abgelehnte Anfragen (`403`, `404`), Originale, die Belegt [nicht herausgibt](#blindkopien), auch im ZIP, Listen, Suche samt Ausschnitt, Vorschaubilder und einzelne Seiten
-  einer Vorschau, die schon zählt. Abrufe [geteilter Links](teilen.md) stehen ohnehin im Audit-Log.
+  Auch jede Seite der Vorschau ist eine Anfrage. Das ist ein Öffnen, nicht acht. Die Zeit zählt ab dem ersten Eintrag; danach ist es ein neues Öffnen.
+- **Kein Eintrag**: abgelehnte Anfragen (`403`, `404`), Originale, die Belegt [nicht herausgibt](#blindkopien), auch im ZIP, Listen,
+  die Suche im Archiv samt Ausschnitt und Vorschaubilder. Abrufe [geteilter Links](teilen.md) stehen ohnehin im Audit-Log.
 - **Ohne Eintrag keine Datei**: Lässt sich ein Zugriff nicht eintragen, gibt Belegt nichts heraus und antwortet mit `503`;
-  ein ZIP bricht ab, ein Workflow versucht es später noch einmal. So hat das Protokoll keine unbemerkten Lücken.
+  ein ZIP oder Z3-Export bricht ab, ein Workflow versucht es später noch einmal. So hat das Protokoll keine unbemerkten Lücken.
 - **Löschen**: Der Worker löscht jeden Eintrag nach der Frist, auch wenn das Protokoll inzwischen aus ist. Eine kürzere Frist
-  gilt sofort, eine längere auch für vorhandene Einträge. Das Protokoll steht in einer eigenen Tabelle neben der Hash-Kette, die
+  löscht Älteres gleich beim Speichern, eine längere auch für vorhandene Einträge. Das Protokoll steht in einer eigenen Tabelle neben der Hash-Kette, die
   Kette bleibt beim Löschen gültig.
+- **Sicherungen**: Der [Backup-Container](betrieb.md#sichern) lässt die Einträge weg, denn er hebt Stände bis zu elf Jahre auf.
+  Nach dem Wiederherstellen ist das Protokoll deshalb leer; ob es an ist und mit welcher Frist, kommt aus der Sicherung.
+  Andere Kopien der Datenbank enthalten die Einträge und können sie länger behalten als die Frist: ein eigenes `pg_dump` ohne
+  `--exclude-table-data=public.zugriffe`, `pg_basebackup`, ein WAL-Archiv, eine Kopie oder ein Snapshot des Volumes oder der
+  ganzen Maschine. Wähle deren Aufbewahrung entsprechend.
+- **Sprachmodell**: Ist eines [eingerichtet](eingang.md#vorschläge-eines-sprachmodells) (`KI_URL`), schickt der Worker ihm den Text neuer
+  Dokumente. Das steht nicht im Zugriffsprotokoll, denn keine Person und kein API-Token greift zu; Modell und Server nennt
+  die Verfahrensdokumentation.
 - **Gelöschte Dokumente, entzogene Zugänge**: Ihre Einträge bleiben bis zum Ende der Frist, sonst ließe sich mit dem Löschen
   oder Entziehen auch die Spur entfernen. Danach sind sie weg.
 - **Im Audit-Log** steht mit Person, wer das Protokoll ein- oder ausgeschaltet und welche Frist gewählt hat. Ob und wie lange

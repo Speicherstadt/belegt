@@ -39,9 +39,11 @@ const tag = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Be
 async function describeAccessLog(db: Datenbank): Promise<string> {
   const { an, tage } = await loadAccessLogSettings(db);
   const deleted = `löscht Belegt nach ${countLabel(tage, "Tag", "Tagen")}`;
+  const backup =
+    "Die Sicherung durch den Backup-Container enthält diese Einträge nicht, andere Kopien der Datenbank können sie länger enthalten.";
   return an
-    ? `Im Zugriffsprotokoll hält Belegt fest, wer ein Dokument öffnet oder herunterlädt; die Einträge ${deleted}. Es steht wegen der personenbezogenen Daten neben dem Protokoll der Änderungen und nicht in dessen Hash-Kette. Nur der Inhaber sieht es; Ein- und Ausschalten und die Frist stehen mit Akteur im Protokoll der Änderungen.`
-    : `Wer ein Dokument nur öffnet oder herunterlädt, hält Belegt nicht fest; das Zugriffsprotokoll ist ausgeschaltet. Einträge aus einer früheren Zeit ${deleted}.`;
+    ? `Im Zugriffsprotokoll hält Belegt fest, wer ein Dokument öffnet oder herunterlädt; die Einträge ${deleted}. Es steht wegen der personenbezogenen Daten neben dem Protokoll der Änderungen und nicht in dessen Hash-Kette. Nur der Inhaber sieht es; Ein- und Ausschalten und die Frist stehen mit Akteur im Protokoll der Änderungen. ${backup}`
+    : `Wer ein Dokument nur öffnet oder herunterlädt, hält Belegt nicht fest; das Zugriffsprotokoll ist ausgeschaltet. Einträge aus einer früheren Zeit ${deleted}. ${backup}`;
 }
 
 /** Anmeldung, zweiter Faktor und Zugriffsprotokoll für Abschnitt 6 */

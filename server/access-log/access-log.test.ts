@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { unzipSync } from "fflate";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testApp } from "../test-app.ts";
@@ -147,12 +148,52 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll gegen Postgres", { timeout
     await holen(`/api/dokumente/${a}/datei`, inhaber, { method: "HEAD" });
     await holen(`/api/dokumente/${a}`, inhaber, { method: "HEAD" });
     await holen(`/api/dokumente/${a}/vorschaubild`);
-    await holen(`/api/dokumente/${a}/seiten/1`);
     await holen("/api/dokumente");
-    expect((await holen("/api/dokumente/00000000-0000-4000-8000-000000000000")).status).toBe(404);
+    for (const pfad of ["", "/zustellungen", "/seiten/1", "/suche?q=x"])
+      expect((await holen(`/api/dokumente/00000000-0000-4000-8000-000000000000${pfad}`)).status, pfad).toBe(404);
     expect((await holen(`/api/dokumente/${b}/ansicht`)).status).toBe(404);
     expect((await holen(`/api/dokumente/${a}`, "")).status).toBe(401);
     expect(await eintraege()).toEqual([]);
+  });
+
+  describe("mit einem PDF aus zwei Seiten", () => {
+    let pdf: string;
+    beforeAll(async () => {
+      const doc = await PDFDocument.create();
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      for (const nr of [1, 2])
+        doc.addPage([600, 800]).drawText(`Gehalt Seite ${nr}`, { x: 50, y: 700, size: 18, font });
+      pdf = await hoch("seiten.pdf", new Uint8Array(await doc.save()));
+    });
+
+    it.each([
+      ["das Bild einer Seite", "/seiten/1?breite=900"],
+      ["den Text einer Seite", "/seiten/1/text"],
+      ["die Suche im Dokument", "/suche?q=Gehalt"],
+    ])("zählt %s direkt aufgerufen als Öffnen", async (_was, pfad) => {
+      expect((await holen(`/api/dokumente/${pdf}${pfad}`, steuerberatung)).status).toBe(200);
+      expect(await eintraege()).toMatchObject([{ art: "geoeffnet", dokument_id: pdf, email: "kanzlei@example.org" }]);
+    });
+
+    it("schreibt für die Seiten nach dem Öffnen nichts mehr", async () => {
+      await holen(`/api/dokumente/${pdf}/seiten`);
+      const neben = postgres(testDatenbankUrl!, { max: 1, onnotice: () => {} });
+      const sperrt = await neben.reserve();
+      try {
+        // Lesen geht weiter, jeder Schreibversuch wartete auf diese Sperre
+        await sperrt`begin`;
+        await sperrt`lock table zugriffe in exclusive mode`;
+        const seiten = ["1", "2", "1/text", "2/text"].map((p) => holen(`/api/dokumente/${pdf}/seiten/${p}`));
+        const zuLang = new Promise<never>((_, nein) => setTimeout(() => nein(new Error("schreibt noch")), 10_000));
+        const antworten = await Promise.race([Promise.all(seiten), zuLang]);
+        expect(antworten.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+      } finally {
+        await sperrt`rollback`;
+        sperrt.release();
+        await neben.end();
+      }
+      expect(await eintraege()).toHaveLength(1);
+    });
   });
 
   it("zählt ein Bild in der Vorschau als Öffnen, seinen Download einzeln", async () => {
@@ -228,6 +269,15 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll gegen Postgres", { timeout
     expect(await eintraege()).toMatchObject([{ art: "zip", dokument_id: a }]);
   });
 
+  it("trägt beim Abbruch des Z3-Exports nichts ein, was nicht mehr darin liegt", async () => {
+    const fehlt = await hoch("fehlt-im-export.pdf");
+    const [d] = await t.sql<{ sha256: string }[]>`select sha256 from dokumente where id = ${fehlt}`;
+    await t.speicher.entfernen(d!.sha256);
+    const res = await t.anfrage("/api/export?von=2020-01-01&bis=2099-12-31", {}, inhaber);
+    await expect(res.arrayBuffer()).rejects.toThrow();
+    expect((await eintraege()).map((e) => e.dokument_id)).not.toContain(fehlt);
+  });
+
   it("trägt Programme mit ihrem Token ein, über die Schnittstelle und über MCP", async () => {
     const kopf = { headers: { authorization: `Bearer ${token}` } };
     await holen(`/api/dokumente/${a}`, undefined, kopf);
@@ -289,14 +339,35 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll gegen Postgres", { timeout
     expect(liste.eintraege).toMatchObject([{ art: "workflow", wer: { art: "workflow", name: "Buchhaltung" } }]);
   });
 
+  it("nennt eine Weitergabe ohne Antwort des Empfängers nicht gesendet", async () => {
+    await t.anfrage(
+      "/api/workflows",
+      json({
+        name: "Unerreichbar",
+        ausloeser: "eingang",
+        bedingungen: { dateinameEnthaelt: "unerreichbar" },
+        aktionen: [{ art: "senden", url: "https://nie.example/x", dateifeld: "datei", felder: [] }],
+      }),
+      inhaber,
+    );
+    const id = await hoch("unerreichbar.pdf");
+    await workflowsAusfuehren(t.db, { ocr: false });
+    const lauf = (abfragen: () => Promise<Response>) =>
+      weitergeben(t, { schluessel: t.schluessel, basisUrl: "https://belegt.example", abfragen });
+    const liste = async () => (await (await t.anfrage(`/api/zugriffe?dokument=${id}`, {}, inhaber)).json()).eintraege;
+    await lauf(() => Promise.reject(new Error("keine Verbindung")));
+    expect(await liste()).toMatchObject([{ art: "workflow", ohneAntwort: true }]);
+    await t.sql`update weitergaben set naechster_versuch = now() where stand = 'offen'`;
+    await lauf(() => Promise.resolve(new Response(null, { status: 201 })));
+    expect(await liste()).toMatchObject([{ art: "workflow", ohneAntwort: false }]);
+    await holen(`/api/dokumente/${id}`);
+    expect(await liste()).toMatchObject([{ art: "geoeffnet", ohneAntwort: false }, { art: "workflow" }]);
+  });
+
   it("liefert nichts aus, wenn der Eintrag scheitert", async () => {
     await t.sql`alter table zugriffe rename to zugriffe_weg`;
     try {
-      for (const pfad of [
-        `/api/dokumente/${a}`,
-        `/api/dokumente/${a}/datei`,
-        "/api/export?von=2020-01-01&bis=2099-12-31",
-      ]) {
+      for (const pfad of [`/api/dokumente/${a}`, `/api/dokumente/${a}/datei`]) {
         const res = await t.anfrage(pfad, {}, inhaber);
         expect(res.status).toBe(503);
         expect(Object.keys(await res.json())).toEqual(["fehler"]);
@@ -307,9 +378,9 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll gegen Postgres", { timeout
       expect(await link.text()).not.toContain("office.example");
       const text = await (await mcp("dokument_text", { id: a })).json();
       expect(text.result.isError).toBe(true);
-      // Das ZIP trägt ein, was es gerade einpackt: Es bricht ab, statt ohne Eintrag weiterzumachen
-      const zip = await t.anfrage(`/api/dokumente/zip?ids=${a}`, {}, inhaber);
-      await expect(zip.arrayBuffer()).rejects.toThrow();
+      // ZIP und Z3-Export tragen ein, was sie gerade einpacken: Sie brechen ab, statt ohne Eintrag weiterzumachen
+      for (const pfad of [`/api/dokumente/zip?ids=${a}`, "/api/export?von=2020-01-01&bis=2099-12-31"])
+        await expect((await t.anfrage(pfad, {}, inhaber)).arrayBuffer()).rejects.toThrow();
       // Was kein Zugriff ist, geht weiter
       expect((await holen("/api/dokumente")).status).toBe(200);
     } finally {
@@ -335,6 +406,26 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll gegen Postgres", { timeout
       select zeit - interval '2 days', art, dokument_id, user_id from zugriffe`;
     expect(await deleteExpiredAccesses(t.db)).toBe(1);
     expect([...(await t.sql`select * from belegt_integrity_problems(100)`)]).toEqual([]);
+  });
+
+  it("löscht mit einer kürzeren Frist gleich beim Speichern; eine längere bringt nichts zurück", async () => {
+    await holen(`/api/dokumente/${a}`);
+    await t.sql`insert into zugriffe (zeit, art, dokument_id, user_id)
+      select zeit - interval '20 days', 'original', dokument_id, user_id from zugriffe`;
+    await schalten(true, 1);
+    expect(await eintraege()).toMatchObject([{ art: "geoeffnet" }]);
+    await schalten(true, 30);
+    expect(await eintraege()).toHaveLength(1);
+  });
+
+  it("lässt sich ausschalten, auch wenn die Einträge nicht erreichbar sind", async () => {
+    await t.sql`alter table zugriffe rename to zugriffe_weg`;
+    try {
+      expect((await schalten(false)).status).toBe(200);
+      expect((await holen(`/api/dokumente/${a}/datei`)).status).toBe(200);
+    } finally {
+      await t.sql`alter table zugriffe_weg rename to zugriffe`;
+    }
   });
 
   it("lässt einen Eintrag nicht ändern", async () => {
@@ -374,7 +465,9 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll gegen Postgres", { timeout
     expect((await liste("von=2000-01-01&bis=2000-12-31")).gesamt).toBe(0);
     const heute = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
     expect((await liste(`von=${heute}&bis=${heute}`)).gesamt).toBe(3);
-    expect((await t.anfrage("/api/zugriffe?von=gestern", {}, inhaber)).status).toBe(400);
+    for (const q of ["von=gestern", "von=0000-01-01", "bis=0000-12-31", "von=2026-02-30", "wer=%00"])
+      expect((await t.anfrage(`/api/zugriffe?${q}`, {}, inhaber)).status, q).toBe(400);
+    expect((await liste("von=0001-01-01&bis=9999-12-31")).gesamt).toBe(3);
   });
 
   it("speichert weder Adresse noch Suchbegriff noch Namen", async () => {
@@ -418,7 +511,10 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll gegen Postgres", { timeout
     expect(await doku()).toContain(
       "hält Belegt fest, wer ein Dokument öffnet oder herunterlädt; die Einträge löscht Belegt nach 30 Tagen",
     );
+    const sicherung = "Die Sicherung durch den Backup-Container enthält diese Einträge nicht";
+    expect(await doku()).toContain(sicherung);
     await schalten(false);
+    expect(await doku()).toContain(sicherung);
     expect(await doku()).toContain("Wer ein Dokument nur öffnet oder herunterlädt, hält Belegt nicht fest");
   });
 });

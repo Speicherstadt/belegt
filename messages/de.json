@@ -1781,7 +1781,7 @@
   "access_log_before_days": "Wie lange die Einträge nötig sind. 30 Tage sind nur ein Vorschlag.",
   "access_log_no_advice": "Das beantwortet deine Fachperson für Datenschutz oder Arbeitsrecht, nicht Belegt.",
   "access_log_days": "Aufbewahrung in Tagen",
-  "access_log_days_hint": "Eine kürzere Frist löscht ältere Einträge, eine längere gilt auch für vorhandene.",
+  "access_log_days_hint": "Eine kürzere Frist löscht ältere Einträge sofort, eine längere gilt auch für vorhandene. Die Sicherung durch den Backup-Container lässt die Einträge weg; andere Kopien der Datenbank können sie länger enthalten.",
   "access_log_save": "Frist speichern",
   "access_log_switch_on": "Einschalten",
   "access_log_switch_off": "Ausschalten",
@@ -1819,5 +1819,6 @@
   "accesses_kind_z3": "Im Z3-Export",
   "accesses_kind_open_with": "Mit anderem Programm geöffnet",
   "accesses_kind_mcp": "Über MCP gelesen",
-  "accesses_kind_workflow": "Original gesendet"
+  "accesses_kind_workflow": "Original gesendet",
+  "accesses_kind_workflow_unanswered": "Senden versucht, noch ohne Antwort des Empfängers"
 }

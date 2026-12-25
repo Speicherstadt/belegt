@@ -1859,7 +1859,7 @@
   "access_log_before_days": "How long the entries are needed. 30 days is only a suggestion.",
   "access_log_no_advice": "Ask your data protection or employment law expert; Belegt cannot answer this.",
   "access_log_days": "Retention in days",
-  "access_log_days_hint": "A shorter period deletes older entries, a longer one also applies to existing entries.",
+  "access_log_days_hint": "A shorter period deletes older entries immediately, a longer one also applies to existing entries. The backup container leaves the entries out of its backups; other copies of the database may keep them longer.",
   "access_log_save": "Save period",
   "access_log_switch_on": "Switch on",
   "access_log_switch_off": "Switch off",
@@ -1897,5 +1897,6 @@
   "accesses_kind_z3": "In the Z3 export",
   "accesses_kind_open_with": "Opened with another program",
   "accesses_kind_mcp": "Read through MCP",
-  "accesses_kind_workflow": "Original sent"
+  "accesses_kind_workflow": "Original sent",
+  "accesses_kind_workflow_unanswered": "Sending attempted, no reply from the recipient yet"
 }
