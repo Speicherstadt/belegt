@@ -180,7 +180,8 @@ export async function inhalteErzeugen(
        and (i.dokument_id is null
             or (${ocr} and not i.ocr and i.fehler is null
                 and (d.mime_type = 'application/pdf' or d.mime_type = any(${bilder}))
-                and length(regexp_replace(i.text, '[[:space:]]', '', 'g')) < 20))
+                -- Weniger als 20 Zeichen ohne Leerraum; zählt nur, bis es genug sind, statt jeden Text ganz umzuschreiben
+                and i.text !~ '([^[:space:]][[:space:]]*){20}'))
        and not exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null)
      order by d.eingegangen_am limit ${stapel}`);
   let gelesen = 0;

@@ -18,6 +18,20 @@ test("Suche in der Kopfzeile: Vorschläge beim Tippen, Enter führt ins Archiv",
   await expect(page).toHaveURL(/\/archiv\?suche=kopfsuche/);
 });
 
+test("Suche in der Kopfzeile: fragt beim Tippen erst nach einer Pause", async ({ page }) => {
+  const gesucht: string[] = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    const suche = url.pathname === "/api/dokumente" && url.searchParams.get("suche");
+    if (suche) gesucht.push(suche);
+  });
+  await page.goto("/fristen");
+  const feld = page.getByRole("searchbox", { name: "Suche in allen Dokumenten" });
+  await feld.pressSequentially("tippprobe", { delay: 60 });
+  await expect(page.getByText("Nichts gefunden")).toBeVisible();
+  expect(gesucht).toEqual(["tippprobe"]);
+});
+
 test("mit Suchtext stehen die besten Treffer oben; die eigene Wahl steht in der Adresse", async ({ page }, info) => {
   const wort = `Rangwort${info.project.name}`;
   const hochladen = async (name: string) => {

@@ -1,13 +1,14 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { EMPTY_VIEW, viewToParams } from "../../shared/archive-view.ts";
+import { useDelayed } from "../lib/use-delayed.ts";
 import { m } from "../paraglide/messages.js";
 import { GlobalSearchResults } from "./GlobalSearchResults.tsx";
 
 /**
  * Suche in der Kopfzeile jeder Seite: schon beim Tippen Dokumente (Volltext) und passende Tags, Korrespondenten und
  * Dokumenttypen; ein Klick öffnet das Dokument oder das Archiv mit diesem Filter, Enter das Archiv mit der Suche.
- * „/“ springt hinein, Escape schließt
+ * Nach den Dokumenten fragt sie erst, wenn das Tippen kurz pausiert. „/“ springt hinein, Escape schließt
  */
 export function GlobalSearch() {
   const navigate = useNavigate();
@@ -16,6 +17,7 @@ export function GlobalSearch() {
   const feld = useRef<HTMLInputElement>(null);
   const rahmen = useRef<HTMLDivElement>(null);
   const suche = text.trim();
+  const waiting = useDelayed(suche) !== suche;
 
   useEffect(() => {
     const taste = (e: KeyboardEvent) => {
@@ -74,7 +76,7 @@ export function GlobalSearch() {
           </label>
         </form>
       </search>
-      {offen && suche.length >= 2 && <GlobalSearchResults suche={suche} fertig={fertig} />}
+      {offen && suche.length >= 2 && <GlobalSearchResults suche={suche} waiting={waiting} fertig={fertig} />}
     </div>
   );
 }
