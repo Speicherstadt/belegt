@@ -23,7 +23,8 @@ test("Suche in der Kopfzeile: fragt beim Tippen erst nach einer Pause", async ({
   page.on("request", (r) => {
     const url = new URL(r.url());
     const suche = url.pathname === "/api/dokumente" && url.searchParams.get("suche");
-    if (suche) gesucht.push(suche);
+    // Auch die Zahl einer gespeicherten Ansicht in der Seitenleiste fragt mit ihrem Suchtext
+    if (suche && "tippprobe".startsWith(suche)) gesucht.push(suche);
   });
   await page.goto("/fristen");
   const feld = page.getByRole("searchbox", { name: "Suche in allen Dokumenten" });
