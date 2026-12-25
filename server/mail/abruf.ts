@@ -17,7 +17,8 @@ import { microsoftMailToken } from "./company-providers.ts";
 import { fetchFolder } from "./fetch-folder.ts";
 import { fetchGmailSource, GMAIL_READ_ONLY } from "./gmail-source.ts";
 import { mailAufnehmen } from "./import.ts";
-import { type Abfragen, jmapHolen } from "./jmap.ts";
+import type { Abfragen } from "./jmap.ts";
+import { fetchJmapSource } from "./jmap-source.ts";
 import type { MailFolder } from "./mail-folders.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
 import type { ImapStore } from "./mailbox-store.ts";
@@ -27,7 +28,7 @@ import { abrufFehler } from "./pruefen.ts";
 import { returnedMail } from "./returned-mails.ts";
 import { type Bearbeiten, type MailboxActionResult, runMailboxActions } from "./run-actions.ts";
 
-/** Ein geöffnetes Postfach; die Umsetzung mit imapflow steht in imapflow.ts, Tests nehmen eine eigene */
+/** Ein geöffnetes Postfach; die Umsetzung steht in imapflow.ts, Tests nehmen eine eigene */
 export interface Postfach {
   uidValidity: number;
   /** Nachrichten mit UID größer als seitUid; ankuendigen nennt vorher alle UIDs, auch die, die dann nicht kommen */
@@ -77,7 +78,7 @@ export interface AbrufOptionen {
   oauth?: OAuthKonfig;
   /** Pause, wenn Google die Anfragen begrenzt (gmail.ts); für Tests */
   warten?: (ms: number) => Promise<unknown>;
-  /** Wie lange ein Abruf je Google-Postfach am Stück läuft (gmail-source.ts); für Tests */
+  /** Wie lange ein Abruf je Postfach bei Google und JMAP am Stück läuft (mail-queue.ts); für Tests */
   abschnittMs?: number;
 }
 
@@ -300,8 +301,7 @@ async function abrufDurchfuehren(
   );
   // Erst nach der Aufnahme (Transaktion festgeschrieben) vorgemerkt; scheitert die Aufnahme, gibt es keine Aktion
   const aufnehmen = async (roh: Uint8Array, adresse: MailboxMessageAddress) => {
-    // Hat ein anderer Abruf die Sperre übernommen, nimmt dieser nichts mehr auf
-    // Ein Datenbankfehler hier trägt die Anweisung samt Parametern: nur ein fester Satz geht ins Ergebnis und ins Audit-Log
+    // Hat ein anderer Abruf die Sperre übernommen, nimmt dieser nichts mehr auf. Ein Datenbankfehler trägt die Anweisung samt Parametern: nur ein fester Satz geht ins Ergebnis und ins Audit-Log
     const gehalten = await herzschlag(db, q.id, inhaber).catch(() => {
       throw new Error("Die Sperre des Abrufs ließ sich nicht prüfen");
     });
@@ -325,25 +325,25 @@ async function abrufDurchfuehren(
     });
   };
   let postfach: Postfach | null = null;
-  let geheimnisse: string[] = [];
+  const geheimnisse: string[] = [];
   try {
     // Das gespeicherte Geheimnis (Passwort oder Refresh-Token) gilt auch, wenn schon zugangZu scheitert
-    geheimnisse = [await geheimnisZu(db, schluessel, q)];
+    geheimnisse.push(await geheimnisZu(db, schluessel, q));
     const standSetzen = (stand: Partial<QuelleZeile>, mit?: (tx: Tx) => Promise<unknown>) =>
       mitAkteur(db, akteur, async (tx) => {
         const [da] = await tx.update(quellen).set(stand).where(unveraendert).returning({ id: quellen.id });
         if (da) await mit?.(tx);
       });
-    const mitKennung = (roh: Uint8Array, id: string) => aufnehmen(roh, { folder: q.ordner, jmapId: id });
+    const mitKennung = (roh: Uint8Array, jmapId: string) => aufnehmen(roh, { folder: q.ordner, jmapId });
+    const schritte = { aufnehmen: mitKennung, speichern: standSetzen };
     if (q.art === "gmail") {
-      const schritte = { aufnehmen: mitKennung, speichern: standSetzen };
       if ((await fetchGmailSource(db, q, geheimnisse[0]!, schritte, optionen)).unfertig) ergebnis.unfertig = true;
       return ergebnis;
     }
     const zugang = await zugangZu(db, schluessel, q, akteur, optionen);
     geheimnisse.push(zugang.passwort, zugang.accessToken ?? "", zugang.refreshToken ?? "");
     if (q.art === "jmap") {
-      await standSetzen({ jmapStand: await jmapHolen(zugang, q.jmapStand, mitKennung, optionen.abfragen) });
+      if ((await fetchJmapSource(db, q, zugang, schritte, optionen)).unfertig) ergebnis.unfertig = true;
       return ergebnis;
     }
     postfach = await oeffnen(zugang);

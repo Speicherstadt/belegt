@@ -4,7 +4,8 @@ import type { Datenbank } from "../db/client.ts";
 /**
  * Wie viele Mails je Quelle beim Abruf nicht ankamen und noch fehlen; Quellen ohne solche fehlen. Belegt merkt sie sich
  * (quellen_gmail_mails, quellen_imap_fehlende), versucht es bei jedem Abruf wieder und zeigt die Zahl am Postfach. Hat eine
- * andere Quelle desselben Postfachs die Mail geholt, liegt sie im Archiv und zählt nicht. Bei IMAP nur eine später
+ * andere Quelle desselben Postfachs die Mail geholt, liegt sie im Archiv und zählt nicht (bei JMAP zählt sie weiter, bis
+ * diese Quelle sie holt). Bei IMAP nur eine später
  * angelegte: Von einer älteren weiß Belegt nicht, ob sie eine Mail schon überging, als es sich fehlende noch nicht merkte
  */
 export async function missingMails(db: Datenbank): Promise<Map<string, number>> {
@@ -19,7 +20,7 @@ export async function missingMails(db: Datenbank): Promise<Map<string, number>> 
       where not m.geholt and m.versuche > 0
         and not exists (
           select 1 from quellen_gmail_mails andere join quellen aq on aq.id = andere.quelle_id
-          where andere.gmail_id = m.gmail_id and andere.geholt and aq.benutzer = q.benutzer
+          where andere.gmail_id = m.gmail_id and andere.geholt and aq.art = q.art and aq.benutzer = q.benutzer
         )
       union all
       select m.quelle_id

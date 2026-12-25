@@ -1,6 +1,7 @@
 import { CompanyAccessError } from "./company-access-error.ts";
 import { isEmptyMail } from "./empty-mail.ts";
 import { GMAIL_SCOPE, googleReason, googleSecret, googleToken } from "./google-key.ts";
+import type { Candidate } from "./mail-queue.ts";
 import type { Abfragen } from "./oauth.ts";
 
 /*
@@ -8,7 +9,7 @@ import type { Abfragen } from "./oauth.ts";
  * verlangt vollen Zugriff. Gmail hat keine Ordner, sondern Labels: Eine Mail hat genau eine Kennung, gleich wie viele
  * Labels sie trägt, und kommt deshalb genau einmal. format=raw liefert sie im Ganzen (RFC 2822). Beim ersten Abruf alle
  * Kennungen, danach nur Änderungen seit dem gemerkten Stand (history.list). Kennt Google den nicht mehr, liest Belegt
- * die Liste neu. Warteschlange und Wiederholung stehen in gmail-source.ts.
+ * die Liste neu. Warteschlange und Wiederholung stehen in mail-queue.ts.
  */
 
 export const GMAIL_SERVER = { host: "gmail.googleapis.com", port: 443, tls: true };
@@ -121,11 +122,6 @@ async function* pages<T extends { nextPageToken?: string }>(lesen: Lesen, pfad: 
   } while (naechste.token);
 }
 
-export interface Candidate {
-  id: string;
-  /** Labels noch unbekannt: vor dem Inhalt nachsehen, denn der kostet viel Kontingent */
-  pruefen: boolean;
-}
 interface Candidates {
   neue: Candidate[];
   stand: string;

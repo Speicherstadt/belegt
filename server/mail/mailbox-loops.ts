@@ -48,7 +48,7 @@ export function mailboxLoops(
         console.error(`Abruf fehlgeschlagen: ${errorMessage(err)}`);
         return false;
       });
-      // Ein großes Google-Postfach macht gleich weiter (gmail-source.ts); dazwischen kamen alle übrigen dran
+      // Ein großes Postfach bei Google oder JMAP macht gleich weiter (mail-queue.ts); dazwischen kamen alle übrigen dran
       await schlafen(unfertig ? 1000 : minuten * 60_000);
     }
   };

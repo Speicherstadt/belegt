@@ -191,18 +191,20 @@ Mit der Art **JMAP** (etwa bei Stalwart) holt Belegt die Sitzung unter `https://
 meldet sich mit Benutzer und Passwort an. Zeigt die Sitzung für API oder Download auf einen anderen Host oder Port,
 bricht der Abruf ab, damit die Zugangsdaten nur an diesen Server gehen. Als Ordner gilt Name oder Rolle (`INBOX` für den
 Posteingang). Beim ersten Abruf kommt der ganze Ordner, danach nur, was neu hineinkam oder hineinverschoben wurde
-(`Email/changes`). Kennt der Server den alten Stand nicht mehr, holt Belegt den Ordner neu.
+(`Email/changes`). Kennt der Server den alten Stand nicht mehr, holt Belegt den Ordner neu. Ein großer Ordner kommt in
+Abschnitten von fünf Minuten, damit die übrigen Postfächer dazwischen drankommen; ein Server, der nicht antwortet, hält
+sie nicht auf.
 
 ### Fehlende Mails { #fehlende-mails }
 
-Gibt ein IMAP-Server (auch Microsoft 365) eine Mail nicht heraus oder liefert er sie leer, macht Belegt mit den übrigen
+Gibt ein IMAP-Server (auch Microsoft 365) oder JMAP-Server eine Mail nicht heraus oder liefert er sie leer, macht Belegt mit den übrigen
 weiter. Die Zahl der fehlenden Mails steht am Postfach, und jeder Abruf versucht sie wieder. Ist eine im Postfach
 gelöscht, zählt sie nicht mehr.
 
-Kommt gar nichts an, fragt Belegt nach einer Mail, die der Server schon einmal herausgab. Kommt auch die nicht, steht am
+Kommt über IMAP gar nichts an, fragt Belegt nach einer Mail, die der Server schon einmal herausgab. Kommt auch die nicht, steht am
 Postfach ein Fehler, bis der Server wieder liefert; dann holt der nächste Abruf das Fehlende nach. Liegt keine solche Mail
-mehr im Ordner, steht der Fehler nur da, wenn aus diesem Postfach noch nie etwas ankam, sonst nur die Zahl. Für Google
-Workspace gilt [das hier](#firmenpostfaecher-google).
+mehr im Ordner, steht der Fehler nur da, wenn aus diesem Postfach noch nie etwas ankam, sonst nur die Zahl. Bei JMAP
+steht er da, wenn der Server mit Fehlern antwortet und sonst nichts ankommt. Für Google Workspace gilt [das hier](#firmenpostfaecher-google).
 
 Das hilft nicht in diesen Fällen:
 
@@ -214,8 +216,8 @@ Das hilft nicht in diesen Fällen:
 - **Zwei Einträge für denselben Ordner:** Hat ein älterer Eintrag die Mail geholt, zählt der neuere sie weiter.
 - **Was vorher war:** Belegt merkt sich fehlende Mails erst seit der Version nach 0.1.4. Was ein Abruf davor überging,
   kommt nur, wenn du das Postfach neu anbindest: Dann holt Belegt es von vorn ab und erkennt, was schon im Archiv liegt.
-- **JMAP:** Eine leer gelieferte Mail ist ein Fehler am Postfach, die übrigen kommen. Bis sie ankommt, holt jeder Abruf
-  alles seit dem letzten Stand noch einmal.
+- **JMAP bis Version 0.1.4:** Verschwanden Mails aus dem Ordner, während Belegt ihn zum ersten Mal las, konnten andere
+  still fehlen. Binde ein solches Postfach einmal neu an, dann kommt der ganze Ordner.
 
 **Leere Mails** nimmt Belegt auf keinem Weg auf, auch keine nur aus Leerzeichen und Zeilenenden. Beim Hochladen steht
 dort ein Fehler, in einem Archiv (MBOX, PST) überspringt Belegt sie und nennt die Zahl, das SMTP-Journal lehnt sie ab.
