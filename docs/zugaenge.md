@@ -183,8 +183,10 @@ Eine Outlook-Datei (PST, OST) oder MBOX-Datei, die als Dokument im Archiv liegt,
 und eine Mail, an der eine solche Datei hängt, sehen nur Zugänge ohne Einschränkung: Inhaber, Steuerberatung und API-Tokens,
 nicht Prüfer mit Zeitraum und nicht Mitarbeiter, deren Sichtbereich etwas ausschließt. Die einzelnen Mails daraus sieht jeder wie sonst nach seiner Sicht, sobald
 der Inhaber sie [importiert](eingang.md) hat. Braucht jemand die ganze Datei, gibt der Inhaber sie heraus. Lädt ein
-solcher Mitarbeiter eine hoch, nimmt Belegt sie nicht auf und sagt ihm das. Belegt erkennt Outlook-Dateien am Inhalt,
-sonst an der Endung (`.pst`, `.ost`, `.mbox`).
+solcher Mitarbeiter eine hoch, nimmt Belegt sie nicht auf und sagt ihm das. Belegt erkennt beide am
+Inhalt, dazu an der Endung (`.pst`, `.ost`, `.mbox`), auch am Namen, unter dem eine Mail sie anhängt. Für Dateien, die schon
+länger im Archiv liegen, zählt nur der Name. In andere Dateien schaut Belegt dafür nicht hinein, etwa in ein ZIP oder in eine
+Mail, die als Datei (`.eml`) an einer anderen hängt; solche Dokumente schließt du mit einem ausgeschlossenen Tag aus.
 
 ## Zugriffsprotokoll { #zugriffsprotokoll }
 

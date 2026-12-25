@@ -4,7 +4,7 @@ import type { AccessDateRange } from "../access/invitations.ts";
 import type { Angemeldet } from "../auth.ts";
 import { lockAuditLog, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
-import { mailArchiveRow } from "../documents/mail-archive.ts";
+import { mailArchiveIds } from "../documents/mail-archive.ts";
 
 /*
  * Die eine Stelle, die entscheidet, welche Dokumente ein Zugang sieht (docs/zugaenge.md). Der Prüfer sieht die
@@ -123,7 +123,7 @@ interface Marked {
  * Personen, darum sehen es nur Zugänge ohne Einschränkung. Die Mails daraus sind einzeln archiviert
  */
 export const hasMailArchive = (spalte: string, rows: Rows = "many") =>
-  contains(spalte, { table: sql`dokumente`, id: sql`sb_t.id`, where: mailArchiveRow }, rows);
+  contains(spalte, { table: mailArchiveIds, id: sql`sb_t.id`, where: sql`true` }, rows);
 
 /** Das Dokument hat einen der Tags oder ist eine Mail, in der ein solches steckt (contains) */
 const hiddenBy = (spalte: string, tags: string[], rows: Rows) =>

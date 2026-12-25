@@ -7,6 +7,7 @@ import type { Umgebung } from "../dokumente/dokumente.ts";
 import { loadSettings } from "../settings/settings.ts";
 import { listen as zeitstempelListen, token as zeitstempelToken } from "../zeitstempel/zeitstempel.ts";
 import { hasMailArchive } from "../zugang/sicht.ts";
+import { sanitizeNamePart } from "./selection.ts";
 import { AUDIT_LOG, auditLogCsv, selectAuditLog } from "./z3-audit.ts";
 import { columnNames, csv } from "./z3-csv.ts";
 import { DELIVERIES, deliveryRows, MAILS, mailRows } from "./z3-mails.ts";
@@ -142,7 +143,7 @@ const documentRows = (documents: DocumentRow[], paths: Map<string, string>) =>
 
 /** Zeile in nicht-enthalten.txt: die Archivnummer, unter der der Inhaber das Dokument findet, und warum es fehlt */
 const withheldLine = (d: DocumentRow) =>
-  `ASN ${d.asn}, ${d.dateiname ?? d.id}: ganzes Mailarchiv (PST, OST, MBOX) oder Mail mit einem solchen im Anhang; der Inhaber gibt die Datei bei Bedarf heraus\n`;
+  `ASN ${d.asn}, ${sanitizeNamePart(d.dateiname ?? "") || d.id}: ganzes Mailarchiv (PST, OST, MBOX) oder Mail mit einem solchen im Anhang; der Inhaber gibt die Datei bei Bedarf heraus\n`;
 
 /** Der Stand der Kette: letzte Nummer und Hash; null, solange das Audit-Log leer ist */
 async function loadChainHead({ db }: Umgebung): Promise<{ seq: number; hash: string } | null> {

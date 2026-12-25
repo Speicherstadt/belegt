@@ -9,7 +9,10 @@ import { zugangAnlegen } from "../test-zugaenge.ts";
 describe.skipIf(!testDatenbankUrl)("Ganze Mailarchive", { timeout: 60_000 }, () => {
   let t: Awaited<ReturnType<typeof testApp>>;
   let owner: string;
-  let ids: Record<"byContent" | "ost" | "mbox" | "mailWithArchive" | "attached" | "mail" | "text", string>;
+  let ids: Record<
+    "byContent" | "ost" | "mbox" | "mailWithArchive" | "attached" | "noExtension" | "mail" | "text",
+    string
+  >;
   const restricted: Record<string, string> = {};
   const unrestricted: Record<string, string> = {};
 
@@ -56,6 +59,7 @@ describe.skipIf(!testDatenbankUrl)("Ganze Mailarchive", { timeout: 60_000 }, () 
       // Der Inhalt sagt nichts: So liegen auch Outlook-Dateien von früher im Archiv
       ost: await upload(new Uint8Array([0, 1, 2, 3]), "Postfach.OST"),
       mbox: await upload("From a@example.org Mon Jan  1 00:00:00 2024\nSubject: x\n\ny\n", "alle.mbox"),
+      noExtension: await upload("From - Mon Jan  1 00:00:00 2024\nSubject: x\n\nz\n", "Export"),
       mailWithArchive,
       attached: view.anhaenge[0].dokumentId,
       mail: await importMail("From: mia@example.org\r\nTo: anna@example.org\r\nSubject: Einzeln\r\n\r\nPostfach"),
@@ -84,7 +88,7 @@ describe.skipIf(!testDatenbankUrl)("Ganze Mailarchive", { timeout: 60_000 }, () 
   }, 120_000);
   afterAll(() => t?.aufraeumen());
 
-  const archives = () => [ids.byContent, ids.ost, ids.mbox, ids.mailWithArchive, ids.attached];
+  const archives = () => [ids.byContent, ids.ost, ids.mbox, ids.noExtension, ids.mailWithArchive, ids.attached];
   const listed = async (cookie: string, query = "") =>
     ((await (await get(cookie, `/api/dokumente${query}`)).json()) as { id: string }[]).map((d) => d.id).sort();
 
@@ -117,6 +121,7 @@ describe.skipIf(!testDatenbankUrl)("Ganze Mailarchive", { timeout: 60_000 }, () 
     for (const [bytes, name] of [
       [pst("neu"), "neu.bin"],
       ["From x\n", "neu.mbox"],
+      ["From mia@example.org Tue Jan  2 10:00:00 2024\nSubject: x\n\ny\n", "neu"],
     ] as const) {
       const res = await uploadAs(restricted.Mitarbeiter!, bytes, name);
       expect(res.status).toBe(403);
@@ -144,5 +149,44 @@ describe.skipIf(!testDatenbankUrl)("Ganze Mailarchive", { timeout: 60_000 }, () 
     const complete = await unzip(await get(owner, path));
     expect(files(complete)).toHaveLength(Object.keys(ids).length);
     expect(complete["nicht-enthalten.txt"]).toBeUndefined();
+  });
+
+  it("verbirgt eine Mail, die ein Archiv unter seinem Namen anhängt, auch wenn dieselbe Datei schon anders hieß", async () => {
+    const content = "From x\n\ny\n";
+    const existing = await upload(content, "Notiz zwei.txt");
+    const mail = await importMail(
+      [
+        "From: mia@example.org",
+        "Subject: Namen",
+        'Content-Type: multipart/mixed; boundary="b"',
+        "",
+        "--b",
+        "",
+        "Text",
+        "--b",
+        "Content-Type: application/mbox",
+        'Content-Disposition: attachment; filename="alle.mbox"',
+        "Content-Transfer-Encoding: base64",
+        "",
+        Buffer.from(content).toString("base64"),
+        "--b--",
+        "",
+      ].join("\r\n"),
+    );
+    for (const cookie of Object.values(restricted)) {
+      expect(await listed(cookie)).not.toContain(mail);
+      expect((await get(cookie, `/api/dokumente/${mail}`)).status).toBe(404);
+      expect((await get(cookie, `/api/dokumente/${existing}`)).status).toBe(200);
+    }
+    expect((await get(owner, `/api/dokumente/${mail}`)).status).toBe(200);
+  });
+
+  it("schreibt je fehlender Datei genau eine Zeile, auch bei Steuerzeichen im Namen", async () => {
+    await upload(pst("Zeilen"), "a\nASN 999, b\u202e.pst");
+    const zip = await unzip(await get(restricted.Prüfer!, `/api/export?von=2020-01-01&bis=${today}`));
+    const lines = strFromU8(zip["nicht-enthalten.txt"]!).trimEnd().split("\n");
+    expect(lines.filter((line) => line.includes("ASN 999"))).toEqual([
+      expect.stringMatching(/^ASN \d+, a_ASN 999, b_\.pst: ganzes Mailarchiv/),
+    ]);
   });
 });
