@@ -295,12 +295,12 @@ describe.skipIf(!testDatenbankUrl)("Abgleich mit den Fristen gegen Postgres", ()
       cookie,
     );
 
-    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 1, fehler: null });
+    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 1, fehler: null, weiter: "" });
     expect(s.objekte.get(schluessel(d.sha256))!.at(-1)!.sperre).toBe(Date.parse("2032-12-31T23:00:00Z"));
-    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 0, fehler: null });
+    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 0, fehler: null, weiter: "" });
 
     await t.anfrage(`/api/dokumente/${d.id}/einordnung`, json({ art: "buecher", entstanden: "2026-03-01" }), cookie);
-    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 1, fehler: null });
+    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 1, fehler: null, weiter: "" });
     expect(s.objekte.get(schluessel(d.sha256))!.at(-1)!.sperre).toBe(Date.parse("2036-12-31T23:00:00Z"));
     expect(await t.sql`select bis::text from objektsperren`).toEqual([{ bis: "2036-12-31" }]);
   });
@@ -318,7 +318,7 @@ describe.skipIf(!testDatenbankUrl)("Abgleich mit den Fristen gegen Postgres", ()
       cookie,
     );
     const vorher = s.anfragen.length;
-    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 0, fehler: null });
+    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 0, fehler: null, weiter: "" });
     expect(s.anfragen.slice(vorher).filter((a) => a.pfad.includes("?retention"))).toEqual([]);
   });
 
@@ -334,7 +334,7 @@ describe.skipIf(!testDatenbankUrl)("Abgleich mit den Fristen gegen Postgres", ()
       json({ art: "geschaeftsbrief", entstanden: "2026-04-01" }),
       cookie,
     );
-    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 1, fehler: null });
+    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 1, fehler: null, weiter: "" });
     const hmacKey = speicher.pfad(d.sha256).replace("s3://archiv/", "");
     expect(s.objekte.get(hmacKey)!.at(-1)!.sperre).toBe(Date.parse("2032-12-31T23:00:00Z"));
   });
