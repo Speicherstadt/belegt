@@ -74,6 +74,21 @@ function hochladenDaten(k: S3Konfig, bytes: Uint8Array, sha256: string) {
   return { kopf, body: new Uint8Array(nutzlast) };
 }
 
+/** Alle Originale im Bucket, Seite für Seite; `fetchPage` liefert die Antwort auf eine Abfrage am Bucket */
+async function* listOriginals(fetchPage: (query: string) => Promise<string>) {
+  const next = { token: "" };
+  do {
+    const page = next.token ? `&continuation-token=${encodeURIComponent(next.token)}` : "";
+    const { ListBucketResult: list } = xml.parse(await fetchPage(`?list-type=2${page}`)) as {
+      ListBucketResult?: { Contents?: Objekt | Objekt[]; NextContinuationToken?: string };
+    };
+    for (const o of [list?.Contents ?? []].flat())
+      if (/^[0-9a-f]{2}\/[0-9a-f]{64}$/.test(o.Key))
+        yield { art: "objekt" as const, name: o.Key, geaendert: new Date(o.LastModified) };
+    next.token = list?.NextContinuationToken ?? "";
+  } while (next.token);
+}
+
 export function s3Speicher(k: S3Konfig, abfragen: Abfragen = fetch): SperrbarerSpeicher {
   if (k.pfadHmac && !k.schluessel?.length) throw new Error("S3_PFAD_HMAC erfordert S3_SCHLUESSEL");
   const aws = new AwsClient({
@@ -124,20 +139,11 @@ export function s3Speicher(k: S3Konfig, abfragen: Abfragen = fetch): SperrbarerS
 
     name: schluessel,
 
-    async *auflisten() {
-      const naechste = { token: "" };
-      do {
-        const seite = naechste.token ? `&continuation-token=${encodeURIComponent(naechste.token)}` : "";
-        const url = adresse("", `?list-type=2${seite}`).replace(/\/\?/, "?");
-        const { ListBucketResult: liste } = xml.parse(await (await pruefen(await senden(url), "Auflisten")).text()) as {
-          ListBucketResult?: { Contents?: Objekt | Objekt[]; NextContinuationToken?: string };
-        };
-        for (const o of [liste?.Contents ?? []].flat())
-          if (/^[0-9a-f]{2}\/[0-9a-f]{64}$/.test(o.Key))
-            yield { art: "objekt" as const, name: o.Key, geaendert: new Date(o.LastModified) };
-        naechste.token = liste?.NextContinuationToken ?? "";
-      } while (naechste.token);
-    },
+    auflisten: () =>
+      listOriginals(async (query) => {
+        const res = await pruefen(await senden(adresse("", query).replace(/\/\?/, "?")), "Auflisten");
+        return res.text();
+      }),
 
     pruefen: dateiPruefen,
 
