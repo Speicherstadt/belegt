@@ -12,7 +12,7 @@ import { createNote } from "../notes/notes.ts";
 import { sammeln } from "../ordnung/zuordnung.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { beantragen, bestaetigen } from "./loeschung.ts";
+import { beantragen, bestaetigen, zurueckziehen } from "./loeschung.ts";
 
 /*
  * Was über das Löschen entscheidet, läuft nacheinander (drizzle/0073_loeschung_reihenfolge.sql): Eine Sperre, Einordnung
@@ -118,6 +118,57 @@ describe.skipIf(!testDatenbankUrl)("Reihenfolge von Einordnen, Sperren, Verläng
     });
     const [[r]] = (await Promise.all(running)) as [PromiseRejectedResult[]];
     expect(String(r!.reason.cause ?? r!.reason)).toMatch(/gelöscht/);
+  });
+
+  // Vorher hielt das Zurückziehen (und das Bestätigen) die Zeile des Antrags und wartete auf die Kette
+  it("wartet nicht im Kreis, wenn derselbe Antrag gleichzeitig zurückgezogen und neu gestellt oder bestätigt wird", async () => {
+    const [first, second] = [await requested(), await requested()];
+    const settle = async (work: (() => Promise<unknown>)[]) => {
+      const running: Promise<PromiseSettledResult<unknown>[]>[] = [];
+      await mitAkteur(db, "sammel", async (tx) => {
+        await lockAuditLog(tx);
+        for (const [i, w] of work.entries()) {
+          running.push(Promise.allSettled([w()]));
+          await expect.poll(waiting).toBe(i + 1);
+        }
+      });
+      return (await Promise.all(running)).map(([r]) =>
+        r!.status === "fulfilled" ? r!.value : (r!.reason.cause?.code ?? r!.reason.code),
+      );
+    };
+    // Den Antrag gibt es noch, als der zweite an die Reihe kommt
+    expect(
+      await settle([() => beantragen(db, t.speicher, first.id, "b"), () => zurueckziehen(db, first.request.id, "a")]),
+    ).toEqual(["23505", true]);
+    const pending = await sql`select count(*)::int as n from offene_entfernungen`;
+    expect(
+      await settle([
+        () => zurueckziehen(db, second.request.id, "a"),
+        () => bestaetigen(db, t.speicher, second.request.id, "b"),
+      ]),
+    ).toEqual([true, null]);
+    // Nichts gelöscht, also auch keine Datei zum Entfernen vorgemerkt
+    expect(await sql`select count(*)::int as n from offene_entfernungen`).toEqual(pending);
+    expect(existsSync(t.speicher.pfad(second.sha256))).toBe(true);
+  });
+
+  it("lässt die neue Einordnung und Verlängerung gelten, auch wenn die vorige laut Uhr in der Zukunft liegt", async () => {
+    const d = await document("beleg");
+    // Wie nach einer zurückgestellten Uhr: Zeilen, die der Trigger noch nicht gestellt hat
+    await mitAkteur(db, "a", async (tx) => {
+      await tx.execute("alter table einordnungen disable trigger einordnungen_pruefen");
+      await tx.execute("alter table verlaengerungen disable trigger verlaengerungen_pruefen");
+      await tx.execute(`insert into einordnungen (dokument_id, art, entstanden, frist_bis, erstellt_am)
+                        values ('${d.id}', 'beleg', '2012-05-05', '2022-12-31', now() + interval '1 day')`);
+      await tx.execute(`insert into verlaengerungen (dokument_id, unbefristet, erstellt_am)
+                        values ('${d.id}', true, now() + interval '1 day')`);
+      await tx.execute("alter table einordnungen enable trigger einordnungen_pruefen");
+      await tx.execute("alter table verlaengerungen enable trigger verlaengerungen_pruefen");
+    });
+    await extendRetention(db, d.id, { art: "keine" }, "a");
+    expect((await sql`select belegt_verlaengert_bis(${d.id}) as bis`)[0]).toEqual({ bis: null });
+    await einordnen(db, d.id, { art: "buecher", entstanden: "2025-05-05" }, "a");
+    expect((await aktuelle(db, d.id))?.art).toBe("buecher");
   });
 
   it("bricht bei allen Wegen gleichzeitig nichts wegen eines Deadlocks ab und hält die Regeln ein", async () => {

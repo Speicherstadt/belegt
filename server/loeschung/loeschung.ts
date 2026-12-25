@@ -1,7 +1,7 @@
 import type { Dateispeicher } from "@speicherstadt/gobd-kern/dateispeicher";
 import { and, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import type { Deletion, ListedDeletion } from "../../shared/api/documents.ts";
-import { mitAkteur, type Tx } from "../db/akteur.ts";
+import { lockAuditLog, mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumente, einordnungen, loeschungen, offeneEntfernungen } from "../db/schema.ts";
 import { hashSperren } from "../speicher/file-locks.ts";
@@ -31,7 +31,7 @@ export async function beantragen(
     .where(eq(einordnungen.dokumentId, dokumentId));
   const frei = arten.length > 0 && arten.every((e) => e.art === "frei");
   const { neu, sha256 } = await mitAkteur(db, akteur, async (tx) => {
-    const datei = frei ? await dateiVormerken(tx, eq(dokumente.id, dokumentId)) : null;
+    const datei = frei ? await dateiSperren(tx, eq(dokumente.id, dokumentId)) : null;
     const [zeile] = await tx
       .insert(loeschungen)
       .values({
@@ -40,6 +40,7 @@ export async function beantragen(
         ...(frei ? { bestaetigtVon: akteur, bestaetigtAm: new Date() } : {}),
       })
       .returning();
+    if (datei) await dateiVormerken(tx, datei);
     return { neu: zeile!, sha256: datei };
   });
   if (sha256) await dateiEntfernen(db, speicher, sha256);
@@ -55,15 +56,18 @@ export async function bestaetigen(
 ): Promise<Loeschung | null> {
   const offen = and(eq(loeschungen.id, id), isNull(loeschungen.bestaetigtAm));
   const { l, sha256 } = await mitAkteur(db, akteur, async (tx) => {
-    const datei = await dateiVormerken(
+    const datei = await dateiSperren(
       tx,
       inArray(dokumente.id, tx.select({ id: loeschungen.dokumentId }).from(loeschungen).where(offen)),
     );
+    // Vor der Zeile des Antrags, wie beim Zurückziehen: Wer sie hielte und auf die Kette wartete, stünde im Kreis
+    await lockAuditLog(tx);
     const [zeile] = await tx
       .update(loeschungen)
       .set({ bestaetigtVon: akteur, bestaetigtAm: new Date() })
       .where(offen)
       .returning();
+    if (zeile && datei) await dateiVormerken(tx, datei);
     return { l: zeile, sha256: datei };
   });
   if (l && sha256) await dateiEntfernen(db, speicher, sha256);
@@ -71,12 +75,13 @@ export async function bestaetigen(
 }
 
 export async function zurueckziehen(db: Datenbank, id: string, akteur: string): Promise<boolean> {
-  const zeilen = await mitAkteur(db, akteur, (tx) =>
-    tx
+  const zeilen = await mitAkteur(db, akteur, async (tx) => {
+    await lockAuditLog(tx);
+    return tx
       .delete(loeschungen)
       .where(and(eq(loeschungen.id, id), isNull(loeschungen.bestaetigtAm)))
-      .returning({ id: loeschungen.id }),
-  );
+      .returning({ id: loeschungen.id });
+  });
   return zeilen.length > 0;
 }
 
@@ -101,17 +106,19 @@ export async function listen(db: Datenbank): Promise<ListedDeletion[]> {
     .orderBy(desc(loeschungen.beantragtAm));
 }
 
-/**
- * Merkt in der Transaktion der Löschung vor, dass die Datei des Dokuments zu entfernen ist: So holt der Worker es nach,
- * wenn der Prozess danach endet. Zuerst die Sperre der Datei, vor der ersten Zeile (server/speicher/file-locks.ts).
- */
-async function dateiVormerken(tx: Tx, dokument: SQL): Promise<string | null> {
+/** Sperrt die Datei des Dokuments, vor der Hash-Kette und der ersten Zeile (server/speicher/file-locks.ts) */
+async function dateiSperren(tx: Tx, dokument: SQL): Promise<string | null> {
   const [d] = await tx.select({ sha256: dokumente.sha256 }).from(dokumente).where(dokument);
-  if (!d) return null;
-  await hashSperren(tx, d.sha256);
-  await tx.insert(offeneEntfernungen).values(d).onConflictDoNothing();
-  return d.sha256;
+  if (d) await hashSperren(tx, d.sha256);
+  return d?.sha256 ?? null;
 }
+
+/**
+ * Merkt in der Transaktion der Löschung vor, dass die Datei zu entfernen ist: So holt der Worker es nach, wenn der
+ * Prozess danach endet
+ */
+const dateiVormerken = (tx: Tx, sha256: string) =>
+  tx.insert(offeneEntfernungen).values({ sha256 }).onConflictDoNothing();
 
 /**
  * Entfernt eine vorgemerkte Datei, außer ein nicht gelöschtes Dokument hat denselben Inhalt (gleicher Hash, eine Datei),

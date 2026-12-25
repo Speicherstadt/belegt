@@ -76,7 +76,8 @@ DECLARE
   e einordnungen;
 BEGIN
   PERFORM belegt_kette_sperren();
-  NEW.erstellt_am := clock_timestamp();
+  NEW.erstellt_am := greatest(clock_timestamp(),
+    (SELECT max(x.erstellt_am) FROM verlaengerungen x WHERE x.dokument_id = NEW.dokument_id) + interval '1 microsecond');
   IF EXISTS (SELECT 1 FROM loeschungen l WHERE l.dokument_id = NEW.dokument_id AND l.bestaetigt_am IS NOT NULL) THEN
     RAISE EXCEPTION 'Das Dokument ist gelöscht' USING ERRCODE = 'check_violation';
   END IF;
@@ -109,12 +110,14 @@ END;
 $$;--> statement-breakpoint
 -- Es gilt die neueste Einordnung. Den Zeitpunkt setzt deshalb der Trigger, unter der Sperre und mit der Uhr statt mit
 -- dem Beginn der Transaktion: Sonst galt nach einer langen Sammelbearbeitung die ältere Einordnung, obwohl ihre im
--- Audit-Log danach steht.
+-- Audit-Log danach steht. Geht die Uhr zurück oder liegt eine ältere Zeile in der Zukunft, folgt die neue ihr knapp;
+-- bei Verlängerungen ebenso.
 CREATE FUNCTION belegt_einordnung_pruefen() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
   PERFORM belegt_kette_sperren();
-  NEW.erstellt_am := clock_timestamp();
+  NEW.erstellt_am := greatest(clock_timestamp(),
+    (SELECT max(x.erstellt_am) FROM einordnungen x WHERE x.dokument_id = NEW.dokument_id) + interval '1 microsecond');
   IF EXISTS (SELECT 1 FROM loeschungen l WHERE l.dokument_id = NEW.dokument_id AND l.bestaetigt_am IS NOT NULL) THEN
     RAISE EXCEPTION 'Das Dokument ist gelöscht' USING ERRCODE = 'check_violation';
   END IF;
