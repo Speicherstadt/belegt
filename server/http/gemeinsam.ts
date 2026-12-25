@@ -56,6 +56,8 @@ export type AppUmgebung = Umgebung & {
   pdfLeser?: PdfReader;
   /** Adresse des Clients einer Anfrage (server/http/client-ip.ts); ohne sie, etwa in Tests, keine */
   clientIp?: (req: Request) => string | undefined;
+  /** Bekommt jede Anfrage, die lange dauern darf (server/http/long-requests.ts) */
+  longRequest?: (req: Request) => void;
 };
 type AppEnv = {
   Variables: {

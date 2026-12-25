@@ -346,6 +346,12 @@ eingeklappt. Verweigert der Server den Zugang (etwa wegen eines ungültigen Sich
 Stelle. Eine unbekannte Adresse zeigt „Diese Seite gibt es nicht“ mit einem Knopf ins Archiv; Anmeldung und Seitenleiste
 bleiben wie sonst.
 
+## Große Archive { #grosse-archive }
+
+Prüfung, Verfahrensdokumentation, Z3-Export und ZIP senden bei einem großen Archiv erst nach vielen Sekunden etwas.
+Belegt hält diese Verbindungen offen. Ein Reverse Proxy davor braucht eine Wartezeit, die dazu passt, bei nginx etwa
+`proxy_read_timeout 300s;`.
+
 ## Aktualisieren
 
 1. [Sichern](#sichern): Nur mit dieser Sicherung kommst du [zurück](#zurueck).

@@ -1,9 +1,9 @@
 import type { Audit, ChainState } from "../../shared/api/operations.ts";
 import { checkFiles } from "../dokumente/check-files.ts";
-import { pruefen } from "../dokumente/dokumente.ts";
 import { exportZ3 } from "../export/z3.ts";
 import { bericht } from "../pruefung/bericht.ts";
 import { kettePruefen, letztePruefung } from "../pruefung/kette.ts";
+import { sharedCheck } from "../pruefung/shared-check.ts";
 import {
   loadSettings as einstellungenLaden,
   saveSettings as einstellungenSpeichern,
@@ -99,7 +99,7 @@ export function pruefungRouten(app: App, umgebung: AppUmgebung) {
   app.get("/api/pruefung", async (c) => {
     // Der Bericht vor den Befunden: sein Prüfwert ist der Stand, den die Prüfung danach bestätigt
     const kopf = await bericht(umgebung.db);
-    const befunde = await pruefen(umgebung.db);
+    const befunde = await sharedCheck(umgebung.db);
     // ?dateien=1 liest zusätzlich jede Datei und vergleicht sie mit ihrem Hash
     if (c.req.query("dateien") === "1") {
       const dateien = await checkFiles(umgebung);

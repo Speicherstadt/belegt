@@ -29,6 +29,7 @@ export async function testApp({
   clientIp,
   mail,
   pdfLeser,
+  longRequest,
   ohneSchluessel = false,
 }: Pick<
   AppUmgebung,
@@ -43,6 +44,7 @@ export async function testApp({
   | "clientIp"
   | "mail"
   | "pdfLeser"
+  | "longRequest"
 > & {
   begrenzen?: boolean;
   oidc?: OidcKonfig;
@@ -79,6 +81,7 @@ export async function testApp({
     clientIp,
     mail,
     pdfLeser,
+    longRequest,
     speicherOrdner: verzeichnis,
   });
 

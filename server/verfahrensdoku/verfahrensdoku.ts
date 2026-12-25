@@ -12,7 +12,6 @@ import { countLabel } from "../../shared/count.ts";
 import { type RetentionKind, statutoryYears } from "../../shared/retention.ts";
 import type { Datenbank } from "../db/client.ts";
 import { zugriffLesen } from "../db/rollen.ts";
-import { pruefen } from "../dokumente/dokumente.ts";
 import { sperrenListen } from "../einordnung/einordnung.ts";
 import { ZIP_MAX_BYTES, ZIP_MAX_DOCUMENTS } from "../export/selection.ts";
 import { geteiltZahlen } from "../freigabe/teilen.ts";
@@ -22,6 +21,7 @@ import { describeMatchingRules } from "../matching/suggestions.ts";
 import { backupState } from "../operations/backup.ts";
 import { laeufeFuerVerfahrensdoku } from "../paperless/laeufe.ts";
 import { letztePruefung } from "../pruefung/kette.ts";
+import { sharedCheck } from "../pruefung/shared-check.ts";
 import { loadSettings as einstellungenLaden } from "../settings/settings.ts";
 import { workflowsBeschreiben } from "../workflows/beschreibung.ts";
 import { listen as zeitstempelListen } from "../zeitstempel/zeitstempel.ts";
@@ -163,7 +163,7 @@ export async function verfahrensdoku(
     regelnListen(db),
     sperrenListen(db),
     zahlen(db),
-    pruefen(db),
+    sharedCheck(db),
     zeitstempelListen(db),
     geteiltZahlen(db),
     laeufeFuerVerfahrensdoku(db),
