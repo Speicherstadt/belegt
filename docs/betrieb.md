@@ -334,6 +334,19 @@ Datenverzeichnis an und liest die Daten der Vorgängerversion nicht direkt. Vor 
 `restore` (oder `pg_restore`) einspielen; das [Zugriffsprotokoll](zugaenge.md#zugriffsprotokoll) ist danach leer. Wer nicht sofort umsteigen will, lässt in `compose.yml` vorerst die bisherige
 Postgres-Version stehen.
 
+### Hinweis auf neue Versionen { #neue-version }
+
+Belegt sagt dem Inhaber auf Wunsch, wenn es eine neuere Version gibt. Ab Werk ist das aus; einschalten kannst du es auf
+der Startseite in der Karte „Betrieb“ unter „Hinweis auf neue Versionen“. Der Worker fragt dann einmal am Tag die
+öffentliche Release-Liste bei GitHub ab (`api.github.com`, HTTPS). Übertragen wird nichts über deine Installation oder
+deine Dokumente, auch nicht die installierte Version; GitHub sieht die IP-Adresse des Servers.
+
+Gibt es eine neuere stabile Version, steht sie in der Karte, mit Link auf die Release-Hinweise. Release Candidates
+meldet Belegt nicht; läuft selbst einer, meldet es die fertige Version dazu. Antwortet GitHub nicht, bleibt der letzte
+Stand stehen, und der nächste Versuch folgt am nächsten Tag. Das Update spielst du selbst ein, nach einer
+[Sicherung](#sichern). Ein- und Ausschalten steht im Audit-Log, eingeschaltet auch in der
+[Verfahrensdokumentation](verfahrensdoku.md).
+
 ## Ansicht für Office-Dateien
 
 ```bash

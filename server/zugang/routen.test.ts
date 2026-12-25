@@ -156,6 +156,8 @@ const ROUTEN: Record<string, "offen" | "dokument" | "sicht" | "verboten"> = {
   "GET /api/kette": "verboten",
   "POST /api/kette/pruefen": "verboten",
   "GET /api/betrieb": "verboten",
+  "GET /api/versionspruefung": "verboten",
+  "PUT /api/versionspruefung": "verboten",
   "GET /api/benachrichtigungen": "verboten",
   "PUT /api/benachrichtigungen": "verboten",
   "POST /api/benachrichtigungen/test": "verboten",

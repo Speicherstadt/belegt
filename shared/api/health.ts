@@ -32,6 +32,15 @@ export interface BackupState {
   fehlgeschlagen: { art: BackupKind; lauf: BackupRun }[];
 }
 
+/** GET und PUT /api/versionspruefung (server/version-check/version-check.ts) */
+export interface VersionCheck {
+  an: boolean;
+  installiert: string;
+  /** Letzte Antwort von GitHub; null, solange es keine gibt oder der Hinweis aus ist */
+  geprueftAm: string | null;
+  neu: { version: string /** Adresse der Release-Hinweise */; hinweise: string } | null;
+}
+
 export interface Health {
   datenbank: Datenbankzugriff;
   backup: BackupState;
