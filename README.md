@@ -152,7 +152,7 @@ muss, legst du „frei“ ab und löschst es, wann du willst.
 <details>
 <summary><b>Kann ich Mails aus Microsoft 365, Google oder Outlook archivieren?</b></summary>
 
-Ja: alle Postfächer einer Firma aus Microsoft 365 auf einmal, einzelne Postfächer per OAuth (Microsoft 365, Google), IMAP oder JMAP abrufen, alle Mails per SMTP-Journal vom Mailserver
+Ja: alle Postfächer einer Firma aus Microsoft 365 oder Google Workspace auf einmal, einzelne Postfächer per OAuth (Microsoft 365, Google), IMAP oder JMAP abrufen, alle Mails per SMTP-Journal vom Mailserver
 bekommen, oder eine PST-Datei aus Outlook importieren. Siehe
 [Eingang, Mails und Suche](https://belegt.store/eingang.html).
 </details>

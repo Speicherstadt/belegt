@@ -1,3 +1,4 @@
+import { MAILBOX_KINDS } from "./mailbox-kinds.ts";
 import { type Condition, conditionMatches, type MailAttributes } from "./rules.ts";
 
 /*
@@ -60,8 +61,9 @@ function mimeMatches(pattern: string, mimeType: string): boolean {
   return m.endsWith("/*") ? mimeType.toLowerCase().startsWith(m.slice(0, -1)) : mimeType.toLowerCase() === m;
 }
 
-/** Postfach aus der Herkunft: system:imap:<Name> oder system:jmap:<Name> */
-const mailboxFrom = (origin: string | null) => /^system:(?:imap|jmap):(.*)$/.exec(origin ?? "")?.[1] ?? null;
+const MAILBOX_ORIGIN = new RegExp(`^system:(?:${MAILBOX_KINDS.join("|")}):(.*)$`);
+/** Postfach aus der Herkunft: system:<Art>:<Name>, etwa system:imap:Büro */
+const mailboxFrom = (origin: string | null) => MAILBOX_ORIGIN.exec(origin ?? "")?.[1] ?? null;
 /** Unterordner aus der Herkunft: system:ordner:<Pfad>; im Eingangsordner selbst leer */
 const subfolderFrom = (origin: string | null) =>
   origin === "system:ordner" ? "" : (/^system:ordner:(.*)$/.exec(origin ?? "")?.[1] ?? null);

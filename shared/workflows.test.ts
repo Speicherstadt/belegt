@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAILBOX_KINDS } from "./mailbox-kinds.ts";
 import { conditionsMet, type DocumentAttributes, needsText } from "./workflows.ts";
 
 const TAG = "11111111-1111-4111-8111-111111111111";
@@ -65,7 +66,9 @@ describe("Bedingungen eines Workflows", () => {
     expect(conditionsMet({ postfach: "büro" }, attachment)).toBe(true);
     expect(conditionsMet({ postfach: "Privat" }, attachment)).toBe(false);
     expect(conditionsMet({ postfach: "Büro" }, pdf)).toBe(false);
-    expect(conditionsMet({ postfach: "Büro" }, { ...attachment, herkunft: "system:jmap:Büro" })).toBe(true);
+    for (const art of MAILBOX_KINDS)
+      expect(conditionsMet({ postfach: "Büro" }, { ...attachment, herkunft: `system:${art}:Büro` })).toBe(true);
+    expect(MAILBOX_KINDS).toContain("gmail");
     const folder = { ...pdf, quelle: "ordner", herkunft: "system:ordner:Steuer/2026" };
     expect(conditionsMet({ unterordner: "Steuer" }, folder)).toBe(true);
     expect(conditionsMet({ unterordner: "steuer/2026/" }, folder)).toBe(true);

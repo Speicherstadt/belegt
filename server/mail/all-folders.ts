@@ -5,6 +5,7 @@ import { mailboxFolders, quellen } from "../db/schema.ts";
 import type { Postfach } from "./abruf.ts";
 import { CompanyAccessError } from "./company-access-error.ts";
 import { type FolderSteps, fetchFolder } from "./fetch-folder.ts";
+import { SliceEndError } from "./fetch-slice.ts";
 import type { MailFolder } from "./mail-folders.ts";
 import { MailboxInactiveError } from "./mailbox-active.ts";
 import { abrufFehler, fehlerGrund } from "./pruefen.ts";
@@ -60,7 +61,7 @@ async function saveFolderList(db: Datenbank, quelleId: string, inhaber: string, 
 export async function fetchAllFolders(
   { db, q, inhaber, geheimnisse }: { db: Datenbank; q: SourceRow; inhaber: string; geheimnisse: string[] },
   postfach: Postfach,
-  aufnehmen: FolderSteps["aufnehmen"],
+  { aufnehmen, unfertig }: { aufnehmen: FolderSteps["aufnehmen"]; unfertig: () => void },
 ) {
   const { alleOrdner } = postfach;
   if (!alleOrdner) throw new Error("Das Postfach nennt keine Ordner");
@@ -86,6 +87,11 @@ export async function fetchAllFolders(
     } catch (err) {
       // Verschwunden oder deaktiviert: Dann ist der ganze Abruf zu Ende
       if (err instanceof CompanyAccessError || err instanceof MailboxInactiveError) throw err;
+      // Die Zeit ist um; Fehler der Ordner davor bleiben sichtbar
+      if (err instanceof SliceEndError) {
+        unfertig();
+        break;
+      }
       fehler.set(pfad, err);
     }
   }

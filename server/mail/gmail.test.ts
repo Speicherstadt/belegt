@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { testDatenbankUrl } from "../test-db.ts";
+import { googleToken } from "./google-key.ts";
 import { googleCompanyTest } from "./test-company.ts";
+import { testKeyFile } from "./test-google.ts";
 
 /* Was den Abruf über die Gmail API stört: Abbruch, Begrenzung, verfallener Verlauf, einzelne kaputte Mails */
 describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
@@ -18,14 +20,14 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
   it("macht nach einem Abbruch dort weiter, ohne etwas auszulassen oder noch einmal zu laden", async () => {
     await vorbereiten(5);
     const zahl = { n: 0 };
-    // Die dritte Mail kommt nicht mehr an: Verbindung weg
+    // Ab der dritten Mail ist die Verbindung weg
     const abfragen = c.google.abfragen;
     c.google.abfragen = async (url, init) => {
-      if (url.includes("format=raw") && ++zahl.n === 3)
+      if (url.includes("format=raw") && ++zahl.n >= 3)
         throw Object.assign(new Error("fetch failed"), { cause: { code: "ECONNRESET" } });
       return abfragen(url, init);
     };
-    expect(Object.values(await abrufen())).toMatchObject([{ neu: 2, fehler: "Der Server ist nicht erreichbar" }]);
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 2, fehler: expect.stringMatching(/^3 Mails/) }]);
     c.google.abfragen = abfragen;
     c.google.einliefern(anna, c.google.mailRoh(6));
     expect(Object.values(await abrufen())).toMatchObject([{ neu: 4, doppelt: 0, fehler: null }]);
@@ -75,6 +77,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
 
   it("holt vor dem Ablauf ein neues Token, denn ein erster Abruf dauert länger als eine Stunde", async () => {
     await vorbereiten(3);
+    c.abschnittMs = 24 * 3_600_000;
     const jetzt = vi.spyOn(Date, "now");
     const start = performance.timeOrigin + performance.now();
     const versatz = { ms: 0 };
@@ -87,5 +90,115 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
     c.google.stand.anfragen.length = 0;
     expect(Object.values(await abrufen())).toMatchObject([{ neu: 3, fehler: null }]);
     expect(c.google.stand.anfragen.filter((a) => a.includes("/token")).length).toBeGreaterThan(1);
+  });
+
+  const haengt = (ids: string[]) => {
+    const { abfragen } = c.google;
+    c.google.abfragen = async (url, init) => {
+      if (url.includes("format=raw") && ids.some((id) => url.includes(id)))
+        throw new DOMException("The operation timed out.", "TimeoutError");
+      return abfragen(url, init);
+    };
+    return () => {
+      c.google.abfragen = abfragen;
+    };
+  };
+  const zeile = async () => (await c.t.sql`select letzter_fehler, abruf_unfertig, letzter_erfolg from quellen`)[0]!;
+
+  it("macht nach einer Mail weiter, deren Abruf jedes Mal in die Zeitgrenze läuft; sie bleibt am Postfach sichtbar", async () => {
+    const ids = await vorbereiten(3);
+    const zurueck = haengt([ids[1]!]);
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 2, fehler: expect.stringMatching(/^1 Mail /) }]);
+    c.google.einliefern(anna, c.google.mailRoh(8));
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 1, fehler: expect.stringMatching(/^1 Mail /) }]);
+    expect((await zeile()).letzter_fehler).toMatch(/^1 Mail /);
+    zurueck();
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 1, fehler: null }]);
+    expect(await anzahl("mails")).toBe(4);
+  });
+
+  it("nimmt Gescheiterte zuletzt dran: Auch wenn sie den ganzen Abschnitt füllen, kommen die übrigen", async () => {
+    const ids = await vorbereiten(5);
+    c.abschnittMs = 0;
+    haengt(ids.slice(1));
+    for (const _ of ids) await abrufen();
+    expect(await anzahl("mails")).toBe(1);
+  });
+
+  it("bricht erst nach zehn Fehlern in Folge ab, nicht nach zehn insgesamt", async () => {
+    const ids = await vorbereiten(24);
+    for (const [i, id] of ids.entries()) if (i % 2) c.google.stand.kaputt.add(id);
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 12, fehler: expect.stringMatching(/^12 Mails /) }]);
+    // Google gibt gar nichts mehr her: nicht das ganze Postfach durchprobieren
+    c.google.stand.anfragen.length = 0;
+    for (const n of Array.from({ length: 15 }, (_, i) => i))
+      c.google.stand.kaputt.add(c.google.einliefern(anna, c.google.mailRoh(100 + n)));
+    await abrufen();
+    expect(c.google.stand.anfragen.filter((a) => /\/messages\/\w/.test(a))).toHaveLength(10);
+  });
+
+  it("holt ein großes Postfach in Abschnitten: Die anderen kommen dazwischen dran, nichts fehlt, nichts kommt doppelt", async () => {
+    await vorbereiten(4);
+    await verbinden("bernd@firma.example", "alle");
+    c.google.einliefern("bernd@firma.example", c.google.mailRoh(50));
+    c.abschnittMs = 0;
+    expect(Object.values(await abrufen())).toMatchObject([
+      { neu: 1, fehler: null, unfertig: true },
+      { neu: 1, fehler: null },
+    ]);
+    const [erste] = await c.t.sql`select letzter_fehler, abruf_unfertig, letzter_erfolg from quellen order by name`;
+    expect(erste).toMatchObject({ letzter_fehler: null, abruf_unfertig: true, letzter_erfolg: expect.anything() });
+    // Was währenddessen dazukommt, geht nicht verloren; die Liste liest Belegt nicht noch einmal
+    c.google.einliefern(anna, c.google.mailRoh(9));
+    c.google.stand.anfragen.length = 0;
+    for (const _ of [1, 2, 3, 4]) await abrufen();
+    expect(c.google.stand.anfragen.filter((a) => /\/messages\?/.test(a))).toEqual([]);
+    expect(await anzahl("mails")).toBe(6);
+    expect(Object.values(await abrufen())[0]).toMatchObject({ neu: 0, doppelt: 0, fehler: null });
+    expect(await c.t.sql`select 1 from quellen where abruf_unfertig`).toHaveLength(0);
+  });
+
+  it("lädt Entwürfe und Mails ohne das gewählte Label nicht herunter", async () => {
+    await einrichten();
+    for (const n of [1, 2, 3]) c.google.einliefern(anna, c.google.mailRoh(n), ["DRAFT"]);
+    await verbinden(anna, "alle");
+    await verbinden("bernd@firma.example", ["gesendet"]);
+    c.google.stand.anfragen.length = 0;
+    await abrufen();
+    c.google.einliefern(anna, c.google.mailRoh(4), ["DRAFT"]);
+    c.google.einliefern("bernd@firma.example", c.google.mailRoh(5), ["INBOX"]);
+    await abrufen();
+    expect(geladen()).toBe(0);
+    c.google.einliefern("bernd@firma.example", c.google.mailRoh(6), ["SENT"]);
+    await abrufen();
+    expect([geladen(), await anzahl("mails")]).toEqual([1, 1]);
+  });
+
+  it("vergleicht einmal am Tag die ganze Liste, falls der Verlauf etwas verschweigt", async () => {
+    await vorbereiten(1);
+    const spam = c.google.einliefern(anna, c.google.mailRoh(7), ["SPAM"]);
+    await abrufen();
+    // Aus dem Spam geholt, ohne dass der Verlauf es meldet
+    c.google.postfaecher.get(anna)!.mails.get(spam)!.labels = new Set(["INBOX"]);
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 0 }]);
+    await c.t.sql.begin(async (tx) => {
+      await tx`select set_config('belegt.actor', 'test', true)`;
+      await tx`update quellen set vollabgleich_am = now() - interval '25 hours'`;
+    });
+    expect(Object.values(await abrufen())).toMatchObject([{ neu: 1, doppelt: 0, fehler: null }]);
+  });
+
+  it("nennt bei einem abgelehnten Zeitraum die Uhr des Servers", async () => {
+    const { client_email: clientEmail, private_key: privateKey } = JSON.parse(testKeyFile());
+    const ablehnen = async () =>
+      Response.json(
+        {
+          error: "invalid_grant",
+          error_description:
+            "Invalid JWT: Token must be a short-lived token (60 minutes) and in a reasonable timeframe. Check your iat and exp values in the JWT claim.",
+        },
+        { status: 400 },
+      );
+    await expect(googleToken({ clientEmail, privateKey }, anna, "s", ablehnen)).rejects.toThrow(/Uhr des Servers/);
   });
 });

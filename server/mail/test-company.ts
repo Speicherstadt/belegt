@@ -75,6 +75,8 @@ export function googleCompanyTest() {
     inhaber: string;
     /** Wartezeiten, die der Abruf eingelegt hätte */
     pausen: number[];
+    /** Wie lange ein Abruf je Postfach höchstens läuft; 0: nach jeder Mail ist Schluss */
+    abschnittMs: number | undefined;
   };
   const offen = cleanup();
   const oeffnen: Oeffnen = async () => {
@@ -82,6 +84,7 @@ export function googleCompanyTest() {
   };
   beforeEach(async () => {
     c.pausen = [];
+    c.abschnittMs = undefined;
     c.google = testGoogle([
       testGoogleUser("anna", "Anna Ahorn"),
       testGoogleUser("bernd", "Bernd Birke"),
@@ -93,7 +96,11 @@ export function googleCompanyTest() {
     c.inhaber = (await c.t.registrieren("chefin@example.org")).cookie;
   });
   const anfragen = companyRequests(c, "google");
-  const optionen = () => ({ abfragen: c.google.abfragen, warten: async (ms: number) => void c.pausen.push(ms) });
+  const optionen = () => ({
+    abfragen: c.google.abfragen,
+    warten: async (ms: number) => void c.pausen.push(ms),
+    abschnittMs: c.abschnittMs,
+  });
   return Object.assign(c, anfragen, {
     optionen,
     einrichten: (mehr: object = {}) =>

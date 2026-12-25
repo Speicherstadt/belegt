@@ -7,7 +7,7 @@ import type { Abfragen } from "./oauth.ts";
  * verlangt vollen Zugriff. Gmail hat keine Ordner, sondern Labels: Eine Mail hat genau eine Kennung, gleich wie viele
  * Labels sie trägt, und kommt deshalb genau einmal. format=raw liefert sie im Ganzen (RFC 2822). Beim ersten Abruf alle
  * Kennungen, danach nur Änderungen seit dem gemerkten Stand (history.list). Kennt Google den nicht mehr, liest Belegt
- * die Liste neu; bekannte Mails lädt es nie noch einmal.
+ * die Liste neu. Warteschlange und Wiederholung stehen in gmail-source.ts.
  */
 
 export const GMAIL_SERVER = { host: "gmail.googleapis.com", port: 443, tls: true };
@@ -18,8 +18,6 @@ const EXCLUDED = new Set(["SPAM", "TRASH", "DRAFT", "CHAT"]);
 const WAITS_MS = [5_000, 15_000, 30_000, 60_000, 60_000];
 /** Eine Mail kann Dutzende MB groß sein */
 const TIMEOUT_MS = 120_000;
-const MAX_FAILURES = 10;
-const CHUNK = 500;
 
 /** Google lehnt eine einzelne Anfrage ab; die übrigen Mails gehen trotzdem */
 class GmailStatusError extends Error {
@@ -30,6 +28,9 @@ class GmailStatusError extends Error {
     super(`Gmail: Antwort ${status} (${grund})`);
   }
 }
+
+/** Google begrenzt länger, als Belegt wartet: Das liegt nicht an der einzelnen Mail */
+export class GmailThrottledError extends Error {}
 
 export interface GmailOptions {
   abfragen?: Abfragen;
@@ -42,7 +43,8 @@ interface GmailMessage {
   labelIds?: string[];
   raw?: string;
 }
-type HistoryEntry = { message: { id: string }; labelIds?: string[] };
+/** Labels der Mail nennt Google hier nur manchmal */
+type HistoryEntry = { message: { id: string; labelIds?: string[] }; labelIds?: string[] };
 interface HistoryPage {
   history?: { messagesAdded?: HistoryEntry[]; labelsAdded?: HistoryEntry[]; labelsRemoved?: HistoryEntry[] }[];
   historyId?: string;
@@ -79,7 +81,8 @@ function connect(
       await warten(pause);
       return lesen<T>(pfad, felder, versuch + 1);
     }
-    if (begrenzt) throw new Error("Google begrenzt gerade die Anfragen; der nächste Abruf macht dort weiter");
+    if (begrenzt)
+      throw new GmailThrottledError("Google begrenzt gerade die Anfragen; der nächste Abruf macht dort weiter");
     if (grund === "accessNotConfigured")
       throw new CompanyAccessError("Die Gmail API ist im Google-Cloud-Projekt des Dienstkontos nicht aktiviert");
     if (res.status === 401 || res.status === 403)
@@ -114,22 +117,42 @@ async function* pages<T extends { nextPageToken?: string }>(lesen: Lesen, pfad: 
   } while (naechste.token);
 }
 
+export interface Candidate {
+  id: string;
+  /** Labels noch unbekannt: vor dem Inhalt nachsehen, denn der kostet viel Kontingent */
+  pruefen: boolean;
+}
 interface Candidates {
-  ids: string[];
+  neue: Candidate[];
   stand: string;
 }
 
-/** Alle Kennungen. Der Stand zuerst: Was währenddessen dazukommt, liefert der nächste Abruf */
-async function allMessages(lesen: Lesen, label: string | null): Promise<Candidates> {
-  const stand = await currentState(lesen);
+const isWanted = (labelIds: string[] = [], label: string | null) =>
+  !labelIds.some((l) => EXCLUDED.has(l)) && (!label || labelIds.includes(label));
+
+async function listIds(lesen: Lesen, label: string | null): Promise<Set<string>> {
   const ids = new Set<string>();
   const felder: Felder = [["maxResults", "500"], ...(label ? ([["labelIds", label]] satisfies Felder) : [])];
   for await (const seite of pages<ListPage>(lesen, "messages", felder))
     for (const m of seite.messages ?? []) ids.add(m.id);
-  return { ids: [...ids], stand };
+  return ids;
 }
 
-/** Kennungen, die seit dem Stand dazukamen: neu, aus Spam, Papierkorb oder Entwürfen heraus oder in das Label hinein */
+/**
+ * Alle Kennungen, ohne Entwürfe (Spam und Papierkorb lässt die Liste von sich aus weg). Der Stand zuerst: Was
+ * währenddessen dazukommt, liefert der nächste Abruf
+ */
+async function allMessages(lesen: Lesen, label: string | null): Promise<Candidates> {
+  const stand = await currentState(lesen);
+  const entwuerfe = label ? new Set<string>() : await listIds(lesen, "DRAFT");
+  const ids = [...(await listIds(lesen, label))].filter((id) => !entwuerfe.has(id));
+  return { neue: ids.map((id) => ({ id, pruefen: false })), stand };
+}
+
+/**
+ * Kennungen, die seit dem Stand dazukamen: neu, aus Spam, Papierkorb oder Entwürfen heraus oder in das Label hinein.
+ * null, wenn Google den Verlauf nicht mehr kennt
+ */
 async function changedMessages(lesen: Lesen, seit: string, label: string | null): Promise<Candidates | null> {
   const felder: Felder = [
     ["startHistoryId", seit],
@@ -145,7 +168,8 @@ async function changedMessages(lesen: Lesen, seit: string, label: string | null)
       if (seite.historyId) staende.push(seite.historyId);
       for (const h of seite.history ?? []) {
         const relevant = [
-          ...(h.messagesAdded ?? []),
+          // Trägt eine neue Mail das falsche Label, meldet der Verlauf eigens, wenn sich das ändert
+          ...(h.messagesAdded ?? []).filter((x) => !x.message.labelIds || isWanted(x.message.labelIds, label)),
           ...(h.labelsAdded ?? []).filter((x) => label && x.labelIds?.includes(label)),
           ...(h.labelsRemoved ?? []).filter((x) => x.labelIds?.some((l) => EXCLUDED.has(l))),
         ];
@@ -158,64 +182,37 @@ async function changedMessages(lesen: Lesen, seit: string, label: string | null)
     throw err;
   }
   // Der Stand der ersten Seite: Was zwischen den Seiten geschah, kommt lieber zweimal als nie
-  return { ids: [...ids], stand: staende[0] ?? seit };
+  return { neue: [...ids].map((id) => ({ id, pruefen: true })), stand: staende[0] ?? seit };
 }
 
 /** Rohdaten einer Mail; null, wenn es sie nicht mehr gibt oder sie nicht ins Archiv gehört */
-async function loadRaw(lesen: Lesen, id: string, label: string | null): Promise<Uint8Array | null> {
-  const gehoertDazu = ({ labelIds = [] }: GmailMessage) =>
-    !labelIds.some((l) => EXCLUDED.has(l)) && (!label || labelIds.includes(label));
+async function loadRaw(lesen: Lesen, id: string, label: string | null, pruefen: boolean): Promise<Uint8Array | null> {
   const pfad = `messages/${encodeURIComponent(id)}`;
-  try {
+  const gehoertDazu = async () => isWanted((await lesen<GmailMessage>(pfad, [["format", "minimal"]])).labelIds, label);
+  const holen = async () => {
+    if (pruefen && !(await gehoertDazu())) return null;
     const mail = await lesen<GmailMessage>(pfad, [["format", "raw"]]);
-    if (!gehoertDazu(mail)) return null;
+    if (!isWanted(mail.labelIds, label)) return null;
     if (!mail.raw) throw new GmailStatusError(200, "ohne Rohdaten");
     return new Uint8Array(Buffer.from(mail.raw, "base64url"));
+  };
+  try {
+    return await holen();
   } catch (err) {
     if (!(err instanceof GmailStatusError)) throw err;
     if (err.status === 404) return null;
     // Gibt Google etwas nicht heraus, das ohnehin nicht ins Archiv gehört, etwa einen Chat, ist das kein Fehler
-    const kopf = await lesen<GmailMessage>(pfad, [["format", "minimal"]]).catch(() => null);
-    if (kopf && !gehoertDazu(kopf)) return null;
+    if (!pruefen && !(await gehoertDazu().catch(() => true))) return null;
     throw err;
   }
 }
 
-export interface GmailSteps {
-  /** Welche dieser Kennungen schon geholt sind */
-  bekannte: (ids: string[]) => Promise<ReadonlySet<string>>;
-  aufnehmen: (roh: Uint8Array, id: string) => Promise<void>;
-}
-
-/** Holt neue Mails eines Postfachs, mit label nur die mit diesem Label; gibt den neuen Stand zurück */
-export async function fetchGmail(
-  {
-    geheimnis,
-    adresse,
-    label,
-    stand,
-  }: { geheimnis: string; adresse: string; label: string | null; stand: string | null },
-  { bekannte, aufnehmen }: GmailSteps,
-  optionen: GmailOptions,
-): Promise<string> {
+/** Ein Postfach zum Lesen, mit label nur dessen Mails */
+export function openGmail(geheimnis: string, adresse: string, label: string | null, optionen: GmailOptions) {
   const lesen = connect(geheimnis, adresse, optionen);
-  const kandidaten = (stand && (await changedMessages(lesen, stand, label))) || (await allMessages(lesen, label));
-  const gescheitert = new Set<string>();
-  for (const ab of Array.from({ length: Math.ceil(kandidaten.ids.length / CHUNK) }, (_, i) => i * CHUNK)) {
-    const teil = kandidaten.ids.slice(ab, ab + CHUNK);
-    const da = await bekannte(teil);
-    for (const id of teil.filter((x) => !da.has(x))) {
-      const roh = await loadRaw(lesen, id, label).catch((err: unknown) => {
-        if (!(err instanceof GmailStatusError) || gescheitert.add(id).size > MAX_FAILURES) throw err;
-        return null;
-      });
-      if (roh) await aufnehmen(roh, id);
-    }
-  }
-  // Der Stand bleibt dann stehen, damit der nächste Abruf sie wieder versucht
-  if (gescheitert.size)
-    throw new Error(
-      `${gescheitert.size} Mail${gescheitert.size === 1 ? "" : "s"} gab Google nicht heraus; der nächste Abruf versucht es wieder`,
-    );
-  return kandidaten.stand;
+  return {
+    all: () => allMessages(lesen, label),
+    changed: (seit: string) => changedMessages(lesen, seit, label),
+    load: (id: string, pruefen: boolean) => loadRaw(lesen, id, label, pruefen),
+  };
 }

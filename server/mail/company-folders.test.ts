@@ -221,6 +221,23 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
     expect((await ordner()).filter((o) => o.fehler).map((o) => o.ordner)).toEqual([lang]);
   });
 
+  it("holt in Abschnitten: Nach einem kommt das nächste Postfach, der nächste Abruf macht genau dort weiter", async () => {
+    anlegen("Kunden");
+    for (const ordner of ["INBOX", "INBOX", "Kunden", "Kunden"]) einliefern(ordner);
+    await verbinden(ANNA, "alle");
+    const abschnitt = async () =>
+      Object.values(
+        await alleAbrufen(c.t, c.t.schluessel, c.ms.oeffnen, { abfragen: c.ms.abfragen, abschnittMs: 0 }),
+      ).map((r) => [r.neu, r.doppelt, r.fehler, r.unfertig ?? false]);
+    expect(await abschnitt()).toEqual([[1, 0, null, true]]);
+    expect(await abschnitt()).toEqual([[1, 0, null, true]]);
+    expect(await abschnitt()).toEqual([[1, 0, null, true]]);
+    expect((await quelle()).letzter_fehler).toBeNull();
+    expect(await abschnitt()).toEqual([[1, 0, null, false]]);
+    expect(await abschnitt()).toEqual([[0, 0, null, false]]);
+    expect(await anzahl("mails")).toBe(4);
+  });
+
   it("hört auf, sobald es deaktiviert ist, auch zwischen zwei Ordnern, und sagt es in der Liste", async () => {
     anlegen("Kunden");
     for (const o of ["INBOX", "Kunden"]) einliefern(o);

@@ -1,5 +1,5 @@
 {
-  "id": "6b0bcbd4-ae91-460f-a973-2a59f9bec91d",
+  "id": "85cef7e8-affe-4769-9c72-73ff1780b06e",
   "prevId": "eefb8a7e-74b1-46fe-8a7e-a72cfeeaf582",
   "version": "7",
   "dialect": "postgresql",
@@ -2387,9 +2387,52 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "geholt": {
+          "name": "geholt",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "pruefen": {
+          "name": "pruefen",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "versuche": {
+          "name": "versuche",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         }
       },
-      "indexes": {},
+      "indexes": {
+        "quellen_gmail_mails_offen": {
+          "name": "quellen_gmail_mails_offen",
+          "columns": [
+            {
+              "expression": "quelle_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "versuche",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "not \"quellen_gmail_mails\".\"geholt\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "quellen_gmail_mails_quelle_id_quellen_id_fk": {
           "name": "quellen_gmail_mails_quelle_id_quellen_id_fk",
@@ -4571,6 +4614,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "abruf_unfertig": {
+          "name": "abruf_unfertig",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "aktiv": {
           "name": "aktiv",
           "type": "boolean",
@@ -4595,6 +4645,12 @@
         "jmap_stand": {
           "name": "jmap_stand",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vollabgleich_am": {
+          "name": "vollabgleich_am",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

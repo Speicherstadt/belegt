@@ -27,6 +27,8 @@ export interface FetchResult {
   laeuft?: true;
   /** Das Postfach wurde währenddessen deaktiviert; was bis dahin kam, ist archiviert, der Rest nicht abgeholt */
   deaktiviert?: true;
+  /** Die Zeit eines Abrufs war um (server/mail/fetch-slice.ts); der nächste macht genau dort weiter */
+  unfertig?: true;
 }
 
 /** Ordner eines Postfachs: id ist bei IMAP der Pfad, bei JMAP die Mailbox-ID; Verschieben in einen Papierkorb gilt wie Löschen */

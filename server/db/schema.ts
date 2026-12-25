@@ -16,6 +16,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import { MAILBOX_KINDS } from "../../shared/mailbox-kinds.ts";
 import type { RetentionKind } from "../../shared/retention.ts";
 import type { Condition } from "../../shared/rules.ts";
 import type { WebhookEvent } from "../../shared/webhook-events.ts";
@@ -253,14 +254,16 @@ export const quellen = pgTable(
     letzterFehler: text("letzter_fehler"),
     /** Letzter Abruf ohne Fehler; für die Benachrichtigung „seit X Tagen nicht abgerufen“ */
     letzterErfolg: timestamp("letzter_erfolg", { withTimezone: true }),
+    /** Der letzte Abruf hörte nach seiner Zeit auf und ist noch nicht fertig (server/mail/fetch-slice.ts); kein Fehler */
+    abrufUnfertig: boolean("abruf_unfertig").notNull().default(false),
     aktiv: boolean("aktiv").notNull().default(true),
     erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
     /** imap, jmap oder gmail: Gmail API, nur bei Firmenpostfächern aus Google Workspace (server/mail/gmail.ts) */
-    art: text("art", { enum: ["imap", "jmap", "gmail"] })
-      .notNull()
-      .default("imap"),
+    art: text("art", { enum: MAILBOX_KINDS }).notNull().default("imap"),
     /** JMAP und Gmail: Stand (state, historyId) nach dem letzten vollständigen Abruf */
     jmapStand: text("jmap_stand"),
+    /** Gmail: wann Belegt zuletzt die ganze Liste statt nur des Verlaufs las (server/mail/gmail-source.ts) */
+    vollabgleichAm: timestamp("vollabgleich_am", { withTimezone: true }),
     /** Anmeldung per OAuth: microsoft oder google; ciphertext hält dann das Refresh-Token statt eines Passworts */
     oauth: text("oauth", { enum: ["microsoft", "google"] }),
     /** Aktion im Postfach, nachdem eine Mail archiviert ist (server/mail/actions.ts); keine ist die Vorgabe */
@@ -344,8 +347,8 @@ export const mailboxFolders = pgTable(
 );
 
 /**
- * Kennungen der Mails, die eine Quelle über die Gmail API schon geholt hat: damit ein abgebrochener erster Abruf
- * weitermacht und keine Mail wegen eines neuen Labels noch einmal kommt. Kein Audit-Log, wie quellen_ordner
+ * Mails eines Postfachs aus Google Workspace: geholte und die Warteschlange der übrigen (server/mail/gmail-source.ts). Kein
+ * Audit-Log, nur Kennungen
  */
 export const gmailMessages = pgTable(
   "quellen_gmail_mails",
@@ -354,8 +357,16 @@ export const gmailMessages = pgTable(
       .notNull()
       .references(() => quellen.id, { onDelete: "cascade" }),
     gmailId: text("gmail_id").notNull(),
+    geholt: boolean("geholt").notNull().default(false),
+    /** Vor dem Inhalt die Labels nachsehen */
+    pruefen: boolean("pruefen").notNull(),
+    /** So oft gab Google sie nicht heraus */
+    versuche: integer("versuche").notNull().default(0),
   },
-  (t) => [primaryKey({ columns: [t.quelleId, t.gmailId] })],
+  (t) => [
+    primaryKey({ columns: [t.quelleId, t.gmailId] }),
+    index("quellen_gmail_mails_offen").on(t.quelleId, t.versuche).where(sql`not ${t.geholt}`),
+  ],
 );
 
 /**

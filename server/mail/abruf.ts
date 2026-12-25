@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { FetchResult, MailboxFolder, MailSource } from "../../shared/api/operations.ts";
+import { canWriteToMailbox } from "../../shared/mailbox-kinds.ts";
 import { decrypt, encrypt } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
@@ -13,6 +14,7 @@ import { assertCompanyMailbox, loadCompanyApp } from "./company-access.ts";
 import { CompanyAccessError, NO_COMPANY_ACCESS } from "./company-access-error.ts";
 import { microsoftMailToken } from "./company-providers.ts";
 import { fetchFolder } from "./fetch-folder.ts";
+import { SliceEndError, startSlice } from "./fetch-slice.ts";
 import { fetchGmailSource, GMAIL_READ_ONLY } from "./gmail-source.ts";
 import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
@@ -73,6 +75,8 @@ export interface AbrufOptionen {
   oauth?: OAuthKonfig;
   /** Pause, wenn Google die Anfragen begrenzt (gmail.ts); für Tests */
   warten?: (ms: number) => Promise<unknown>;
+  /** Wie lange ein Abruf je Postfach am Stück läuft (fetch-slice.ts); für Tests */
+  abschnittMs?: number;
 }
 
 export type Oeffnen = (zugang: Zugang) => Promise<Postfach>;
@@ -204,7 +208,7 @@ export async function zugangZu(
   { abfragen, oauth }: AbrufOptionen = {},
 ): Promise<Zugang> {
   const zugang = { host: q.host, port: q.port, tls: q.tls, benutzer: q.benutzer, ordner: q.ordner };
-  if (q.art === "gmail") throw new CompanyAccessError(GMAIL_READ_ONLY);
+  if (!canWriteToMailbox(q)) throw new CompanyAccessError(GMAIL_READ_ONLY);
   if (q.firmenpostfachId) {
     const token = await microsoftMailToken((await loadCompanyApp(db, schluessel, q.firmenpostfachId)).app, abfragen);
     return { ...zugang, passwort: "", accessToken: token };
@@ -275,6 +279,10 @@ async function abrufDurchfuehren(
   if (!q) throw new Error("Quelle nicht gefunden");
   const akteur = quellenAkteur(q);
   const ergebnis: AbrufErgebnis = { neu: 0, doppelt: 0, anhaengeVorhanden: 0, fehler: null };
+  const unfertig = () => {
+    ergebnis.unfertig = true;
+  };
+  const zeitUm = startSlice(optionen.abschnittMs);
   // Stand nur fortschreiben, solange das Postfach noch dort liegt, wo der Abruf begann (sonst hat ein Ändern ihn zurückgesetzt)
   // und dieser Lauf die Sperre hält (sonst schreibt ein verdrängter Lauf über den Stand des anderen)
   const unveraendert = and(
@@ -287,6 +295,8 @@ async function abrufDurchfuehren(
   );
   // Erst nach der Aufnahme (Transaktion festgeschrieben) vorgemerkt; scheitert die Aufnahme, gibt es keine Aktion
   const aufnehmen = async (roh: Uint8Array, adresse: MailboxMessageAddress) => {
+    // JMAP merkt sich den Stand erst am Ende und finge von vorn an; Gmail hört selbst auf (gmail-source.ts)
+    if (q.art === "imap" && ergebnis.neu + ergebnis.doppelt > 0 && zeitUm()) throw new SliceEndError();
     // Hat ein anderer Abruf die Sperre übernommen, nimmt dieser nichts mehr auf
     // Ein Datenbankfehler hier trägt die Anweisung samt Parametern: nur ein fester Satz geht ins Ergebnis und ins Audit-Log
     const gehalten = await herzschlag(db, q.id, inhaber).catch(() => {
@@ -314,27 +324,23 @@ async function abrufDurchfuehren(
   try {
     // Das gespeicherte Geheimnis (Passwort oder Refresh-Token) gilt auch, wenn schon zugangZu scheitert
     geheimnisse = [await geheimnisZu(db, schluessel, q)];
-    const standSetzen = (jmapStand: string) =>
-      mitAkteur(db, akteur, (tx) => tx.update(quellen).set({ jmapStand }).where(unveraendert));
+    const standSetzen = (stand: { jmapStand: string; vollabgleichAm?: Date }) =>
+      mitAkteur(db, akteur, (tx) => tx.update(quellen).set(stand).where(unveraendert));
+    const mitKennung = (roh: Uint8Array, id: string) => aufnehmen(roh, { folder: q.ordner, jmapId: id });
     if (q.art === "gmail") {
-      const merken = (roh: Uint8Array, id: string) => aufnehmen(roh, { folder: q.ordner, jmapId: id });
-      await standSetzen(await fetchGmailSource(db, q, geheimnisse[0]!, merken, optionen));
+      const schritte = { aufnehmen: mitKennung, speichern: standSetzen, zeitUm, unfertig };
+      await fetchGmailSource(db, q, geheimnisse[0]!, schritte, optionen);
       return ergebnis;
     }
     const zugang = await zugangZu(db, schluessel, q, akteur, optionen);
     geheimnisse.push(zugang.passwort, zugang.accessToken ?? "", zugang.refreshToken ?? "");
     if (q.art === "jmap") {
-      const stand = await jmapHolen(
-        zugang,
-        q.jmapStand,
-        (roh, jmapId) => aufnehmen(roh, { folder: q.ordner, jmapId }),
-        optionen.abfragen,
-      );
-      await standSetzen(stand);
+      const stand = await jmapHolen(zugang, q.jmapStand, mitKennung, optionen.abfragen);
+      await standSetzen({ jmapStand: stand });
       return ergebnis;
     }
     postfach = await oeffnen(zugang);
-    if (q.alleOrdner) await fetchAllFolders({ db, q, inhaber, geheimnisse }, postfach, aufnehmen);
+    if (q.alleOrdner) await fetchAllFolders({ db, q, inhaber, geheimnisse }, postfach, { aufnehmen, unfertig });
     else
       await fetchFolder(postfach.neue, q.ordner, postfach.uidValidity, q, {
         aufnehmen,
@@ -342,6 +348,7 @@ async function abrufDurchfuehren(
       });
   } catch (err) {
     if (err instanceof MailboxInactiveError) ergebnis.deaktiviert = true;
+    else if (err instanceof SliceEndError) unfertig();
     // Nie das Objekt, nie die Rohantwort des Servers: bei erkanntem Grund ein fester Satz
     else ergebnis.fehler = abrufFehler(err, geheimnisse);
   } finally {
@@ -352,6 +359,7 @@ async function abrufDurchfuehren(
         .set({
           letzterAbruf: new Date(),
           letzterFehler: ergebnis.fehler,
+          abrufUnfertig: ergebnis.unfertig ?? false,
           ...(ergebnis.fehler || ergebnis.deaktiviert ? {} : { letzterErfolg: new Date() }),
         })
         .where(unveraendert),

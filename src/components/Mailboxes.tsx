@@ -168,6 +168,7 @@ export function QuelleEintrag({
           {!q.aktiv && `${m.mailboxes_inactive()} · `}
           {q.letzterAbruf ? m.mailboxes_last({ wann: zeitpunkt(q.letzterAbruf) }) : m.mailboxes_never()}
         </span>
+        {q.aktiv && q.abrufUnfertig && <span className="text-muted">{m.mailboxes_unfinished()}</span>}
         {q.letzterFehler && <span className="text-danger">{m.mailboxes_error({ meldung: q.letzterFehler })}</span>}
       </span>
       {schreiben && q.aktiv && (
@@ -230,6 +231,7 @@ function Postfachliste({
           {abrufen.data.laeuft
             ? m.mailboxes_running()
             : m.mailboxes_result({ neu: String(abrufen.data.neu), doppelt: String(abrufen.data.doppelt) })}
+          {abrufen.data.unfertig && ` ${m.mailboxes_unfinished()}`}
         </p>
       )}
       {abrufen.error && (

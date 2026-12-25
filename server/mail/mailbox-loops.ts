@@ -15,12 +15,13 @@ export interface MailboxLoopOptions extends AbrufOptionen {
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-async function pollMailboxesOnce(umgebung: Umgebung, schluessel: Buffer, optionen: AbrufOptionen) {
+/** Ruft einmal ab; wahr, wenn ein Postfach noch nicht fertig ist */
+async function pollMailboxesOnce(umgebung: Umgebung, schluessel: Buffer, optionen: AbrufOptionen): Promise<boolean> {
   const results = await alleAbrufen(umgebung, schluessel, imapOeffnen, optionen);
   for (const [name, e] of Object.entries(results)) {
     const existingAttachments = e.anhaengeVorhanden ? `, ${e.anhaengeVorhanden} Anhänge schon im Archiv` : "";
     console.log(
-      `Abruf ${name}: ${e.neu} neu, ${e.doppelt} doppelt${existingAttachments}${e.fehler ? `, Fehler: ${e.fehler}` : ""}`,
+      `Abruf ${name}: ${e.neu} neu, ${e.doppelt} doppelt${existingAttachments}${e.unfertig ? ", noch nicht fertig" : ""}${e.fehler ? `, Fehler: ${e.fehler}` : ""}`,
     );
     const a = e.aktionen;
     if (a.ausgefuehrt || a.entfallen || a.fehler)
@@ -28,10 +29,11 @@ async function pollMailboxesOnce(umgebung: Umgebung, schluessel: Buffer, optione
         `Aktionen im Postfach ${name}: ${a.ausgefuehrt} ausgeführt, ${a.entfallen} entfallen, ${a.fehler} Fehler`,
       );
   }
+  return Object.values(results).some((e) => e.unfertig);
 }
 
 /**
- * Zwei Schleifen nebeneinander: Ein erster Abruf kann Tage dauern, der Abgleich darf nicht auf ihn warten. Fällig ist er
+ * Zwei Schleifen nebeneinander: Eine Runde über viele große Postfächer dauert lange, der Abgleich darf nicht auf sie warten. Fällig ist er
  * einmal am Tag (syncCompanyMailboxes), nach einem Fehler stündlich wieder. Ein Abruf, der gerade läuft, endet mit der
  * nächsten Mail, wenn der Abgleich sein Postfach als verschwunden meldet (abruf.ts).
  */
@@ -42,10 +44,12 @@ export function mailboxLoops(
 ): Promise<never>[] {
   const abrufen = async (): Promise<never> => {
     for (;;) {
-      await pollMailboxesOnce(umgebung, schluessel, optionen).catch((err) =>
-        console.error(`Abruf fehlgeschlagen: ${errorMessage(err)}`),
-      );
-      await schlafen(minuten * 60_000);
+      const unfertig = await pollMailboxesOnce(umgebung, schluessel, optionen).catch((err) => {
+        console.error(`Abruf fehlgeschlagen: ${errorMessage(err)}`);
+        return false;
+      });
+      // Ein großes Postfach macht gleich weiter; dazwischen kamen alle übrigen dran
+      await schlafen(unfertig ? 1000 : minuten * 60_000);
     }
   };
   const abgleichen = async (): Promise<never> => {

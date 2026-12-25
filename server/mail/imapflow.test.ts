@@ -34,9 +34,10 @@ vi.mock("imapflow", () => ({
       // „n:*“ liefert immer auch die letzte Mail (RFC 3501, 6.4.8)
       async *fetch(bereich: string, { source }: { source?: boolean }) {
         client.aufrufe.push(`${source ? "Inhalt" : "UIDs"} ${bereich}`);
-        const ab = Number(bereich.split(":")[0]);
+        const [ab, bis] = bereich.split(":").map((x) => (x === "*" ? Number.POSITIVE_INFINITY : Number(x)));
         for (const [i, mail] of client.mails.entries())
-          if (mail.uid >= ab || i === client.mails.length - 1) yield source ? mail : { uid: mail.uid };
+          if ((mail.uid >= ab! && mail.uid <= bis!) || (bereich.endsWith("*") && i === client.mails.length - 1))
+            yield source ? mail : { uid: mail.uid };
       },
       messageDelete: async (range: string) => {
         client.aufrufe.push(`delete ${range}`);
@@ -173,6 +174,16 @@ describe("imapflow: neue Mails", () => {
   it("holt neue Mails, auch wenn der Server ein falsches UIDNEXT nennt", async () => {
     expect(await holen(2)).toEqual([7]);
     expect(await holen(0)).toEqual([1, 2, 7]);
-    expect(client.aufrufe).toEqual(["UIDs 3:*", "Inhalt 3:*", "UIDs 1:*", "Inhalt 1:*"]);
+    expect(client.aufrufe).toEqual(["UIDs 3:*", "Inhalt 7:7", "UIDs 1:*", "Inhalt 1:7"]);
+  });
+
+  it("fragt den Inhalt in kleinen Blöcken an: Nach einem Abbruch überträgt der Server nicht das ganze Postfach", async () => {
+    client.mails = Array.from({ length: 95 }, (_, i) => ({ uid: 2 * i + 1, source: Buffer.from(`Mail ${i}`) }));
+    expect(await holen(0)).toEqual(client.mails.map((n) => n.uid));
+    const inhalt = () => client.aufrufe.filter((a) => a.startsWith("Inhalt"));
+    expect(inhalt()).toEqual(["Inhalt 1:39", "Inhalt 41:79", "Inhalt 81:119", "Inhalt 121:159", "Inhalt 161:189"]);
+    client.aufrufe = [];
+    for await (const _ of (await imapOeffnen({ ...zugang, schreiben: false })).neue(0)) break;
+    expect(inhalt()).toEqual(["Inhalt 1:39"]);
   });
 });

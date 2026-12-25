@@ -81,9 +81,14 @@ export const GoogleAccessInput = z
 function tokenError(code: string, beschreibung: string, scope: string): string {
   if (code === "unauthorized_client" || code === "access_denied")
     return `Die domainweite Delegierung fehlt oder gilt noch nicht für den Bereich ${scope}`;
+  if (/timeframe|short-lived|\biat\b|\bexp\b/i.test(beschreibung))
+    return "Google lehnt den Zeitraum der Anmeldung ab; prüfe die Uhr des Servers";
   if (/signature|\bkey\b/i.test(beschreibung))
     return "Google nimmt den Schlüssel des Dienstkontos nicht an; er ist gelöscht oder gesperrt";
   if (/email|user id|account/i.test(beschreibung)) return "Google kennt das Konto nicht, oder es ist gesperrt";
+  // Google unterscheidet bei invalid_grant nicht immer; eine falsche Uhr ist sonst schwer zu finden
+  if (code === "invalid_grant")
+    return "Google lehnt die Anmeldung ab (invalid_grant); prüfe die Uhr des Servers, den Schlüssel und das Konto";
   return `Die Anmeldung bei Google ist gescheitert (${/^[a-z_]{1,40}$/.test(code) ? code : "ohne Code"})`;
 }
 

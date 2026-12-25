@@ -6,6 +6,7 @@ import { CompanyAccessForm } from "./CompanyAccessForm.tsx";
 import { FetchedFolderList } from "./FetchedFolderList.tsx";
 import { MailboxAction } from "./MailboxAction.tsx";
 import { MailboxEditForm, quelleAenderung } from "./MailboxEdit.tsx";
+import { QuelleEintrag } from "./Mailboxes.tsx";
 
 const quelle = {
   id: "q1",
@@ -55,6 +56,26 @@ describe("Postfach aus Google Workspace", () => {
     const html = zeichnen(<FetchedFolderList quelle={{ ...quelle, alleOrdner: true }} />);
     expect(html).toContain("Label");
     expect(html).not.toContain("<details");
+  });
+});
+
+describe("Postfach, das noch nicht ganz abgeholt ist", () => {
+  const eintrag = (q: Quelle) =>
+    zeichnen(
+      <QuelleEintrag
+        q={q}
+        schreiben={false}
+        inhaber={false}
+        abrufenGesperrt={false}
+        onAbrufen={() => {}}
+        nachEntfernen={() => {}}
+      />,
+    );
+  it("sagt, dass der nächste Abruf weitermacht, und nicht als Fehler", () => {
+    const html = eintrag({ ...quelle, abrufUnfertig: true });
+    expect(html).toContain("Noch nicht fertig");
+    expect(html).not.toContain("text-danger");
+    expect(eintrag(quelle)).not.toContain("Noch nicht fertig");
   });
 });
 

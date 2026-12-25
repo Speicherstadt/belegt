@@ -5,6 +5,9 @@ import { mailFolders } from "./mail-folders.ts";
 import { sentFolders } from "./sent-folders.ts";
 import { isTrashFolderName } from "./trash-folders.ts";
 
+/** So viele Mails fragt Belegt auf einmal an */
+const BLOCK = 20;
+
 /**
  * Öffnet ein Postfach mit imapflow und @speicherstadt/mail (TLS oder verpflichtendes STARTTLS, nie Anmeldung im
  * Klartext). Zum Abholen nur lesend (EXAMINE): nichts wird als gelesen markiert oder gelöscht. Mit schreiben (SELECT)
@@ -70,12 +73,15 @@ export const imapOeffnen: Oeffnen = async (zugang) => {
       // Ein UID-Bereich „n:*“ liefert immer die letzte Nachricht, auch wenn ihre UID kleiner ist; deshalb filtern und
       // erst nur die UIDs holen, sonst kommt die letzte Mail jedes Mal ganz mit. UIDNEXT ist dafür nicht verlässlich:
       // Nennt ein Server es zu klein, bliebe neue Mail still liegen.
-      const bereich = `${seitUid + 1}:*`;
-      const uids: number[] = [];
-      for await (const n of client.fetch(bereich, { uid: true }, { uid: true })) uids.push(n.uid);
-      if (!uids.some((uid) => uid > seitUid)) return;
-      for await (const n of client.fetch(bereich, { uid: true, source: true }, { uid: true })) {
-        if (n.uid > seitUid && n.source) yield { uid: n.uid, roh: new Uint8Array(n.source) };
+      const uids = new Set<number>();
+      for await (const n of client.fetch(`${seitUid + 1}:*`, { uid: true }, { uid: true }))
+        if (n.uid > seitUid) uids.add(n.uid);
+      const neue = [...uids].toSorted((x, y) => x - y);
+      // In Blöcken: Hört der Abruf mittendrin auf, überträgt der Server das Angefragte noch zu Ende, bevor er sich abmeldet
+      for (const ab of Array.from({ length: Math.ceil(neue.length / BLOCK) }, (_, i) => i * BLOCK)) {
+        const block = neue.slice(ab, ab + BLOCK);
+        for await (const n of client.fetch(`${block[0]}:${block.at(-1)}`, { uid: true, source: true }, { uid: true }))
+          if (n.uid > seitUid && n.source) yield { uid: n.uid, roh: new Uint8Array(n.source) };
       }
     },
     async ordner() {

@@ -189,6 +189,10 @@ solange keine [Aktion nach dem Abholen](#nach-dem-abholen) vorgemerkt oder proto
 weil das Protokoll der Aktionen unveränderbar ist. Deaktivieren wirkt sofort: Ein laufender Abruf und laufende Aktionen
 enden vor der nächsten Mail. Nach dem Aktivieren geht es dort weiter.
 
+<span id="abschnitte"></span>**Große Postfächer** holt Belegt in Abschnitten: Nach etwa fünf Minuten kommen die übrigen dran, danach geht es genau
+dort weiter. So lange steht am Postfach „Noch nicht fertig“; das ist kein Fehler. Bei JMAP geht das nicht, dort läuft ein
+Abruf am Stück.
+
 Mit der Art **JMAP** (etwa bei Stalwart) holt Belegt die Sitzung unter `https://<Server>:<Port>/.well-known/jmap` und
 meldet sich mit Benutzer und Passwort an. Zeigt die Sitzung für API oder Download auf einen anderen Host oder Port,
 bricht der Abruf ab, damit die Zugangsdaten nur an diesen Server gehen. Der Ordner ist sein Name oder seine Rolle (`INBOX` für den Posteingang).
@@ -257,8 +261,8 @@ steht, gilt für Microsoft 365; [Google Workspace](#firmenpostfaecher-google) ke
 - **Was archiviert wird:** die Mail, wie Exchange sie per IMAP liefert, unverändert. Exchange speichert Mails in einem
   eigenen Format; dass das Byte für Byte der Mail beim Versand entspricht, sichert Microsoft nicht zu. Wer das braucht,
   nimmt für neue Mails das [SMTP-Journal](#smtp-journal).
-- **Erster Abruf:** Der Worker ruft Postfächer nacheinander ab. Viele große Postfächer zugleich halten die anderen auf;
-  binde sie nach und nach an.
+- **Erster Abruf:** Der Worker ruft Postfächer nacheinander ab, große in [Abschnitten](#abschnitte). Viele große zugleich
+  dauern entsprechend länger.
 
 Der Zugang gehört dem Inhaber: Nur er richtet ein, wählt aus und sieht die Liste. Das Geheimnis des Zugangs liegt
 verschlüsselt in der Datenbank und steht in keiner Antwort, keinem Log und keinem Protokoll. Name und Adresse von
@@ -326,8 +330,10 @@ Google Workspace, nicht mit privaten Gmail-Konten.
 
 1. Ein eigenes Projekt für Belegt anlegen und darin die **Gmail API** und die **Admin SDK API** aktivieren.
 2. Ein **Dienstkonto** anlegen, ohne Rolle im Projekt. Notiere seine numerische Client-ID.
-3. Für das Dienstkonto einen **Schlüssel** im Format JSON erstellen. Verbietet eine Richtlinie der Organisation das,
-   muss die Administration sie für dieses Projekt lockern.
+3. Schlüssel für Dienstkonten erlauben: Organisationen, die seit Mai 2024 entstanden sind, verbieten sie von Haus aus. Das
+   ist der Normalfall, kein Fehler. Unter **Organisationsrichtlinien** nimmt die Administration nur dieses Projekt
+   von der Regel `iam.managed.disableServiceAccountKeyCreation` aus (älter: `iam.disableServiceAccountKeyCreation`).
+4. Für das Dienstkonto einen **Schlüssel** im Format JSON erstellen.
 
 **In der Admin-Konsole**, als Super Admin: Sicherheit › Zugriffs- und Datenkontrolle › API-Steuerung › Domainweite
 Delegierung verwalten › Neu hinzufügen. Trag die Client-ID ein und genau diese zwei Bereiche:
@@ -352,7 +358,11 @@ Eine neue Freigabe kann bis zu 24 Stunden brauchen.
 - **Keine Aktion nach dem Abholen:** Belegt hat nur Leserechte. Markieren, Verschieben oder Löschen bräuchte
   Schreibrechte auf jedes Postfach der Domain.
 - **Dauer:** Google begrenzt die Abfragen je Konto und Minute. Der erste Abruf eines großen Postfachs kann deshalb
-  Stunden bis Tage dauern, und die übrigen Postfächer warten so lange. Bricht er ab, macht der nächste dort weiter.
+  Stunden bis Tage dauern, in [Abschnitten](#abschnitte) neben den übrigen.
+- **Einzelne Mails:** Gibt Google eine Mail nicht heraus, macht Belegt mit den übrigen weiter, nennt am Postfach die Zahl
+  und versucht sie bei jedem Abruf wieder.
+- **Täglicher Vergleich:** Belegt fragt sonst nur nach Änderungen und liest einmal am Tag die ganze Liste der Kennungen.
+  So fällt auf, was die Änderungen nicht nennen.
 - **Was archiviert wird:** die Mail, wie die Gmail API sie als Rohdaten liefert, unverändert. Dass das Byte für Byte der
   Mail beim Versand entspricht, sichert Google nicht zu; wer das braucht, nimmt das [SMTP-Journal](#smtp-journal).
 - **Gruppen** sind keine Postfächer und stehen nicht in der Liste.
