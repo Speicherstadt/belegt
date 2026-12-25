@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { type ArchiveView, EMPTY_VIEW, sortOf, withSort } from "../../shared/archive-view.ts";
 import { parseMailSearch } from "../../shared/mail-search.ts";
 import { canEdit, canWrite } from "../../shared/roles.ts";
-import { api, type Doppelt, type Gruppe } from "../lib/api.ts";
+import { api, type Gruppe } from "../lib/api.ts";
 import type { MailImportErgebnis } from "../lib/api-dokumente.ts";
 import { listeMerken } from "../lib/blaettern.ts";
 import { accessKeys, documentKeys, organizationKeys } from "../lib/keys.ts";
 import { useMediaQuery } from "../lib/media-query.ts";
 import { filterParameter } from "../lib/ordnung.ts";
 import { searchErrorText } from "../lib/search-error.ts";
+import { uploadFiles } from "../lib/upload-files.ts";
 import { m } from "../paraglide/messages.js";
 import { ArchiveFilters } from "./ArchiveFilters.tsx";
 import { CameraButton } from "./CameraButton.tsx";
@@ -20,6 +21,7 @@ import { EmptyState } from "./PageHeader.tsx";
 import { Pagination } from "./Pagination.tsx";
 import { AuswahlMeldung, SelectionBar } from "./SelectionBar.tsx";
 import { UploadDuplicates } from "./UploadDuplicates.tsx";
+import { UploadFailures } from "./UploadFailures.tsx";
 import { type Darstellung, darstellungMerken, gemerkteDarstellung, ViewSwitch } from "./ViewSwitch.tsx";
 
 /** Was der Import von Mails ergeben hat, über alle gewählten Dateien */
@@ -152,15 +154,8 @@ export function DocumentList({
     onSettled: () => queryClient.invalidateQueries({ queryKey: documentKeys.lists }),
   });
   const hochladen = useMutation({
-    // Dateien, die schon im Archiv liegen, legt der Server nicht noch einmal an; sie stehen danach mit Link da
-    mutationFn: async (dateien: File[]) => {
-      const doppelt: Doppelt[] = [];
-      for (const datei of dateien) {
-        const r = await api.hochladen(datei);
-        if (r.doppelt) doppelt.push(r.doppelt);
-      }
-      return doppelt;
-    },
+    // Schon archivierte Dateien stehen danach mit Link da, gescheiterte mit ihrem Grund
+    mutationFn: (dateien: File[]) => uploadFiles(dateien),
     onSettled: () => queryClient.invalidateQueries({ queryKey: documentKeys.lists }),
   });
 
@@ -256,12 +251,8 @@ export function DocumentList({
           {m.upload_failed({ meldung: mailImport.error.message })}
         </p>
       )}
-      {hochladen.error && (
-        <p role="alert" className="m-0 text-red-700 text-sm dark:text-red-400">
-          {m.upload_failed({ meldung: hochladen.error.message })}
-        </p>
-      )}
-      {hochladen.data && <UploadDuplicates doppelt={hochladen.data} />}
+      {hochladen.data && <UploadFailures failed={hochladen.data.failed} />}
+      {hochladen.data && <UploadDuplicates doppelt={hochladen.data.duplicates} />}
       {ausgewaehlt.length > 0 && (
         <SelectionBar
           gewaehlt={ausgewaehlt}

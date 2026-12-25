@@ -1,15 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { api } from "../lib/api.ts";
 import { documentKeys, startKeys } from "../lib/keys.ts";
+import { type UploadResult, uploadFiles } from "../lib/upload-files.ts";
 import { m } from "../paraglide/messages.js";
+import { UploadFailures } from "./UploadFailures.tsx";
 
-interface Stand {
+interface Stand extends UploadResult {
   gesamt: number;
-  fertig: number;
-  doppelt: number;
-  fehler: string | null;
 }
 
 const mitDateien = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
@@ -61,18 +59,9 @@ export function DropUpload() {
   });
 
   async function hochladen(dateien: File[]) {
-    const s: Stand = { gesamt: dateien.length, fertig: 0, doppelt: 0, fehler: null };
-    setStand({ ...s });
-    for (const datei of dateien) {
-      try {
-        const r = await api.hochladen(datei);
-        if (r.doppelt) s.doppelt += 1;
-      } catch (err) {
-        s.fehler = err instanceof Error ? err.message : String(err);
-      }
-      s.fertig += 1;
-      setStand({ ...s });
-    }
+    const gesamt = dateien.length;
+    setStand({ gesamt, added: 0, duplicates: [], failed: [] });
+    await uploadFiles(dateien, (result) => setStand({ gesamt, ...result }));
     // Die Startseite liest ihre Zahlen (Karte „Nächster Schritt“) aus ["start"]
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: documentKeys.lists }),
@@ -80,7 +69,8 @@ export function DropUpload() {
     ]);
   }
 
-  const laeuft = !!stand && stand.fertig < stand.gesamt;
+  const fertig = stand ? stand.added + stand.duplicates.length + stand.failed.length : 0;
+  const laeuft = !!stand && fertig < stand.gesamt;
   return (
     <>
       {ziehen && (
@@ -98,15 +88,13 @@ export function DropUpload() {
         >
           <span className="font-medium">
             {laeuft
-              ? m.drop_busy({ fertig: String(stand.fertig), gesamt: String(stand.gesamt) })
-              : m.drop_done({ anzahl: String(stand.gesamt - stand.doppelt) })}
+              ? m.drop_busy({ fertig: String(fertig), gesamt: String(stand.gesamt) })
+              : m.drop_done({ anzahl: String(stand.added) })}
           </span>
-          {!!stand.doppelt && (
-            <span className="text-muted">{m.drop_duplicates({ anzahl: String(stand.doppelt) })}</span>
+          {!!stand.duplicates.length && (
+            <span className="text-muted">{m.drop_duplicates({ anzahl: String(stand.duplicates.length) })}</span>
           )}
-          {stand.fehler && (
-            <span className="text-red-700 dark:text-red-400">{m.upload_failed({ meldung: stand.fehler })}</span>
-          )}
+          <UploadFailures failed={stand.failed} />
           {!laeuft && (
             <div className="flex gap-2">
               <Link

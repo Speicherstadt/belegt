@@ -35,16 +35,32 @@ describe("Hochladen geteilter Dateien", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("entfernt jede angekommene Datei sofort, ein zweiter Versuch lädt nur den Rest hoch", async () => {
+  it("entfernt jede angekommene Datei, macht nach einer gescheiterten weiter und lädt beim zweiten Versuch nur den Rest hoch", async () => {
     const angekommen: string[] = [];
     const scheitertBei = (name: string | null) => async (datei: File) => {
       if (datei.name === name) throw new Error("Netz weg");
       angekommen.push(datei.name);
     };
-    await expect(geteiltHochladen(scheitertBei("b.pdf"))).rejects.toThrow("Netz weg");
-    expect((await geteilteDateien()).map((d) => d.name)).toEqual(["b.pdf", "c.pdf"]);
-    expect(await geteiltHochladen(scheitertBei(null))).toBe(2);
-    expect(angekommen).toEqual(["a.pdf", "b.pdf", "c.pdf"]);
+    const first = await geteiltHochladen(scheitertBei("b.pdf"));
+    expect(first).toEqual({
+      uploaded: 2,
+      failed: [expect.objectContaining({ name: "b.pdf", error: expect.any(Error) })],
+    });
+    expect((await geteilteDateien()).map((d) => d.file.name)).toEqual(["b.pdf"]);
+    expect(await geteiltHochladen(scheitertBei(null))).toEqual({ uploaded: 1, failed: [] });
+    expect(angekommen).toEqual(["a.pdf", "c.pdf", "b.pdf"]);
     expect(await caches.has(TEILEN_CACHE)).toBe(false);
+  });
+
+  it("lässt eine abgelehnte Datei liegen, ohne sie noch einmal zu schicken", async () => {
+    const sent: string[] = [];
+    const reject = async (file: File) => {
+      sent.push(file.name);
+      if (file.name === "b.pdf") throw new Error("abgelehnt");
+    };
+    const { failed } = await geteiltHochladen(reject);
+    expect(await geteiltHochladen(reject, new Set(failed.map((f) => f.id)))).toEqual({ uploaded: 0, failed: [] });
+    expect(sent).toEqual(["a.pdf", "b.pdf", "c.pdf"]);
+    expect((await geteilteDateien()).map((d) => d.file.name)).toEqual(["b.pdf"]);
   });
 });
