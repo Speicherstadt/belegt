@@ -14,12 +14,31 @@ const SPERRE = 0x62656c656774;
 
 const journal = (ordner: string) => join(ordner, "meta", "_journal.json");
 
+const readJournal = (ordner: string): { when: number }[] => JSON.parse(readFileSync(journal(ordner), "utf8")).entries;
+
+/** Zeitpunkt der neuesten Migration im Journal und in der Datenbank (null: keine); drizzle speichert when als created_at */
+async function newestMigrations(sql: postgres.Sql, ordner: string) {
+  const [z] = await sql<{ letzte: string | null }[]>`
+    select max(created_at)::text as letzte from drizzle.__drizzle_migrations`.catch(() => [{ letzte: null }]);
+  return { code: Math.max(...readJournal(ordner).map((e) => e.when)), database: z?.letzte ? Number(z.letzte) : null };
+}
+
+/** Eine ältere Version auf einer Datenbank, die eine neuere schon umgestellt hat, startet nicht: Ihr fehlen neue Regeln */
+async function assertNotNewer(sql: postgres.Sql, ordner: string): Promise<void> {
+  const { code, database } = await newestMigrations(sql, ordner);
+  if (database !== null && database > code)
+    throw new Error(
+      "Die Datenbank gehört zu einer neueren Version von Belegt. Die neuere Version starten oder die Sicherung von vor dem Update einspielen (docs/betrieb.md, „Zurück auf die vorige Version“).",
+    );
+}
+
 /** Wendet alle Migrationen an; ohne Migrationen (Journal von drizzle-kit fehlt) geschieht nichts */
 export async function migrieren(url: string, ordner = MIGRATIONEN): Promise<void> {
   if (!existsSync(journal(ordner))) return;
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
     await sql`select pg_advisory_lock(${SPERRE})`;
+    await assertNotNewer(sql, ordner);
     await migrate(drizzle(sql), { migrationsFolder: ordner });
   } finally {
     await sql.end();
@@ -41,21 +60,21 @@ export async function migrierenMitRechten(
   try {
     await eigentuemer`select pg_advisory_lock(${SPERRE})`;
     const anmeldung = await appAnmeldungPruefen(eigentuemer, app, SPERRE);
-    if (existsSync(journal(ordner))) await migrate(drizzle(eigentuemer), { migrationsFolder: ordner });
+    if (existsSync(journal(ordner))) {
+      await assertNotNewer(eigentuemer, ordner);
+      await migrate(drizzle(eigentuemer), { migrationsFolder: ordner });
+    }
     return await rechteVergeben(eigentuemer, anmeldung);
   } finally {
     await Promise.all([eigentuemer.end(), app.end()]);
   }
 }
 
-/** Ob die neueste Migration aus dem Journal angewendet ist; drizzle speichert ihren Zeitpunkt (when) als created_at */
+/** Ob die neueste Migration aus dem Journal angewendet ist */
 export async function migrationenAktuell(sql: postgres.Sql, ordner = MIGRATIONEN): Promise<boolean> {
   if (!existsSync(journal(ordner))) return true;
-  const eintraege: { when: number }[] = JSON.parse(readFileSync(journal(ordner), "utf8")).entries;
-  const neueste = Math.max(...eintraege.map((e) => e.when));
-  const [z] = await sql<{ letzte: string | null }[]>`
-    select max(created_at)::text as letzte from drizzle.__drizzle_migrations`.catch(() => [{ letzte: null }]);
-  return z?.letzte !== null && z?.letzte !== undefined && Number(z.letzte) >= neueste;
+  const { code, database } = await newestMigrations(sql, ordner);
+  return database !== null && database >= code;
 }
 
 /**
@@ -80,6 +99,7 @@ export async function datenbankVorbereiten(
         throw new Error(
           "Migrationen fehlen und die App-Anmeldung darf sie nicht anwenden: MIGRATION_DATABASE_URL setzen (Eigentümer der Datenbank).",
         );
+      if (existsSync(journal(ordner))) await assertNotNewer(sql, ordner);
       return zugriff;
     }
   } finally {

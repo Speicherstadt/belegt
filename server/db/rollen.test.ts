@@ -226,6 +226,17 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
     await expect(datenbankVorbereiten({ appUrl }, ordner)).rejects.toThrow(/MIGRATION_DATABASE_URL/);
   });
 
+  it("startet mit keiner Anmeldung auf einer Datenbank, die eine neuere Version schon umgestellt hat", async () => {
+    const ordner = mkdtempSync(join(tmpdir(), "belegt-rollen-"));
+    mkdirSync(join(ordner, "meta"));
+    writeFileSync(
+      join(ordner, "meta", "_journal.json"),
+      JSON.stringify({ entries: [{ idx: 0, version: "7", when: 1, tag: "0000_alt" }] }),
+    );
+    for (const zugang of [{ appUrl }, { appUrl: testDatenbankUrl! }, { appUrl, migrationUrl: testDatenbankUrl! }])
+      await expect(datenbankVorbereiten(zugang, ordner)).rejects.toThrow(/neueren Version/);
+  });
+
   it("läuft mit nur der Eigentümer-Anmeldung weiter wie bisher, mit Warnung", async () => {
     const z = await datenbankVorbereiten({ appUrl: testDatenbankUrl! });
     expect(z.eingeschraenkt).toBe(false);
