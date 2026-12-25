@@ -14,7 +14,7 @@ import { combineMailFilters } from "../ordnung/mail-filter.ts";
 import { tagMitNamen } from "../ordnung/ordnung.ts";
 import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { ausschnittAus } from "./ausschnitt.ts";
-import { latestClassification, searchCondition } from "./search.ts";
+import { latestClassification, relevance, searchCondition } from "./search.ts";
 
 /** Was ein Modul braucht: Datenbank und Speicher kommen von außen, nie aus globalen Variablen */
 export interface Umgebung {
@@ -136,13 +136,19 @@ export async function anzahl(db: Datenbank, abfrage: ListenAbfrage): Promise<num
 }
 
 /** ORDER BY je Sortierung (shared/archive-view.ts); zuletzt immer nach Eingang, damit Seiten stabil bleiben */
-const REIHENFOLGE: Record<SortOrder, SQL> = {
+const REIHENFOLGE: Record<Exclude<SortOrder, "treffer">, SQL> = {
   neu: sql`d.eingegangen_am desc, d.id desc`,
   alt: sql`d.eingegangen_am asc, d.id asc`,
   titel: sql`lower(coalesce(e.titel, d.dateiname, '')) asc, d.eingegangen_am desc, d.id desc`,
   entstanden: sql`belegt_dokument_tag(d.id) desc, d.eingegangen_am desc, d.id desc`,
   frist: sql`e.frist_bis asc nulls last, d.eingegangen_am desc, d.id desc`,
 };
+
+/** „Beste Treffer“ gibt es nur mit Suchtext; ohne ihn (oder nur mit „von:“ und den übrigen Kürzeln) gilt „neu“ */
+function orderBy(sort: SortOrder, text: string, sicht?: Sicht): SQL {
+  if (sort !== "treffer") return REIHENFOLGE[sort];
+  return text ? sql`${relevance(text, sicht)}, ${REIHENFOLGE.neu}` : REIHENFOLGE.neu;
+}
 
 /** Ob das Dokument je anders als „frei“ eingeordnet war; dann entsteht beim Löschen ein Antrag (server/loeschung/loeschung.ts) */
 export async function vormalsAnders(db: Datenbank, id: string): Promise<boolean> {
@@ -198,7 +204,7 @@ export async function listen(
            (select v.seiten from vorschaubilder v where v.dokument_id = d.id) as seiten,
            ${ausschnittAus(suche)} as ausschnitt
       from unnest(array(select d.id ${listenQuelle(abfrage, sortierung)}
-                         order by ${REIHENFOLGE[sortierung]}
+                         order by ${orderBy(sortierung, suche, abfrage.sicht)}
                          limit ${limit} offset ${versatz})) with ordinality as page(id, position)
       join dokumente d on d.id = page.id
       join archivnummern a on a.dokument_id = d.id

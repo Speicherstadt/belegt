@@ -79,3 +79,23 @@ export function searchCondition(text: string, { sicht, notes }: { sicht?: Sicht;
   ];
   return sql`d.id in (${sql.join(ways, sql` union `)})`;
 }
+
+/** So viele Treffer, die neuesten, bekommen einen Rang aus ihrem Text; alle bei einem häufigen Wort dauerte zu lange */
+const RANKED_HITS = 3_000;
+
+/**
+ * ORDER BY für „Beste Treffer“: die gesuchte Archivnummer, dann Titel und Dateinamen mit dem Suchtext, dann alles nach
+ * ts_rank, worin ein Wort aus Titel oder Dateiname am meisten zählt (Gewicht A). Der Rang eines Anhangs, dessen Mail
+ * die Sicht nicht sieht, kommt nur aus seinem eigenen Text: Sonst verriete die Reihenfolge, was in Betreff und Absender
+ * der Mail steht.
+ */
+export function relevance(text: string, sicht?: Sicht): SQL {
+  const vector = sicht
+    ? sql`case when ${fremdeMail("d.id", sicht)} then to_tsvector('german', ${eigenerText}) else st.vektor end`
+    : sql`st.vektor`;
+  return sql`case when a.nummer = ${archivnummerAus(text)} then 0 when d.id in (${nameIds(text)}) then 1 else 2 end,
+             case when row_number() over (order by d.eingegangen_am desc, d.id desc) <= ${RANKED_HITS} then (
+               select ts_rank(setweight(to_tsvector('german', concat_ws(' ', d.dateiname, e.titel)), 'A') || ${vector},
+                              ${tsquery(text)})
+                 from suchtexte st ${latestClassification} where st.dokument_id = d.id) end desc nulls last`;
+}

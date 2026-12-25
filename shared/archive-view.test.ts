@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_VIEW, normalizeParams, viewFromParams, viewSearch, viewToParams } from "./archive-view.ts";
+import {
+  type ArchiveView,
+  EMPTY_VIEW,
+  normalizeParams,
+  sortOf,
+  viewFromParams,
+  viewSearch,
+  viewToParams,
+  withSort,
+} from "./archive-view.ts";
 
 const TAG_A = "11111111-1111-4111-8111-111111111111";
 const TAG_B = "22222222-2222-4222-8222-222222222222";
@@ -73,6 +82,34 @@ describe("Ansicht des Archivs als URL", () => {
 
   it("unbekannte Parameter verschwinden beim Normalisieren", () => {
     expect(normalizeParams({ suche: " a ", fremd: "x", seite: "3" })).toEqual({ suche: "a" });
+  });
+});
+
+describe("Sortierung", () => {
+  const view = (suche: string, sortierung: ArchiveView["sortierung"] = "") => ({ ...EMPTY_VIEW, suche, sortierung });
+
+  it("ohne Wahl: mit Suchtext die besten Treffer, sonst zuletzt Eingegangenes, auch nur mit Kürzeln für Mails", () => {
+    expect(sortOf(view(""))).toBe("neu");
+    expect(sortOf(view("  "))).toBe("neu");
+    expect(sortOf(view("Strom"))).toBe("treffer");
+    expect(sortOf(view("von:stadtwerke"))).toBe("neu");
+    expect(sortOf(view("von:stadtwerke Strom"))).toBe("treffer");
+  });
+
+  it("eine Wahl gilt mit und ohne Suchtext; „neu“ mit Suchtext steht in der Adresse", () => {
+    expect(sortOf(view("Strom", "alt"))).toBe("alt");
+    expect(viewToParams(view("Strom", "neu"))).toEqual({ suche: "Strom", sortierung: "neu" });
+    expect(sortOf(viewFromParams({ suche: "Strom", sortierung: "neu" }))).toBe("neu");
+    expect(viewToParams(view("", "neu"))).toEqual({});
+  });
+
+  it("„treffer“ ist mit Suchtext die Vorgabe und ohne ihn „neu“; beides steht nicht in der Adresse", () => {
+    expect(viewToParams(view("Strom", "treffer"))).toEqual({ suche: "Strom" });
+    expect(viewToParams(view("", "treffer"))).toEqual({});
+    expect(sortOf(view("", "treffer"))).toBe("neu");
+    expect(withSort(view("Strom", "alt"), "treffer").sortierung).toBe("");
+    expect(withSort(view("Strom"), "neu").sortierung).toBe("neu");
+    expect(withSort(view("", "alt"), "neu").sortierung).toBe("");
   });
 });
 

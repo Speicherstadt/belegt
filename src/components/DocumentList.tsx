@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { type ArchiveView, EMPTY_VIEW } from "../../shared/archive-view.ts";
+import { type ArchiveView, EMPTY_VIEW, sortOf, withSort } from "../../shared/archive-view.ts";
 import { parseMailSearch } from "../../shared/mail-search.ts";
 import { canEdit, canWrite } from "../../shared/roles.ts";
 import { api, type Doppelt, type Gruppe } from "../lib/api.ts";
@@ -69,7 +69,8 @@ export function DocumentList({
   ansicht: ArchiveView;
   setAnsicht: (a: ArchiveView) => void;
 }) {
-  const { suche, proSeite, sortierung } = ansicht;
+  const { suche, proSeite } = ansicht;
+  const sortierung = sortOf(ansicht);
   const gruppe = feste ?? ansicht.gruppe;
   // Markiert wird nur, was im Text steht, nicht „von:“ und die übrigen Kürzel
   const suchtext = parseMailSearch(suche).text;
@@ -352,7 +353,7 @@ export function DocumentList({
             auswahl={auswahlFuerListe}
             suche={suchtext}
             sortierung={sortierung}
-            sortieren={feste ? undefined : (s) => setAnsicht({ ...ansicht, sortierung: s })}
+            sortieren={feste ? undefined : (s) => setAnsicht(withSort(ansicht, s))}
           />
         ))}
       <Pagination seite={seite} seiten={seiten} gesamt={gesamt} proSeite={proSeite} blaettern={blaettern} />

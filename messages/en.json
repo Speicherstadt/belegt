@@ -817,6 +817,7 @@
   "sort_title": "Title or file name",
   "sort_created": "Date created, newest first",
   "sort_retention": "End of retention, soonest first",
+  "sort_relevance": "Best matches",
   "per_page_label": "Per page",
   "views_current": "Saved view: {name}",
   "views_save": "Save view",

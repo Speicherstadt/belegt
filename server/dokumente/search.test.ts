@@ -9,9 +9,9 @@ import { anzahl, type ListenAbfrage, listen } from "./dokumente.ts";
 
 /*
  * Jeder Weg der Suche für sich, mit festen Erwartungen: Dateiname, heutiger Titel, Volltext, Archivnummer, Notiz, Mail
- * und Anhang, dazu Sicht, Gruppe und Filter.
+ * und Anhang, dazu Sicht, Gruppe und Filter; dann die Reihenfolge „Beste Treffer“.
  */
-describe.skipIf(!testDatenbankUrl)("Wege der Suche", () => {
+describe.skipIf(!testDatenbankUrl)("Wege der Suche und beste Treffer", () => {
   let t: Awaited<ReturnType<typeof testApp>>;
   let db: Datenbank;
   let tag: string;
@@ -71,6 +71,7 @@ describe.skipIf(!testDatenbankUrl)("Wege der Suche", () => {
       const file = await add("anhang.pdf", { text: "Zeugnis und Abrechnung" });
       await tx`insert into mail_anhaenge (mail_dokument_id, anhang_dokument_id, eingebettet) values (${mail}, ${file}, false)`;
       await tx`insert into dokument_tags (dokument_id, tag_id) values (${file}, ${tag})`;
+      // Für die Reihenfolge: das unwichtigste zuletzt eingegangen
       await add("scan-1.pdf", { titles: ["Fahrrad Leasing"] });
       await add("scan-2.pdf", { text: "Ein Fahrrad. Das Fahrrad und noch ein Fahrrad, alles Fahrrad." });
       await add("scan-3.pdf", { titles: ["Zwei Fahrräder"] });
@@ -97,7 +98,7 @@ describe.skipIf(!testDatenbankUrl)("Wege der Suche", () => {
 
   it("ohne Text alles, auch bei Leerzeichen; ASN mit und ohne Kürzel; Notizen nur auf Wunsch", async () => {
     expect(await hits("")).toHaveLength(ids.size);
-    expect(await hits("   ")).toHaveLength(ids.size);
+    expect(await hits("   ", { sortierung: "treffer" })).toHaveLength(ids.size);
     const [a] = await t.sql`select nummer from archivnummern where dokument_id = ${ids.get("umbenannt")!}`;
     expect(await hits(`ASN ${a!.nummer}`)).toEqual(["umbenannt"]);
     expect(await hits(String(a!.nummer))).toContain("umbenannt");
@@ -114,12 +115,38 @@ describe.skipIf(!testDatenbankUrl)("Wege der Suche", () => {
   it("findet einen Anhang nicht über seine Mail, wenn die Sicht sie nicht sieht, sonst über seinen eigenen Text", async () => {
     const sicht = scope({ tags: [tag] });
     expect(await hits("", { sicht })).toEqual(["anhang", "mit-tag"]);
-    for (const sortierung of ["neu", "titel"] as const) {
+    for (const sortierung of ["neu", "treffer"] as const) {
       expect(await hits("Kündigung", { sicht, sortierung })).toEqual([]);
       expect(await hits("geheim.example", { sicht, sortierung })).toEqual([]);
       expect(await hits("Zeugnis", { sicht, sortierung })).toEqual(["anhang"]);
       expect(await hits("Fahrrad", { sicht, sortierung })).toEqual([]);
     }
+  });
+
+  it("verrät auch durch die Reihenfolge nichts aus einer Mail, die die Sicht nicht sieht", async () => {
+    // Beide treffen über das Tag, mit-tag nennt es öfter; „Kündigung“ steht nur im Betreff der Mail zu anhang
+    const suche = "Solaranlage or Kündigung";
+    const visible = await search(suche, { sortierung: "treffer" });
+    expect(visible.indexOf("anhang")).toBeLessThan(visible.indexOf("mit-tag"));
+    expect(await search(suche, { sicht: scope({ tags: [tag] }), sortierung: "treffer" })).toEqual([
+      "mit-tag",
+      "anhang",
+    ]);
+  });
+
+  it("beste Treffer: Titel und Dateiname zuerst, dann der Text nach Häufigkeit; sonst zuletzt Eingegangenes", async () => {
+    expect(await search("Fahrrad")).toEqual(["scan-4", "scan-3", "scan-2", "scan-1"]);
+    expect(await search("Fahrrad", { sortierung: "treffer" })).toEqual(["scan-1", "scan-3", "scan-2", "scan-4"]);
+    const pages = await Promise.all(
+      [0, 1, 2, 3].map((versatz) => search("Fahrrad", { sortierung: "treffer", limit: 1, versatz })),
+    );
+    expect(pages.flat()).toEqual(["scan-1", "scan-3", "scan-2", "scan-4"]);
+  });
+
+  it("beste Treffer: gleich gute nach Eingang, die gesuchte Archivnummer vor allem anderen", async () => {
+    expect(await search("scan", { sortierung: "treffer" })).toEqual(["scan-4", "scan-3", "scan-2", "scan-1"]);
+    const [a] = await t.sql`select nummer from archivnummern where dokument_id = ${ids.get("Hausratversicherung")!}`;
+    expect((await search(String(a!.nummer), { sortierung: "treffer" }))[0]).toBe("Hausratversicherung");
   });
 
   it("sucht den Volltext über seinen Index", async () => {
