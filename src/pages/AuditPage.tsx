@@ -94,6 +94,10 @@ export function AuditPage() {
                       <li key={name}>{name}</li>
                     ))}
                   </ul>
+                  {pruefung.data.ohneDokument.anzahl > pruefung.data.ohneDokument.namen.length &&
+                    m.audit_unused_more({
+                      anzahl: String(pruefung.data.ohneDokument.anzahl - pruefung.data.ohneDokument.namen.length),
+                    })}
                 </dd>
               </>
             )}

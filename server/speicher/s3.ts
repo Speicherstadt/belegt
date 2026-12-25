@@ -74,6 +74,14 @@ function hochladenDaten(k: S3Konfig, bytes: Uint8Array, sha256: string) {
   return { kopf, body: new Uint8Array(nutzlast) };
 }
 
+/** Die Antwort, oder ein Fehler mit dem, was der Server ablehnt */
+const pruefen = async (res: Response, was: string) => {
+  if (res.ok) return res;
+  // Nur Code und Status, nicht der ganze Text: der kann Kennungen des Kontos enthalten
+  const code = /<Code>([^<]+)<\/Code>/.exec(await res.text().catch(() => ""))?.[1];
+  throw new Error(`S3 ${was}: ${res.status}${code ? ` ${code}` : ""}`);
+};
+
 /** Alle Originale im Bucket, Seite für Seite; `fetchPage` liefert die Antwort auf eine Abfrage am Bucket */
 async function* listOriginals(fetchPage: (query: string) => Promise<string>) {
   const next = { token: "" };
@@ -113,13 +121,6 @@ export function s3Speicher(k: S3Konfig, abfragen: Abfragen = fetch): SperrbarerS
       ...(init.body ? { body: init.body } : {}),
     });
   }
-  const pruefen = async (res: Response, was: string) => {
-    if (res.ok) return res;
-    // Nur Code und Status, nicht der ganze Text: der kann Kennungen des Kontos enthalten
-    const code = /<Code>([^<]+)<\/Code>/.exec(await res.text().catch(() => ""))?.[1];
-    throw new Error(`S3 ${was}: ${res.status}${code ? ` ${code}` : ""}`);
-  };
-
   /** Liest die Datei gestreamt (bei Verschlüsselung entschlüsselt) und vergleicht ihren Klartext-Hash */
   async function dateiPruefen(sha256: string): Promise<"ok" | "fehlt" | "beschädigt"> {
     const res = await senden(adresse(schluessel(sha256)));
