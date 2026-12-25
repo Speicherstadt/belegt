@@ -46,7 +46,8 @@ export function SourcesPage() {
         {bereich === "postfaecher" && (
           <>
             <Mailboxes />
-            {inhaber && <CompanyMailboxes />}
+            {inhaber && <CompanyMailboxes anbieter="microsoft" />}
+            {inhaber && <CompanyMailboxes anbieter="google" />}
             <Rules />
           </>
         )}

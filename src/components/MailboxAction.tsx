@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
+import { canWriteToMailbox } from "../../shared/mailbox-kinds.ts";
 import { type AktionenProtokoll, api, type PostfachAktion, type Quelle } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
 import { mailboxKeys } from "../lib/keys.ts";
@@ -203,6 +204,7 @@ export function Formular({ quelle, fertig }: { quelle: Quelle; fertig: () => voi
 /** Aktion nach dem Abholen eines Postfachs: Anzeige, Ändern (nur der Inhaber) und Protokoll */
 export function MailboxAction({ quelle, inhaber }: { quelle: Quelle; inhaber: boolean }) {
   const [bearbeiten, setBearbeiten] = useState(false);
+  if (!canWriteToMailbox(quelle)) return <p className="m-0 w-full text-sm">{m.mailbox_action_gmail()}</p>;
   return (
     <div className="flex w-full flex-col gap-2 text-sm">
       <span className="flex flex-wrap items-center gap-2">

@@ -3,6 +3,8 @@ import { countLabel } from "../../shared/count.ts";
 import type { Datenbank } from "../db/client.ts";
 import { type QuelleOhneGeheimnis, listen as quellenListen } from "../mail/abruf.ts";
 import { loadCompanyMailboxes } from "../mail/company-access.ts";
+import { COMPANY_PROVIDERS, type CompanyProvider } from "../mail/company-providers.ts";
+import { ANBIETER } from "../mail/oauth.ts";
 
 /* Postfächer in der Verfahrensdokumentation: Abruf, Aktionen nach dem Abholen (server/mail/actions.ts), Firmenzugang */
 
@@ -39,6 +41,21 @@ function postfachAktionenAbsatz(quellen: QuelleOhneGeheimnis[]): string {
     .join(" ");
 }
 
+const COMPANY_TEXT: Record<CompanyProvider, { zugriff: string; umfang: string }> = {
+  microsoft: {
+    zugriff:
+      "einem Zugang der Anwendung ab, ohne Anmeldung der einzelnen Personen; ihr Geheimnis liegt verschlüsselt (AES-256-GCM). In welche Postfächer die Anwendung darf, legt die Administration in Exchange Online je Postfach fest.",
+    umfang:
+      "Bei „alle Ordner“ in der Liste unten archiviert Belegt jeden Ordner mit Mails samt Unterordnern, auch später angelegte; ausgenommen sind Entwürfe, Papierkorb, Spam, Postausgang, Kalender, Kontakte, Aufgaben und Notizen mit ihren Unterordnern. Bei einem genannten Ordner archiviert Belegt nur diesen selbst, nicht seine Unterordner und nicht Ordner, in die eine Regel in Outlook Mails verschiebt. Das Online-Archiv archiviert Belegt nicht.",
+  },
+  google: {
+    zugriff:
+      "einem Dienstkonto über die Gmail API ab, ohne Anmeldung der einzelnen Personen; sein Schlüssel liegt verschlüsselt (AES-256-GCM). Die Administration hat ihm in der Admin-Konsole domainweit nur Leserechte auf Mails und auf die Nutzerliste erteilt; technisch könnte es damit jedes Postfach der Domain lesen, abgerufen werden nur die angebundenen.",
+    umfang:
+      "Bei „alle Ordner“ in der Liste unten archiviert Belegt jede Mail des Postfachs einmal, gleich welche Labels sie trägt; ausgenommen sind Entwürfe, Papierkorb, Spam und Chats. Bei INBOX oder SENT archiviert Belegt nur Mails, die dieses Label beim Abruf tragen.",
+  },
+};
+
 const RETURN_PARAGRAPH =
   "Einzelne archivierte Mails kann der Inhaber in ein Postfach zurücklegen. Belegt prüft vorher den SHA-256 des Originals; das Archiv ändert sich dabei nicht. Person, Mail, Postfach, Ordner, Zeit und Ergebnis stehen im Protokoll.";
 
@@ -50,10 +67,12 @@ function companyMailboxParagraph({ zugang, postfaecher }: CompanyMailboxes): str
   if (!zugang) return "";
   const da = postfaecher.filter((p) => !p.verschwundenAm);
   const angebunden = da.filter((p) => p.alleOrdner || p.ordner.length).length;
+  const { name, mandant } = COMPANY_PROVIDERS[zugang.anbieter];
+  const { zugriff, umfang } = COMPANY_TEXT[zugang.anbieter];
   return [
-    `Die Postfächer der Firma in Microsoft 365 (Mandant ${zugang.mandant}) ruft Belegt mit einem Zugang der Anwendung ab, ohne Anmeldung der einzelnen Personen; ihr Geheimnis liegt verschlüsselt (AES-256-GCM). In welche Postfächer die Anwendung darf, legt die Administration in Exchange Online je Postfach fest.`,
+    `Die Postfächer der Firma in ${name} (${mandant} ${zugang.mandant}) ruft Belegt mit ${zugriff}`,
     `Die Liste umfasst ${countLabel(da.length, "Postfach", "Postfächer")}; angebunden: ${angebunden} (Liste unten), nicht angebunden und nicht archiviert: ${da.length - angebunden}.`,
-    "Bei „alle Ordner“ in der Liste unten archiviert Belegt jeden Ordner mit Mails samt Unterordnern, auch später angelegte; ausgenommen sind Entwürfe, Papierkorb, Spam, Postausgang, Kalender, Kontakte, Aufgaben und Notizen mit ihren Unterordnern. Bei einem genannten Ordner archiviert Belegt nur diesen selbst, nicht seine Unterordner und nicht Ordner, in die eine Regel in Outlook Mails verschiebt. Das Online-Archiv archiviert Belegt nicht.",
+    umfang,
     "Belegt gleicht die Liste einmal am Tag ab und meldet neue und verschwundene Postfächer dem Inhaber; archiviert wird ein neues erst, wenn er es auswählt. Verschwindet ein Postfach, endet der Abruf, das Archivierte bleibt.",
   ].join(" ");
 }
@@ -63,14 +82,17 @@ export async function describeMailboxes(
   db: Datenbank,
   abrufMinuten: number,
 ): Promise<{ absaetze: string[]; liste: string[] }> {
-  const [quellen, firma] = await Promise.all([quellenListen(db), loadCompanyMailboxes(db)]);
+  const [quellen, firma] = await Promise.all([
+    quellenListen(db),
+    Promise.all(ANBIETER.map((anbieter) => loadCompanyMailboxes(db, anbieter))),
+  ]);
   return {
     absaetze: [
       quellen.length
-        ? `Postfächer werden ${abrufMinuten === 1 ? "jede Minute" : `alle ${abrufMinuten} Minuten`} abgerufen (IMAP oder JMAP). Die Zugangsdaten liegen verschlüsselt (AES-256-GCM).`
+        ? `Postfächer werden ${abrufMinuten === 1 ? "jede Minute" : `alle ${abrufMinuten} Minuten`} abgerufen (IMAP, JMAP oder Gmail API). Die Zugangsdaten liegen verschlüsselt (AES-256-GCM).`
         : "Es ist kein Postfach für den automatischen Abruf eingerichtet.",
       quellen.length ? `${postfachAktionenAbsatz(quellen)} ${RETURN_PARAGRAPH}` : "",
-      companyMailboxParagraph(firma),
+      ...firma.map(companyMailboxParagraph),
     ],
     liste: quellen.map(
       (q) =>

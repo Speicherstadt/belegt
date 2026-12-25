@@ -135,6 +135,12 @@ function usePostfaecher() {
   };
 }
 
+const protocolOf = (q: Quelle): string => {
+  if (q.art === "jmap") return "JMAP";
+  if (q.art === "gmail") return "Gmail API";
+  return q.oauth ? `IMAP (${OAUTH[q.oauth]})` : "IMAP";
+};
+
 /** Ein Postfach in der Liste: Name, Stand, „Jetzt abrufen“, Ändern, Entfernen, Aktion */
 export function QuelleEintrag({
   q,
@@ -155,13 +161,20 @@ export function QuelleEintrag({
     <li className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
       <span className="flex flex-col">
         <span className="font-medium [overflow-wrap:anywhere]">
-          {q.name} · {q.art === "jmap" ? "JMAP" : q.oauth ? `IMAP (${OAUTH[q.oauth]})` : "IMAP"} · {q.benutzer}@{q.host}
-          :{q.port}/{q.alleOrdner ? m.mailboxes_all_folders() : q.ordner}
+          {q.name} · {protocolOf(q)} · {q.benutzer}@{q.host}:{q.port}/
+          {q.alleOrdner ? m.mailboxes_all_folders() : q.ordner}
         </span>
         <span className="text-muted">
           {!q.aktiv && `${m.mailboxes_inactive()} · `}
           {q.letzterAbruf ? m.mailboxes_last({ wann: zeitpunkt(q.letzterAbruf) }) : m.mailboxes_never()}
         </span>
+        {q.aktiv && q.abrufUnfertig && <span className="text-muted">{m.mailboxes_unfinished()}</span>}
+        {!!q.refusedMails && (
+          <span className="text-danger">
+            {m.mailboxes_refused({ anzahl: String(q.refusedMails) })}
+            {q.aktiv && ` ${m.mailboxes_refused_retry()}`}
+          </span>
+        )}
         {q.letzterFehler && <span className="text-danger">{m.mailboxes_error({ meldung: q.letzterFehler })}</span>}
       </span>
       {schreiben && q.aktiv && (
@@ -224,6 +237,9 @@ function Postfachliste({
           {abrufen.data.laeuft
             ? m.mailboxes_running()
             : m.mailboxes_result({ neu: String(abrufen.data.neu), doppelt: String(abrufen.data.doppelt) })}
+          {abrufen.data.unfertig && ` ${m.mailboxes_unfinished()}`}
+          {!!abrufen.data.refused &&
+            ` ${m.mailboxes_refused({ anzahl: String(abrufen.data.refused) })} ${m.mailboxes_refused_retry()}`}
         </p>
       )}
       {abrufen.error && (

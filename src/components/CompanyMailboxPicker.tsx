@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { COMPANY_FOLDERS, type CompanyFolder, type CompanyFolderChoice } from "../../shared/api/operations.ts";
-import { ApiFehler, api, type CompanyMailboxList } from "../lib/api.ts";
+import { ApiFehler, api, type CompanyMailboxList, type CompanyProvider } from "../lib/api.ts";
 import { m } from "../paraglide/messages.js";
+import { COMPANY_TEXTS } from "./company-providers.ts";
 import { feldKlasse, knopf } from "./MailboxAnlegenTeile.tsx";
 import { Meldung } from "./Meldung.tsx";
 
@@ -50,12 +51,14 @@ export async function connectAll(
 }
 
 function MailboxRow({
+  anbieter,
   p,
   waehlbar,
   an,
   gesperrt,
   setAn,
 }: {
+  anbieter: CompanyProvider;
   p: Eintrag;
   waehlbar: boolean;
   an: boolean;
@@ -70,7 +73,9 @@ function MailboxRow({
       }),
     aktive.length > 0 && m.company_mail_connected({ ordner: aktive.join(", ") }),
     p.deaktiviert.length > 0 && m.company_mail_deactivated({ ordner: p.deaktiviert.join(", ") }),
-    p.verschwundenAm ? m.company_mail_status_gone() : !p.gesehen && m.company_mail_status_new(),
+    p.verschwundenAm
+      ? m.company_mail_status_gone({ anbieter: COMPANY_TEXTS[anbieter].name })
+      : !p.gesehen && m.company_mail_status_new(),
   ].filter(Boolean);
   const text = (
     <span className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
@@ -131,12 +136,14 @@ function ConnectResult({ ergebnis }: { ergebnis: Ergebnis }) {
 
 /** Was archiviert wird: alle Ordner (Vorgabe, damit nichts still fehlt) oder nur Posteingang und Gesendet */
 function FolderChoice({
+  anbieter,
   alles,
   setAlles,
   ordner,
   setOrdner,
   gesperrt,
 }: {
+  anbieter: CompanyProvider;
   alles: boolean;
   setAlles: (ja: boolean) => void;
   ordner: readonly CompanyFolder[];
@@ -144,6 +151,7 @@ function FolderChoice({
   gesperrt: boolean;
 }) {
   const id = useId();
+  const texte = COMPANY_TEXTS[anbieter];
   return (
     <fieldset disabled={gesperrt} className="m-0 flex flex-col border-0 p-0">
       <legend className="p-0 font-medium text-sm">{m.company_mail_folders()}</legend>
@@ -157,7 +165,7 @@ function FolderChoice({
             onChange={() => setAlles(ja)}
             aria-describedby={`${id}-hilfe`}
           />
-          {ja ? m.company_mail_folders_all() : m.company_mail_folders_some()}
+          {ja ? texte.alleOrdner() : texte.einzelne()}
         </label>
       ))}
       {!alles && (
@@ -176,14 +184,14 @@ function FolderChoice({
         </div>
       )}
       <p id={`${id}-hilfe`} className="m-0 text-muted text-sm">
-        {alles ? m.company_mail_folders_all_help() : m.company_mail_folders_help()}
+        {alles ? texte.alleOrdnerHilfe() : texte.einzelneHilfe()}
       </p>
     </fieldset>
   );
 }
 
 /** Postfächer der Firma mit Häkchen, was archiviert wird, und „n Postfächer anbinden“ */
-export function CompanyMailboxPicker({ postfaecher }: { postfaecher: Eintrag[] }) {
+export function CompanyMailboxPicker({ anbieter, postfaecher }: { anbieter: CompanyProvider; postfaecher: Eintrag[] }) {
   const id = useId();
   const queryClient = useQueryClient();
   const [suche, setSuche] = useState("");
@@ -249,6 +257,7 @@ export function CompanyMailboxPicker({ postfaecher }: { postfaecher: Eintrag[] }
         {sichtbar.map((p) => (
           <MailboxRow
             key={p.id}
+            anbieter={anbieter}
             p={p}
             waehlbar={isSelectable(p)}
             an={auswahl.has(p.id)}
@@ -257,7 +266,14 @@ export function CompanyMailboxPicker({ postfaecher }: { postfaecher: Eintrag[] }
           />
         ))}
       </ul>
-      <FolderChoice alles={alles} setAlles={setAlles} ordner={ordner} setOrdner={setOrdner} gesperrt={laeuft} />
+      <FolderChoice
+        anbieter={anbieter}
+        alles={alles}
+        setAlles={setAlles}
+        ordner={ordner}
+        setOrdner={setOrdner}
+        gesperrt={laeuft}
+      />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <button
           type="button"
@@ -285,7 +301,15 @@ export function CompanyMailboxPicker({ postfaecher }: { postfaecher: Eintrag[] }
 }
 
 /** Neue und verschwundene Postfächer, bis der Inhaber den Hinweis bestätigt */
-export function CompanyMailboxNotice({ postfaecher, bestaetigt }: { postfaecher: Eintrag[]; bestaetigt: () => void }) {
+export function CompanyMailboxNotice({
+  anbieter,
+  postfaecher,
+  bestaetigt,
+}: {
+  anbieter: CompanyProvider;
+  postfaecher: Eintrag[];
+  bestaetigt: () => void;
+}) {
   const queryClient = useQueryClient();
   const bestaetigen = useMutation({
     mutationFn: api.markMailboxesSeen,
@@ -298,7 +322,7 @@ export function CompanyMailboxNotice({ postfaecher, bestaetigt }: { postfaecher:
   const neu = offen.length - weg.length;
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg bg-subtle p-4 text-sm">
-      {neu > 0 && <p className="m-0">{m.company_mail_new({ anzahl: neu })}</p>}
+      {neu > 0 && <p className="m-0">{m.company_mail_new({ anzahl: neu, anbieter: COMPANY_TEXTS[anbieter].name })}</p>}
       {weg.length > 0 && (
         <p className="m-0 [overflow-wrap:anywhere]">
           {m.company_mail_gone({ anzahl: weg.length })} {weg.map((p) => p.adresse).join(", ")}

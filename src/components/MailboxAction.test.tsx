@@ -18,6 +18,8 @@ const quelle: Quelle = {
   oauth: null,
   firmenpostfachId: null,
   alleOrdner: false,
+  abrufUnfertig: false,
+  vollabgleichAm: null,
   letzteUid: 0,
   letzterAbruf: null,
   letzterFehler: null,

@@ -2,6 +2,7 @@ import type { Umgebung } from "../dokumente/dokumente.ts";
 import { type AbrufOptionen, alleAbrufen } from "./abruf.ts";
 import { syncCompanyMailboxes } from "./company-mailboxes.ts";
 import { imapOeffnen } from "./imapflow.ts";
+import { ANBIETER } from "./oauth.ts";
 
 /* Schleifen des Workers (server/worker.ts) für Postfächer: abrufen und, davon unabhängig, die Liste der Firma abgleichen */
 
@@ -14,12 +15,13 @@ export interface MailboxLoopOptions extends AbrufOptionen {
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-async function pollMailboxesOnce(umgebung: Umgebung, schluessel: Buffer, optionen: AbrufOptionen) {
+/** Ruft einmal ab; wahr, wenn ein Postfach noch nicht fertig ist */
+async function pollMailboxesOnce(umgebung: Umgebung, schluessel: Buffer, optionen: AbrufOptionen): Promise<boolean> {
   const results = await alleAbrufen(umgebung, schluessel, imapOeffnen, optionen);
   for (const [name, e] of Object.entries(results)) {
     const existingAttachments = e.anhaengeVorhanden ? `, ${e.anhaengeVorhanden} Anhänge schon im Archiv` : "";
     console.log(
-      `Abruf ${name}: ${e.neu} neu, ${e.doppelt} doppelt${existingAttachments}${e.fehler ? `, Fehler: ${e.fehler}` : ""}`,
+      `Abruf ${name}: ${e.neu} neu, ${e.doppelt} doppelt${existingAttachments}${e.unfertig ? ", noch nicht fertig" : ""}${e.refused ? `, ${e.refused} nicht angekommen` : ""}${e.fehler ? `, Fehler: ${e.fehler}` : ""}`,
     );
     const a = e.aktionen;
     if (a.ausgefuehrt || a.entfallen || a.fehler)
@@ -27,6 +29,7 @@ async function pollMailboxesOnce(umgebung: Umgebung, schluessel: Buffer, optione
         `Aktionen im Postfach ${name}: ${a.ausgefuehrt} ausgeführt, ${a.entfallen} entfallen, ${a.fehler} Fehler`,
       );
   }
+  return Object.values(results).some((e) => e.unfertig);
 }
 
 /**
@@ -41,18 +44,23 @@ export function mailboxLoops(
 ): Promise<never>[] {
   const abrufen = async (): Promise<never> => {
     for (;;) {
-      await pollMailboxesOnce(umgebung, schluessel, optionen).catch((err) =>
-        console.error(`Abruf fehlgeschlagen: ${errorMessage(err)}`),
-      );
-      await schlafen(minuten * 60_000);
+      const unfertig = await pollMailboxesOnce(umgebung, schluessel, optionen).catch((err) => {
+        console.error(`Abruf fehlgeschlagen: ${errorMessage(err)}`);
+        return false;
+      });
+      // Ein großes Google-Postfach macht gleich weiter (gmail-source.ts); dazwischen kamen alle übrigen dran
+      await schlafen(unfertig ? 1000 : minuten * 60_000);
     }
   };
   const abgleichen = async (): Promise<never> => {
     for (;;) {
-      await syncCompanyMailboxes(umgebung.db, schluessel, "system:firmenpostfaecher", { nurFaellig: true }).then(
-        (r) => r && console.log(`Abgleich der Firmenpostfächer: ${r.fehler ?? "fertig"}`),
-        (err) => console.error(`Abgleich der Firmenpostfächer fehlgeschlagen: ${errorMessage(err)}`),
-      );
+      for (const anbieter of ANBIETER)
+        await syncCompanyMailboxes(umgebung.db, schluessel, anbieter, "system:firmenpostfaecher", {
+          nurFaellig: true,
+        }).then(
+          (r) => r && console.log(`Abgleich der Firmenpostfächer (${anbieter}): ${r.fehler ?? "fertig"}`),
+          (err) => console.error(`Abgleich der Firmenpostfächer (${anbieter}) fehlgeschlagen: ${errorMessage(err)}`),
+        );
       await schlafen(3_600_000);
     }
   };

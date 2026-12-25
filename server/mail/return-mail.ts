@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { ACCESS_NOT_LOGGED } from "../../shared/access-log.ts";
 import { type MailReturn, RETURN_FOLDER, sameFolderName } from "../../shared/api/documents.ts";
+import { canWriteToMailbox } from "../../shared/mailbox-kinds.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { mails, quellen } from "../db/schema.ts";
@@ -12,12 +13,12 @@ import { fuerDokument } from "../loeschung/loeschung.ts";
 import { type AbrufOptionen, type Oeffnen, type Ordner, type Zugang, zugangZu } from "./abruf.ts";
 import { listFetchedFolders } from "./all-folders.ts";
 import { hidesBcc } from "./bcc.ts";
-import { CompanyAccessError } from "./company-access.ts";
+import { CompanyAccessError } from "./company-access-error.ts";
 import { journalReportOf } from "./deliveries.ts";
 import { openJmapStore } from "./jmap-store.ts";
 import { readJournalReport } from "./journal-report.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
-import { canStoreMail, type MailboxStore, openImapStore, type StoredAddress } from "./mailbox-store.ts";
+import { type MailboxStore, openImapStore, type StoredAddress } from "./mailbox-store.ts";
 import { type MailToPlace, placeMail } from "./place-mail.ts";
 import { bereinigen, fehlerGrund, GRUND_MELDUNG } from "./pruefen.ts";
 import { withReturnLock } from "./return-lock.ts";
@@ -287,7 +288,8 @@ export async function returnMail(
   const mail = await loadMail(environment, documentId);
   const [q] = await db.select().from(quellen).where(eq(quellen.id, input.quelleId));
   if (!q) throw new MailReturnError(404, "Das Postfach gibt es nicht");
-  if (!canStoreMail(q)) throw new MailReturnError(409, "Dieses Postfach darf Belegt nur lesen. Wähle ein anderes.");
+  if (!canWriteToMailbox(q))
+    throw new MailReturnError(409, "Dieses Postfach darf Belegt nur lesen. Wähle ein anderes.");
   await assertActive(db, q.id).catch((err: unknown) => {
     throw err instanceof MailboxInactiveError ? new MailReturnError(409, err.message) : err;
   });

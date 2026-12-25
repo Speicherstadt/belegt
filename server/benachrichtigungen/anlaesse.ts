@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Datenbank } from "../db/client.ts";
 import { keptUntil } from "../einordnung/retention-extension.ts";
+import { COMPANY_PROVIDERS, type CompanyProvider } from "../mail/company-providers.ts";
+import { ANBIETER } from "../mail/oauth.ts";
 import { backupState } from "../operations/backup.ts";
 import { letztePruefung } from "../pruefung/kette.ts";
 import type { Anlaesse, Anlass } from "./einstellungen.ts";
@@ -77,42 +79,55 @@ async function backup(db: Datenbank, { tage }: Anlaesse["backup"], { jetzt }: La
  * den Hinweis bestätigt, und ein Abgleich, der seit Tagen scheitert. Nur Zahlen: Namen und Adressen stehen in Belegt
  */
 async function firmenpostfaecher(db: Datenbank, tage: number, jetzt: Date): Promise<Meldung[]> {
-  const offen = await db.execute<{ id: string; weg: boolean }>(
-    sql`select id, verschwunden_am is not null as weg from firmenpostfaecher where not gesehen order by id`,
-  );
-  const [veraltet] = await db.execute<{ id: string; abgeglichen_am: Date; letzter_fehler: string | null }>(sql`
-    select id, abgeglichen_am, letzter_fehler from firmenzugaenge
-     where abgeglichen_am < ${new Date(jetzt.getTime() - (tage + 1) * 86_400_000).toISOString()}::timestamptz`);
-  const weg = offen.filter((p) => p.weg).length;
-  const neu = offen.length - weg;
+  const offen = await db.execute<{ id: string; weg: boolean; anbieter: CompanyProvider }>(sql`
+    select p.id, p.verschwunden_am is not null as weg, z.anbieter
+      from firmenpostfaecher p join firmenzugaenge z on z.id = p.zugang_id
+     where not p.gesehen order by p.id`);
+  const veraltet = await db.execute<{
+    id: string;
+    anbieter: CompanyProvider;
+    abgeglichen_am: Date;
+    letzter_fehler: string | null;
+  }>(sql`
+    select id, anbieter, abgeglichen_am, letzter_fehler from firmenzugaenge
+     where abgeglichen_am < ${new Date(jetzt.getTime() - (tage + 1) * 86_400_000).toISOString()}::timestamptz
+     order by anbieter`);
   const zahl = (n: number) => `${n} Postf${n === 1 ? "ach" : "ächer"}`;
-  const meldungen: Meldung[] = [];
-  if (offen.length)
-    meldungen.push({
-      anlass: "postfach",
-      zustand: `firma:${kurz(JSON.stringify(offen.map((p) => [p.id, p.weg])))}`,
-      betreff: "Belegt: Postfächer in Microsoft 365 haben sich geändert",
-      zeilen: [
-        ...(neu
-          ? [`Neu in Microsoft 365: ${zahl(neu)}. Belegt archiviert erst, wenn du unter Quellen auswählst.`]
-          : []),
-        ...(weg ? [`Nicht mehr in Microsoft 365: ${zahl(weg)}. Was schon archiviert ist, bleibt im Archiv.`] : []),
-      ],
-      pfad: "/quellen",
-      abstandStunden: 7 * 24,
-    });
-  if (veraltet)
-    meldungen.push({
-      anlass: "postfach",
-      zustand: `firma-abgleich:${veraltet.id}`,
-      betreff: "Belegt: Liste der Postfächer aus Microsoft 365 nicht abgeglichen",
-      zeilen: [
-        `Die Liste der Postfächer wurde seit ${zeit(veraltet.abgeglichen_am)} nicht abgeglichen; neue Postfächer meldet Belegt so nicht.`,
-        ...(veraltet.letzter_fehler ? [`Letzter Fehler: ${veraltet.letzter_fehler.slice(0, 300)}`] : []),
-      ],
-      pfad: "/quellen",
-    });
-  return meldungen;
+  const geaendert = ANBIETER.flatMap((anbieter): Meldung[] => {
+    const hier = offen.filter((p) => p.anbieter === anbieter);
+    if (!hier.length) return [];
+    const weg = hier.filter((p) => p.weg).length;
+    const neu = hier.length - weg;
+    const { name } = COMPANY_PROVIDERS[anbieter];
+    return [
+      {
+        anlass: "postfach",
+        zustand: `firma:${kurz(JSON.stringify(hier.map((p) => [p.id, p.weg])))}`,
+        betreff: `Belegt: Postfächer in ${name} haben sich geändert`,
+        zeilen: [
+          ...(neu ? [`Neu in ${name}: ${zahl(neu)}. Belegt archiviert erst, wenn du unter Quellen auswählst.`] : []),
+          ...(weg ? [`Nicht mehr in ${name}: ${zahl(weg)}. Was schon archiviert ist, bleibt im Archiv.`] : []),
+        ],
+        pfad: "/quellen",
+        abstandStunden: 7 * 24,
+      },
+    ];
+  });
+  return [
+    ...geaendert,
+    ...veraltet.map(
+      (z): Meldung => ({
+        anlass: "postfach",
+        zustand: `firma-abgleich:${z.id}`,
+        betreff: `Belegt: Liste der Postfächer aus ${COMPANY_PROVIDERS[z.anbieter].name} nicht abgeglichen`,
+        zeilen: [
+          `Die Liste der Postfächer wurde seit ${zeit(z.abgeglichen_am)} nicht abgeglichen; neue Postfächer meldet Belegt so nicht.`,
+          ...(z.letzter_fehler ? [`Letzter Fehler: ${z.letzter_fehler.slice(0, 300)}`] : []),
+        ],
+        pfad: "/quellen",
+      }),
+    ),
+  ];
 }
 
 async function postfach(db: Datenbank, { tage }: Anlaesse["postfach"], { jetzt }: Lage): Promise<Meldung[]> {

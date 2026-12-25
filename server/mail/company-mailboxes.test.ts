@@ -145,7 +145,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Microsoft 365", () => 
     c.ms.postfach("clara@firma.example");
     c.ms.einliefern("clara@firma.example", c.ms.mailRoh(1));
     const abgleich = (jetzt: Date) =>
-      syncCompanyMailboxes(c.t.db, c.t.schluessel, "system:abgleich", {
+      syncCompanyMailboxes(c.t.db, c.t.schluessel, "microsoft", "system:abgleich", {
         abfragen: c.ms.abfragen,
         nurFaellig: true,
         jetzt,

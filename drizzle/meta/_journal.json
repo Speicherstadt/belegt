@@ -491,6 +491,13 @@
       "when": 1798168007294,
       "tag": "0069_zugriffsprotokoll",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1798185110235,
+      "tag": "0070_firmenpostfaecher_google",
+      "breakpoints": true
     }
   ]
 }

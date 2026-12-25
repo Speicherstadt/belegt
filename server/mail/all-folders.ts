@@ -3,7 +3,7 @@ import type { FetchedFolder } from "../../shared/api/operations.ts";
 import type { Datenbank } from "../db/client.ts";
 import { mailboxFolders, quellen } from "../db/schema.ts";
 import type { Postfach } from "./abruf.ts";
-import { CompanyAccessError } from "./company-access.ts";
+import { CompanyAccessError } from "./company-access-error.ts";
 import { type FolderSteps, fetchFolder } from "./fetch-folder.ts";
 import type { MailFolder } from "./mail-folders.ts";
 import { MailboxInactiveError } from "./mailbox-active.ts";

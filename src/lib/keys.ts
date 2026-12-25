@@ -76,7 +76,7 @@ export const mailboxKeys = {
   folders: (id: string) => ["quelle-ordner", id] as const,
   fetchedFolders: (id: string) => ["quelle-abgerufene-ordner", id] as const,
   oauthProviders: ["oauth"] as const,
-  company: ["firmenzugang"] as const,
+  company: (provider: string) => ["firmenzugang", provider] as const,
 };
 
 export const paperlessKeys = {

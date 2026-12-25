@@ -17,6 +17,8 @@ export type ListedRule = Omit<Rule, "ordnung"> & { ordnung: ResolvedSuggestion |
 export type MailSource = Omit<typeof quellen.$inferSelect, "ciphertext"> & {
   /** Belegt darf dort Mails ablegen (POST /api/dokumente/:id/zuruecklegen) */
   ablage: boolean;
+  /** So viele Mails gab Google beim Abruf nicht heraus (server/mail/missing-mails.ts); nur in der Liste der Quellen */
+  refusedMails?: number;
 };
 
 /** POST /api/quellen/:id/abrufen */
@@ -30,6 +32,10 @@ export interface FetchResult {
   laeuft?: true;
   /** Das Postfach wurde währenddessen deaktiviert; was bis dahin kam, ist archiviert, der Rest nicht abgeholt */
   deaktiviert?: true;
+  /** Google Workspace: Die Zeit eines Abrufs war um (server/mail/gmail-source.ts); der nächste macht genau dort weiter */
+  unfertig?: true;
+  /** Google Workspace: So viele Mails kamen nicht an (server/mail/missing-mails.ts); das Postfach gilt trotzdem als abgerufen, jeder Abruf versucht sie wieder */
+  refused?: number;
 }
 
 /** Ordner eines Postfachs: id ist bei IMAP der Pfad, bei JMAP die Mailbox-ID; Verschieben in einen Papierkorb gilt wie Löschen */

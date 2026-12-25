@@ -2,6 +2,7 @@ import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { MailboxActionLog } from "../../shared/api/operations.ts";
+import { canWriteToMailbox } from "../../shared/mailbox-kinds.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumente, postfachAktionen, postfachMails, quellen } from "../db/schema.ts";
@@ -98,6 +99,12 @@ export async function queueMailboxAction(
       archiviertAm: d.eingegangenAm,
     })
     .onConflictDoNothing();
+}
+
+/** Wo Belegt nur Leserechte hat, gibt es keine Aktion (canWriteToMailbox) */
+export async function isReadOnlySource(db: Datenbank, sourceId: string): Promise<boolean> {
+  const [q] = await db.select({ art: quellen.art }).from(quellen).where(eq(quellen.id, sourceId));
+  return !!q && !canWriteToMailbox(q);
 }
 
 /** Ordner des Kontos für die Wahl des Zielordners; wirft, wenn das Postfach nicht erreichbar ist */

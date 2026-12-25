@@ -19,6 +19,7 @@ import { inhalteErzeugen } from "../server/inhalt/inhalt.ts";
 import type { Oeffnen } from "../server/mail/abruf.ts";
 import { imapOeffnen } from "../server/mail/imapflow.ts";
 import { smtpServer } from "../server/mail/smtp.ts";
+import { testGoogle, testGoogleUser } from "../server/mail/test-google.ts";
 import { testMicrosoft, testUser } from "../server/mail/test-microsoft.ts";
 import { testPostfaecher } from "../server/mail/test-postfach.ts";
 import { createMatchingSuggestions } from "../server/matching/suggestions.ts";
@@ -104,6 +105,15 @@ const microsoftAbfragen = (url: string, init: RequestInit) => {
     microsoft.stand.users = listen.anzahl++ % 2 ? [...belegschaft, testUser("clara", "Clara Conrad")] : belegschaft;
   return microsoft.abfragen(url, init);
 };
+/** Nachgebautes Google Workspace (e2e/firmenpostfaecher-google.spec.ts); der Schlüssel dort ist aus einem anderen Prozess */
+const google = testGoogle([testGoogleUser("gerda", "Gerda Google"), testGoogleUser("gustav", "Gustav Google")], {
+  jederSchluessel: true,
+});
+for (const { primaryEmail } of google.stand.users) google.postfach(primaryEmail);
+google.einliefern("gerda@firma.example", google.mailRoh(901), ["INBOX", "Label_1"]);
+google.einliefern("gerda@firma.example", google.mailRoh(902), ["SPAM"]);
+const istWorkspace = (url: string, init: RequestInit) =>
+  /^https:\/\/(admin|gmail)\.googleapis\.com\//.test(url) || String(init.body).includes("jwt-bearer");
 const oeffnen: Oeffnen = async (zugang) => {
   if (zugang.host === "outlook.office365.com") return microsoft.oeffnen(zugang);
   if (!zugang.host.endsWith(".test")) return imapOeffnen(zugang);
@@ -151,6 +161,7 @@ Bun.serve({
     oauth: { google: { clientId: "e2e-client", clientSecret: "e2e-geheim" } },
     abfragen: async (url, init) => {
       if (/^https:\/\/(login\.microsoftonline|graph\.microsoft)\.com\//.test(url)) return microsoftAbfragen(url, init);
+      if (istWorkspace(url, init)) return google.abfragen(url, init);
       return Response.json({
         access_token: "e2e-access",
         refresh_token: "e2e-refresh",

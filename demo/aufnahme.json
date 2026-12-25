@@ -3603,7 +3603,14 @@
     }
    ]
   },
-  "/api/firmenzugang": {
+  "/api/firmenzugang?anbieter=google": {
+   "status": 200,
+   "json": {
+    "zugang": null,
+    "postfaecher": []
+   }
+  },
+  "/api/firmenzugang?anbieter=microsoft": {
    "status": 200,
    "json": {
     "zugang": null,

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Datenbank } from "../db/client.ts";
 import { quellen } from "../db/schema.ts";
-import { NO_COMPANY_ACCESS } from "./company-access.ts";
+import { NO_COMPANY_ACCESS } from "./company-access-error.ts";
 
 /** Jemand hat das Postfach deaktiviert: kein Fehler am Postfach, der Abruf hört nur auf */
 export class MailboxInactiveError extends Error {}

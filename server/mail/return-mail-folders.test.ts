@@ -1,15 +1,15 @@
 import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { canWriteToMailbox } from "../../shared/mailbox-kinds.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { canStoreMail } from "./mailbox-store.ts";
 import { runMailboxActions } from "./run-actions.ts";
 import { mailRoh, testPostfaecher } from "./test-postfach.ts";
 
 it("legt nur in Arten von Postfächern ab, in die Belegt schreiben darf", () => {
-  expect(canStoreMail({ art: "imap" })).toBe(true);
-  expect(canStoreMail({ art: "jmap" })).toBe(true);
-  expect(canStoreMail({ art: "nur-lesend" as "imap" })).toBe(false);
+  expect(canWriteToMailbox({ art: "imap" })).toBe(true);
+  expect(canWriteToMailbox({ art: "jmap" })).toBe(true);
+  expect(canWriteToMailbox({ art: "gmail" })).toBe(false);
 });
 
 /* Zurücklegen in ein Postfach, aus dem Belegt alle Ordner abholt, auch „Aus dem Archiv“, und danach löscht oder verschiebt */

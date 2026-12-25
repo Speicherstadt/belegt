@@ -44,6 +44,12 @@ export function SourceStatus({ quellen }: { quellen: NonNullable<Start["quellen"
                 {p.letzterAbruf ? m.start_source_fetched({ zeit: zeitpunkt(p.letzterAbruf) }) : m.start_source_never()}
               </span>
             )}
+            {p.refusedMails > 0 && (
+              <span className={fehler}>
+                {m.mailboxes_refused({ anzahl: String(p.refusedMails) })}
+                {p.aktiv && ` ${m.mailboxes_refused_retry()}`}
+              </span>
+            )}
           </li>
         ))}
         {quellen.ordner && (

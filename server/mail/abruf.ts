@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isReturnFolder } from "../../shared/api/documents.ts";
 import type { FetchResult, MailboxFolder, MailSource } from "../../shared/api/operations.ts";
+import { canWriteToMailbox } from "../../shared/mailbox-kinds.ts";
 import { decrypt, encrypt } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
@@ -10,23 +11,21 @@ import type { Umgebung } from "../dokumente/dokumente.ts";
 import { freigeben, herzschlag, sperren, TAKT_MS } from "./abruf-sperre.ts";
 import { type MailboxMessageAddress, queueMailboxAction } from "./actions.ts";
 import { fetchAllFolders } from "./all-folders.ts";
-import {
-  assertCompanyMailbox,
-  CompanyAccessError,
-  companyMailboxToken,
-  loadCompanyApp,
-  NO_COMPANY_ACCESS,
-} from "./company-access.ts";
+import { assertCompanyMailbox, loadCompanyApp } from "./company-access.ts";
+import { CompanyAccessError, NO_COMPANY_ACCESS } from "./company-access-error.ts";
+import { microsoftMailToken } from "./company-providers.ts";
 import { fetchFolder } from "./fetch-folder.ts";
+import { fetchGmailSource, GMAIL_READ_ONLY } from "./gmail-source.ts";
 import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
 import type { MailFolder } from "./mail-folders.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
-import { canStoreMail, type ImapStore } from "./mailbox-store.ts";
+import type { ImapStore } from "./mailbox-store.ts";
+import { missingMails } from "./missing-mails.ts";
 import { accessToken, type OAuthKonfig } from "./oauth.ts";
 import { abrufFehler } from "./pruefen.ts";
 import { returnedMail } from "./returned-mails.ts";
-import { type MailboxActionResult, runMailboxActions } from "./run-actions.ts";
+import { type Bearbeiten, type MailboxActionResult, runMailboxActions } from "./run-actions.ts";
 
 /** Ein geöffnetes Postfach; die Umsetzung mit imapflow steht in imapflow.ts, Tests nehmen eine eigene */
 export interface Postfach {
@@ -46,21 +45,13 @@ export interface Postfach {
   ablage?: ImapStore;
 }
 
+export type { Bearbeiten };
+
 /**
  * Ein Ordner des Kontos: id ist bei IMAP der volle Pfad, bei JMAP die Mailbox-ID; pfad zum Anzeigen; papierkorb, wenn
  * Verschieben dorthin wie Löschen gilt (trash-folders.ts)
  */
 export type Ordner = MailboxFolder;
-
-/** Aktionen an einer Mail im geöffneten Ordner; jede wirft, wenn der Server sie ablehnt */
-export interface Bearbeiten {
-  gibtEs(uid: number): Promise<boolean>;
-  /** Rohdaten der Mail, null, wenn es die UID im Ordner nicht mehr gibt */
-  roh(uid: number): Promise<Uint8Array | null>;
-  flagge(uid: number, flagge: "\\Seen" | "\\Flagged"): Promise<void>;
-  verschieben(uid: number, ziel: string): Promise<void>;
-  loeschen(uid: number): Promise<void>;
-}
 
 export interface Zugang {
   host: string;
@@ -81,6 +72,10 @@ export interface Zugang {
 export interface AbrufOptionen {
   abfragen?: Abfragen;
   oauth?: OAuthKonfig;
+  /** Pause, wenn Google die Anfragen begrenzt (gmail.ts); für Tests */
+  warten?: (ms: number) => Promise<unknown>;
+  /** Wie lange ein Abruf je Google-Postfach am Stück läuft (gmail-source.ts); für Tests */
+  abschnittMs?: number;
 }
 
 export type Oeffnen = (zugang: Zugang) => Promise<Postfach>;
@@ -101,7 +96,7 @@ export const QuelleEingabe = z.object({
 export type QuelleOhneGeheimnis = MailSource;
 export const ohneGeheimnis = ({ ciphertext: _, ...q }: typeof quellen.$inferSelect): QuelleOhneGeheimnis => ({
   ...q,
-  ablage: canStoreMail(q),
+  ablage: canWriteToMailbox(q),
 });
 
 export async function anlegen(
@@ -154,7 +149,9 @@ export async function oauthAnlegen(
 }
 
 export async function listen(db: Datenbank): Promise<QuelleOhneGeheimnis[]> {
-  return (await db.select().from(quellen).orderBy(quellen.erstelltAm)).map(ohneGeheimnis);
+  const missing = await missingMails(db);
+  const zeilen = await db.select().from(quellen).orderBy(quellen.erstelltAm);
+  return zeilen.map((q) => ({ ...ohneGeheimnis(q), refusedMails: missing.get(q.id) ?? 0 }));
 }
 
 /** Entfernt ein Postfach; "protokoll", wenn Aktionen im Postfach vorgemerkt oder protokolliert sind (append-only) */
@@ -215,8 +212,9 @@ export async function zugangZu(
   { abfragen, oauth }: AbrufOptionen = {},
 ): Promise<Zugang> {
   const zugang = { host: q.host, port: q.port, tls: q.tls, benutzer: q.benutzer, ordner: q.ordner };
+  if (!canWriteToMailbox(q)) throw new CompanyAccessError(GMAIL_READ_ONLY);
   if (q.firmenpostfachId) {
-    const token = await companyMailboxToken(await loadCompanyApp(db, schluessel, q.firmenpostfachId), abfragen);
+    const token = await microsoftMailToken((await loadCompanyApp(db, schluessel, q.firmenpostfachId)).app, abfragen);
     return { ...zugang, passwort: "", accessToken: token };
   }
   const geheimnis = await geheimnisZu(db, schluessel, q);
@@ -257,7 +255,9 @@ export async function abrufen(
   const takt = setInterval(() => void herzschlag(db, quelleId, inhaber).catch(() => {}), TAKT_MS);
   takt.unref();
   try {
-    return await abrufDurchfuehren(umgebung, schluessel, quelleId, oeffnen, optionen, inhaber);
+    const ergebnis = await abrufDurchfuehren(umgebung, schluessel, quelleId, oeffnen, optionen, inhaber);
+    const refused = (await missingMails(db)).get(quelleId);
+    return refused ? { ...ergebnis, refused } : ergebnis;
   } finally {
     clearInterval(takt);
     // Scheitert das Freigeben, räumt die Frist der Sperre auf; das Ergebnis des Abrufs bleibt
@@ -330,16 +330,19 @@ async function abrufDurchfuehren(
   try {
     // Das gespeicherte Geheimnis (Passwort oder Refresh-Token) gilt auch, wenn schon zugangZu scheitert
     geheimnisse = [await geheimnisZu(db, schluessel, q)];
+    const standSetzen = (stand: { jmapStand: string; vollabgleichAm?: Date }) =>
+      mitAkteur(db, akteur, (tx) => tx.update(quellen).set(stand).where(unveraendert));
+    const mitKennung = (roh: Uint8Array, id: string) => aufnehmen(roh, { folder: q.ordner, jmapId: id });
+    if (q.art === "gmail") {
+      const schritte = { aufnehmen: mitKennung, speichern: standSetzen };
+      if ((await fetchGmailSource(db, q, geheimnisse[0]!, schritte, optionen)).unfertig) ergebnis.unfertig = true;
+      return ergebnis;
+    }
     const zugang = await zugangZu(db, schluessel, q, akteur, optionen);
     geheimnisse.push(zugang.passwort, zugang.accessToken ?? "", zugang.refreshToken ?? "");
     if (q.art === "jmap") {
-      const stand = await jmapHolen(
-        zugang,
-        q.jmapStand,
-        (roh, jmapId) => aufnehmen(roh, { folder: q.ordner, jmapId }),
-        optionen.abfragen,
-      );
-      await mitAkteur(db, akteur, (tx) => tx.update(quellen).set({ jmapStand: stand }).where(unveraendert));
+      const stand = await jmapHolen(zugang, q.jmapStand, mitKennung, optionen.abfragen);
+      await standSetzen({ jmapStand: stand });
       return ergebnis;
     }
     postfach = await oeffnen(zugang);
@@ -361,6 +364,7 @@ async function abrufDurchfuehren(
         .set({
           letzterAbruf: new Date(),
           letzterFehler: ergebnis.fehler,
+          abrufUnfertig: ergebnis.unfertig ?? false,
           ...(ergebnis.fehler || ergebnis.deaktiviert ? {} : { letzterErfolg: new Date() }),
         })
         .where(unveraendert),

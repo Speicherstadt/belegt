@@ -8,9 +8,16 @@ import {
   listen as quellenListen,
   aktivSetzen as quelleSchalten,
 } from "../mail/abruf.ts";
-import { listMailboxFolders, loadMailboxActionLog, MailboxActionInput, setMailboxAction } from "../mail/actions.ts";
+import {
+  isReadOnlySource,
+  listMailboxFolders,
+  loadMailboxActionLog,
+  MailboxActionInput,
+  setMailboxAction,
+} from "../mail/actions.ts";
 import { listFetchedFolders } from "../mail/all-folders.ts";
-import { CompanyAccessError, NO_COMPANY_ACCESS } from "../mail/company-access.ts";
+import { CompanyAccessError, NO_COMPANY_ACCESS } from "../mail/company-access-error.ts";
+import { GMAIL_READ_ONLY } from "../mail/gmail-source.ts";
 import { MailboxInactiveError } from "../mail/mailbox-active.ts";
 import { fehlerGrund, GRUND_MELDUNG, verbindungPruefen } from "../mail/pruefen.ts";
 import { QuelleAenderung, aendern as quelleAendern } from "../mail/quelle-aendern.ts";
@@ -143,6 +150,7 @@ function abrufRouten(app: App, umgebung: AppUmgebung) {
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
     if (!umgebung.schluessel || !umgebung.oeffnen)
       return c.json({ fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" }, 503);
+    if (await isReadOnlySource(umgebung.db, id.data)) return c.json({ fehler: GMAIL_READ_ONLY }, 409);
     try {
       const ordner = await listMailboxFolders(umgebung, umgebung.schluessel, id.data, umgebung.oeffnen, {
         oauth: umgebung.oauth,
@@ -170,6 +178,8 @@ function aktionRouten(app: App, umgebung: AppUmgebung) {
         },
         400,
       );
+    if (eingabe.data.aktion !== "keine" && (await isReadOnlySource(umgebung.db, id.data)))
+      return c.json({ fehler: GMAIL_READ_ONLY }, 409);
     let ziel: Ordner | null = null;
     if (eingabe.data.aktion === "verschieben") {
       if (!umgebung.schluessel || !umgebung.oeffnen)
