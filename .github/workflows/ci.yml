@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@v7
       # Wie bei den E2E-Tests: Jede Testdatei legt ihre Datenbank neu an, und das wartet jedes Mal auf die Platte
       - name: PostgreSQL ohne fsync
-        run: docker exec ${{ job.services.postgres.id }} psql -U belegt -d belegt_test -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
+        run: docker exec ${{ job.services.postgres.id }} psql -v ON_ERROR_STOP=1 -U belegt -d belegt_test -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       # KoSIT-Validator aus deploy/validator für die Prüfung von E-Rechnungen; ohne VALIDATOR_TEST_URL würde der Test
       # dazu übersprungen. Als eigener Schritt, weil ein Dienst der CI ein fertiges Image bräuchte
       - name: Validator für E-Rechnungen
@@ -115,7 +115,7 @@ jobs:
         run: bunx playwright install-deps chromium
       # Nur die Testdatenbank: ohne fsync und synchrones Commit schreibt sie schneller
       - name: PostgreSQL ohne fsync
-        run: docker exec ${{ job.services.postgres.id }} psql -U belegt -d belegt_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
+        run: docker exec ${{ job.services.postgres.id }} psql -v ON_ERROR_STOP=1 -U belegt -d belegt_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       - run: bun run e2e --project=${{ matrix.projekt }} --shard=${{ matrix.teil }}/2
 
   # Ein Ergebnis für die Regeln auf main, egal in wie viele Teile die Tests zerfallen
