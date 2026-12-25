@@ -142,6 +142,8 @@ nicht für den Inhaber. Im ZIP steht sie in `nicht-enthalten.txt`.
 - Im Text für Anzeige, Suche, Ausschnitt, Vorschläge, Workflows, API und MCP stehen die Zeilen nicht, auch nicht für den
   Inhaber und auch nicht aus einer Mail, die direkt im Text einer anderen weitergeleitet ist. Bei älteren Mails, die nur
   HTML enthalten, kann die Adresse noch im Text stehen, weil dort die Zeilen fehlen.
+  Umgekehrt kann eine von Hand geschriebene Zeile „Bcc: …“ in Anzeige oder Suche fehlen: in hochgeladenen `.eml` jede am
+  Zeilenanfang, sonst nur zwischen zwei langen Strichlinien, wie sie weitergeleitete Mails haben. Im Original steht sie.
 - Dateien, die Belegt nicht als Mail liest, prüft es nicht: Outlook-Dateien (`.msg`) und Archive wie ZIP oder MBOX.
 
 Ein Dokument außerhalb gibt es für den Mitarbeiter nicht: Er findet es weder in Liste, Suche und Startseite noch über
