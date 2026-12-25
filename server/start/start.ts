@@ -5,6 +5,7 @@ import type { Angemeldet } from "../auth.ts";
 import { mitAkteur } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { quellen, startKacheln } from "../db/schema.ts";
+import { underHold } from "../einordnung/einordnung.ts";
 import { keptUntil } from "../einordnung/retention-extension.ts";
 import { missingMails } from "../mail/missing-mails.ts";
 import { laeufeListen as listImportRuns } from "../paperless/laeufe.ts";
@@ -158,12 +159,7 @@ async function operationsCounts(db: Datenbank): Promise<{
   }>(sql`
     select (select count(*) from loeschungen where bestaetigt_am is null) as antraege,
            (select count(*) from sperren where aufgehoben_am is null) as sperren,
-           (select count(*) from dokumente d
-              join lateral (select x.entstanden from einordnungen x where x.dokument_id = d.id
-                             order by x.erstellt_am desc, x.id desc limit 1) e on true
-             where not ${isDeleted}
-               and exists (select 1 from sperren s where s.aufgehoben_am is null
-                              and e.entstanden between s.von and s.bis)) as gesperrt,
+           (select count(*) from dokumente d where not ${isDeleted} and ${underHold}) as gesperrt,
            (select sum(groesse) from (select distinct on (d.sha256) d.groesse from dokumente d
                                        where not ${isDeleted}) f) as bytes,
            (select count(distinct d.sha256) from dokumente d where not ${isDeleted}) as dateien`);

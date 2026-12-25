@@ -34,11 +34,17 @@ export interface S3Konfig {
 }
 
 export interface SperrbarerSpeicher extends Dateispeicher {
+  /** Name des Objekts zu einem Hash, wie ihn auflisten nennt */
+  name(sha256: string): string;
+  /** Alle Originale im Bucket; was nicht wie eines heißt, gehört nicht Belegt */
+  auflisten(): AsyncIterable<{ art: "objekt"; name: string; geaendert: Date }>;
   /** Verlängert die Sperre der Datei bis zu diesem Zeitpunkt (verkürzen geht im Modus COMPLIANCE nicht) */
   sperren(sha256: string, bis: Date): Promise<void>;
 }
 
 export type Abfragen = (url: string, init: RequestInit) => Promise<Response>;
+
+type Objekt = { Key: string; LastModified: string };
 
 const xml = new XMLParser({ removeNSPrefix: true, parseTagValue: false, processEntities: false });
 
@@ -71,6 +77,29 @@ function hochladenDaten(k: S3Konfig, bytes: Uint8Array, sha256: string) {
   return { kopf, body: new Uint8Array(nutzlast) };
 }
 
+/** Die Antwort, oder ein Fehler mit dem, was der Server ablehnt */
+const pruefen = async (res: Response, was: string) => {
+  if (res.ok) return res;
+  // Nur Code und Status, nicht der ganze Text: der kann Kennungen des Kontos enthalten
+  const code = /<Code>([^<]+)<\/Code>/.exec(await res.text().catch(() => ""))?.[1];
+  throw new Error(`S3 ${was}: ${res.status}${code ? ` ${code}` : ""}`);
+};
+
+/** Alle Originale im Bucket, Seite für Seite; `fetchPage` liefert die Antwort auf eine Abfrage am Bucket */
+async function* listOriginals(fetchPage: (query: string) => Promise<string>) {
+  const next = { token: "" };
+  do {
+    const page = next.token ? `&continuation-token=${encodeURIComponent(next.token)}` : "";
+    const { ListBucketResult: list } = xml.parse(await fetchPage(`?list-type=2${page}`)) as {
+      ListBucketResult?: { Contents?: Objekt | Objekt[]; NextContinuationToken?: string };
+    };
+    for (const o of [list?.Contents ?? []].flat())
+      if (/^[0-9a-f]{2}\/[0-9a-f]{64}$/.test(o.Key))
+        yield { art: "objekt" as const, name: o.Key, geaendert: new Date(o.LastModified) };
+    next.token = list?.NextContinuationToken ?? "";
+  } while (next.token);
+}
+
 export function s3Speicher(k: S3Konfig, abfragen: Abfragen = fetch): SperrbarerSpeicher {
   if (k.pfadHmac && !k.schluessel?.length) throw new Error("S3_PFAD_HMAC erfordert S3_SCHLUESSEL");
   const aws = new AwsClient({
@@ -96,13 +125,6 @@ export function s3Speicher(k: S3Konfig, abfragen: Abfragen = fetch): SperrbarerS
       ...shortRequestLimit(url, signiert.method, k.shortLimitMs),
     });
   }
-  const pruefen = async (res: Response, was: string) => {
-    if (res.ok) return res;
-    // Nur Code und Status, nicht der ganze Text: der kann Kennungen des Kontos enthalten
-    const code = /<Code>([^<]+)<\/Code>/.exec(await res.text().catch(() => ""))?.[1];
-    throw new Error(`S3 ${was}: ${res.status}${code ? ` ${code}` : ""}`);
-  };
-
   /** Liest die Datei gestreamt (bei Verschlüsselung entschlüsselt) und vergleicht ihren Klartext-Hash */
   async function dateiPruefen(sha256: string): Promise<"ok" | "fehlt" | "beschädigt"> {
     const res = await senden(adresse(schluessel(sha256)));
@@ -119,6 +141,14 @@ export function s3Speicher(k: S3Konfig, abfragen: Abfragen = fetch): SperrbarerS
 
   return {
     pfad: (sha256) => `s3://${k.bucket}/${schluessel(sha256)}`,
+
+    name: schluessel,
+
+    auflisten: () =>
+      listOriginals(async (query) => {
+        const res = await pruefen(await senden(adresse("", query).replace(/\/\?/, "?")), "Auflisten");
+        return res.text();
+      }),
 
     pruefen: dateiPruefen,
 

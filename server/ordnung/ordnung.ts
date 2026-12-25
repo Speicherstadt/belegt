@@ -94,10 +94,17 @@ export const konflikt = (meldung: string) => Object.assign(new Error(meldung), {
 export const istKonflikt = (err: unknown): err is Error & { konflikt: true } =>
   err instanceof Error && "konflikt" in err;
 
-/** Doppelter Name (eindeutiger Index ohne Groß- und Kleinschreibung) als verständlicher Konflikt */
-export async function eindeutig<T>(arbeit: Promise<T>): Promise<T> {
+/**
+ * Schreibt in eine Liste mit eindeutigen Namen (Index ohne Groß- und Kleinschreibung); ein doppelter ist ein
+ * verständlicher Konflikt. Die Sperre des Audit-Logs kommt vor dem Eintrag im Index: Ein Import, der sie hält und
+ * denselben Namen anlegt, wartete sonst im Kreis.
+ */
+export async function eindeutig<T>(db: Datenbank, akteur: string, arbeit: (tx: Tx) => Promise<T>): Promise<T> {
   try {
-    return await arbeit;
+    return await mitAkteur(db, akteur, async (tx) => {
+      await lockAuditLog(tx);
+      return arbeit(tx);
+    });
   } catch (err) {
     const e = err as { code?: string; cause?: { code?: string } };
     if ((e.code ?? e.cause?.code) === "23505") throw konflikt("Den Namen gibt es schon");
@@ -166,7 +173,7 @@ export async function tagsListen(db: Datenbank, sicht?: Sicht): Promise<(Tag & {
 }
 
 export async function tagAnlegen(db: Datenbank, eingabe: z.infer<typeof TagEingabe>, akteur: string): Promise<Tag> {
-  const [neu] = await eindeutig(mitAkteur(db, akteur, (tx) => tx.insert(tags).values(eingabe).returning()));
+  const [neu] = await eindeutig(db, akteur, (tx) => tx.insert(tags).values(eingabe).returning());
   return neu!;
 }
 
@@ -176,9 +183,7 @@ export async function tagAendern(
   eingabe: z.infer<typeof TagAenderung>,
   akteur: string,
 ): Promise<Tag | null> {
-  const [t] = await eindeutig(
-    mitAkteur(db, akteur, (tx) => tx.update(tags).set(eingabe).where(eq(tags.id, id)).returning()),
-  );
+  const [t] = await eindeutig(db, akteur, (tx) => tx.update(tags).set(eingabe).where(eq(tags.id, id)).returning());
   return t ?? null;
 }
 
@@ -229,7 +234,7 @@ export async function dokumenttypAnlegen(
   eingabe: z.infer<typeof DokumenttypEingabe>,
   akteur: string,
 ): Promise<Dokumenttyp> {
-  const [neu] = await eindeutig(mitAkteur(db, akteur, (tx) => tx.insert(dokumenttypen).values(eingabe).returning()));
+  const [neu] = await eindeutig(db, akteur, (tx) => tx.insert(dokumenttypen).values(eingabe).returning());
   return neu!;
 }
 
@@ -239,8 +244,8 @@ export async function dokumenttypAendern(
   eingabe: z.infer<typeof DokumenttypAenderung>,
   akteur: string,
 ): Promise<Dokumenttyp | null> {
-  const [t] = await eindeutig(
-    mitAkteur(db, akteur, (tx) => tx.update(dokumenttypen).set(eingabe).where(eq(dokumenttypen.id, id)).returning()),
+  const [t] = await eindeutig(db, akteur, (tx) =>
+    tx.update(dokumenttypen).set(eingabe).where(eq(dokumenttypen.id, id)).returning(),
   );
   return t ?? null;
 }
@@ -263,7 +268,7 @@ export async function felderListen(db: Datenbank | Tx): Promise<Feld[]> {
 }
 
 export async function feldAnlegen(db: Datenbank, eingabe: z.infer<typeof FeldEingabe>, akteur: string): Promise<Feld> {
-  const [neu] = await eindeutig(mitAkteur(db, akteur, (tx) => tx.insert(felder).values(eingabe).returning()));
+  const [neu] = await eindeutig(db, akteur, (tx) => tx.insert(felder).values(eingabe).returning());
   return neu as Feld;
 }
 
@@ -274,23 +279,21 @@ export async function feldAendern(
   eingabe: z.infer<typeof FeldAenderung>,
   akteur: string,
 ): Promise<Feld | null> {
-  return eindeutig(
-    mitAkteur(db, akteur, async (tx) => {
-      const [feld] = await tx.select().from(felder).where(eq(felder.id, id)).for("update");
-      if (!feld) return null;
-      if (eingabe.optionen) {
-        if (feld.typ !== "auswahl") throw konflikt("Optionen gibt es nur bei einem Auswahlfeld");
-        const genutzt = await tx
-          .selectDistinct({ wert: feldwerte.wertText })
-          .from(feldwerte)
-          .where(eq(feldwerte.feldId, id));
-        const fehlt = genutzt.map((g) => g.wert).filter((w) => w !== null && !eingabe.optionen!.includes(w));
-        if (fehlt.length) throw konflikt(`Noch genutzt: ${fehlt.join(", ")}`);
-      }
-      const [neu] = await tx.update(felder).set(eingabe).where(eq(felder.id, id)).returning();
-      return neu as Feld;
-    }),
-  );
+  return eindeutig(db, akteur, async (tx) => {
+    const [feld] = await tx.select().from(felder).where(eq(felder.id, id)).for("update");
+    if (!feld) return null;
+    if (eingabe.optionen) {
+      if (feld.typ !== "auswahl") throw konflikt("Optionen gibt es nur bei einem Auswahlfeld");
+      const genutzt = await tx
+        .selectDistinct({ wert: feldwerte.wertText })
+        .from(feldwerte)
+        .where(eq(feldwerte.feldId, id));
+      const fehlt = genutzt.map((g) => g.wert).filter((w) => w !== null && !eingabe.optionen!.includes(w));
+      if (fehlt.length) throw konflikt(`Noch genutzt: ${fehlt.join(", ")}`);
+    }
+    const [neu] = await tx.update(felder).set(eingabe).where(eq(felder.id, id)).returning();
+    return neu as Feld;
+  });
 }
 
 export function feldLoeschen(db: Datenbank, id: string, akteur: string): Promise<boolean> {

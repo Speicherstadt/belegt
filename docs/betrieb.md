@@ -272,7 +272,7 @@ Ergebnis und Fehler stehen auf der Startseite unter „Betrieb“, unter „Prü
 in der Verfahrensdokumentation (Tabelle `backup_status`, nur ergänzen, mit Audit-Log; die App kann sie nur lesen). Der
 Container ist ungesund, wenn das letzte Backup fehlschlug oder zwei Tage keins durchlief.
 
-**Wiederherstellen** ersetzt Datenbank und Originale vollständig; gibt es die Datenbank nicht mehr (neuer Server), legt
+**Wiederherstellen** ersetzt Datenbank und Originale vollständig, auch durch einen älteren Stand; gibt es die Datenbank nicht mehr (neuer Server), legt
 es sie an:
 
 ```bash
@@ -283,8 +283,10 @@ docker compose up -d
 ```
 
 Vor dem Ersetzen spielt `restore` die Sicherung in eine eigene Datenbank ein und prüft sie wie der Test-Restore. Meldet
-die Prüfung etwas, bleibt alles, wie es war. Gibt es keine bessere Sicherung, etwa weil nur einzelne Originale
-beschädigt sind, stellt `restore latest --trotz-befunden` trotzdem wieder her. Der Start danach vergibt die Rechte der
+die Prüfung etwas, bleibt alles, wie es war, ebenso, wenn der Platz für die Originale nicht reicht: Sie kommen zuerst
+neben die bisherigen, dafür braucht das Volume `dokumente` Platz für alles, was dort fehlt oder anders ist. Gibt es keine bessere Sicherung, etwa weil nur einzelne Originale
+beschädigt sind, stellt `restore latest --trotz-befunden` trotzdem wieder her; ein Original, das hier heil und in der
+Sicherung beschädigt ist oder fehlt, bleibt dabei. Der Start danach vergibt die Rechte der
 App-Rolle neu (auf einem neuen Server die Rolle vorher anlegen, siehe
 [Getrennte Datenbankrollen](#getrennte-datenbankrollen)). Dann unter „Prüfung“ mit „Auch alle Dateien prüfen“ prüfen.
 Text, Vorschau und durchsuchbares PDF, die wegen einer fehlenden oder beschädigten Datei ausblieben, erzeugt der Worker

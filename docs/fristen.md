@@ -40,7 +40,7 @@ Ein neues Dokument liegt im Eingang, bis es eingeordnet ist. Auf seiner Seite w�
 entstanden, empfangen oder abgesandt wurde; Belegt rechnet daraus die Frist und speichert sie mit. Vor dem Speichern
 zeigt das Formular, bis wann das Dokument aufbewahrt wird und ob eine Sperre greift; der Server rechnet mit denselben
 Regeln wie beim Speichern, und Mitarbeiter bekommen keinen Sperr-Hinweis. Jede Einordnung ist versiegelt. Eine Änderung kommt als neue Version dazu, die alte
-bleibt im Verlauf; es gilt die neueste.
+bleibt im Verlauf; es gilt die zuletzt gespeicherte.
 
 ## Die Seite Fristen
 
@@ -86,7 +86,9 @@ Einordnung. Mit S3 und Object Lock sperrt Belegt die Datei bis zum Fristende: Ei
 
 Eine Sperre hält alle Dokumente, die in ihrem Zeitraum entstanden sind, auch nach Fristende fest, etwa während einer
 Betriebsprüfung oder eines Rechtsstreits. Grund und Zeitraum lassen sich nicht ändern; eine Sperre wird einmal
-aufgehoben und bleibt mit dem Zeitpunkt im Verlauf. Die Seite Fristen zählt, was im Archiv und im Eingang liegt, was
+aufgehoben und bleibt mit dem Zeitpunkt im Verlauf. Sie gilt für jedes Entstehungsdatum, das ein Dokument je hatte: Ein
+anderes Datum nimmt es nicht aus der Sperre. Auch wer nur einen Tippfehler korrigiert, kann das Dokument deshalb erst
+löschen, wenn die Sperre aufgehoben ist. Die Seite Fristen zählt, was im Archiv und im Eingang liegt, was
 gesperrt ist und was gelöscht werden dürfte.
 
 ## Löschen
@@ -98,8 +100,11 @@ endgültigen Schritt fragt Belegt nach (bei „Löschung bestätigen“ mit Häk
 „Jetzt löschen“ nach einer Rückfrage sofort; war es je anders eingeordnet, gilt der normale Antrag mit zweiter Person.
 
 Ob gelöscht werden darf, prüft Postgres bei Antrag und Bestätigung selbst: Einordnung vorhanden, Frist abgelaufen
-(Tag in Deutschland) oder frei, keine Verlängerung, die noch gilt, keine offene Sperre, zwei Personen. Nach der Bestätigung ist die Datei entfernt, außer
-ein anderes Dokument hat denselben Inhalt; der aus ihr gelesene Text und die Kopfdaten einer E-Rechnung sind es
+(Tag in Deutschland) oder frei, keine Verlängerung, die noch gilt, keine offene Sperre über einem seiner bisherigen Daten, zwei Personen. Einordnungen,
+Verlängerungen und Löschungen laufen dabei nacheinander: Was gespeichert ist oder gerade gespeichert wird, hält eine
+spätere Bestätigung auf. Nach der Bestätigung ist die Datei entfernt, außer
+ein anderes Dokument hat denselben Inhalt; endet der Server vorher oder lehnt der Speicher ab, holt der Worker es
+stündlich nach; der aus ihr gelesene Text und die Kopfdaten einer E-Rechnung sind es
 immer, auch in der Suche. Den Text einer gelöschten Mail zeigt und findet Belegt nicht mehr, auch
 nicht im Z3-Export. In der Datenbank bleibt er in der Zeile der Mail, in Siegel und Audit-Log, die sich nicht ändern lassen. Absender, Empfänger, Betreff
 und [Zustellungen](eingang.md#umschlag) gehören zum Löschnachweis. Die Zeile mit Hash, Angaben und Verlauf bleibt als Löschnachweis,
