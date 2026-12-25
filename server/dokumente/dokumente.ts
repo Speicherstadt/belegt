@@ -15,7 +15,7 @@ import { combineMailFilters } from "../ordnung/mail-filter.ts";
 import { tagMitNamen } from "../ordnung/ordnung.ts";
 import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { ausschnittAus } from "./ausschnitt.ts";
-import { bestHits, ids, latestClassification, rowsOf, searchHits } from "./search.ts";
+import { bestHits, idList, ids, latestClassification, rowsOf, searchHits } from "./search.ts";
 
 /** Was ein Modul braucht: Datenbank und Speicher kommen von außen, nie aus globalen Variablen */
 export interface Umgebung {
@@ -110,7 +110,7 @@ function withMailShortcuts(abfrage: ListenAbfrage): ListenAbfrage {
 const GROUPS_WITHOUT_CLASSIFICATION: Gruppe[] = ["alle", "geloescht", "erechnung_ungueltig"];
 
 /**
- * WITH, FROM und WHERE der Liste. Die Suche geht über den Volltext (Postgres, deutsch: „Rechnungen“ findet „Rechnung“) aus
+ * WITH und FROM der Liste, mit Suchtext nur aus den passenden, sichtbaren Treffern (matches). Die Suche geht über den Volltext (Postgres, deutsch: „Rechnungen“ findet „Rechnung“) aus
  * Dateiname, Einordnung, Mail, Tags, Dokumenttyp und Textfeldern, dazu über Teile von Dateiname und Titel (findet auch
  * „_100%“ oder Teilwörter), über die Archivnummer („ASN 123“) und auf Wunsch über Notizen (server/dokumente/search.ts).
  */
@@ -119,16 +119,23 @@ function listenQuelle(
   sort?: SortOrder,
 ) {
   // Die neueste Einordnung je Dokument kostet bei vielen Treffern am meisten: nur, wenn Gruppe oder Sortierung sie braucht
-  const classified = !GROUPS_WITHOUT_CLASSIFICATION.includes(gruppe) || sort === "titel" || sort === "frist";
-  const text = suche.trim();
-  const source = sql`
-      from ${text ? rowsOf(sql`dokumente`, "id", ids("hits")) : sql`dokumente`} d
-      join archivnummern a on a.dokument_id = d.id
-      ${classified ? latestClassification : sql``}
-     where ${gruppenBedingung(gruppe, heute)}
+  const grouped = GROUPS_WITHOUT_CLASSIFICATION.includes(gruppe) ? sql`` : latestClassification;
+  const sorted = sort === "titel" || sort === "frist" ? latestClassification : sql``;
+  const numbers = sql`join archivnummern a on a.dokument_id = d.id`;
+  const conditions = sql`${gruppenBedingung(gruppe, heute)}
        and ${filterBedingung(ordnung, umschlag)}
        and ${sichtBedingung("d.id", sicht)}`;
-  return { text, source, hits: text ? searchHits(text, { sicht, notes: notizen }) : sql`` };
+  const text = suche.trim();
+  if (!text) {
+    const classified = grouped === latestClassification ? grouped : sorted;
+    return { text, hits: sql``, source: sql`from dokumente d ${numbers} ${classified} where ${conditions}` };
+  }
+  const matches = sql`select d.id from ${rowsOf(sql`dokumente`, "id", ids("hits"))} d ${grouped} where ${conditions}`;
+  return {
+    text,
+    hits: sql`${searchHits(text, { sicht, notes: notizen })}, ${idList("matches", matches)}`,
+    source: sql`from ${rowsOf(sql`dokumente`, "id", ids("matches"))} d ${numbers} ${sorted}`,
+  };
 }
 
 /** Wie viele Dokumente die Liste mit dieser Suche und diesen Filtern hat, über alle Seiten */

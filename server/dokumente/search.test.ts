@@ -148,6 +148,34 @@ describe.skipIf(!testDatenbankUrl)("Wege der Suche und beste Treffer", () => {
     ]);
   });
 
+  it("Rang nutzt bei Anhängen fremder Mails nur deren eigenen Text, auch wenn nur Name oder Notiz trifft", async () => {
+    const own = await t.sql.begin(async (tx) => {
+      await tx`select set_config('belegt.actor', 'test', true)`;
+      const [{ id: own }] = (await tx`insert into tags (name) values ('Ablage') returning id`) as unknown as [
+        { id: string },
+      ];
+      const add = async (n: number, name: string) => {
+        const [d] = await tx`insert into dokumente (sha256, groesse, mime_type, dateiname, quelle, eingegangen_am)
+          values (${`f${String(n).padStart(63, "0")}`}, 1, 'application/pdf', ${name}, 'upload', ${`2026-05-0${n}T10:00:00Z`}) returning id`;
+        return d!.id as string;
+      };
+      const mail = await add(1, "Rundschreiben.eml");
+      await tx`insert into mails (dokument_id, verweise, von, an, kopie, betreff, text)
+        values (${mail}, '{}', 'a@example.org', '{}', '{}', 'Umzug Büroschlüssel', 'x')`;
+      const file = await add(2, "Plan-Büroschl-alt.pdf");
+      await tx`insert into mail_anhaenge (mail_dokument_id, anhang_dokument_id, eingebettet) values (${mail}, ${file}, false)`;
+      for (const d of [file, await add(3, "Plan-Büroschl-neu.pdf")]) {
+        await tx`insert into dokument_tags (dokument_id, tag_id) values (${d}, ${own})`;
+        await tx`insert into notizen (dokument_id, text, erstellt_von) values (${d}, 'Umzug Büroschlüssel Zettel', 'test')`;
+      }
+      return own;
+    });
+    const rest = { sicht: scope({ tags: [own] }), sortierung: "treffer" as const };
+    // Beide treffen gleich gut, also das zuletzt Eingegangene zuerst
+    for (const suche of ["Umzug Büroschlüssel Zettel", "Zettel Lohn or Zettel Umzug", "Büroschl"])
+      expect(await search(suche, rest), suche).toEqual(["Plan-Büroschl-neu", "Plan-Büroschl-alt"]);
+  });
+
   it("beste Treffer: Titel und Dateiname zuerst, dann der Text nach Häufigkeit; sonst zuletzt Eingegangenes", async () => {
     expect(await search("Fahrrad")).toEqual(["scan-4", "scan-3", "scan-2", "scan-1"]);
     expect(await search("Fahrrad", { sortierung: "treffer" })).toEqual(["scan-1", "scan-3", "scan-2", "scan-4"]);

@@ -6,8 +6,10 @@ import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 
 /*
  * Die Suche der Liste (server/dokumente/dokumente.ts): welche Dokumente ein Suchtext trifft und welche davon zuerst
- * kommen. Jede Zwischenmenge rechnet Postgres einmal aus (idList) und geht dann von den Treffern zu den Dokumenten. Das
- * hängt nicht daran, wie gut es ihre Zahl schätzt; lag es daneben, durchsuchte es die Treffer für jedes Dokument neu.
+ * kommen. Postgres geht immer von den Treffern zu den Dokumenten: Jede Zwischenmenge, zuletzt die sichtbaren Treffer,
+ * rechnet es einmal aus (idList), und erst zu denen holt es Nummer und Einordnung. In einer einzigen Abfrage ging es
+ * die Treffer für jedes Dokument neu durch, sobald es ihre Zahl falsch schätzte, etwa ohne Statistik zu leeren Tabellen
+ * (Test in server/dokumente/search-speed.test.ts).
  * d ist die Zeile aus dokumente, e ihre neueste Einordnung.
  */
 
@@ -41,6 +43,8 @@ export const idList = (name: string, query: SQL) =>
   sql`${sql.raw(name)} (ids) as materialized (select array(${query}))`;
 export const ids = (name: string) => sql`(select unnest(ids) from ${sql.raw(name)})`;
 
+const NO_IDS = sql`select null::uuid where false`;
+
 /**
  * Die Zeilen einer Tabelle zu den IDs aus query. Mit offset 0 prüft Postgres die übrigen Bedingungen erst danach: Eine
  * Sicht mit hohen Anlaufkosten verleitet es sonst dazu, die ganze Tabelle mit allen IDs zu vergleichen
@@ -53,7 +57,7 @@ export const foreignFiles = (query: SQL, sicht?: Sicht) =>
   sicht
     ? sql`select x.anhang_dokument_id from ${rowsOf(sql`mail_anhaenge`, "anhang_dokument_id", query)} x
            where not ${sichtBedingung("x.mail_dokument_id", sicht)}`
-    : sql`select null::uuid where false`;
+    : NO_IDS;
 
 /** IDs der Dokumente, deren Dateiname oder heutiger Titel den Text enthält, auch als Teil eines Worts */
 function nameIds(text: string): SQL {
@@ -70,17 +74,17 @@ function nameIds(text: string): SQL {
  * für sich, damit der Volltext seinen Index nutzt; mit OR über alle Wege liest Postgres jeden Suchtext des Archivs.
  *
  * Bei foreign_files entscheidet allein der eigene Text. Wer nur Wörter sucht, trifft damit höchstens weniger als mit
- * dem vollen Text, es genügen also dessen Treffer. Mit Ausschluss oder Wortfolge (exact) gilt das nicht, dann kommen
+ * dem vollen Text, es genügen also die Treffer (der Rang braucht auch die aus Name und Notiz). Mit Ausschluss oder Wortfolge (exact) gilt das nicht, dann kommen
  * alle Anhänge in Frage.
  */
 export function searchHits(text: string, { sicht, notes }: { sicht?: Sicht; notes: boolean }): SQL {
-  const candidates = sql`${ids("full_text")}
+  const candidates = sql`${ids("full_text")} union ${ids("named")} union ${ids("noted")}
     union select anhang_dokument_id from mail_anhaenge where (select exact from question)`;
   const ways = [
     ids("named"),
     sql`select t.id from (${ids("full_text")}) t (id) where t.id not in ${ids("foreign_files")}`,
     sql`select x.dokument_id from archivnummern x where x.nummer = ${archivnummerAus(text)}`,
-    ...(notes ? [noteMatchIds(text)] : []),
+    ids("noted"),
     ...(sicht
       ? [
           sql`select d.id from (${ids("foreign_files")}) f (id) join dokumente d on d.id = f.id ${latestClassification}
@@ -93,6 +97,7 @@ export function searchHits(text: string, { sicht, notes }: { sicht?: Sicht; note
       select q as query, q::text ~ '[!<]' as exact from websearch_to_tsquery('german', ${text}) q),
     ${idList("named", nameIds(text))},
     ${idList("full_text", sql`select st.dokument_id from question q join suchtexte st on st.vektor @@ q.query`)},
+    ${idList("noted", notes ? noteMatchIds(text) : NO_IDS)},
     ${idList("foreign_files", foreignFiles(candidates, sicht))},
     ${idList("hits", sql.join(ways, sql` union `))}`;
 }
@@ -101,7 +106,7 @@ export function searchHits(text: string, { sicht, notes }: { sicht?: Sicht; note
 const RANKED_HITS = 3_000;
 
 /**
- * IDs für „Beste Treffer“ aus source (FROM und WHERE der Liste): die gesuchte Archivnummer, dann Titel und Dateinamen
+ * IDs für „Beste Treffer“ aus source (FROM der Liste): die gesuchte Archivnummer, dann Titel und Dateinamen
  * mit dem Suchtext, dann alles nach ts_rank, worin ein Wort aus Titel oder Dateiname am meisten zählt (Gewicht A),
  * zuletzt nach Eingang. Auch der Rang von foreign_files kommt nur aus ihrem eigenen Text.
  */
