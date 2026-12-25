@@ -133,6 +133,7 @@
   "event_seal": "Sealed",
   "event_other": "{aktion}",
   "doc_not_found": "This document does not exist.",
+  "doc_load_failed": "This document cannot be opened right now.",
   "audit_check": "Check now",
   "audit_ok": "Chain intact, all seals match.",
   "audit_problems": [
@@ -1862,6 +1863,7 @@
   "company_mail_remove_title": "Remove company access?",
   "company_mail_remove_text": "Belegt deletes the app’s secret and the list of mailboxes. Archived mail stays. Remove or deactivate connected mailboxes under “Mailboxes” first.",
   "company_mail_removed": "Company access removed.",
+  "access_log_not_logged": "Belegt could not log the access, so it does not show the document. Try again in a moment.",
   "access_log_change_saved": "Your change is saved. Belegt could not log the access, so it does not show the new state. Reload the page in a moment.",
   "access_log_title": "Access log",
   "access_log_intro": "Records who opens or downloads which document, including through API tokens and workflows. Without IP addresses or search terms. Only you see it, under “Accesses” and in a document’s history.",

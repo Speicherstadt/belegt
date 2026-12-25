@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpEndpoint, runTool, toolError } from "@speicherstadt/mcp";
-import { accessorOf, CHANGE_SAVED, recordAccesses } from "../access-log/access-log.ts";
+import { accessorOf, CHANGE_SAVED, NOT_LOGGED, recordAccesses } from "../access-log/access-log.ts";
 import type { Angemeldet } from "../auth.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { MAX_UPLOAD, VERSION } from "../runtime.ts";
@@ -51,8 +51,8 @@ export function mcpEndpunkt(umgebung: Umgebung, erlaubteHerkunft: string) {
                 // Erst eintragen, dann antworten: Ohne Eintrag bekommt das Programm nichts (server/access-log/)
                 if (w.accesses)
                   await recordAccesses(umgebung.db, accessorOf(nutzer), "mcp", [(args as { id: string }).id]).catch(
-                    (err) => {
-                      throw w.schreibt ? toolError(CHANGE_SAVED) : err;
+                    () => {
+                      throw toolError(w.schreibt ? CHANGE_SAVED : NOT_LOGGED);
                     },
                   );
                 return result;

@@ -212,6 +212,8 @@ Personen sehen auf jeder Seite, dass und wie lange protokolliert wird, also auch
   notfalls ab. Wer einen Export abbricht, hat deshalb womöglich Einträge zu Mails, die nicht mehr ankamen, aber nie Inhalt ohne
   Eintrag. Beim Setzen von Tags und Feldern ist die Änderung trotz `503` gespeichert; das sagt
   die Meldung (`code`: `saved_not_logged`), und sie steht im Audit-Log.
+  Ist die ganze Datenbank nur lesbar, etwa weil der Speicher voll ist, gibt Belegt bei eingeschaltetem Protokoll keine
+  Dokumente heraus, und ausschalten lässt es sich dann auch nicht: Zuerst muss die Datenbank wieder schreiben können.
 - **Löschen**: Der Worker löscht jeden Eintrag nach der Frist, auch wenn das Protokoll inzwischen aus ist. Eine kürzere Frist
   löscht Älteres gleich beim Speichern, eine längere auch für vorhandene Einträge. Das Protokoll steht in einer eigenen Tabelle neben der Hash-Kette, die
   Kette bleibt beim Löschen gültig.

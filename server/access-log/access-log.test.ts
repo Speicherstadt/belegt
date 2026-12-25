@@ -9,7 +9,7 @@ import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
 import { weitergeben } from "../weitergabe/weitergabe.ts";
 import { workflowsAusfuehren } from "../workflows/ausfuehren.ts";
-import { deleteExpiredAccesses } from "./access-log.ts";
+import { deleteExpiredAccesses, NOT_LOGGED } from "./access-log.ts";
 
 /*
  * Zugriffsprotokoll (docs/zugaenge.md#zugriffsprotokoll): ausgeschaltet kein Eintrag, eingeschaltet je Weg und Dokument
@@ -371,14 +371,14 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll gegen Postgres", { timeout
       for (const pfad of [`/api/dokumente/${a}`, `/api/dokumente/${a}/datei`]) {
         const res = await t.anfrage(pfad, {}, inhaber);
         expect(res.status).toBe(503);
-        expect(Object.keys(await res.json())).toEqual(["fehler"]);
+        expect(await res.json()).toEqual({ fehler: NOT_LOGGED, code: "not_logged" });
         expect(res.headers.get("content-disposition")).toBeNull();
       }
       const link = await t.anfrage(`/api/dokumente/${a}/freigabe`, { method: "POST" }, inhaber);
       expect(link.status).toBe(503);
       expect(await link.text()).not.toContain("office.example");
       const text = await (await mcp("dokument_text", { id: a })).json();
-      expect(text.result.isError).toBe(true);
+      expect(text.result).toEqual({ isError: true, content: [{ type: "text", text: NOT_LOGGED }] });
       // Das ZIP trägt ein, was es gerade einpackt: Es bricht ab, statt ohne Eintrag weiterzumachen
       await expect((await t.anfrage(`/api/dokumente/zip?ids=${a}`, {}, inhaber)).arrayBuffer()).rejects.toThrow();
       // Der Z3-Export beginnt mit den Texten der Mails; ohne deren Einträge gibt es ihn nicht

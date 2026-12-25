@@ -98,3 +98,27 @@ test("Zugriffe protokollieren: einschalten, am Dokument und in der Liste sehen, 
   await bereich.getByRole("button", { name: "Ausschalten" }).click();
   await expect(bereich.getByRole("status")).toHaveText("Ausgeschaltet. Belegt hält keine Zugriffe fest.");
 });
+
+test("Dokument öffnen bei gestörtem Protokoll: Die Seite nennt den Grund und versucht es erneut", async ({
+  page,
+}, info) => {
+  const name = `gestoert-${info.project.name}.pdf`;
+  const { id } = await (
+    await page.request.post("/api/dokumente", {
+      multipart: { datei: { name, mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.7\n% ${name}\n`) } },
+    })
+  ).json();
+  // Die Antwort des Servers bei gestörtem Protokoll prüft server/access-log/access-log.test.ts
+  await page.route(`**/api/dokumente/${id}`, (route) =>
+    route.fulfill({ status: 503, json: { fehler: "nicht protokolliert", code: "not_logged" } }),
+  );
+  await page.goto(`/dokumente/${id}`);
+  await expect(page.getByRole("heading", { name: "Dieses Dokument lässt sich gerade nicht öffnen." })).toBeVisible();
+  await expect(page.getByText("Belegt konnte den Zugriff nicht protokollieren")).toBeVisible();
+  await expect(page.getByText("Dieses Dokument gibt es nicht.")).toHaveCount(0);
+  expect(await passt(page)).toBe(true);
+  await axeHellUndDunkel(page, "gestörtes Protokoll");
+  await page.unroute(`**/api/dokumente/${id}`);
+  await page.getByRole("button", { name: "Erneut versuchen" }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+});

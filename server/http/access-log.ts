@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { matchedRoutes } from "hono/route";
-import { SAVED_NOT_LOGGED } from "../../shared/access-log.ts";
+import { ACCESS_NOT_LOGGED, SAVED_NOT_LOGGED } from "../../shared/access-log.ts";
 import {
   AccessFilter,
   AccessLogInput,
@@ -23,7 +23,9 @@ async function replaceResponse(c: Context, fehler: string, status: 404 | 503, co
   c.res = c.json({ fehler, code }, status);
 }
 const withhold = (c: Context, saved = false) =>
-  saved ? replaceResponse(c, CHANGE_SAVED, 503, SAVED_NOT_LOGGED) : replaceResponse(c, NOT_LOGGED, 503);
+  saved
+    ? replaceResponse(c, CHANGE_SAVED, 503, SAVED_NOT_LOGGED)
+    : replaceResponse(c, NOT_LOGGED, 503, ACCESS_NOT_LOGGED);
 
 /** Das Muster der Route, die geantwortet hat: die erste passende, die keine Middleware ist (zip steht vor :id) */
 const handledBy = (c: Context) => matchedRoutes(c).find((r) => r.method !== "ALL")?.path;

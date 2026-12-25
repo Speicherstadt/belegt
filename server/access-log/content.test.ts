@@ -5,6 +5,7 @@ import { AUDIT_BLOCK, selectAuditLog } from "../export/z3-audit.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
+import { NOT_LOGGED } from "./access-log.ts";
 import { ROUTE_RULES } from "./routes.ts";
 
 /*
@@ -83,7 +84,7 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll: Inhalt ohne Datei", { tim
       try {
         const res = await t.anfrage(EVERYTHING, {}, advisor);
         expect([res.status, res.headers.get("content-disposition")]).toEqual([503, null]);
-        expect(Object.keys(await res.json())).toEqual(["fehler"]);
+        expect(await res.json()).toEqual({ fehler: NOT_LOGGED, code: "not_logged" });
         expect(await accesses()).toEqual([]);
       } finally {
         await t.sql`drop trigger test_nein on zugriffe`;

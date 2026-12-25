@@ -107,6 +107,22 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll beim Zurücklegen einer Ma
     expect(inFolder(user)).toBe(1);
   });
 
+  it("legt nichts ab, wenn ein anderer Vorgang übernimmt, während der Eintrag dauert", async () => {
+    const user = "uebernommen@example.org";
+    const quelle = await source(user);
+    const id = await archive(mailRoh(8, "zugriff"));
+    await t.sql`create function test_uebernahme() returns trigger language plpgsql
+      as 'begin delete from zuruecklegen_sperren; return new; end'`;
+    await t.sql`create trigger test_uebernahme before insert on zugriffe
+      for each row execute function test_uebernahme()`;
+    try {
+      expect((await giveBack(id, quelle)).status).toBe(409);
+    } finally {
+      await t.sql`drop trigger test_uebernahme on zugriffe`;
+    }
+    expect(inFolder(user)).toBe(0);
+  });
+
   it("legt bei ausgeschaltetem Protokoll ab, ohne etwas einzutragen", async () => {
     await send("/api/zugriffsprotokoll", { an: false, tage: 30 }, "PUT");
     const quelle = await source("aus@example.org");
