@@ -10,7 +10,8 @@ Unter **Verfahrensdokumentation** erzeugt Belegt die Verfahrensdokumentation (Go
 Erfassung, Einordnung und Fristen, Unveränderbarkeit (mit der Datenbankanmeldung der App und ihren wirksamen
 Rechten je Art von Tabelle), Löschung, Zugriff und Betrieb mit der Datensicherung: Ziel, Rhythmus, letzte
 Sicherung und letzter Test-Restore, wie der [Backup-Container](betrieb.md#sichern) sie eingetragen hat, und die
-[Benachrichtigungen](betrieb.md#benachrichtigungen) mit ihren eingeschalteten Anlässen. Zur Erfassung gehören die
+[Benachrichtigungen](betrieb.md#benachrichtigungen) mit ihren eingeschalteten Anlässen, dazu der [Hinweis auf neue
+Versionen](betrieb.md#neue-version), wenn er an ist. Zur Erfassung gehören die
 Erkennung [doppelter Dateien](eingang.md#doppelte-dateien) und, wenn eingerichtet, die [Prüfung von
 E-Rechnungen](betrieb.md#erechnung-pruefen) mit dem KoSIT-Validator. Was Belegt selbst tut, Postfächer (bei einem
 [Firmenzugang](eingang.md#firmenpostfaecher) jedes angebundene mit Adresse, von den übrigen nur die Zahl),

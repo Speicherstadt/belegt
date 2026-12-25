@@ -140,6 +140,25 @@ describe.skipIf(!testDatenbankUrl)("Inhalte gegen Postgres", { timeout: 30_000 }
     expect(i.textLaenge).toBeGreaterThan(0);
   });
 
+  it("nennt gelesene und alle Seiten nur, wenn die Texterkennung nicht das ganze PDF gelesen hat", async () => {
+    const d = await hochladen(await pdf("Langer Scan"), "langer-scan.pdf");
+    const nachSeiten = async (ocr: boolean, seiten: number | null, fehler: string | null = null) => {
+      await t.sql`insert into inhalte (dokument_id, ocr, fehler) values (${d.id}, ${ocr}, ${fehler})
+        on conflict (dokument_id) do update set ocr = excluded.ocr, fehler = excluded.fehler`;
+      await t.sql`delete from vorschaubilder where dokument_id = ${d.id}`;
+      await t.sql`insert into vorschaubilder (dokument_id, seiten) values (${d.id}, ${seiten})`;
+      return (await (await als(`/api/dokumente/${d.id}/inhalt`)).json()).ocrSeiten;
+    };
+    expect(await nachSeiten(true, 51)).toEqual({ gelesen: 50, gesamt: 51 });
+    expect(await nachSeiten(true, 50)).toBeNull();
+    // Text aus der Datei ist vollständig, ohne Text gibt es nichts zu sagen, ohne Seitenzahl weiß Belegt es nicht
+    expect(await nachSeiten(false, 51)).toBeNull();
+    expect(await nachSeiten(true, 51, "abgebrochen")).toBeNull();
+    expect(await nachSeiten(true, null)).toBeNull();
+    await t.sql`delete from vorschaubilder where dokument_id = ${d.id}`;
+    expect((await (await als(`/api/dokumente/${d.id}/inhalt`)).json()).ocrSeiten).toBeNull();
+  });
+
   it("vergisst den gelesenen Text eines gelöschten Dokuments, auch in der Suche", async () => {
     const d = await hochladen(await pdf("Schlafzimmerkommode Rechnung"), "kommode.pdf");
     await inhalteErzeugen(t);

@@ -217,3 +217,26 @@ test("ein frisch angelegter Freigabelink bleibt nicht beim Wechsel zu einem ande
   await expect(page.getByRole("heading", { level: 1, name: erstes })).toBeVisible();
   await expect(page.getByTestId("einmalwert")).toHaveCount(0);
 });
+
+test("ein langer Scan sagt, wie viele Seiten die Texterkennung gelesen hat", async ({ page }, info) => {
+  const id = await hochladen(page, `langer-scan-${info.project.name}.pdf`, await pdf("Scan"));
+  // Wann der Server das meldet, prüft server/inhalt/inhalt.test.ts; hier steht es an der richtigen Stelle
+  await page.route(`**/api/dokumente/${id}/inhalt`, (route) =>
+    route.fulfill({
+      json: {
+        erechnung: null,
+        fehler: null,
+        ocr: true,
+        ocrSeiten: { gelesen: 50, gesamt: 63 },
+        textLaenge: 900,
+        pruefung: null,
+      },
+    }),
+  );
+  await page.goto(`/dokumente/${id}`);
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  await expect(angaben).toContainText(
+    "Texterkennung nur für die ersten 50 von 63 Seiten, der Rest ist nicht durchsuchbar",
+  );
+  await axeHellUndDunkel(page);
+});

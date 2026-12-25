@@ -56,3 +56,32 @@ test("die Prüfung zeigt die wirksamen Rechte der App-Rolle und die Sicherung", 
   await expect(sicherung.getByRole("alert")).toContainText("1 Befund:");
   await axe(page);
 });
+
+test("der Inhaber schaltet den Hinweis auf neue Versionen ein und wieder aus", async ({ page }) => {
+  // Der E2E-Server fragt nie bei GitHub; die Antwort trägt der Test ein wie sonst der Worker
+  const sql = postgres(basis, { max: 1, onnotice: () => {} });
+  try {
+    await sql`insert into versionspruefung (id, versucht_am, geprueft_am, neueste) values (1, now(), now(), '99.1.0')
+      on conflict (id) do update set versucht_am = now(), geprueft_am = now(), neueste = '99.1.0'`;
+  } finally {
+    await sql.end();
+  }
+  await page.goto("/");
+  const betrieb = page.getByRole("region", { name: "Betrieb" });
+  const hinweise = betrieb.getByRole("link", { name: "Release-Hinweise zu 99.1.0" });
+  await betrieb.getByText("Hinweis auf neue Versionen: aus").click();
+  await expect(betrieb).toContainText("GitHub sieht die IP-Adresse deines Servers");
+  await expect(hinweise).toHaveCount(0);
+  await betrieb.getByRole("button", { name: "Einschalten" }).click();
+  await expect(betrieb).toContainText("Belegt 99.1.0 ist da");
+  await expect(betrieb).toContainText("Sichere vor dem Update.");
+  await expect(hinweise).toHaveAttribute("href", "https://github.com/Speicherstadt/belegt/releases/tag/v99.1.0");
+  await axe(page);
+
+  await page.reload();
+  await expect(hinweise).toBeVisible();
+  await betrieb.getByText("Hinweis auf neue Versionen: an").click();
+  await betrieb.getByRole("button", { name: "Ausschalten" }).click();
+  await expect(betrieb).toContainText("Hinweis auf neue Versionen: aus");
+  await expect(hinweise).toHaveCount(0);
+});

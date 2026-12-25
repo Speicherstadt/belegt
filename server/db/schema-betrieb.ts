@@ -105,3 +105,30 @@ export const kettenpruefungen = pgTable(
     check("kettenpruefungen_ok", sql`${t.ok} = (${t.befunde} = 0)`),
   ],
 );
+
+/**
+ * Hinweis auf neue Versionen (docs/betrieb.md#neue-version): ob Belegt danach fragt. Genau eine Zeile, protokolliert; die
+ * App ändert sie, löscht sie aber nie (server/db/rollen.ts).
+ */
+export const versionCheckSettings = pgTable(
+  "versionspruefung_einstellungen",
+  {
+    id: smallint("id").primaryKey().default(1),
+    an: boolean("an").notNull().default(false),
+    geaendertAm: timestamp("geaendert_am", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("versionspruefung_einstellungen_eine_zeile", sql`${t.id} = 1`)],
+);
+
+/** Letzter Versuch und letzte Antwort; höchstens eine Zeile, nicht im Audit-Log, weil sie sich täglich ändert */
+export const versionCheckState = pgTable(
+  "versionspruefung",
+  {
+    id: smallint("id").primaryKey().default(1),
+    versuchtAm: timestamp("versucht_am", { withTimezone: true }).notNull(),
+    geprueftAm: timestamp("geprueft_am", { withTimezone: true }),
+    /** Höchste stabile Version, etwa 0.2.0 */
+    neueste: text("neueste"),
+  },
+  (t) => [check("versionspruefung_eine_zeile", sql`${t.id} = 1`)],
+);

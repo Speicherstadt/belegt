@@ -28,7 +28,21 @@ test("nach Fristende: Inhaber beantragt, die Steuerberatung bestätigt, übrig b
   await expect(loeschung.getByRole("button", { name: "Löschung bestätigen" })).toHaveCount(0);
   const dokumentUrl = page.url();
 
-  await page.goto("/zugaenge");
+  // Solange niemand sonst bestätigen darf, nennt die Übersicht den Weg. Zugänge aus anderen Tests zählen hier nicht
+  await page.route("**/api/zugaenge", async (route) => {
+    const res = await route.fetch();
+    const liste = await res.json();
+    await route.fulfill({
+      response: res,
+      json: { ...liste, zugaenge: liste.zugaenge.filter((z: { rolle: string }) => z.rolle === "inhaber") },
+    });
+  });
+  await page.goto("/fristen");
+  const offene = page.getByRole("region", { name: "Offene Löschungen" });
+  await expect(offene).toContainText("Du bist hier die einzige Person, die bestätigen darf.");
+  await page.unroute("**/api/zugaenge");
+  await offene.getByRole("link", { name: "Zugänge" }).click();
+  await expect(page).toHaveURL(/\/zugaenge$/);
   await page.getByLabel("Rolle").selectOption("steuerberatung");
   await page.getByRole("button", { name: "Einladen" }).click();
   const link = await page.getByTestId("einmalwert").locator("code").textContent();

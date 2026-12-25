@@ -23,6 +23,7 @@ import { backupState } from "../operations/backup.ts";
 import { laeufeFuerVerfahrensdoku } from "../paperless/laeufe.ts";
 import { letztePruefung } from "../pruefung/kette.ts";
 import { loadSettings as einstellungenLaden } from "../settings/settings.ts";
+import { describeVersionCheck } from "../version-check/version-check.ts";
 import { workflowsBeschreiben } from "../workflows/beschreibung.ts";
 import { listen as zeitstempelListen } from "../zeitstempel/zeitstempel.ts";
 import { listen as tokensListen } from "../zugang/tokens.ts";
@@ -155,6 +156,7 @@ export async function verfahrensdoku(
     zugriffTexte,
     meldungen,
     letzterLauf,
+    versionCheck,
   ] = await Promise.all([
     einstellungenLaden(db),
     zugaengeBeschreiben(db),
@@ -175,6 +177,7 @@ export async function verfahrensdoku(
     zugriffBeschreiben(db),
     benachrichtigungenBeschreiben(db, mail),
     letztePruefung(db),
+    describeVersionCheck(db),
   ]);
   const rechte = rechteBeschreiben(zugriff);
   const allgemein = angabenAbsaetze(e, ["rechtsform", "anschrift", "verantwortlich", "aufbewahrungsort"]);
@@ -286,6 +289,7 @@ export async function verfahrensdoku(
         ...betrieb.absaetze,
         ...sicherungBeschreiben(sicherung),
         meldungen,
+        ...versionCheck,
       ],
       luecken: betrieb.luecken,
     }),
