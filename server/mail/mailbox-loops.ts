@@ -19,6 +19,10 @@ const errorMessage = (err: unknown) => (err instanceof Error ? err.message : Str
 async function pollMailboxesOnce(umgebung: Umgebung, schluessel: Buffer, optionen: AbrufOptionen): Promise<boolean> {
   const results = await alleAbrufen(umgebung, schluessel, imapOeffnen, optionen);
   for (const [name, e] of Object.entries(results)) {
+    if (e.laeuft) {
+      console.log(`Abruf ${name}: läuft schon in einem anderen Prozess oder wurde unterbrochen, später noch einmal`);
+      continue;
+    }
     const existingAttachments = e.anhaengeVorhanden ? `, ${e.anhaengeVorhanden} Anhänge schon im Archiv` : "";
     console.log(
       `Abruf ${name}: ${e.neu} neu, ${e.doppelt} doppelt${existingAttachments}${e.unfertig ? ", noch nicht fertig" : ""}${e.refused ? `, ${e.refused} nicht angekommen` : ""}${e.fehler ? `, Fehler: ${e.fehler}` : ""}`,

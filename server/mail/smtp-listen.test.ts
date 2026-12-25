@@ -74,6 +74,23 @@ describe.skipIf(!testDatenbankUrl)("SMTP-Journal als eigener Prozess", { timeout
     }
   });
 
+  it("endet bei SIGTERM, bevor Docker es abbricht, und verabschiedet offene Verbindungen", async () => {
+    const port = await freePort();
+    const { child, log } = start(port);
+    try {
+      await listening(log, port);
+      const idle = connect(port, "127.0.0.1");
+      const received: string[] = [];
+      idle.on("data", (d) => received.push(String(d)));
+      await once(idle, "data");
+      child.kill("SIGTERM");
+      await vi.waitFor(() => expect(child.exitCode).toBe(0), 9_000);
+      expect(received.join("")).toContain("421 ");
+    } finally {
+      child.kill("SIGKILL");
+    }
+  });
+
   it.skipIf(!opensslDa)("läuft weiter, wenn eine einzelne Verbindung scheitert (TLS, Abbruch)", async () => {
     const folder = await mkdtemp(join(tmpdir(), "belegt-smtp-"));
     const [key, cert] = [join(folder, "key.pem"), join(folder, "cert.pem")];

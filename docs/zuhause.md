@@ -132,8 +132,9 @@ den VPS:
 RESTIC_REPOSITORY=sftp:restic@10.8.0.1:/srv/restic/belegt
 ```
 
-Dafür in `compose.yml` bei den Diensten `backup` und `restore` die Zeile mit `~/.ssh` einkommentieren und den Schlüssel dieses Benutzers
-beim Benutzer `restic` auf dem VPS eintragen. Ebenso geht ein S3-Speicher bei einem Anbieter (`s3:…`). Das
+Dafür bei den Diensten `backup` und `restore` den Ordner `~/.ssh` in
+[`compose.override.yml`](betrieb.md#eigene-volumes) einhängen und den Schlüssel dieses Benutzers beim
+Benutzer `restic` auf dem VPS eintragen. Ebenso geht ein S3-Speicher bei einem Anbieter (`s3:…`). Das
 `RESTIC_PASSWORD` und `.env` gehören zusätzlich an einen Ort außerhalb des Hauses, sonst lässt sich die Sicherung
 nicht öffnen.
 

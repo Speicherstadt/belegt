@@ -117,7 +117,10 @@ describe("Liste bei GitHub", () => {
     const get = await serve((_req, res) => {
       res.write("[");
     });
-    await expect(fetchNewestVersion(get, { timeoutMs: 200 })).rejects.toThrow();
+    // Vitest läuft unter Node; dessen fetch verliert mit redirect „error“ manchmal den Abbruch, sobald die Antwort begonnen
+    // hat. Bun, unter dem Belegt läuft, tut das nicht
+    const follow: typeof get = (url, init) => get(url, { ...init, redirect: "follow" });
+    await expect(fetchNewestVersion(follow, { timeoutMs: 200 })).rejects.toThrow();
     stop();
   });
 

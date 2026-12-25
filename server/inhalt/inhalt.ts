@@ -9,6 +9,8 @@ import type { Umgebung } from "../dokumente/dokumente.ts";
 import { looksLikeMail } from "../mail/bcc.ts";
 import { withoutBcc } from "../mail/mail-head.ts";
 import { eingedeutscht, pdfText, voruebergehend } from "../pdf/leser.ts";
+import { loadOriginal } from "../speicher/original.ts";
+import { isUnavailable } from "../unavailable.ts";
 import { type ERechnung, eRechnungLesen, speicherbar } from "./erechnung.ts";
 import { ausfuehren, bildText, MAX_SEITEN, ocrVerfuegbar, pdfScanText } from "./ocr.ts";
 
@@ -142,7 +144,8 @@ const isMailFile = (d: { mime_type: string; dateiname: string | null }) =>
  * Liest die Inhalte der Dokumente, die noch keine haben (PDF und XML, mit Texterkennung auch Bilder; nicht gelöscht).
  * Kommt die Texterkennung später dazu, liest es Scans und Bilder ohne Text noch einmal. Läuft im Worker, damit der
  * Upload schnell bleibt und jeder Weg ins Archiv erfasst ist. Ein Fehler wird festgehalten, damit dieselbe Datei
- * nicht in jedem Lauf wieder scheitert. leser ist der Leser für PDFs; Tests geben einen mit engen Grenzen.
+ * nicht in jedem Lauf wieder scheitert; antwortet der Speicher nicht, endet der Lauf ohne Eintrag. leser ist der Leser
+ * für PDFs; Tests geben einen mit engen Grenzen.
  */
 export async function inhalteErzeugen(
   { db, speicher }: Umgebung,
@@ -173,10 +176,11 @@ export async function inhalteErzeugen(
      order by d.eingegangen_am limit ${stapel}`);
   let gelesen = 0;
   let fehler = 0;
+  const transient: string[] = [];
   for (const d of offen) {
     try {
-      const bytes = await speicher.laden(d.sha256);
-      const g = await lesenImKind(new Uint8Array(bytes), d.mime_type, { ocr, zeitlimit, leser });
+      const bytes = await loadOriginal({ db, speicher }, d.sha256);
+      const g = await lesenImKind(bytes, d.mime_type, { ocr, zeitlimit, leser });
       const text = isMailFile(d) ? withoutBcc(g.text, true) : g.text;
       const werte = { text, erechnung: g.erechnung, ocr: g.ocr ?? false, fehler: null, erzeugtAm: new Date() };
       await db
@@ -186,7 +190,11 @@ export async function inhalteErzeugen(
       gelesen++;
     } catch (err) {
       // Nicht die Schuld der Datei (Herunterfahren, zu viele Aufträge): beim nächsten Lauf noch einmal
-      if (voruebergehend(err)) continue;
+      if (voruebergehend(err)) {
+        transient.push((err as Error).message);
+        continue;
+      }
+      if (isUnavailable(err)) return { gelesen, fehler, meldung: err.message };
       // Die Meldung eines Datenbankfehlers enthält die Parameter, also den Text; sie gehört nicht in die Zeile
       const meldung = speicherbar(
         (err instanceof Error && !(err.cause || "code" in err) ? err.message : "Nicht lesbar")
@@ -200,7 +208,7 @@ export async function inhalteErzeugen(
       fehler++;
     }
   }
-  return { gelesen, fehler };
+  return { gelesen, fehler, ...(transient[0] && { meldung: transient[0] }) };
 }
 
 /**
