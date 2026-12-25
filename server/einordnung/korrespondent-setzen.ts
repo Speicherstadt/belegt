@@ -38,21 +38,26 @@ export async function listedCorrespondent(
     .select()
     .from(korrespondenten)
     .where(sql`lower(${korrespondenten.name}) = lower(${name.trim().slice(0, 300)})`);
-  if (!k || !sicht?.bereich) return k ?? null;
+  return k && (await isListed(db, k.id, sicht, documentId)) ? k : null;
+}
+
+/** Ob ein Korrespondent in der Liste des Mitarbeiters steht oder schon am Dokument documentId (listedCorrespondent) */
+export async function isListed(db: Datenbank | Tx, id: string, sicht?: Sicht, documentId?: string): Promise<boolean> {
+  if (!sicht?.bereich) return true;
   if (documentId) {
     const [current] = await db
       .select({ id: dokumentKorrespondenten.korrespondentId })
       .from(dokumentKorrespondenten)
       .where(eq(dokumentKorrespondenten.dokumentId, documentId));
-    if (current?.id === k.id) return k;
+    if (current?.id === id) return true;
   }
   const { nurEigeneMails, korrespondenten: allowed } = sicht.bereich;
-  if (!nurEigeneMails) return !allowed.length || allowed.includes(k.id) ? k : null;
+  if (!nurEigeneMails) return !allowed.length || allowed.includes(id);
   const [used] = await db.execute(sql`
-    select 1 from dokument_korrespondenten dk where dk.korrespondent_id = ${k.id}
+    select 1 from dokument_korrespondenten dk where dk.korrespondent_id = ${id}
        and not exists (select 1 from loeschungen l where l.dokument_id = dk.dokument_id and l.bestaetigt_am is not null)
        and ${sichtBedingung("dk.dokument_id", sicht)} limit 1`);
-  return used ? k : null;
+  return !!used;
 }
 
 /** Setzt den Korrespondenten eines Dokuments (null entfernt ihn); derselbe noch einmal ändert nichts */

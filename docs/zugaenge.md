@@ -166,7 +166,8 @@ Mit dem Recht **lesen** öffnet und lädt er Dokumente herunter und liest Notize
 zusätzlich Dokumente auf, ordnet sie ein, setzt Tags, Typ, Korrespondent und Felder (auch für mehrere zugleich) und
 schreibt Notizen. Eine Änderung, nach der das Dokument außerhalb seines Sichtbereichs läge, lehnt Belegt ab und ändert
 nichts; das darf nur der Inhaber. Ebenso, wenn er danach eine Mail sähe, die er bisher nicht sieht, weil ihr Anhang nun in
-seinen Sichtbereich fiele. Was er selbst hochlädt, sieht er, bis es einen Tag, Typ oder Korrespondenten bekommt; danach gilt sein
+seinen Sichtbereich fiele. Einen Korrespondenten setzt er nur aus seiner Liste; den, den das Dokument schon hat, darf er stehen
+lassen. Was er selbst hochlädt, sieht er, bis es einen Tag, Typ oder Korrespondenten bekommt; danach gilt sein
 Sichtbereich wie für alle anderen Dokumente. Lädt er eine Datei hoch, die schon im Archiv liegt, erfährt er bei einem Dokument
 außerhalb seines Sichtbereichs nur, dass sie vorliegt, ohne Archivnummer.
 

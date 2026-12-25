@@ -74,7 +74,9 @@ export async function einordnenIn(
     : sicht?.bereich
       ? await listedCorrespondent(tx, name, sicht, dokumentId)
       : await korrespondentMitNamen(tx, name);
-  if (name && !korrespondent) throw nurFuerInhaber(NEUER_KORRESPONDENT);
+  // Das Formular schickt den Namen aus der letzten Einordnung mit, auch wenn ihn das Dokument nicht mehr hat: Er bleibt
+  const kept = name && !korrespondent ? ((await aktuelle(tx, dokumentId))?.korrespondent ?? null) : null;
+  if (name && !korrespondent && kept?.toLowerCase() !== name.toLowerCase()) throw nurFuerInhaber(NEUER_KORRESPONDENT);
   const [neu] = await tx
     .insert(einordnungen)
     .values({
@@ -83,7 +85,7 @@ export async function einordnenIn(
       entstanden: eingabe.entstanden,
       fristBis: frist.bis,
       titel: eingabe.titel || null,
-      korrespondent: korrespondent?.name ?? null,
+      korrespondent: korrespondent?.name ?? kept,
     })
     .returning();
   if (korrespondent) await korrespondentSetzen(tx, dokumentId, korrespondent.id);

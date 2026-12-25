@@ -158,6 +158,34 @@ describe.skipIf(!testDatenbankUrl)("Vorschläge im Sichtbereich", { timeout: 60_
     expect(await classify("Druckerei", other)).toEqual({ status: 409, message: NEUER_KORRESPONDENT });
   });
 
+  it("lässt den Namen aus der letzten Einordnung stehen, auch wenn das Dokument keinen Korrespondenten mehr hat", async () => {
+    const other = await employee("alter-name", { korrespondenten: [listed], mailadressen: ["info@example.org"] });
+    expect((await classify("Druckerei", owner)).status).toBe(201);
+    expect((await post(`/api/dokumente/${file}/ordnung`, { korrespondent: null })).status).toBe(200);
+    expect((await classify("Druckerei", other)).status).toBe(201);
+    const read = await (await t.anfrage(`/api/dokumente/${file}`, {}, other)).json();
+    expect(read.einordnung.korrespondent).toBe("Druckerei");
+    expect(read.korrespondent).toBeNull();
+    expect((await classify("Stadtwerke", other)).status).toBe(201);
+    expect(await classify("Druckerei", other)).toEqual({ status: 409, message: NEUER_KORRESPONDENT });
+  });
+
+  it("wendet beim Ordnen dieselbe Regel an wie beim Einordnen", async () => {
+    const other = await employee("ordnen", { korrespondenten: [listed], mailadressen: ["info@example.org"] });
+    const all = await (await t.anfrage("/api/korrespondenten", {}, owner)).json();
+    const printer = all.find((k: { name: string }) => k.name === "Druckerei").id;
+    const assign = (korrespondent: string | null, cookie: string) =>
+      post(`/api/dokumente/${file}/ordnung`, { korrespondent }, cookie);
+    expect((await assign(listed, owner)).status).toBe(200);
+    const refused = await assign(printer, other);
+    expect([refused.status, (await refused.json()).fehler]).toEqual([409, NEUER_KORRESPONDENT]);
+    expect((await assign(listed, other)).status).toBe(200);
+    expect((await assign(printer, owner)).status).toBe(200);
+    // Den das Dokument schon hat, darf er noch einmal schicken
+    expect((await assign(printer, other)).status).toBe(200);
+    expect((await assign(listed, owner)).status).toBe(200);
+  });
+
   it("nennt den Verkäufer einer E-Rechnung nur, wenn er in der Liste des Zugangs steht", async () => {
     const invoice = { profil: "x", nummer: "RE-1", verkaeufer: "Druckerei" };
     await t.sql`insert into inhalte (dokument_id, text, erechnung) values (${file}, '', ${JSON.stringify(invoice)}::jsonb)`;
