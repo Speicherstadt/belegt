@@ -1,21 +1,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CircleAlert, Info, Lock } from "lucide-react";
-import { type ChangeEvent, useEffect, useState } from "react";
+import { type ChangeEvent, useState } from "react";
 import { ApiFehler, type Art, api } from "../lib/api.ts";
 import { ARTEN, artHilfe } from "../lib/arten.ts";
 import { tag } from "../lib/format.ts";
 import { retentionKeys } from "../lib/keys.ts";
+import { useDelayed } from "../lib/use-delayed.ts";
 import { m } from "../paraglide/messages.js";
-
-/** Wert, der sich erst 300 ms nach der letzten Änderung ändert */
-function useVerzoegert<T>(wert: T): T {
-  const [spaeter, setSpaeter] = useState(wert);
-  useEffect(() => {
-    const t = setTimeout(() => setSpaeter(wert), 300);
-    return () => clearTimeout(t);
-  }, [wert]);
-  return spaeter;
-}
 
 type Datumsfelder = { entstanden: string; freiwilligBis: string };
 
@@ -56,7 +47,7 @@ export function FristVorschau({
   entstanden: string;
   freiwilligBis: string;
 }) {
-  const [a, e, bis] = [useVerzoegert(art), useVerzoegert(entstanden), useVerzoegert(freiwilligBis)];
+  const [a, e, bis] = [useDelayed(art), useDelayed(entstanden), useDelayed(freiwilligBis)];
   // Beim Tippen des Jahres meldet das Feld Zwischenwerte wie 0002-03-12: Die Eingabe ist noch nicht fertig
   const fehlt = (datum: string) => !datum || Number(datum.slice(0, 4)) < 1000;
   const ohneDatum = fehlt(e) || (a === "freiwillig" && fehlt(bis));

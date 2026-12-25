@@ -5,6 +5,7 @@ import type { RetentionOverview, RetentionPreview } from "../../shared/api/opera
 import { RETENTION_KINDS, type RetentionKind, retentionEnd, statutoryYears } from "../../shared/retention.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
+import { runWithoutJit } from "../db/run-without-jit.ts";
 import { einordnungen, sperren } from "../db/schema.ts";
 import { changeWithinScope, NEUER_KORRESPONDENT, nurFuerInhaber, type Sicht } from "../zugang/sicht.ts";
 import { korrespondentMitNamen, korrespondentSetzen, listedCorrespondent } from "./korrespondent-setzen.ts";
@@ -215,7 +216,9 @@ export type Uebersicht = RetentionOverview;
  * (oder frei), nicht gesperrt und nicht mehr verlängert; gelöscht wird trotzdem nur nach Bestätigung (§ 147 Abs. 3 Satz 5 AO).
  */
 export async function uebersicht(db: Datenbank, heute: string): Promise<Uebersicht> {
-  const zeilen = await db.execute<{ art: string | null; anzahl: string; gesperrt: string; loeschbar: string }>(sql`
+  const zeilen = await runWithoutJit<{ art: string | null; anzahl: string; gesperrt: string; loeschbar: string }>(
+    db,
+    sql`
     with aktuell as (
       select d.id, e.art, e.entstanden, e.frist_bis,
              exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null) as geloescht,
@@ -227,7 +230,8 @@ export async function uebersicht(db: Datenbank, heute: string): Promise<Uebersic
     select art, count(*) as anzahl,
            count(*) filter (where gesperrt) as gesperrt,
            count(*) filter (where art is not null and not gesperrt and unverlaengert and (frist_bis is null or frist_bis < ${heute}::date)) as loeschbar
-      from aktuell where not geloescht group by art`);
+      from aktuell where not geloescht group by art`,
+  );
   const jeArt: Record<string, number> = {};
   let gesamt = 0;
   let offen = 0;

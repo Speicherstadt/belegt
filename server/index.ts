@@ -77,10 +77,11 @@ const app = createApp({
   importMax: env.IMPORT_MAX_GB * 1024 ** 3,
   mail: mailAusEnv(env),
   oberflaeche: frontendDirectory,
+  longRequest: (req, idleSeconds) => server.timeout(req, idleSeconds),
 });
 
 // Große Anfragen nur für den Export aus Paperless-ngx; alle anderen begrenzt die App selbst (server/app.ts)
-Bun.serve({
+const server = Bun.serve({
   port: env.PORT,
   fetch: (req, server) => {
     clientAddresses.set(req, server.requestIP(req)?.address);

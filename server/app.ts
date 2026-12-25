@@ -14,6 +14,7 @@ import { freigabeRouten } from "./http/freigabe.ts";
 import { fristvorlagenRouten } from "./http/fristvorlagen.ts";
 import { type App, type AppUmgebung, MAX_UPLOAD, VERSION } from "./http/gemeinsam.ts";
 import { kontoRouten } from "./http/konto.ts";
+import { longRequestMiddleware } from "./http/long-requests.ts";
 import { mailRouten } from "./http/mail.ts";
 import { notizenRouten } from "./http/notizen.ts";
 import { oauthRouten } from "./http/oauth.ts";
@@ -85,6 +86,8 @@ export function createApp(umgebung?: AppUmgebung) {
 
     // Zuerst die Anmeldung, dann die Größe, dann die Bereiche: Die Grenze liest eine Anfrage ohne Längenangabe ganz ein
     zugangPruefen(app, umgebung);
+
+    longRequestMiddleware(app, umgebung);
 
     // Um alle Bereiche herum: Was sie herausgeben, steht vorher im Zugriffsprotokoll, wenn der Inhaber es einschaltet
     accessLogMiddleware(app, umgebung);

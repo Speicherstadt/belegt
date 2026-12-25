@@ -28,12 +28,24 @@ function Gruppe({ titel, children }: { titel: string; children: ReactNode }) {
 
 const eintrag = "flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-subtle";
 
-/** Die Treffer unter der Suche in der Kopfzeile; fertig schließt sie, wenn jemand einem Link folgt */
-export function GlobalSearchResults({ suche, fertig }: { suche: string; fertig: () => void }) {
+/**
+ * Die Treffer unter der Suche in der Kopfzeile; solange waiting gilt, noch ohne Anfrage nach Dokumenten. fertig schließt
+ * sie, wenn jemand einem Link folgt
+ */
+export function GlobalSearchResults({
+  suche,
+  waiting,
+  fertig,
+}: {
+  suche: string;
+  waiting: boolean;
+  fertig: () => void;
+}) {
   const dokumente = useQuery({
     queryKey: documentKeys.quickSearch(suche),
     queryFn: () => api.dokumente(suche, "alle", "", 1, HOECHSTENS, "treffer"),
     staleTime: 10_000,
+    enabled: !waiting,
   });
   const tags = useTags();
   const korrespondenten = useCorrespondents();
@@ -58,7 +70,7 @@ export function GlobalSearchResults({ suche, fertig }: { suche: string; fertig: 
     },
   ];
   const nichts =
-    !gefunden.length && !ordnung.some((g) => g.treffer.length) && !dokumente.isFetching && !dokumente.error;
+    !gefunden.length && !ordnung.some((g) => g.treffer.length) && !waiting && !dokumente.isFetching && !dokumente.error;
 
   return (
     <div className="absolute top-11 right-0 left-0 z-30 rounded-lg border border-border bg-bg p-1 shadow-lg">

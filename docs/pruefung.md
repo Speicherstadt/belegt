@@ -24,6 +24,12 @@ arbeitet ([Getrennte Datenbankrollen](betrieb.md#getrennte-datenbankrollen)), so
 wirksamen Rechte je Tabelle, so wie die Datenbank sie meldet. Daneben steht der Stand der
 [Sicherung](betrieb.md#sichern): letztes Backup, letzter bestandener Test-Restore und Fehler.
 
+Bei einem großen Archiv dauert die Prüfung länger, bei 50.000 Dokumenten mit 540.000 Einträgen im Audit-Log etwa 20
+Sekunden; dasselbe gilt für die Verfahrensdokumentation, die sie mit ausführt. Aus **Prüfung** und Verfahrensdokumentation
+läuft immer nur eine zugleich: Wer währenddessen eine anfordert, bekommt das Ergebnis der nächsten, nie das einer
+älteren. Ein Reverse Proxy davor muss so lange auf die Antwort warten
+([Große Archive](betrieb.md#grosse-archive)).
+
 ## Tägliche Prüfung { #taegliche-pruefung }
 
 Der Worker prüft Hash-Kette, Kopf, Siegel und Abgleich einmal am Tag und speichert Zeitpunkt, Ergebnis, Befunde und die

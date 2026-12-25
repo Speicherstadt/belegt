@@ -1,16 +1,16 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Datenbank } from "../db/client.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { type Sicht, sichtBedingung } from "./sicht.ts";
+import { type Sicht, sichtBedingung, sichtbareIds } from "./sicht.ts";
 
 /*
  * Ob ein Zugang ein einzelnes Dokument sieht, fragt jedes Vorschaubild. Der Weg „few“ sucht darum vom Dokument aus über
  * die Indizes; der Test liest den Plan, statt die Zeit zu messen.
  */
-describe.skipIf(!testDatenbankUrl)("Sicht auf ein einzelnes Dokument", () => {
+describe.skipIf(!testDatenbankUrl)("Rechenweg der Sicht", () => {
   let t: Awaited<ReturnType<typeof testApp>>;
   let db: Datenbank;
   const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
@@ -39,6 +39,22 @@ describe.skipIf(!testDatenbankUrl)("Sicht auf ein einzelnes Dokument", () => {
     mailadressen: [],
     nurEigeneMails: false,
   };
+  it("prüft eine große Auswahl der Sammelbearbeitung mit ausgeschlossenem Tag über die Indizes", async () => {
+    const ids = Array.from({ length: 500 }, (_, i) => uuid(i * 20 + 1));
+    const queries: SQL[] = [];
+    const recording = {
+      execute: (query: SQL) => {
+        queries.push(query);
+        return db.execute(query);
+      },
+    };
+    const visible = await sichtbareIds(recording as unknown as Datenbank, ids, { nutzerId: "x", bereich: scope });
+    expect(visible.size).toBe(500);
+    const plan = await db.execute<{ "QUERY PLAN": string }>(sql`explain (costs off) ${queries[0]!}`);
+    const scans = [...plan].map((r) => r["QUERY PLAN"].trim()).filter((line) => line.includes("Seq Scan"));
+    expect(scans.filter((line) => /dokumente|mail_verweise/.test(line))).toEqual([]);
+  });
+
   it.each<[string, Sicht]>([
     ["Mitarbeiter", { nutzerId: "x", bereich: scope }],
     ["Prüfer", { zeitraum: { von: "2020-01-01", bis: "2030-12-31" } }],
@@ -48,5 +64,13 @@ describe.skipIf(!testDatenbankUrl)("Sicht auf ein einzelnes Dokument", () => {
     );
     const scans = [...plan].map((r) => r["QUERY PLAN"].trim()).filter((line) => line.includes("Seq Scan"));
     expect(scans.filter((line) => /dokumente|mail_verweise/.test(line))).toEqual([]);
+  });
+
+  it("fragt für die Liste eines Prüfers die Anhänge je Mail, statt alle mit allen zu verbinden", async () => {
+    const sicht = { zeitraum: { von: "2020-01-01", bis: "2030-12-31" } };
+    const plan = await db.execute<{ "QUERY PLAN": string }>(
+      sql`explain (costs off) select d.id from dokumente d where ${sichtBedingung("d.id", sicht)}`,
+    );
+    expect([...plan].map((r) => r["QUERY PLAN"].trim()).filter((line) => line.includes("Anti Join"))).toEqual([]);
   });
 });

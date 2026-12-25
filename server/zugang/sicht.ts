@@ -91,7 +91,9 @@ const once = (query: SQL) => sql`(select unnest(array(${query})))`;
  * hier nicht: Er macht eine fremde Mail nicht sichtbar. union nimmt jedes nur einmal, darum endet es auch bei einem Kreis.
  *
  * Für viele Zeilen prüft es die direkten Anhänge je Zeile; tiefer geht es nur bei Mails, die selbst an einer Mail
- * hängen: Das sind wenige, und alle, in denen etwas Unsichtbares steckt, rechnet Postgres einmal aus (once)
+ * hängen: Das sind wenige, und alle, in denen etwas Unsichtbares steckt, rechnet Postgres einmal aus (once).
+ * offset 0 ändert das Ergebnis nicht: Damit fragt Postgres die Anhänge je Zeile über den Index, statt „not exists“ in
+ * einen Join umzuschreiben, der bei einer falschen Schätzung alle Anhänge für jede Zeile durchgeht
  */
 function contentsVisible(spalte: string, sicht: Sicht, rows: Rows): SQL {
   const d = sql.raw(spalte);
@@ -101,9 +103,9 @@ function contentsVisible(spalte: string, sicht: Sicht, rows: Rows): SQL {
           union select sb_l.file from sb_c join ${LINKS} sb_l on sb_l.mail = sb_c.id)
         select id from sb_c`)} sb_x (id) where not ${basisBedingung("sb_x.id", sicht)})`;
   return sql`(not exists (select 1 from mail_anhaenge sb_ma where sb_ma.mail_dokument_id = ${d}
-                     and not ${basisBedingung("sb_ma.anhang_dokument_id", sicht)})
+                     and not ${basisBedingung("sb_ma.anhang_dokument_id", sicht)} offset 0)
     and not exists (select 1 from mail_verweise sb_mv where sb_mv.mail_dokument_id = ${d}
-                     and not ${basisBedingung("sb_mv.dokument_id", sicht)})
+                     and not ${basisBedingung("sb_mv.dokument_id", sicht)} offset 0)
     and ${d} not in ${once(sql`with recursive sb_n (mail, file) as materialized (
           select sb_l.mail, sb_l.file from ${LINKS} sb_l where sb_l.mail in ${once(sql`select sb_f.file from ${LINKS} sb_f`)}),
         sb_i (id) as (select sb_n.mail from sb_n where not ${basisBedingung("sb_n.file", sicht)}

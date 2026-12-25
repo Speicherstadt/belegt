@@ -94,6 +94,14 @@ describe.skipIf(!ocrVerfuegbar())("Texterkennung (Tesseract)", { timeout: 60_000
 
       // Einmal gelesen, nicht noch einmal
       expect(await inhalteErzeugen(t, { ocr: true })).toEqual({ gelesen: 0, fehler: 0 });
+
+      // Noch einmal nur mit weniger als 20 Zeichen; Leerraum zählt nicht
+      const again = async (text: string) => {
+        await t.sql`update inhalte set ocr = false, text = ${text} where dokument_id = ${pdf.id}`;
+        return (await inhalteErzeugen(t, { ocr: true })).gelesen;
+      };
+      expect(await again("a b\n\t".repeat(10))).toBe(0);
+      expect(await again(`  ${"a b\n\t".repeat(9)}a${" ".repeat(50)}`)).toBe(1);
     });
   });
 });
