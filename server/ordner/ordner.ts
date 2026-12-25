@@ -54,17 +54,18 @@ export function ignoriert(name: string): boolean {
 }
 
 const meldung = (err: unknown) => (err instanceof Error ? err.message : String(err)).split("\n")[0]!.slice(0, 300);
+const NOT_UTF8 = "Der Name ist nicht in UTF-8 geschrieben; benenne die Datei um";
 const anzeige = (rel: string) => rel.split(sep).join("/");
 
-/** Ein Unterordner, der sich nicht lesen ließ (etwa fehlende Rechte); der Rest des Blicks läuft weiter */
+/** Ein Unterordner oder eine Datei, die sich nicht lesen ließ (etwa fehlende Rechte); der Rest des Blicks läuft weiter */
 export interface Uebersprungen {
-  ordner: string;
+  pfad: string;
   meldung: string;
 }
 
 /**
  * Alle Dateien unter dem Ordner, rekursiv, ohne fehler/, versteckte Ordner und Symlinks (die könnten hinausführen).
- * Lässt sich ein Unterordner nicht lesen, steht er in uebersprungen; scheitert der Eingangsordner selbst, wirft es.
+ * Lässt sich ein Unterordner oder eine Datei nicht lesen, steht sie in uebersprungen; scheitert der Eingangsordner selbst, wirft es.
  */
 export async function auflisten(
   wurzel: string,
@@ -78,7 +79,7 @@ export async function auflisten(
       eintraege = await lesenOrdner(ordner, { withFileTypes: true });
     } catch (err) {
       if (ordner === wurzel) throw err;
-      uebersprungen.push({ ordner: anzeige(relative(wurzel, ordner)), meldung: meldung(err) });
+      uebersprungen.push({ pfad: anzeige(relative(wurzel, ordner)), meldung: meldung(err) });
       return;
     }
     for (const eintrag of eintraege) {
@@ -88,7 +89,13 @@ export async function auflisten(
         if (ordner === wurzel && eintrag.name === FEHLER) continue;
         await lesen(pfad);
       } else if (eintrag.isFile()) {
-        const s = await stat(pfad).catch(() => null);
+        const s = await stat(pfad).catch((err) => {
+          const rel = anzeige(relative(wurzel, pfad));
+          // Node und Bun setzen U+FFFD für Bytes, die kein UTF-8 sind; unter diesem Namen gibt es die Datei nicht
+          if (eintrag.name.includes("\uFFFD")) uebersprungen.push({ pfad: rel, meldung: NOT_UTF8 });
+          else if (err?.code !== "ENOENT") uebersprungen.push({ pfad: rel, meldung: meldung(err) });
+          return null;
+        });
         if (s) zustand.set(relative(wurzel, pfad), { groesse: s.size, mtimeMs: s.mtimeMs });
       }
     }
@@ -164,7 +171,7 @@ export interface Ergebnis {
   fehler: { datei: string; meldung: string }[];
   /** Liegt noch im Ordner, der nächste Blick versucht es wieder (Datenbank oder Speicher nicht erreichbar) */
   spaeter: { datei: string; meldung: string }[];
-  /** Unterordner, die sich nicht lesen ließen */
+  /** Unterordner und Dateien, die sich nicht lesen ließen */
   uebersprungen: Uebersprungen[];
 }
 
@@ -183,13 +190,19 @@ export function unterordner(rel: string): string[] {
     .filter((n) => n && n !== ".");
 }
 
-/** Nimmt die Teile auf, die noch nicht im Archiv liegen; für die anderen merkt es das vorhandene Dokument */
+/**
+ * Nimmt die Teile auf, die noch nicht im Archiv liegen; für die anderen merkt es das vorhandene Dokument. Fehlt dessen
+ * Original im Speicher, kommt es aus der Datei neu hinein; ein beschädigtes ersetzt nur das Dateisystem. Der Bucket sieht
+ * nur nach, ob es eins gibt (s3.ts). Deshalb am Ende jedes Original lesen und prüfen: Die Datei ist vielleicht die letzte
+ * Kopie. Gibt zurück, warum sie bleiben muss, sonst null
+ */
 async function teileAufnehmen(
   umgebung: Umgebung,
   teile: Teil[],
   ergebnis: Ergebnis,
   { tags, akteur, rel }: { tags: string[]; akteur: string; rel: string },
-): Promise<void> {
+): Promise<string | null> {
+  const defekt: string[] = [];
   for (const teil of teile) {
     const r = await aufnehmenEinmal(umgebung, {
       bytes: teil.bytes,
@@ -198,6 +211,9 @@ async function teileAufnehmen(
       akteur,
       tags,
     });
+    const sha256 = await umgebung.speicher.speichern(teil.bytes);
+    const stand = await umgebung.speicher.pruefen(sha256);
+    if (stand !== "ok") defekt.push(`${sha256.slice(0, 12)}… ${stand}`);
     if (r.dokument) {
       ergebnis.neu++;
       continue;
@@ -207,6 +223,9 @@ async function teileAufnehmen(
     const datei = teile.length > 1 ? `${anzeige(rel)} (${teil.dateiname})` : anzeige(rel);
     ergebnis.treffer.push({ datei, asn: r.vorhanden.asn ?? 0 });
   }
+  return defekt.length
+    ? `Original im Speicher nicht in Ordnung (${defekt.join(", ")}); die Datei bleibt als Kopie`
+    : null;
 }
 
 /**
@@ -253,11 +272,22 @@ export async function ordnerEinlesen(
       continue;
     }
     try {
-      await teileAufnehmen(umgebung, (await teilen?.(bytes, name)) ?? [{ bytes, dateiname: name }], ergebnis, {
-        tags: ordnerTags ? unterordner(rel) : [],
-        akteur: akteurFuer(rel),
-        rel,
-      });
+      const grund = await teileAufnehmen(
+        umgebung,
+        (await teilen?.(bytes, name)) ?? [{ bytes, dateiname: name }],
+        ergebnis,
+        {
+          tags: ordnerTags ? unterordner(rel) : [],
+          akteur: akteurFuer(rel),
+          rel,
+        },
+      );
+      if (grund) {
+        // Nach fehler/, sonst läse jeder Blick das Original wieder ganz aus dem Speicher
+        ergebnis.fehler.push({ datei: anzeige(rel), meldung: grund });
+        await nachFehler(ordner, rel).catch(() => {});
+        continue;
+      }
     } catch (err) {
       ergebnis.spaeter.push({ datei: anzeige(rel), meldung: meldung(err) });
       continue;

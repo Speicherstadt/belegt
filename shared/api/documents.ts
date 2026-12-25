@@ -219,7 +219,7 @@ export interface MailImport {
   anhaengeVorhanden: number;
   /** Bei einer Outlook-Datei (PST, OST) das Dokument der Datei selbst */
   pst?: string;
-  /** Mails oder Ordner der Outlook-Datei, die sich nicht lesen ließen; sie stehen nur in der Datei selbst */
+  /** Mails, Ordner oder Anhänge der Outlook-Datei, die sich nicht übernehmen ließen; sie stehen nur in der Datei selbst */
   nichtGelesen?: number;
   /** Leere Mails in einem Archiv (MBOX, PST), übersprungen */
   leer?: number;

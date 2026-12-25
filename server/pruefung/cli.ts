@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { dateienPruefen, pruefen } from "../dokumente/dokumente.ts";
+import { checkFiles } from "../dokumente/check-files.ts";
+import { pruefen } from "../dokumente/dokumente.ts";
 import { readEnv } from "../env.ts";
 import { speicherAusEnv } from "../speicher/auswahl.ts";
 import { bericht } from "./bericht.ts";
@@ -27,7 +28,7 @@ try {
   const { speicher } = speicherAusEnv(env);
   const kopf = await bericht(db);
   const befunde = await pruefen(db);
-  const dateien = await dateienPruefen({ db, speicher });
+  const dateien = await checkFiles({ db, speicher });
   const alle = [...befunde, ...dateien.befunde];
   const ergebnis = {
     ok: alle.length === 0,
@@ -36,6 +37,7 @@ try {
     siegel: kopf.siegel,
     protokoll: kopf.protokoll,
     dateienGeprueft: dateien.geprueft,
+    ohneDokument: dateien.ohneDokument,
     pruefwert: kopf.pruefwert,
   };
   console.log(process.argv.includes("--text") ? alsText(ergebnis) : JSON.stringify(ergebnis));

@@ -60,20 +60,30 @@ async function apiLauf(umgebung: Umgebung, lauf: typeof importe.$inferSelect, o:
   const v = await vorbereiten(umgebung.db, felder);
   await setzen(umgebung, lauf.id, { gesamt: anzahl, hinweise: v.hinweise });
   const fertig = await erledigt(umgebung.db, lauf.id);
-  for (let n = 1; ; n++) {
-    const { dokumente, weiter } = await api.seite(n, namen);
-    for (const d of dokumente) {
-      if (fertig.has(d.id)) continue;
-      if (await abbruchGewuenscht(umgebung, lauf.id)) return "abgebrochen";
-      const original = await api.original(d).catch((err: Error) => {
-        // Ohne Verbindung oder ohne gültiges Token scheitert jedes weitere Dokument genauso: der Lauf endet
-        if (/nicht erreichbar|Token/.test(err.message)) throw err;
-        return err;
-      });
-      if (original instanceof Error) await fehlerFesthalten(umgebung.db, lauf.id, d, original.message);
-      else await dokumentUebernehmen(umgebung, lauf.id, v, { ...d, pruefsumme: original.pruefsumme }, original.bytes);
+  /** Geht die Liste einmal durch; „neues“, wenn etwas dabei war, das noch nicht dran war */
+  const durchgang = async (): Promise<"abgebrochen" | "neues" | "nichts"> => {
+    const vorher = fertig.size;
+    for (let n = 1; ; n++) {
+      const { dokumente, weiter } = await api.seite(n, namen, fertig);
+      for (const d of dokumente) {
+        if (await abbruchGewuenscht(umgebung, lauf.id)) return "abgebrochen";
+        const original = await api.original(d).catch((err: Error) => {
+          // Ohne Verbindung oder ohne gültiges Token scheitert jedes weitere Dokument genauso: der Lauf endet
+          if (/nicht erreichbar|Token/.test(err.message)) throw err;
+          return err;
+        });
+        if (original instanceof Error) await fehlerFesthalten(umgebung.db, lauf.id, d, original.message);
+        else await dokumentUebernehmen(umgebung, lauf.id, v, { ...d, pruefsumme: original.pruefsumme }, original.bytes);
+        fertig.add(d.id);
+      }
+      if (!weiter) return fertig.size > vorher ? "neues" : "nichts";
     }
-    if (!weiter) return "fertig";
+  };
+  // Verschwindet währenddessen ein Dokument in Paperless-ngx, rücken die folgenden eine Stelle vor, und eines fällt
+  // zwischen zwei Seiten: Fertig ist der Import erst, wenn ein Durchgang nichts Neues mehr bringt
+  for (;;) {
+    const ergebnis = await durchgang();
+    if (ergebnis !== "neues") return ergebnis === "nichts" ? "fertig" : ergebnis;
   }
 }
 

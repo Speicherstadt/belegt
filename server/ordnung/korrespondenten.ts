@@ -66,9 +66,7 @@ export async function korrespondentAnlegen(
   eingabe: z.infer<typeof KorrespondentEingabe>,
   akteur: string,
 ): Promise<Korrespondent> {
-  const [neu] = await eindeutig(
-    mitAkteur(db, akteur, (tx) => tx.insert(korrespondenten).values(sauber(eingabe)).returning()),
-  );
+  const [neu] = await eindeutig(db, akteur, (tx) => tx.insert(korrespondenten).values(sauber(eingabe)).returning());
   return neu!;
 }
 
@@ -79,10 +77,8 @@ export async function korrespondentAendern(
   eingabe: z.infer<typeof KorrespondentAenderung>,
   akteur: string,
 ): Promise<Korrespondent | null> {
-  const [k] = await eindeutig(
-    mitAkteur(db, akteur, (tx) =>
-      tx.update(korrespondenten).set(sauber(eingabe)).where(eq(korrespondenten.id, id)).returning(),
-    ),
+  const [k] = await eindeutig(db, akteur, (tx) =>
+    tx.update(korrespondenten).set(sauber(eingabe)).where(eq(korrespondenten.id, id)).returning(),
   );
   return k ?? null;
 }

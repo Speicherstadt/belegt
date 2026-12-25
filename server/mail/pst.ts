@@ -32,16 +32,23 @@ function kopfAusTransport(roh: string): string[] {
   return zeilen.filter((z) => z.includes(":") && !MIME_KOPF.test(z.slice(0, z.indexOf(":")).trim()));
 }
 
+/** Feld je Art des Empfängers (PidTagRecipientType: 1 An, 2 Kopie, 3 Blindkopie; darüber stehen Merker) */
+const RECIPIENT_FIELDS = { 2: "Cc", 3: "Bcc" } as Record<number, "Cc" | "Bcc">;
+
 function kopfAusFeldern(m: PSTMessage): string[] {
-  const empfaenger: string[] = [];
-  for (let i = 0; i < m.numberOfRecipients; i++) {
-    const r = m.getRecipient(i);
+  const empfaenger = Array.from({ length: m.numberOfRecipients }, (_, i) => m.getRecipient(i)).flatMap((r) => {
     const adresse = r?.smtpAddress || r?.emailAddress;
-    if (adresse) empfaenger.push(adresse);
-  }
+    return r && adresse ? [{ feld: RECIPIENT_FIELDS[r.recipientType & 0xf] ?? "To", adresse }] : [];
+  });
+  const zeile = (feld: "To" | "Cc" | "Bcc") => {
+    const adressen = empfaenger.filter((e) => e.feld === feld).map((e) => e.adresse);
+    return adressen.length ? [`${feld}: ${adressen.join(", ")}`] : [];
+  };
   return [
     `From: ${kopfwert(m.senderName || "")} <${m.senderEmailAddress || "unbekannt@invalid"}>`,
-    ...(empfaenger.length ? [`To: ${empfaenger.join(", ")}`] : []),
+    ...zeile("To"),
+    ...zeile("Cc"),
+    ...zeile("Bcc"),
     `Subject: ${kopfwert(m.subject || "")}`,
     ...(datum(m.clientSubmitTime ?? m.messageDeliveryTime)
       ? [`Date: ${datum(m.clientSubmitTime ?? m.messageDeliveryTime)}`]
@@ -50,22 +57,30 @@ function kopfAusFeldern(m: PSTMessage): string[] {
   ];
 }
 
-function anhaenge(m: PSTMessage): { name: string; bytes: Buffer }[] {
-  const liste: { name: string; bytes: Buffer }[] = [];
-  for (let i = 0; i < m.numberOfAttachments; i++) {
+/** So tief dürfen Nachrichten ineinander stecken; was tiefer liegt, zählt als nicht gelesen */
+const MAX_DEPTH = 10;
+
+/** Die Dateien einer Mail, eine angehängte Nachricht als .eml. Was keinen Inhalt hat, meldet unlesbar */
+function anhaenge(m: PSTMessage, unlesbar: Unlesbar, tiefe: number): { name: string; bytes: Uint8Array }[] {
+  return Array.from({ length: m.numberOfAttachments }, (_, i) => i).flatMap((i) => {
     const a = m.getAttachment(i);
     const strom = a.fileInputStream;
-    // Eingebettete Nachrichten und OLE-Objekte haben keinen Dateistrom
-    if (!strom) continue;
-    const bytes = Buffer.alloc(strom.length.toNumber());
-    strom.readCompletely(bytes);
-    liste.push({ name: a.longFilename || a.filename || `anhang-${i + 1}`, bytes });
-  }
-  return liste;
+    if (strom) {
+      const bytes = Buffer.alloc(strom.length.toNumber());
+      strom.readCompletely(bytes);
+      return [{ name: a.longFilename || a.filename || `anhang-${i + 1}`, bytes }];
+    }
+    const nachricht = tiefe < MAX_DEPTH ? versuchen(() => a.embeddedPSTMessage, skip) : null;
+    const eml = nachricht && versuchen(() => emlAusPst(nachricht, unlesbar, tiefe + 1), skip);
+    if (eml) return [{ name: `${nachricht.subject || "Nachricht"}.eml`, bytes: eml }];
+    // Ein OLE-Objekt, nur ein Verweis auf eine Datei oder beschädigt
+    unlesbar(1);
+    return [];
+  });
 }
 
-/** Die .eml einer Mail aus der PST */
-export function emlAusPst(m: PSTMessage): Uint8Array {
+/** Die .eml einer Mail aus der PST; Anhänge, die sich nicht übernehmen lassen, meldet unlesbar */
+export function emlAusPst(m: PSTMessage, unlesbar: Unlesbar = skip, tiefe = 0): Uint8Array {
   const kopf = m.transportMessageHeaders?.trim() ? kopfAusTransport(m.transportMessageHeaders) : kopfAusFeldern(m);
   // Grenzen aus dem Inhalt, nicht zufällig: Dieselbe Mail ergibt so dieselbe .eml, und ein zweiter Import erkennt sie
   const kennung = createHash("sha256")
@@ -85,7 +100,7 @@ export function emlAusPst(m: PSTMessage): Uint8Array {
     const g = grenze();
     koerper = `Content-Type: multipart/alternative; boundary="${g}"\r\n\r\n--${g}\r\n${text}\r\n--${g}\r\n${html}\r\n--${g}--`;
   }
-  const dateien = anhaenge(m);
+  const dateien = anhaenge(m, unlesbar, tiefe);
   if (dateien.length) {
     const g = grenze();
     const teile = dateien.map(
@@ -97,7 +112,7 @@ export function emlAusPst(m: PSTMessage): Uint8Array {
   return Buffer.from(`${[...kopf, "MIME-Version: 1.0"].join("\r\n")}\r\n${koerper}\r\n`);
 }
 
-/** Meldet, wie viele Mails oder Ordner Belegt nicht lesen konnte */
+/** Meldet, wie viele Mails, Ordner oder Anhänge Belegt nicht übernehmen konnte */
 export type Unlesbar = (anzahl: number) => void;
 
 /** Arten von Knoten (PSTUtil.NID_TYPE_…); ein Suchordner nennt nur Mails, die in anderen Ordnern liegen */
@@ -106,6 +121,12 @@ const SEARCH_FOLDER = 3;
 const MESSAGE = 4;
 /** Ordner für Termine, Kontakte und anderes, das Belegt nicht übernimmt; dort fehlt auch nichts */
 const NOT_MAIL = /^IPF\.(Appointment|Contact|Task|Journal|StickyNote|Configuration)\b/i;
+
+/** Einträge, die Belegt nicht übernimmt: Termine, Kontakte, Aufgaben, Notizen, Feeds und Einstellungen von Outlook */
+const NOT_MAIL_ITEM =
+  /^IPM\.(Appointment|Contact|DistList|AbchPerson|Task|Activity|StickyNote|Configuration|Microsoft|Post\.Rss|OLE\.CLASS)\b/i;
+/** Mails, Berichte (unzustellbar, gelesen), Besprechungs- und Aufgabenanfragen; Groß- und Kleinschreibung zählt nicht */
+const MAIL_ITEM = /^(REPORT|IPM\.(Note|Post|Schedule|TaskRequest|Sharing|Recall|Outlook\.Recall))(\.|$)/i;
 
 function versuchen<T>(lesen: () => T, unlesbar: Unlesbar): T | null {
   try {
@@ -209,10 +230,14 @@ function* ordnerDurchgehen(
   if (visited.has(id)) return;
   visited.add(id);
   for (const u of subfolders(pst, ordner, unlesbar)) yield* ordnerDurchgehen(pst, u, unlesbar, progress, visited);
-  // Nur Mails, keine Termine, Kontakte oder Aufgaben
+  const mailOrdner = !versuchen(() => NOT_MAIL.test(ordner.containerClass), skip);
   for (const m of folderItems(pst, ordner, unlesbar)) {
     progress();
-    if (versuchen(() => m.messageClass?.startsWith("IPM.Note"), unlesbar)) yield m;
+    const art = versuchen(() => m.messageClass ?? "", unlesbar);
+    if (art === null || NOT_MAIL_ITEM.test(art)) continue;
+    if (MAIL_ITEM.test(art)) yield m;
+    // Unbekannt: lieber zählen als still auslassen
+    else if (mailOrdner) unlesbar(1);
   }
 }
 
@@ -233,7 +258,7 @@ export function* pstMails(
     const wurzel = versuchen(() => pst.getRootFolder(), unlesbar);
     if (!wurzel) return;
     for (const m of ordnerDurchgehen(pst, wurzel, unlesbar, progress)) {
-      const eml = versuchen(() => emlAusPst(m), unlesbar);
+      const eml = versuchen(() => emlAusPst(m, unlesbar), unlesbar);
       if (eml) yield eml;
     }
   } finally {

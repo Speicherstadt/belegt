@@ -512,6 +512,13 @@
       "when": 1798196681164,
       "tag": "0072_versionspruefung",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798215309135,
+      "tag": "0073_loeschung_reihenfolge",
+      "breakpoints": true
     }
   ]
 }

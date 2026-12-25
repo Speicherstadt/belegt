@@ -9,6 +9,8 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -218,8 +220,9 @@ describe.skipIf(!testDatenbankUrl || !hatWerkzeuge)(
 
     describe("einspielen", () => {
       const zielDb = () => postgres(testDatenbankUrl!.replace(`/${db}`, `/${ziel}`), { max: 1, onnotice: () => {} });
-      const einspielen = (s: { snapshot: string; stand: string }, dokumente: string, args: string[] = []) =>
+      const einspielen = (s: { snapshot: string; stand: string }, dokumente: string, args: string[] = [], extra = {}) =>
         skript("einspielen", [s.stand, s.snapshot, ...args], {
+          ...extra,
           PGDATABASE: ziel,
           DOKUMENTE_DIR: dokumente,
           DOKUMENTE_UID: String(process.getuid?.() ?? 0),
@@ -292,6 +295,110 @@ describe.skipIf(!testDatenbankUrl || !hatWerkzeuge)(
         const trotz = einspielen(s, dokumente, ["--trotz-befunden"]);
         expect(trotz.status, trotz.aus).toBe(0);
         expect(trotz.aus).toContain("Datei passt nicht zu ihrem Hash");
+      });
+
+      it("ändert nichts, wenn die Originale nicht auf den Datenträger passen", async () => {
+        const s = sichern();
+        const dokumente = join(ordner, "zu-klein");
+        mkdirSync(join(dokumente, "aa"), { recursive: true });
+        writeFileSync(join(dokumente, "aa", "alter Bestand"), "bleibt");
+        const vorher = zielDb();
+        try {
+          await vorher`select set_config('belegt.actor', 'test:restore', false)`;
+          await vorher`update einstellungen set firma = 'Stand vor dem vollen Datenträger'`;
+        } finally {
+          await vorher.end();
+        }
+        // cp wie auf einem vollen Datenträger: schreibt einen Teil und scheitert
+        const bin = join(ordner, "voll");
+        mkdirSync(bin);
+        writeFileSync(
+          join(bin, "cp"),
+          '#!/bin/sh\nfor ziel; do :; done\n[ -d "$ziel" ] || printf Rech > "$ziel"\necho "cp: No space left on device" >&2\nexit 1\n',
+        );
+        chmodSync(join(bin, "cp"), 0o755);
+        const r = einspielen(s, dokumente, [], { PATH: `${bin}:${env.PATH}` });
+        expect(r.status).not.toBe(0);
+        expect(r.aus).toContain("nichts geändert");
+        expect(readdirSync(dokumente)).toEqual(["aa"]);
+        expect(readFileSync(join(dokumente, "aa", "alter Bestand"), "utf8")).toBe("bleibt");
+        const danach = zielDb();
+        try {
+          expect(await danach`select firma from einstellungen`).toEqual([
+            { firma: "Stand vor dem vollen Datenträger" },
+          ]);
+        } finally {
+          await danach.end();
+        }
+        expect(await admin`select datname from pg_database where datname = ${`${ziel}_restore`}`).toEqual([]);
+      });
+
+      it("behält mit --trotz-befunden heile Originale, die in der Sicherung beschädigt sind oder fehlen", () => {
+        const s = sichern();
+        const dokumente = join(ordner, "heil");
+        cpSync(env.DOKUMENTE_DIR!, dokumente, { recursive: true });
+        const hier = (inhalt: string) => join(dokumente, sha(inhalt).slice(0, 2), sha(inhalt));
+        writeFileSync(s.original("Rechnung 1"), "verändert");
+        rmSync(s.original("Rechnung 2"));
+        mkdirSync(join(dokumente, "ff"), { recursive: true });
+        writeFileSync(join(dokumente, "ff", "f".repeat(64)), "nach der Sicherung dazugekommen");
+        const r = einspielen(s, dokumente, ["--trotz-befunden"]);
+        expect(r.status, r.aus).toBe(0);
+        expect(["Rechnung 1", "Rechnung 2"].map((x) => readFileSync(hier(x), "utf8"))).toEqual([
+          "Rechnung 1",
+          "Rechnung 2",
+        ]);
+        expect(r.aus).toContain("bleibt");
+        // Was die Sicherung nicht kennt, ist wie bisher weg, und nichts Vorläufiges bleibt liegen
+        expect(readdirSync(dokumente).sort()).toEqual(
+          [...new Set(["Rechnung 1", "Rechnung 2"].map((x) => sha(x).slice(0, 2)))].sort(),
+        );
+      });
+
+      it("holt ein hier beschädigtes Original aus der Sicherung", () => {
+        const s = sichern();
+        const dokumente = join(ordner, "hier-kaputt");
+        cpSync(env.DOKUMENTE_DIR!, dokumente, { recursive: true });
+        const hier = join(dokumente, sha("Rechnung 1").slice(0, 2), sha("Rechnung 1"));
+        writeFileSync(hier, "verändert");
+        const r = einspielen(s, dokumente);
+        expect(r.status, r.aus).toBe(0);
+        expect(readFileSync(hier, "utf8")).toBe("Rechnung 1");
+      });
+
+      it.each([
+        ["eine Verknüpfung ist", (ort: string) => ort.replace(/echt$/, "verknuepfung")],
+        ["mit einem Schrägstrich endet", (ort: string) => `${ort}/`],
+      ])("stellt auch wieder her, wenn DOKUMENTE_DIR %s", (_, angabe) => {
+        const dokumente = join(mkdtempSync(join(ordner, "ort-")), "echt");
+        symlinkSync(dokumente, dokumente.replace(/echt$/, "verknuepfung"));
+        cpSync(env.DOKUMENTE_DIR!, dokumente, { recursive: true });
+        const hier = (inhalt: string) => join(dokumente, sha(inhalt).slice(0, 2), sha(inhalt));
+        writeFileSync(hier("Rechnung 1"), "verändert");
+        rmSync(hier("Rechnung 2"));
+        mkdirSync(join(dokumente, "ff"), { recursive: true });
+        writeFileSync(join(dokumente, "ff", "f".repeat(64)), "nach der Sicherung dazugekommen");
+        const r = einspielen(sichern(), angabe(dokumente));
+        expect(r.status, r.aus).toBe(0);
+        expect(r.aus).not.toContain("bleibt");
+        expect(["Rechnung 1", "Rechnung 2"].map((x) => readFileSync(hier(x), "utf8"))).toEqual([
+          "Rechnung 1",
+          "Rechnung 2",
+        ]);
+        expect(existsSync(join(dokumente, "ff"))).toBe(false);
+        expect(existsSync(join(dokumente, ".restore"))).toBe(false);
+        expect(readdirSync(angabe(dokumente))).toEqual(readdirSync(dokumente));
+      });
+
+      it("gibt neuen Ordnern die Rechte aus der Sicherung", () => {
+        const s = sichern();
+        const erster = sha("Rechnung 1").slice(0, 2);
+        chmodSync(join(s.snapshot, env.DOKUMENTE_DIR!), 0o750);
+        chmodSync(join(s.snapshot, env.DOKUMENTE_DIR!, erster), 0o750);
+        const dokumente = join(ordner, "rechte");
+        const r = einspielen(s, dokumente);
+        expect(r.status, r.aus).toBe(0);
+        expect([dokumente, join(dokumente, erster)].map((d) => statSync(d).mode & 0o777)).toEqual([0o750, 0o750]);
       });
 
       it("spielt auch einen Snapshot von vor dem gemeinsamen Image ein (Dump unter stage)", () => {

@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import type { ExistingDocument } from "../../shared/api/documents.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
+import { keepFiles } from "../speicher/file-locks.ts";
 import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 import { type Dokument, type Eingang, type Umgebung, zeileAnlegen } from "./dokumente.ts";
 
@@ -17,14 +18,6 @@ import { type Dokument, type Eingang, type Umgebung, zeileAnlegen } from "./doku
 export type Vorhanden = ExistingDocument;
 
 export const sha256Von = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-
-/**
- * Sperre je Hash bis zum Ende der Transaktion: Zwei gleichzeitige Aufnahmen derselben Datei prüfen nacheinander, die
- * zweite findet die erste
- */
-export async function hashSperren(tx: Tx, sha256: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`belegt_datei:${sha256}`}, 0))`);
-}
 
 /**
  * Das älteste nicht gelöschte Dokument mit diesem Original, null ohne. Mit eingeschränkter Sicht das älteste, das der
@@ -45,7 +38,8 @@ export type Aufnahme = { dokument: Dokument; vorhanden?: undefined } | { dokumen
 
 /**
  * Nimmt ein Original auf, wenn es noch nicht im Archiv liegt; sonst das vorhandene Dokument und nichts Neues. Die
- * Datei kommt erst in den Speicher, wenn sie neu ist; Prüfung und Zeile laufen unter der Sperre des Hashs.
+ * Datei kommt erst in den Speicher, wenn sie neu ist; Prüfung und Zeile laufen unter der Sperre des Hashs, und von zwei
+ * gleichzeitigen Aufnahmen derselben Datei findet die zweite die erste.
  */
 export async function aufnehmenEinmal(umgebung: Umgebung, eingang: Eingang, sicht?: Sicht): Promise<Aufnahme> {
   const sha256 = sha256Von(eingang.bytes);
@@ -53,7 +47,7 @@ export async function aufnehmenEinmal(umgebung: Umgebung, eingang: Eingang, sich
   if (schon) return { vorhanden: schon };
   await umgebung.speicher.speichern(eingang.bytes);
   return mitAkteur(umgebung.db, eingang.akteur, async (tx) => {
-    await hashSperren(tx, sha256);
+    await keepFiles(tx, umgebung.speicher, [{ sha256, bytes: eingang.bytes }]);
     const inzwischen = await vorhandenes(tx, sha256, sicht);
     if (inzwischen) return { vorhanden: inzwischen };
     return { dokument: await zeileAnlegen(tx, sha256, eingang) };

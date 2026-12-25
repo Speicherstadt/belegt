@@ -4,18 +4,17 @@ import { mitAkteur, type Tx } from "../db/akteur.ts";
 import { dokumente, loeschungen, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
-import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.ts";
+import { aufnehmenEinmal, vorhandenes } from "../dokumente/doppelt.ts";
+import { hashSperren, keepFiles } from "../speicher/file-locks.ts";
+import { limitAttachments } from "./attachment-limit.ts";
 import { type Delivery, type Envelope, journalReportOf, recordDelivery } from "./deliveries.ts";
 import { type Anhang, emlLesen, type Mail, ohneAngaben } from "./eml.ts";
 import { EmptyMailError, isEmptyMail } from "./empty-mail.ts";
 import { readJournaled } from "./journal-report.ts";
 import { withoutForwardedBcc } from "./mail-head.ts";
-import { mboxAufteilen } from "./mbox.ts";
+import { istMbox, mboxAufteilen } from "./mbox.ts";
 import { istPst } from "./pst.ts";
 import { pstMailsInChild } from "./pst-process.ts";
-
-/** Ein MBOX-Archiv beginnt mit einer From-Zeile (RFC 4155), eine einzelne Mail nicht */
-const istMbox = (bytes: Uint8Array) => Buffer.from(bytes.subarray(0, 5)).toString("latin1") === "From ";
 
 /** Zeichen, die in Dateinamen stören, und Steuerzeichen */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: gerade Steuerzeichen sollen aus dem Dateinamen
@@ -82,7 +81,7 @@ async function addAttachment(tx: Tx, mailDokumentId: string, a: Anhang, quelle: 
  * in mail_verweise auf das vorhandene. Gelöschte Dokumente zählen dabei nicht. Lässt sich eine Mail nicht zerlegen oder
  * passen ihre Angaben nicht in die Datenbank, kommt sie trotzdem ins Archiv, mit den Angaben, die sich speichern lassen.
  * Bei einem Journalbericht von Exchange ist der Bericht das Original, Angaben und Anhänge sind die der enthaltenen Mail
- * (journal-report.ts). Wirft EmptyMailError bei einer leeren Mail.
+ * (journal-report.ts). Von sehr vielen Anhängen bleibt ein Teil nur im Original (attachment-limit.ts). Wirft EmptyMailError bei einer leeren Mail.
  */
 export async function mailAufnehmen(
   { db, speicher }: Umgebung,
@@ -92,37 +91,37 @@ export async function mailAufnehmen(
   journal?: { envelope: Envelope; exchangeReports?: boolean },
 ): Promise<{ id: string; neu: boolean; anhaengeVorhanden: number }> {
   if (isEmptyMail(roh)) throw new EmptyMailError();
-  const { mail, deliveries } = journal
+  const { mail: read, deliveries } = journal
     ? await readJournaled(roh, journal.envelope, journal.exchangeReports ?? false)
     : { mail: await emlLesen(roh), deliveries: [] };
   /** Unter der Sperre des Hashs: die Mail, wenn sie schon im Archiv liegt, mit der neuen Zustellung */
   const deliverToArchived = async (tx: Tx) => {
-    await hashSperren(tx, mail.sha256);
-    const id = await archivedMail(tx, mail.sha256);
+    await hashSperren(tx, read.sha256);
+    const id = await archivedMail(tx, read.sha256);
     if (id) await redeliver(tx, id, deliveries);
     return id && { id, neu: false, anhaengeVorhanden: 0 };
   };
-  if (await archivedMail(db, mail.sha256)) {
+  if (await archivedMail(db, read.sha256)) {
     const archived = await mitAkteur(db, akteur, deliverToArchived);
     if (archived) return archived;
   }
 
+  const { mail, notice } = await limitAttachments(db, read);
   await speicher.speichern(roh);
   for (const a of mail.anhaenge) await speicher.speichern(a.bytes);
 
   const insert = (m: Mail) =>
     mitAkteur(db, akteur, async (tx) => {
-      // Alle Hashes vor der ersten Zeile, denn die sperrt die Hash-Kette, und in fester Reihenfolge: Sonst warten zwei
-      // Aufnahmen aufeinander, etwa eine Mail und ihre Weiterleitung als Anhang
-      const hashes = new Set([m.sha256, ...m.anhaenge.map((a) => a.sha256)]);
-      for (const sha256 of [...hashes].sort()) await hashSperren(tx, sha256);
+      // Alle Dateien vor der ersten Zeile und in fester Reihenfolge: Sonst warten zwei Aufnahmen aufeinander, etwa eine
+      // Mail und ihre Weiterleitung als Anhang
+      await keepFiles(tx, speicher, [{ sha256: m.sha256, bytes: roh }, ...m.anhaenge]);
       const archived = await deliverToArchived(tx);
       if (archived) return archived;
       const added = await insertMail(tx, m, roh.byteLength, quelle);
       for (const d of deliveries) await recordDelivery(tx, added.id, d);
       return { ...added, neu: true };
     });
-  return insertReadable(insert, mail, roh);
+  return insertReadable(insert, mail, roh, notice);
 }
 
 /**
@@ -190,8 +189,9 @@ async function insertReadable<R extends { id: string; neu: boolean }>(
   insert: (mail: Mail) => Promise<R>,
   mail: Mail,
   roh: Uint8Array,
+  notice: string,
 ): Promise<R> {
-  const withoutText = { ...mail, text: "", ungelesen: [mail.ungelesen, "Text"].filter(Boolean).join(", ") };
+  const withoutText = { ...mail, text: notice, ungelesen: [mail.ungelesen, "Text"].filter(Boolean).join(", ") };
   for (const m of [mail, withoutText, ohneAngaben(roh, "alle Angaben, Text und Anhänge")]) {
     try {
       const result = await insert(m);
@@ -243,7 +243,7 @@ export async function importieren(
   }
   if (ergebnis.nichtGelesen)
     console.warn(
-      `PST ${ergebnis.pst}: ${ergebnis.nichtGelesen} Mails oder Ordner nicht lesbar, sie stehen im Original`,
+      `PST ${ergebnis.pst}: ${ergebnis.nichtGelesen} Mails, Ordner oder Anhänge nicht übernommen, sie stehen im Original`,
     );
   return ergebnis;
 }

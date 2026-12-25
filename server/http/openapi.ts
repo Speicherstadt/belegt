@@ -194,7 +194,7 @@ export const openapi = {
     "/api/dokumente/{id}/nachweis": {
       get: {
         summary:
-          "Nachweis über das Original: Hash, Archivnummer, Eingang (Nummer im Audit-Log), Siegel, Verlauf, der erste Zeitstempel nach dem Eingang und die letzte Prüfung der Kette",
+          "Nachweis über das Original: Hash, Archivnummer, Eingang (Nummer im Audit-Log), Siegel, Verlauf, eine Löschung, der erste Zeitstempel nach dem Eingang und die letzte Prüfung der Kette",
         parameters: [idParam],
         responses: { "200": { description: "Nachweis als JSON" }, "404": fehler },
       },

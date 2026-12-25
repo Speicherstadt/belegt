@@ -243,7 +243,7 @@
   "import_mails_busy": "Importiert …",
   "import_result": "{neu} neu, {doppelt} schon vorhanden",
   "import_empty": "Leere Mails übersprungen: {anzahl}.",
-  "import_unread": "Nicht lesbar in der Outlook-Datei: {anzahl} (Mails oder Ordner). Sie stehen nur im Original der Datei.",
+  "import_unread": "Nicht übernommen aus der Outlook-Datei: {anzahl} (Mails, Ordner oder Anhänge). Sie stehen nur im Original der Datei.",
   "mail_no_text": "Diese Mail hat keinen lesbaren Text. Die ganze Mail steht im Original.",
   "mail_title": "E-Mail",
   "mail_from": "Von",
@@ -329,6 +329,18 @@
       "match": {
         "anzahlPlural=one": "{anzahl} Datei gegen ihren Hash geprüft.",
         "anzahlPlural=other": "{anzahl} Dateien gegen ihren Hash geprüft."
+      }
+    }
+  ],
+  "audit_unused_label": "Ohne Dokument",
+  "audit_unused_more": "und {anzahl} weitere",
+  "audit_unused_files": [
+    {
+      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "selectors": ["anzahlPlural"],
+      "match": {
+        "anzahlPlural=one": "{anzahl} Datei im Speicher gehört zu keinem Dokument, etwa nach einer abgebrochenen Aufnahme. Am Archiv fehlt nichts.",
+        "anzahlPlural=other": "{anzahl} Dateien im Speicher gehören zu keinem Dokument, etwa nach einer abgebrochenen Aufnahme. Am Archiv fehlt nichts."
       }
     }
   ],
@@ -1237,8 +1249,8 @@
   "explain_asn": "Die Archivnummer ist eine fortlaufende Nummer, die jedes Dokument beim Eingang bekommt. Sie ändert sich nie.",
   "explain_seal": "Das Siegel ist ein Fingerabdruck der Angaben zum Dokument. Ändert sich etwas, passt er nicht mehr.",
   "explain_chain": "Jeder Eintrag im Protokoll enthält den Fingerabdruck des Eintrags davor. Wer einen ändert, bricht die Kette, und die Prüfung zeigt es.",
-  "explain_hold": "Eine Sperre hält die Dokumente eines Zeitraums fest, auch wenn ihre Frist abgelaufen ist, etwa für eine Betriebsprüfung.",
-  "explain_kind": "Die Art sagt, wie lange ein Dokument bleiben muss: Pflicht (gesetzliche Frist), freiwillig (bis zu einem Tag, den du wählst) oder frei (keine Frist; löschbar, solange keine Sperre den Tag umfasst, an dem es entstanden ist).",
+  "explain_hold": "Eine Sperre hält die Dokumente eines Zeitraums fest, auch wenn ihre Frist abgelaufen ist, etwa für eine Betriebsprüfung. Ein geändertes Datum nimmt kein Dokument heraus.",
+  "explain_kind": "Die Art sagt, wie lange ein Dokument bleiben muss: Pflicht (gesetzliche Frist), freiwillig (bis zu einem Tag, den du wählst) oder frei (keine Frist; löschbar, solange keine Sperre einen Tag umfasst, der je als Entstehung eingetragen war).",
   "meldung_details": "Details",
   "notfound_title": "Diese Seite gibt es nicht.",
   "notfound_text": "Deine Dokumente sind nicht betroffen.",

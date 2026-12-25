@@ -18,7 +18,7 @@ export const AUDIT_LOG: BeschriebeneTabelle = {
   path: "protokoll.csv",
   name: "Protokoll",
   beschreibung:
-    "Audit-Log des Zeitraums: jeder Eintrag mit dem Hash seines Vorgängers und seinem eigenen (SHA-256); der Text gelöschter Mails ist ersetzt",
+    "Audit-Log zu den Dokumenten des Zeitraums und aus dem Zeitraum: jeder Eintrag mit dem Hash seines Vorgängers und seinem eigenen (SHA-256); der Text gelöschter Mails ist ersetzt",
   spalten: [
     { name: "Nr", typ: { art: "zahl", nachkommastellen: 0 } },
     ...["Zeitpunkt", "Akteur", "Tabelle", "Zeile", "Aktion", "Neuer Wert", "Hash Vorgänger", "Hash"].map((name) => ({
@@ -81,7 +81,11 @@ const CONTENT_TABLES = sql`('mails', 'mail_zustellungen', 'feldwerte')`;
 /** Ein Block Einträge: ihre Nummern und die Dokumente, deren Inhalt darin steht */
 export type AuditBlock = { seqs: number[]; documents: string[] };
 
-/** Die Einträge des Zeitraums bis zur Nummer `until`, in Blöcken, ohne ihren Inhalt */
+/**
+ * Die Einträge bis zur Nummer `until`, in Blöcken, ohne ihren Inhalt: alle zu den Dokumenten des Zeitraums, gleich wann
+ * sie entstanden (Eingang und Löschung liegen meist Jahre auseinander), dazu ohne onlyPeriodDocuments alles, was im
+ * Zeitraum selbst geschah
+ */
 export async function selectAuditLog(
   db: Datenbank,
   { von, bis }: ExportDateRange,
@@ -94,17 +98,17 @@ export async function selectAuditLog(
                    case when table_name in ${CONTENT_TABLES} then new_value ->> 'dokument_id' end as dokument
               from audit_log
              where seq <= ${until}
-               and (at at time zone 'Europe/Berlin')::date between ${von}::date and ${bis}::date
-       ${
-         onlyPeriodDocuments
-           ? sql`and ((table_name in ('dokumente', 'archivnummern', 'einordnungen', 'loeschungen', 'mails', 'mail_zustellungen',
+               and (${
+                 onlyPeriodDocuments
+                   ? sql``
+                   : sql`(at at time zone 'Europe/Berlin')::date between ${von}::date and ${bis}::date or`
+               }
+                   ((table_name in ('dokumente', 'archivnummern', 'einordnungen', 'loeschungen', 'mails', 'mail_zustellungen',
                                        'mail_anhaenge', 'mail_verweise')
                        and row_id in (${scopedDocumentRows({ von, bis })}))
                    or (table_name = 'seals' and new_value ->> 'row_id' in (${scopedDocumentRows({ von, bis })}))
                    or (table_name = 'korrespondenten' and row_id in (${scopedCorrespondents({ von, bis })}))
-                   or ${scopedOrganization({ von, bis })})`
-           : sql``
-       }) entries
+                   or ${scopedOrganization({ von, bis })}))) entries
      group by block order by block`);
   return [...rows];
 }

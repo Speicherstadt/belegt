@@ -37,6 +37,15 @@ async function s3Server() {
           .flatMap(([k, vs]) => vs.map((v) => `<Version><Key>${k}</Key><VersionId>${v.id}</VersionId></Version>`));
         return res.end(`<ListVersionsResult>${liste.join("")}</ListVersionsResult>`);
       }
+      // Zwei Objekte je Seite, damit das Blättern vorkommt
+      if (req.method === "GET" && url.searchParams.get("list-type") === "2") {
+        const start = Number(url.searchParams.get("continuation-token") ?? 0);
+        const inhalt = [...objekte]
+          .filter(([, vs]) => vs.length)
+          .map(([k]) => `<Contents><Key>${k}</Key><LastModified>2026-01-02T03:04:05.000Z</LastModified></Contents>`);
+        const weiter = start + 2 < inhalt.length ? `<NextContinuationToken>${start + 2}</NextContinuationToken>` : "";
+        return res.end(`<ListBucketResult>${inhalt.slice(start, start + 2).join("")}${weiter}</ListBucketResult>`);
+      }
       if (req.method === "HEAD" || (req.method === "GET" && !url.search)) {
         if (!aktuell) return fehler(404, "NoSuchKey");
         return res.end(req.method === "HEAD" ? undefined : aktuell.bytes);
@@ -121,6 +130,19 @@ describe("S3 mit Object Lock", () => {
     const sha = await speicher.speichern(new TextEncoder().encode("wird verändert"));
     s.objekte.get(schluessel(sha))!.at(-1)!.bytes = Buffer.from("anders");
     await expect(speicher.laden(sha)).rejects.toThrow("Datei passt nicht zu ihrem Hash");
+  });
+
+  it("listet alle Objekte auf, über mehrere Seiten", async () => {
+    const speicher = s3Speicher(k);
+    const hashes: string[] = [];
+    for (let i = 0; i < 5; i++) hashes.push(await speicher.speichern(new TextEncoder().encode(`Liste ${i}`)));
+    const namen: string[] = [];
+    for await (const o of speicher.auflisten()) {
+      expect(o.geaendert).toEqual(new Date("2026-01-02T03:04:05.000Z"));
+      namen.push(o.name);
+    }
+    expect(namen).toEqual(expect.arrayContaining(hashes.map((h) => speicher.name(h))));
+    expect(new Set(namen).size).toBe([...s.objekte.values()].filter((v) => v.length).length);
   });
 
   it("prüft Dateien gestreamt wie der Dateispeicher des Kerns: ok, fehlt, beschädigt", async () => {
@@ -273,12 +295,12 @@ describe.skipIf(!testDatenbankUrl)("Abgleich mit den Fristen gegen Postgres", ()
       cookie,
     );
 
-    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 1, fehler: null });
+    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 1, fehler: null, weiter: "" });
     expect(s.objekte.get(schluessel(d.sha256))!.at(-1)!.sperre).toBe(Date.parse("2032-12-31T23:00:00Z"));
-    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 0, fehler: null });
+    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 0, fehler: null, weiter: "" });
 
     await t.anfrage(`/api/dokumente/${d.id}/einordnung`, json({ art: "buecher", entstanden: "2026-03-01" }), cookie);
-    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 1, fehler: null });
+    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 1, fehler: null, weiter: "" });
     expect(s.objekte.get(schluessel(d.sha256))!.at(-1)!.sperre).toBe(Date.parse("2036-12-31T23:00:00Z"));
     expect(await t.sql`select bis::text from objektsperren`).toEqual([{ bis: "2036-12-31" }]);
   });
@@ -296,7 +318,7 @@ describe.skipIf(!testDatenbankUrl)("Abgleich mit den Fristen gegen Postgres", ()
       cookie,
     );
     const vorher = s.anfragen.length;
-    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 0, fehler: null });
+    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 0, fehler: null, weiter: "" });
     expect(s.anfragen.slice(vorher).filter((a) => a.pfad.includes("?retention"))).toEqual([]);
   });
 
@@ -312,7 +334,7 @@ describe.skipIf(!testDatenbankUrl)("Abgleich mit den Fristen gegen Postgres", ()
       json({ art: "geschaeftsbrief", entstanden: "2026-04-01" }),
       cookie,
     );
-    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 1, fehler: null });
+    expect(await sperrenAbgleichen(t.db, speicher)).toEqual({ gesetzt: 1, fehler: null, weiter: "" });
     const hmacKey = speicher.pfad(d.sha256).replace("s3://archiv/", "");
     expect(s.objekte.get(hmacKey)!.at(-1)!.sperre).toBe(Date.parse("2032-12-31T23:00:00Z"));
   });

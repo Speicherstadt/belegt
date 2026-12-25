@@ -167,14 +167,29 @@ async function recordActionOutcome(
   });
 }
 
+/**
+ * Wirft, wenn das Postfach inzwischen deaktiviert oder entfernt ist oder sein Zugang oder seine Aktion geändert wurde:
+ * Dieser Lauf arbeitet mit dem Stand von seinem Anfang. Was offen ist, bleibt vorgemerkt, der nächste gilt nach der neuen
+ */
+async function assertUnchanged({ db }: Umgebung, q: MailboxSourceRow): Promise<void> {
+  await assertActive(db, q.id);
+  const [now] = await db.select().from(quellen).where(eq(quellen.id, q.id));
+  const settings = (r: MailboxSourceRow) =>
+    JSON.stringify([
+      [r.host, r.port, r.benutzer, r.aktion, r.aktionZiel, r.aktionZielPapierkorb],
+      [r.loeschenBestaetigtAm, r.loeschenWarteStunden, r.loeschenNachSperre],
+    ]);
+  if (!now || settings(now) !== settings(q)) throw new MailboxInactiveError("Die Aktion wurde geändert");
+}
+
 /** Führt die Aktion an den geprüften Einträgen aus; ein Fehler betrifft nur seinen Eintrag */
 async function applyActions(
   a: MailboxActionAdapter,
   q: MailboxSourceRow,
   entries: QueuedMail[],
   record: (e: QueuedMail, result: ActionOutcome, message?: string | null, finalFailure?: boolean) => Promise<void>,
-  /** Wirft, wenn das Postfach inzwischen deaktiviert ist; was noch offen ist, bleibt vorgemerkt */
-  checkActive: () => Promise<void>,
+  /** Wirft, wenn die Aktion so nicht mehr gilt (assertUnchanged) */
+  checkUnchanged: () => Promise<void>,
 ) {
   // Wie Paperless-ngx (_handle_mail_rule): beim Verschieben zuerst prüfen, ob es den Zielordner gibt
   if (q.aktion === "verschieben") {
@@ -191,7 +206,7 @@ async function applyActions(
     }
   }
   for (const e of entries) {
-    await checkActive();
+    await checkUnchanged();
     const reason = a.invalidAddressReason(e);
     if (reason) {
       await record(e, "entfallen", reason);
@@ -209,6 +224,8 @@ async function applyActions(
           await record(e, "fehler", "Die Mail im Postfach weicht vom Original im Archiv ab; nicht gelöscht", true);
           continue;
         }
+        // Das Holen kann dauern; abgeschaltet heißt sofort
+        await checkUnchanged();
         if (q.aktion === "loeschen") await a.delete(e);
         else await a.move(e, q.aktionZiel!);
       } else {
@@ -222,6 +239,7 @@ async function applyActions(
       }
       await record(e, "ausgefuehrt");
     } catch (err) {
+      if (err instanceof MailboxInactiveError) throw err;
       await record(e, "fehler", errorMessage(err));
     }
   }
@@ -332,7 +350,7 @@ export async function runMailboxActions(
         for (const e of entries) await record(e, "entfallen", `In „${RETURN_FOLDER}“ führt Belegt keine Aktion aus`);
         continue;
       }
-      await applyActions(adapter, q, entries, record, () => assertActive(environment.db, q.id));
+      await applyActions(adapter, q, entries, record, () => assertUnchanged(environment, q));
     } catch (err) {
       if (err instanceof MailboxInactiveError) return result;
       for (const e of entries) if (!processed.has(e.id)) await record(e, "fehler", errorMessage(err));
