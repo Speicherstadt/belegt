@@ -72,7 +72,7 @@ export async function einordnenIn(
   const korrespondent = !name
     ? null
     : sicht?.bereich
-      ? await listedCorrespondent(tx, name, sicht)
+      ? await listedCorrespondent(tx, name, sicht, dokumentId)
       : await korrespondentMitNamen(tx, name);
   if (name && !korrespondent) throw nurFuerInhaber(NEUER_KORRESPONDENT);
   const [neu] = await tx

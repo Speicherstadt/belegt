@@ -146,4 +146,23 @@ describe.skipIf(!testDatenbankUrl)("Vorschläge im Sichtbereich", { timeout: 60_
     expect(await classify("Druckerei", own)).toEqual(rejected);
     expect((await classify("Stadtwerke", own)).status).toBe(201);
   });
+
+  it("lässt den Korrespondenten, den das Dokument schon hat, beim Einordnen stehen", async () => {
+    expect((await classify("Druckerei", owner)).status).toBe(201);
+    const other = await employee("behaelt", { korrespondenten: [listed], mailadressen: ["info@example.org"] });
+    expect((await classify("Druckerei", other)).status).toBe(201);
+    expect((await classify("druckerei", other)).status).toBe(201);
+    expect((await classify("Gibt es nicht GmbH", other)).status).toBe(409);
+    expect((await classify("Stadtwerke", other)).status).toBe(201);
+    // Jetzt hat es einen anderen; der frühere steht nicht in der Liste
+    expect(await classify("Druckerei", other)).toEqual({ status: 409, message: NEUER_KORRESPONDENT });
+  });
+
+  it("nennt den Verkäufer einer E-Rechnung nur, wenn er in der Liste des Zugangs steht", async () => {
+    const invoice = { profil: "x", nummer: "RE-1", verkaeufer: "Druckerei" };
+    await t.sql`insert into inhalte (dokument_id, text, erechnung) values (${file}, '', ${JSON.stringify(invoice)}::jsonb)`;
+    expect((await suggestions(owner)).erechnung).toMatchObject({ nummer: "RE-1", verkaeufer: "Druckerei" });
+    const one = await suggestions(await employee("verkaeufer", { korrespondenten: [listed], tags: [project] }));
+    expect(one.erechnung).toMatchObject({ nummer: "RE-1", verkaeufer: null });
+  });
 });

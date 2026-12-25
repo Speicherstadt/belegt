@@ -173,10 +173,13 @@ function suggestionRoute(app: App, umgebung: AppUmgebung) {
           : null
         : gefiltert;
     const gelernt = await gelerntInSicht(umgebung.db, id.data, imBereich(gelerntRoh), sicht);
-    const listed = async <T extends { korrespondent: string | null }>(v: T): Promise<T> =>
-      sicht?.bereich && v.korrespondent
-        ? { ...v, korrespondent: (await listedCorrespondent(umgebung.db, v.korrespondent, sicht))?.name ?? null }
-        : v;
+    const listedName = async (name: string | null) =>
+      sicht?.bereich && name ? ((await listedCorrespondent(umgebung.db, name, sicht))?.name ?? null) : name;
+    const listed = async <T extends { korrespondent: string | null }>(v: T): Promise<T> => ({
+      ...v,
+      korrespondent: await listedName(v.korrespondent),
+    });
+    const erechnung = inhalt?.erechnung ?? null;
     const ki = kiRoh && {
       ...(await listed(kiRoh)),
       ...(mailHidden ? { titel: null, begruendung: "" } : {}),
@@ -189,7 +192,7 @@ function suggestionRoute(app: App, umgebung: AppUmgebung) {
       vorschlag: regel,
       zuordnung,
       gelernt: gelerntOhneDoppelte(gelernt, [regel ?? {}, { ordnung: zuordnung }]),
-      erechnung: inhalt?.erechnung ?? null,
+      erechnung: erechnung && { ...erechnung, verkaeufer: await listedName(erechnung.verkaeufer) },
       ki,
       import: aus && (await listed(aus)),
     } satisfies Suggestions);
