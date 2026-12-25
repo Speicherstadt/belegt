@@ -521,9 +521,10 @@ Anhang einer Mail suchst du mit `von:`, `an:`, `betreff:` und `anhang:ja` oder d
 „Mails importieren“ nimmt auch eine PST oder OST aus Outlook. Die Datei selbst kommt unverändert als eigenes Dokument
 ins Archiv; sie ist das Original. Outlook speichert Mails als Felder, nicht als MIME; Belegt baut aus jeder eine .eml
 mit den Kopfzeilen, wie sie beim Empfang ankamen (sonst aus Absender, Empfängern, Betreff und Datum), mit Text, HTML und
-Anhängen, und nimmt sie wie jede andere Mail auf. Termine, Kontakte und Aufgaben übernimmt Belegt nicht. Lässt sich eine
-Mail oder ein Ordner darin nicht lesen, kommen die übrigen Mails trotzdem ins Archiv, und das Ergebnis nennt, wie viele
-fehlen. Stehen in der Datei mehr Mails, als ihr Ordner angibt, können Reste gelöschter Mails darunter sein; auch diese
+Anhängen, und nimmt sie wie jede andere Mail auf. Eine angehängte Nachricht wird eine .eml. Unzustellbar-Meldungen,
+Lesebestätigungen und Besprechungsanfragen kommen auch als Mails; Termine, Kontakte, Aufgaben, Notizen und Feeds nicht.
+Lässt sich eine Mail, ein Ordner oder ein Anhang nicht übernehmen, etwa ein eingebettetes OLE-Objekt, kommt der Rest
+trotzdem ins Archiv, und das Ergebnis nennt, wie viele fehlen. Stehen in der Datei mehr Mails, als ihr Ordner angibt, können Reste gelöschter Mails darunter sein; auch diese
 übernimmt Belegt nicht und zählt sie mit. Größer als 100 MB darf die Datei nicht sein; eine größere teilst du in Outlook
 auf.
 
@@ -534,6 +535,12 @@ solche Dateien reparieren (`SCANPST.EXE`); importiere sie danach noch einmal.
 
 Ein zweiter Import derselben Datei ergänzt nur, was beim ersten Mal gefehlt hat. Das lohnt sich für OST-Dateien, die du
 mit Belegt 0.1.4 oder älter importiert hast: Aus langen Ordnern las es nur den Anfang.
+
+**Kopie und Blindkopie:** Hatte eine Mail in der Datei keine Kopfzeilen, etwa eine gesendete, stellte Belegt bis Version
+0.1.4 alle Empfänger unter „An“, auch die aus CC und BCC. Solche Mails bleiben, wie sie sind, denn ihr Original ist
+gesperrt, und Belegt kann sie nicht sicher erkennen. Ein neuer Import derselben Datei legt sie richtig als eigene
+Dokumente an; für diese gilt die [Regel zu Blindkopien](zugaenge.md#blindkopien). Die alten kann der Inhaber danach mit
+einem Tag vor Mitarbeitern verbergen.
 
 ## Vorschläge eines Sprachmodells
 

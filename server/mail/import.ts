@@ -243,7 +243,7 @@ export async function importieren(
   }
   if (ergebnis.nichtGelesen)
     console.warn(
-      `PST ${ergebnis.pst}: ${ergebnis.nichtGelesen} Mails oder Ordner nicht lesbar, sie stehen im Original`,
+      `PST ${ergebnis.pst}: ${ergebnis.nichtGelesen} Mails, Ordner oder Anhänge nicht übernommen, sie stehen im Original`,
     );
   return ergebnis;
 }
