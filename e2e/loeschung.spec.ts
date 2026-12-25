@@ -166,7 +166,9 @@ test("wer allein arbeitet, findet bei den offenen Löschungen den Weg zu einer z
   );
   await page.goto("/fristen");
   const offene = page.getByRole("region", { name: "Offene Löschungen" });
-  await expect(offene).toContainText("Deinen eigenen Antrag kannst du nicht bestätigen, und sonst darf es hier niemand.");
+  await expect(offene).toContainText(
+    "Deinen eigenen Antrag kannst du nicht bestätigen, und sonst darf es hier niemand.",
+  );
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(axe.violations).toEqual([]);
   await offene.getByRole("link", { name: "Zugänge" }).click();
