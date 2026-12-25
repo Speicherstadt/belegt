@@ -1,0 +1,75 @@
+import type { Context } from "hono";
+import { matchedRoutes } from "hono/route";
+import {
+  AccessFilter,
+  AccessLogInput,
+  accessorOf,
+  listAccesses,
+  loadAccessLogSettings,
+  NOT_LOGGED,
+  recordAccesses,
+  saveAccessLogSettings,
+} from "../access-log/access-log.ts";
+import { ROUTE_RULES } from "../access-log/routes.ts";
+import { type App, type AppContext, type AppUmgebung, akteur, nurInhaber } from "./gemeinsam.ts";
+
+/** Ohne die fertige Antwort: Ihre Kopfzeilen (Dateiname) gehen nicht mit hinaus, ihr Strom endet */
+async function withhold(c: Context): Promise<void> {
+  await c.res.body?.cancel().catch(() => {});
+  c.res = undefined;
+  c.res = c.json({ fehler: NOT_LOGGED }, 503);
+}
+
+/** Das Muster der Route, die geantwortet hat: die erste passende, die keine Middleware ist (zip steht vor :id) */
+const handledBy = (c: Context) => matchedRoutes(c).find((r) => r.method !== "ALL")?.path;
+
+/** Ein Bild, das der Browser in der Vorschau anzeigt (?ansicht=1), ist wie die Seiten eines PDFs ein Öffnen */
+const shownInline = (c: Context) => c.res.headers.get("content-disposition")?.startsWith("inline");
+
+/**
+ * Die eine Stelle, die Zugriffe über die Schnittstelle einträgt: nach der Route, wenn sie etwas liefert, und bevor es
+ * hinausgeht. Abgelehnte Anfragen und HEAD liefern nichts.
+ */
+export function accessLogMiddleware(app: App, { db }: AppUmgebung) {
+  app.use("/api/*", async (c, next) => {
+    await next();
+    if (!c.res.ok || c.req.method === "HEAD") return;
+    const rule = ROUTE_RULES[`${c.req.method} ${handledBy(c)}`];
+    if (!rule || "not" in rule) return;
+    if (rule.documents === "reported") {
+      if (!c.get("accessReported")) await withhold(c);
+      return;
+    }
+    const id = /^\/api\/dokumente\/([^/]+)/.exec(c.req.path)![1]!;
+    const kind = rule.kind === "original" && shownInline(c) ? "geoeffnet" : rule.kind;
+    await recordAccesses(db, accessorOf(c.get("nutzer")), kind, [id]).catch(() => withhold(c));
+  });
+}
+
+/** Für Routen mit mehreren Dokumenten (documents: "reported"): trägt ein, was gleich hinausgeht */
+export function accessReporter(c: AppContext, db: AppUmgebung["db"], kind: "zip" | "z3") {
+  c.set("accessReported", true);
+  const who = accessorOf(c.get("nutzer"));
+  return (ids: string[]) => recordAccesses(db, who, kind, ids);
+}
+
+export function accessLogRoutes(app: App, { db }: AppUmgebung) {
+  app.get("/api/zugriffsprotokoll", async (c) => {
+    if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
+    return c.json(await loadAccessLogSettings(db));
+  });
+
+  app.put("/api/zugriffsprotokoll", async (c) => {
+    if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
+    const input = AccessLogInput.safeParse(await c.req.json().catch(() => null));
+    if (!input.success) return c.json({ fehler: "an (ja oder nein) und tage (1 bis 3650) angeben" }, 400);
+    return c.json(await saveAccessLogSettings(db, input.data, akteur(c.get("nutzer"))));
+  });
+
+  app.get("/api/zugriffe", async (c) => {
+    if (!nurInhaber(c.get("nutzer"))) return c.json({ fehler: "Nur für den Inhaber" }, 403);
+    const filter = AccessFilter.safeParse(c.req.query());
+    if (!filter.success) return c.json({ fehler: "Ungültiger Filter: dokument, wer, von, bis, seite" }, 400);
+    return c.json(await listAccesses(db, filter.data));
+  });
+}

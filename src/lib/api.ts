@@ -8,6 +8,7 @@ import { paperlessApi } from "./api-paperless.ts";
 import { standApi } from "./api-stand.ts";
 import { workflowsApi } from "./api-workflows.ts";
 import { zugangApi } from "./api-zugang.ts";
+import { zugriffeApi } from "./api-zugriffe.ts";
 
 /* Alle Aufrufe der Schnittstelle in einem Objekt; die Bereiche stehen in den Dateien api-*.ts */
 
@@ -117,4 +118,5 @@ export const api = {
   ...workflowsApi,
   ...standApi,
   ...benachrichtigungenApi,
+  ...zugriffeApi,
 };

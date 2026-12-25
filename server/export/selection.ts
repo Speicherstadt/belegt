@@ -109,7 +109,14 @@ export async function exportSelectedDocuments(
   environment: Umgebung,
   ids: string[],
   visibility?: Sicht,
-  { maxBytes = ZIP_MAX_BYTES }: { maxBytes?: number } = {},
+  {
+    maxBytes = ZIP_MAX_BYTES,
+    onDocument,
+  }: {
+    maxBytes?: number;
+    /** Bekommt jedes Dokument, bevor es ins ZIP geht; scheitert das, bricht das ZIP ab */
+    onDocument?: (ids: string[]) => Promise<void>;
+  } = {},
 ): Promise<ZipResult> {
   // Postgres liefert UUIDs klein geschrieben; so findet die Reihenfolge jede Zeile wieder
   const uniqueIds = [...new Set(ids.map((id) => id.toLowerCase()))];
@@ -166,6 +173,7 @@ export async function exportSelectedDocuments(
         missing.push(`${name}: Datei fehlt oder wurde verändert`);
         continue;
       }
+      await onDocument?.([z.id]);
       yield { name, input: new Uint8Array(bytes), lastModified: new Date(z.eingegangen_am) };
     }
     if (missing.length)

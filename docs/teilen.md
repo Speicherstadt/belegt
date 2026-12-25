@@ -22,6 +22,8 @@ Widerruf antwortet der Link mit 404, nach der [Löschung](fristen.md) des Dokume
   keine IP-Adresse und nichts anderes über die abrufende Person: Das Protokoll wächst nur an und ließe sich nicht mehr
   bereinigen, und für den Nachweis reicht, ob und wann der Link benutzt wurde. Eine Vorschau im Messenger, die die
   Datei lädt, zählt als Abruf.
+- **[Zugriffsprotokoll](zugaenge.md#zugriffsprotokoll)**: Abrufe über den Link stehen dort nicht, denn die Person ist nicht bekannt; sie
+  stehen immer im Audit-Log.
 - **Kein Kennwort**: Der Link enthält 256 Bit Zufall und ist damit so schwer zu erraten wie ein starkes Kennwort. Ein
   zusätzliches Kennwort bräuchte eine eigene Seite und Schutz gegen Durchprobieren; kurz gültige Links und der
   Widerruf leisten hier mehr. Schicke den Link nur an die Person, für die er gedacht ist.

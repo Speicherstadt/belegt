@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { canWrite, type Role } from "../../shared/roles.ts";
+import { DocumentAccesses } from "../components/AccessLog.tsx";
 import { Classification } from "../components/Classification.tsx";
 import { Deletion } from "../components/Deletion.tsx";
 import { Derivations } from "../components/Derivations.tsx";
@@ -210,7 +211,12 @@ export function DocumentPage() {
       <Notes dokumentId={d.id} ich={ich.data} geloescht={geloescht} />
     ),
     weiteres: <MoreTab d={d} role={ich.data?.role} geloescht={geloescht} />,
-    verlauf: <DocumentDetails d={d} />,
+    verlauf: (
+      <>
+        <DocumentDetails d={d} />
+        {ich.data?.role === "inhaber" && <DocumentAccesses key={d.id} dokumentId={d.id} />}
+      </>
+    ),
   };
   const reiterSichtbar = REITER.filter((r) => r !== "notizen" || (ich.data && ich.data.role !== "pruefer"));
 

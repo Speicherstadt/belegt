@@ -1,3 +1,4 @@
+import { deleteExpiredAccesses } from "./access-log/access-log.ts";
 import { createAiSuggestions } from "./ai/suggestions.ts";
 import { ansichtenErzeugen } from "./ansicht/ansicht.ts";
 import { archivfassungenErzeugen } from "./archivfassung/archivfassung.ts";
@@ -303,6 +304,16 @@ async function chainCheckLoop() {
   }
 }
 
+/** Einträge im Zugriffsprotokoll nach ihrer Frist löschen, stündlich, auch wenn es inzwischen aus ist */
+async function accessLogCleanupLoop() {
+  for (;;) {
+    await deleteExpiredAccesses(db)
+      .then((count) => count && console.log(`Zugriffsprotokoll: ${count} abgelaufene Einträge gelöscht`))
+      .catch((err) => console.error(`Zugriffsprotokoll: Löschen fehlgeschlagen: ${errorMessage(err)}`));
+    await Bun.sleep(3_600_000);
+  }
+}
+
 /**
  * Mit MAIL_SMTP_URL: Benachrichtigungen alle 15 Minuten; die Kette aus ihrem letzten Lauf. Ins Log kommen nur Zahlen,
  * nie Adresse oder Passwort des SMTP-Servers.
@@ -344,6 +355,7 @@ await Promise.all([
   learningLoop(),
   fileRemovalLoop(),
   chainCheckLoop(),
+  accessLogCleanupLoop(),
   thumbnailLoop(),
   ...(env.ARCHIVFASSUNG && ocrVerfuegbar() ? [archiveCopyLoop()] : []),
   ...(lockableStorage ? [objectLockLoop(lockableStorage)] : []),

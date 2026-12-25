@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { AccessLogSettings } from "../components/AccessLog.tsx";
 import { AccessUsers } from "../components/AccessUsers.tsx";
 import { Einmalwert } from "../components/Einmalwert.tsx";
 import { PageHeader } from "../components/PageHeader.tsx";
@@ -153,6 +154,7 @@ export function AccessPage() {
           ))}
         </ul>
       </section>
+      <AccessLogSettings />
     </div>
   );
 }

@@ -122,6 +122,46 @@ aus dem [Umschlag einer Mail](eingang.md#umschlag) sieht und findet er nie, denn
 (zweiter Faktor) pflegt jede Rolle. API-Tokens gehören dem Inhaber und sehen alle Dokumente, finden und sehen aber ebenfalls keine Umschlagempfänger: Wer die
 Ausgabe des Programms dahinter liest, weiß Belegt nicht. Mitarbeiter bekommen keine Tokens.
 
+## Zugriffsprotokoll { #zugriffsprotokoll }
+
+Das Protokoll im Audit-Log enthält nur Änderungen. Wer ein Dokument öffnet oder herunterlädt, hält Belegt erst fest, wenn
+der Inhaber es unter **Zugänge › Zugriffsprotokoll** einschaltet. Vorgabe ist aus.
+
+**Vorher klären**, am besten mit einer Fachperson für Datenschutz oder Arbeitsrecht; Belegt gibt darauf keine Antwort:
+
+- auf welcher Rechtsgrundlage und zu welchem Zweck das Protokoll geführt wird, denn es enthält personenbezogene Daten,
+- ob ein Betriebsrat zu beteiligen ist und wie die Beschäftigten informiert werden,
+- wie lange die Einträge nötig sind. Belegt schlägt 30 Tage vor, möglich sind 1 bis 3650.
+
+Ein Eintrag nennt Person oder API-Token oder Workflow, Dokument, Zeitpunkt und Art, sonst nichts: keine IP-Adresse, kein
+Gerät, keinen Suchbegriff. Gespeichert sind nur Verweise, keine Namen. Das Protokoll sieht nur der Inhaber, die letzten Einträge am
+Dokument unter **Verlauf** und alle unter **Zugänge › Zugriffe ansehen**, mit Filter nach Person und Zeitraum. Alle anderen
+Personen sehen auf jeder Seite, dass und wie lange protokolliert wird, also auch vor dem ersten Dokument.
+
+| Zugriff | Eintrag |
+| --- | --- |
+| Dokument, Mail, Text, Notizen, Verlauf, Nachweis oder Vorschau öffnen | „Geöffnet“, einer in zehn Minuten je Person und Dokument |
+| Original, enthaltene Mail, durchsuchbares PDF, Ansicht als PDF | einer je Download |
+| [ZIP](ordnung.md#zip) und [Z3-Export](pruefung.md) | einer je Dokument, dessen Datei darin liegt |
+| [„Öffnen mit …“](schnittstelle.md#öffnen-mit-einer-anderen-app) | einer beim Anlegen des Links, denn danach ist die Person nicht mehr bekannt |
+| API-Token | wie eine Person, unter dem Namen des Tokens |
+| [MCP](schnittstelle.md#ki-assistenten-mcp) | „Über MCP gelesen“, einer in zehn Minuten je Token und Dokument |
+| [Workflow](workflows.md#original-an-adresse-senden), der das Original sendet | einer je Weitergabe, auch wenn sie erst beim zweiten Versuch gelingt |
+
+- **Zehn Minuten**: Eine Seite lädt Angaben, Mail, Text und Verlauf einzeln und beim Zurückkehren in den Tab noch einmal.
+  Das ist ein Öffnen, nicht acht. Die Zeit zählt ab dem ersten Eintrag; danach ist es ein neues Öffnen.
+- **Kein Eintrag**: abgelehnte Anfragen (`403`, `404`), Listen, Suche samt Ausschnitt, Vorschaubilder und einzelne Seiten
+  einer Vorschau, die schon zählt. Abrufe [geteilter Links](teilen.md) stehen ohnehin im Audit-Log.
+- **Ohne Eintrag keine Datei**: Lässt sich ein Zugriff nicht eintragen, gibt Belegt nichts heraus und antwortet mit `503`;
+  ein ZIP bricht ab, ein Workflow versucht es später noch einmal. So hat das Protokoll keine unbemerkten Lücken.
+- **Löschen**: Der Worker löscht jeden Eintrag nach der Frist, auch wenn das Protokoll inzwischen aus ist. Eine kürzere Frist
+  gilt sofort, eine längere auch für vorhandene Einträge. Das Protokoll steht in einer eigenen Tabelle neben der Hash-Kette, die
+  Kette bleibt beim Löschen gültig.
+- **Gelöschte Dokumente, entzogene Zugänge**: Ihre Einträge bleiben bis zum Ende der Frist, sonst ließe sich mit dem Löschen
+  oder Entziehen auch die Spur entfernen. Danach sind sie weg.
+- **Im Audit-Log** steht mit Person, wer das Protokoll ein- oder ausgeschaltet und welche Frist gewählt hat. Ob und wie lange
+  Belegt protokolliert, nennt auch die [Verfahrensdokumentation](verfahrensdoku.md).
+
 ## Wie Belegt das durchsetzt
 
 Welche Dokumente ein Zugang sieht, entscheidet eine Stelle (`server/zugang/sicht.ts`), für den Zeitraum des Prüfers

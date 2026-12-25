@@ -237,10 +237,18 @@ export async function exportZ3(
   environment: Umgebung,
   dateRange: ExportDateRange,
   /** Prüferzugang: im Protokoll nur Einträge zu Dokumenten des Zeitraums, keine Sperren, Regeln oder Zugänge */
-  { onlyPeriodDocuments = false }: { onlyPeriodDocuments?: boolean } = {},
+  {
+    onlyPeriodDocuments = false,
+    onDocuments,
+  }: {
+    onlyPeriodDocuments?: boolean;
+    /** Bekommt alle Dokumente des Exports, bevor er beginnt; scheitert das, gibt es keinen */
+    onDocuments?: (ids: string[]) => Promise<void>;
+  } = {},
 ): Promise<ReadableStream<Uint8Array>> {
   const documents = await loadDocumentsInRange(environment, dateRange);
   const ids = documents.map((d) => d.id);
+  await onDocuments?.(ids);
   const companySettings = await loadSettings(environment.db);
   const timestamps = await zeitstempelListen(environment.db);
   const paths = new Map(

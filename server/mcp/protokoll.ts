@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpEndpoint, runTool } from "@speicherstadt/mcp";
+import { accessorOf, recordAccesses } from "../access-log/access-log.ts";
 import type { Angemeldet } from "../auth.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { MAX_UPLOAD, VERSION } from "../runtime.ts";
@@ -45,7 +46,13 @@ export function mcpEndpunkt(umgebung: Umgebung, erlaubteHerkunft: string) {
           },
           (args) =>
             runTool(
-              () => w.ausfuehren(umgebung, nutzer, args as never),
+              async () => {
+                const result = await w.ausfuehren(umgebung, nutzer, args as never);
+                // Erst eintragen, dann antworten: Ohne Eintrag bekommt das Programm nichts (server/access-log/)
+                if (w.accesses)
+                  await recordAccesses(umgebung.db, accessorOf(nutzer), "mcp", [(args as { id: string }).id]);
+                return result;
+              },
               (err) => console.error(`MCP ${w.name}:`, err),
             ),
         );

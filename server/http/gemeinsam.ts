@@ -1,4 +1,4 @@
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { z } from "zod";
 import { PERMISSIONS } from "../../shared/roles.ts";
 
@@ -57,7 +57,15 @@ export type AppUmgebung = Umgebung & {
   /** Adresse des Clients einer Anfrage (server/http/client-ip.ts); ohne sie, etwa in Tests, keine */
   clientIp?: (req: Request) => string | undefined;
 };
-export type App = Hono<{ Variables: { nutzer: Angemeldet } }>;
+type AppEnv = {
+  Variables: {
+    nutzer: Angemeldet;
+    /** Die Route trägt ihre Zugriffe selbst ein (accessReporter in access-log.ts) */
+    accessReported?: boolean;
+  };
+};
+export type App = Hono<AppEnv>;
+export type AppContext = Context<AppEnv>;
 
 /**
  * Typen, die der Browser gefahrlos anzeigen kann; kein SVG und kein HTML, die Skripte enthalten könnten, und kein PDF:

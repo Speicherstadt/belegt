@@ -1,5 +1,5 @@
 import { createOriginCheck } from "@speicherstadt/auth-security/origin";
-import type { AccessesWithTwoFactor, NewApiToken, NewInvitation } from "../../shared/api/access.ts";
+import type { AccessesWithTwoFactor, Me, NewApiToken, NewInvitation } from "../../shared/api/access.ts";
 import { canWrite, type Role } from "../../shared/roles.ts";
 import { OWN_ACCOUNT } from "../access/account.ts";
 import {
@@ -11,6 +11,7 @@ import {
   withdrawInvitation,
 } from "../access/invitations.ts";
 import { loadTwoFactorPolicy, loadTwoFactorStates, requiresTwoFactorSetup } from "../access/two-factor.ts";
+import { loadAccessLogSettings } from "../access-log/access-log.ts";
 import type { Angemeldet } from "../auth.ts";
 import { mitarbeiterDarf } from "../zugang/mitarbeiter.ts";
 import { dokumentImPfad, prueferDarf, prueferZeitraum } from "../zugang/pruefer.ts";
@@ -136,7 +137,11 @@ export function zugangPruefen(app: App, umgebung: AppUmgebung) {
 }
 
 export function zugangRouten(app: App, umgebung: AppUmgebung) {
-  app.get("/api/ich", (c) => c.json(c.get("nutzer")));
+  /** Wer angemeldet ist, und ob Belegt seine Zugriffe protokolliert: Den Hinweis sieht jeder vor dem ersten Dokument */
+  app.get("/api/ich", async (c) => {
+    const { an, tage } = await loadAccessLogSettings(umgebung.db);
+    return c.json({ ...c.get("nutzer"), ...(an ? { zugriffsprotokoll: { tage } } : {}) } satisfies Me);
+  });
 
   // Zugänge verwaltet nur der Inhaber; die Liste zeigt keine Tokens
   app.get("/api/zugaenge", async (c) => {

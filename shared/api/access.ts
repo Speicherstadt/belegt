@@ -15,6 +15,8 @@ export interface Me {
   recht?: Permission;
   /** Die Pflicht zum zweiten Faktor gilt, und diese Sitzung hat keinen: erst einrichten (server/access/two-factor.ts) */
   zweiFaktorEinrichten?: boolean;
+  /** Nur wenn der Inhaber es eingeschaltet hat: Zugriffe auf Dokumente werden protokolliert, so viele Tage lang */
+  zugriffsprotokoll?: { tage: number };
   /** Nur bei einem Programm mit API-Token */
   token?: { name: string; recht: "lesen" | "schreiben" };
 }

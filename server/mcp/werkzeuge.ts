@@ -27,6 +27,8 @@ export interface Werkzeug {
   description: string;
   annotations: { readOnlyHint: boolean; destructiveHint: false; idempotentHint: boolean; openWorldHint: false };
   schreibt: boolean;
+  /** Gibt den Inhalt des Dokuments id heraus und zählt im Zugriffsprotokoll (docs/zugaenge.md#zugriffsprotokoll) */
+  accesses: boolean;
   eingabe: z.ZodObject<z.ZodRawShape>;
   ausfuehren: (umgebung: Umgebung, nutzer: Angemeldet, eingabe: never) => Promise<unknown>;
 }
@@ -64,6 +66,7 @@ export const WERKZEUGE: Werkzeug[] = [
       "Sucht im Archiv, neueste zuerst. suche geht über den Volltext (deutsch; Wortgruppen in Anführungszeichen, Ausschluss mit Minus) aus Dateiname, Einordnung, Mail, PDF-Text, E-Rechnung, Tags, Dokumenttyp und Textfeldern; „ASN 123“ findet die Archivnummer. mailFrom, mailTo (An und Cc), mailSubject und mailAttachment finden Mails nach ihrem Kopf, nicht deren Anhänge; alle Angaben gelten zusammen, höchstens 10 je Suche. gruppe: offen (noch nicht eingeordnet), pflicht, freiwillig, frei, loeschbar, geloescht. Jeder Treffer mit asn, tags (Namen) und dokumenttyp.",
     annotations: lesend,
     schreibt: false,
+    accesses: false,
     eingabe: z.object({
       suche: z.string().max(500).optional(),
       gruppe: Gruppe.optional(),
@@ -107,6 +110,7 @@ export const WERKZEUGE: Werkzeug[] = [
       "Angaben zu einem Dokument: Archivnummer (asn), Datei, Hash, Einordnung mit Frist, Löschung, Tags, Dokumenttyp, eigene Felder (felder; Betrag in Cent), Kopf der Mail und erkannte E-Rechnung (Beträge in Cent).",
     annotations: lesend,
     schreibt: false,
+    accesses: true,
     eingabe: z.object({ id: Id }),
     ausfuehren: async (umgebung, _n, e: { id: string }) => {
       const d = await dokumentOderFehler(umgebung, e.id);
@@ -142,6 +146,7 @@ export const WERKZEUGE: Werkzeug[] = [
       "Text eines Dokuments: bei einer Mail ihr Text, bei einem PDF der gelesene Text (in Stücken: von und laenge in Zeichen). Leer bei Bildern; maßgeblich bleibt das Original.",
     annotations: lesend,
     schreibt: false,
+    accesses: true,
     eingabe: z.object({
       id: Id,
       von: z.number().int().min(0).max(MAX_VON).default(0),
@@ -169,6 +174,7 @@ export const WERKZEUGE: Werkzeug[] = [
       "Die Notizen zu einem Dokument (Text, wer, wann), älteste zuerst; zurückgezogene fehlen. Notizen sind Anmerkungen, keine Unterlage.",
     annotations: lesend,
     schreibt: false,
+    accesses: true,
     eingabe: z.object({ id: Id }),
     ausfuehren: async (umgebung, _n, e: { id: string }) => {
       const d = await dokumentOderFehler(umgebung, e.id);
@@ -182,6 +188,7 @@ export const WERKZEUGE: Werkzeug[] = [
       "Schreibt eine Notiz zu einem Dokument (1 bis 5000 Zeichen). Notizen lassen sich nicht ändern; zurückziehen geht nur in der Oberfläche. Braucht ein Token mit dem Recht schreiben.",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     schreibt: true,
+    accesses: false,
     eingabe: NoteInput.extend({ id: Id }),
     ausfuehren: async (umgebung, nutzer, e: { id: string; text: string }) => {
       const d = await dokumentOderFehler(umgebung, e.id);
@@ -201,6 +208,7 @@ export const WERKZEUGE: Werkzeug[] = [
       "Nimmt eine Datei unverändert ins Archiv auf (inhalt als Base64, höchstens 100 MB). Danach liegt sie im Eingang und wartet auf die Einordnung. Liegt dieselbe Datei schon im Archiv, legt es nichts an und nennt das vorhandene Dokument. Braucht ein Token mit dem Recht schreiben.",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     schreibt: true,
+    accesses: false,
     eingabe: z.object({
       dateiname: z.string().trim().min(1).max(300),
       inhalt: z.base64().max(Math.ceil((MAX_UPLOAD * 4) / 3)),
@@ -228,6 +236,7 @@ export const WERKZEUGE: Werkzeug[] = [
       "Ordnet ein Dokument ein; die Frist rechnet Belegt nach § 147 AO. art: buecher, zoll, beleg (Buchungsbeleg), geschaeftsbrief, sonstige, freiwillig (mit freiwilligBis), frei. entstanden: Tag der Entstehung, des Empfangs oder Versands (JJJJ-MM-TT). Eine neue Einordnung ersetzt die alte nicht, beide bleiben. Braucht ein Token mit dem Recht schreiben.",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     schreibt: true,
+    accesses: false,
     eingabe: EinordnungEingabe.extend({ id: Id }),
     ausfuehren: async (umgebung, nutzer, e: z.infer<typeof EinordnungEingabe> & { id: string }) => {
       const { id, ...eingabe } = e;
@@ -250,6 +259,7 @@ export const WERKZEUGE: Werkzeug[] = [
       "Alle Tags, Dokumenttypen und eigenen Felder mit ID, für dokument_ordnen. Felder mit typ (text, zahl, betrag in Cent, datum JJJJ-MM-TT, ja_nein, auswahl mit optionen, link).",
     annotations: lesend,
     schreibt: false,
+    accesses: false,
     eingabe: z.object({}),
     ausfuehren: async ({ db }) => {
       const [t, typen, korrespondenten, felder] = await Promise.all([
@@ -273,6 +283,7 @@ export const WERKZEUGE: Werkzeug[] = [
       "Setzt an einem Dokument Tags (tagsHinzu, tagsWeg), den Dokumenttyp und den Korrespondenten (ID, null entfernt) und Feldwerte (felder: feldId und wert; null entfernt, Betrag in Cent oder als „1.234,56“). Nur vorhandene Tags, Typen, Korrespondenten und Felder (ordnung_listen); anlegen kann das Werkzeug nichts. Jede Änderung steht im Audit-Log. Antwort: der neue Stand. Braucht ein Token mit dem Recht schreiben.",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     schreibt: true,
+    accesses: false,
     eingabe: OrdnungEingabe,
     ausfuehren: async (umgebung, nutzer, e: z.infer<typeof OrdnungEingabe>) => {
       const { id, ...aenderung } = e;

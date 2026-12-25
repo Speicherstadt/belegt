@@ -1,4 +1,5 @@
 import type { Audit, ChainState } from "../../shared/api/operations.ts";
+import { NOT_LOGGED } from "../access-log/access-log.ts";
 import { dateienPruefen, pruefen } from "../dokumente/dokumente.ts";
 import { exportZ3 } from "../export/z3.ts";
 import { bericht } from "../pruefung/bericht.ts";
@@ -11,6 +12,7 @@ import {
 import { verfahrensdoku } from "../verfahrensdoku/verfahrensdoku.ts";
 import { listen as zeitstempelListen, token as zeitstempelToken } from "../zeitstempel/zeitstempel.ts";
 import { schnitt } from "../zugang/pruefer.ts";
+import { accessReporter } from "./access-log.ts";
 
 import { type App, type AppUmgebung, akteur, Id, VERSION, Zeitraum } from "./gemeinsam.ts";
 
@@ -49,7 +51,14 @@ export function pruefungRouten(app: App, umgebung: AppUmgebung) {
     const teil = freigabe ? schnitt(zeitraum.data, freigabe) : zeitraum.data;
     if (!teil) return c.json({ fehler: "Der Zeitraum liegt außerhalb der Freigabe" }, 403);
     // Für den Prüfer nur die Einträge des Audit-Logs zu Dokumenten seiner Freigabe
-    const stream = await exportZ3(umgebung, teil, { onlyPeriodDocuments: !!freigabe });
+    const report = accessReporter(c, umgebung.db, "z3");
+    const stream = await exportZ3(umgebung, teil, { onlyPeriodDocuments: !!freigabe, onDocuments: report }).catch(
+      (err) => {
+        if (err instanceof Error && err.message === NOT_LOGGED) return null;
+        throw err;
+      },
+    );
+    if (!stream) return c.json({ fehler: NOT_LOGGED }, 503);
     return c.body(stream, 200, {
       "Content-Type": "application/zip",
       "Content-Disposition": `attachment; filename="belegt-z3-${teil.von}-${teil.bis}.zip"`,
