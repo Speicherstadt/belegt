@@ -19,7 +19,8 @@ import { RETENTION_KINDS } from "../../shared/retention.ts";
 import { lockAuditLog, mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumentDokumenttypen, dokumentTags, dokumenttypen, felder, feldwerte, tags } from "../db/schema.ts";
-import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
+import type { Sicht } from "../zugang/sicht.ts";
+import { documentCounts } from "./document-counts.ts";
 
 /*
  * Tags, Dokumenttypen und eigene Felder anlegen, ändern und löschen. Löschen entfernt erst die Zuordnungen, Zeile für
@@ -106,12 +107,6 @@ export async function eindeutig<T>(arbeit: Promise<T>): Promise<T> {
 }
 
 /**
- * Nur Dokumente zählen, die der Zugang sieht (server/zugang/sicht.ts). Die Spalte der äußeren Tabelle ist
- * ausgeschrieben: Drizzle ließe den Tabellennamen weg, und "id" träfe dann die innere Tabelle
- */
-export const inSicht = (spalte: string, sicht?: Sicht) => (sicht ? sql` and ${sichtBedingung(spalte, sicht)}` : sql``);
-
-/**
  * Was ein Zugang von einer Liste sieht. Prüfer: nur, was an Dokumenten seines Zeitraums vorkommt. Mitarbeiter: hat sein Sichtbereich für diese Art Einträge, nur diese, sonst alle außer
  * den ausgeschlossenen Tags; mit nurEigeneMails nur, was an seinen Dokumenten vorkommt. Gezählt werden in jedem Fall nur
  * Dokumente in seiner Sicht. Ein Vorschlag hat keine Anzahl; mit nurEigeneMails nennt er deshalb nichts.
@@ -151,16 +146,13 @@ export function vorschlagImSichtbereich<
 
 /** Tags mit der Zahl ihrer Dokumente; mit Sicht (Prüfer, Mitarbeiter) nur die daraus (imSichtbereich) */
 export async function tagsListen(db: Datenbank, sicht?: Sicht): Promise<(Tag & { anzahl: number })[]> {
-  const zeilen = await db
-    .select({
-      tag: tags,
-      anzahl: sql<string>`(select count(*) from dokument_tags dt
-                            where dt.tag_id = "tags"."id"${inSicht("dt.dokument_id", sicht)})`,
-    })
+  const rows = await db
+    .select()
     .from(tags)
     .orderBy(asc(sql`lower(${tags.name})`));
+  const count = await documentCounts(db, "tags", sicht);
   return imSichtbereich(
-    zeilen.map((z) => ({ ...z.tag, anzahl: Number(z.anzahl) })),
+    rows.map((t) => ({ ...t, anzahl: count(t.id) })),
     sicht,
     "tags",
   );
@@ -210,16 +202,13 @@ export async function dokumenttypMitNamen(tx: Tx, name: string): Promise<Dokumen
 
 /** Dokumenttypen mit der Zahl ihrer Dokumente; mit Sicht wie bei den Tags (tagsListen) */
 export async function dokumenttypenListen(db: Datenbank, sicht?: Sicht): Promise<(Dokumenttyp & { anzahl: number })[]> {
-  const zeilen = await db
-    .select({
-      typ: dokumenttypen,
-      anzahl: sql<string>`(select count(*) from dokument_dokumenttypen dd
-                            where dd.dokumenttyp_id = "dokumenttypen"."id"${inSicht("dd.dokument_id", sicht)})`,
-    })
+  const rows = await db
+    .select()
     .from(dokumenttypen)
     .orderBy(asc(sql`lower(${dokumenttypen.name})`));
+  const count = await documentCounts(db, "dokumenttypen", sicht);
   return imSichtbereich(
-    zeilen.map((z) => ({ ...z.typ, anzahl: Number(z.anzahl) })),
+    rows.map((t) => ({ ...t, anzahl: count(t.id) })),
     sicht,
     "dokumenttypen",
   );
