@@ -120,7 +120,7 @@ export function Classification({
         {m.classify_title()}
       </h2>
       {einordnung ? (
-        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+        <dl className="m-0 grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
           <Explain term="kind" row>
             {(knopf, satz) => (
               <>
