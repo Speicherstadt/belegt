@@ -37,6 +37,7 @@ export const mailPaths = {
           description: "Mail",
           content: { "message/rfc822": { schema: { type: "string", format: "binary" } } },
         },
+        "403": fehler,
         "404": fehler,
         "409": fehler,
         "410": fehler,

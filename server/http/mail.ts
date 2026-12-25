@@ -10,6 +10,7 @@ import { fuerDokument } from "../loeschung/loeschung.ts";
 import { journalReportOf, listDeliveries } from "../mail/deliveries.ts";
 import { importieren, mailZuDokument } from "../mail/import.ts";
 import { readJournalReport } from "../mail/journal-report.ts";
+import { mailWithheld, WITHHELD } from "../mail/original-access.ts";
 import {
   aktivSetzen,
   RegelEingabe,
@@ -97,6 +98,8 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
     if (!report) return c.json({ fehler: "Die Datei fehlt oder wurde verändert" }, 409);
     const contained = (await readJournalReport(new Uint8Array(report)))?.contained;
     if (!contained) return c.json({ fehler: "Der Journalbericht lässt sich nicht lesen" }, 404);
+    if (await mailWithheld(c.get("nutzer"), contained))
+      return c.json({ fehler: `${WITHHELD.bcc}; frag den Inhaber des Archivs`, code: "bcc" }, 403);
     return c.body(new Uint8Array(contained), 200, {
       "Content-Type": "message/rfc822",
       "Content-Disposition": `attachment; filename*=UTF-8''${dateinameKodiert(dokument.dateiname ?? dokument.sha256)}`,

@@ -26,6 +26,8 @@ CREATE INDEX "zurueckgelegte_mails_uid" ON "zurueckgelegte_mails" USING btree ("
 CREATE INDEX "zurueckgelegte_mails_jmap" ON "zurueckgelegte_mails" USING btree ("jmap_id");--> statement-breakpoint
 SELECT set_config('belegt.actor', 'system:migration', true);--> statement-breakpoint
 SELECT belegt_audit_table('zurueckgelegte_mails');--> statement-breakpoint
--- Ein beendeter Vorgang ist Protokoll: nicht mehr ändern, nicht löschen
-CREATE TRIGGER zurueckgelegte_mails_fest BEFORE UPDATE OR DELETE ON zurueckgelegte_mails
-  FOR EACH ROW WHEN (OLD.beendet_am IS NOT NULL) EXECUTE FUNCTION belegt_reject_locked();
+-- Ein beendeter Vorgang ist Protokoll: nicht mehr ändern. Löschen lässt sich keiner, auch kein laufender
+CREATE TRIGGER zurueckgelegte_mails_fest BEFORE UPDATE ON zurueckgelegte_mails
+  FOR EACH ROW WHEN (OLD.beendet_am IS NOT NULL) EXECUTE FUNCTION belegt_reject_locked();--> statement-breakpoint
+CREATE TRIGGER zurueckgelegte_mails_bleibt BEFORE DELETE ON zurueckgelegte_mails
+  FOR EACH ROW EXECUTE FUNCTION belegt_reject_locked();

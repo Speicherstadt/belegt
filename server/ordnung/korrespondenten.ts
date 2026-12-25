@@ -1,7 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isFuzzyShortEnough, isValidRegex } from "../../shared/matching.ts";
-import { mitAkteur, type Tx } from "../db/akteur.ts";
+import { lockAuditLog, mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { dokumentKorrespondenten, korrespondenten, regeln, workflows } from "../db/schema.ts";
 import type { Korrespondent } from "../einordnung/korrespondent-setzen.ts";
@@ -110,6 +110,7 @@ const geloeschteLoesen = (tx: Tx, id: string) =>
 /** Löscht einen Korrespondenten, den kein Dokument im Archiv nutzt; sonst ein Konflikt (zusammenführen) */
 export function korrespondentLoeschen(db: Datenbank, id: string, akteur: string): Promise<boolean> {
   return mitAkteur(db, akteur, async (tx) => {
+    await lockAuditLog(tx);
     const [genutzt] = await tx.execute<{ n: string }>(sql`
       select count(*) as n from dokument_korrespondenten
        where korrespondent_id = ${id} and not ${geloescht}`);
@@ -138,6 +139,7 @@ export function zusammenfuehren(
 ): Promise<Korrespondent | null> {
   if (id === ziel) return Promise.reject(konflikt("Ein Korrespondent lässt sich nicht mit sich selbst zusammenführen"));
   return mitAkteur(db, akteur, async (tx) => {
+    await lockAuditLog(tx);
     const da = await tx
       .select()
       .from(korrespondenten)

@@ -474,8 +474,15 @@
     {
       "idx": 67,
       "version": "7",
-      "when": 1798160283599,
-      "tag": "0067_zurueckgelegte_mails",
+      "when": 1798160202239,
+      "tag": "0067_mail_text_ohne_blindkopien",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798161514294,
+      "tag": "0068_zurueckgelegte_mails",
       "breakpoints": true
     }
   ]

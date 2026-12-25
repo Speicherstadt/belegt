@@ -142,7 +142,7 @@ export async function ableitungenZu(
       join archivnummern n on n.dokument_id = d.id
       left join lateral (select titel from einordnungen y where y.dokument_id = d.id
                           order by y.erstellt_am desc, y.id desc limit 1) e on true
-     where ${sichtBedingung("d.id", sicht)}
+     where ${sichtBedingung("d.id", sicht, "few")}
      order by x.erstellt_am, x.position, n.nummer`);
   const alle = [...zeilen].map((z) => ({
     richtung: z.richtung,

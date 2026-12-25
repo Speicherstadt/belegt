@@ -6,7 +6,7 @@ import { RETENTION_KINDS, type RetentionKind, retentionEnd, statutoryYears } fro
 import { mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 import { einordnungen, sperren } from "../db/schema.ts";
-import { imSichtbereichBleiben, NEUER_KORRESPONDENT, nurFuerInhaber, type Sicht } from "../zugang/sicht.ts";
+import { changeWithinScope, NEUER_KORRESPONDENT, nurFuerInhaber, type Sicht } from "../zugang/sicht.ts";
 import { korrespondentMitNamen, korrespondentSetzen, korrespondentVorhanden } from "./korrespondent-setzen.ts";
 import { extensionOver } from "./retention-extension.ts";
 
@@ -47,11 +47,9 @@ export function einordnen(
   /** Die Sicht eines Mitarbeiters: Läge das Dokument danach außerhalb, wird nichts eingeordnet */
   sicht?: Sicht,
 ): Promise<Einordnung> {
-  return mitAkteur(db, akteur, async (tx) => {
-    const neu = await einordnenIn(tx, dokumentId, eingabe, sicht);
-    await imSichtbereichBleiben(tx, dokumentId, sicht);
-    return neu;
-  });
+  return mitAkteur(db, akteur, (tx) =>
+    changeWithinScope(tx, dokumentId, sicht, () => einordnenIn(tx, dokumentId, eingabe, sicht)),
+  );
 }
 
 /**
