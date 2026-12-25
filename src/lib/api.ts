@@ -20,6 +20,7 @@ export type {
   Bericht,
   CompanyAccessInput,
   CompanyMailboxList,
+  CompanyProvider,
   Einstellungen,
   EinstellungenEingabe,
   Ereignisart,

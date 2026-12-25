@@ -1631,7 +1631,7 @@
   "event_extended_until": "Aufbewahrung verlängert bis {datum}",
   "event_extended_open": "Aufbewahrung bis auf Weiteres verlängert",
   "event_extension_removed": "Verlängerung der Aufbewahrung entfernt",
-  "company_mail_title": "Ganze Firma aus Microsoft 365",
+  "company_mail_title": "Ganze Firma aus {anbieter}",
   "company_mail_intro": "Einmal einrichten, dann die Postfächer der Firma auswählen, ohne dass sich jede Person anmeldet. Belegt archiviert nur, was du auswählst.",
   "company_mail_setup": "Firmenzugang einrichten",
   "company_mail_change": "Firmenzugang ändern",
@@ -1672,11 +1672,11 @@
   "company_mail_sync_failed": "Abgleich gescheitert: {meldung}",
   "company_mail_new": [
     {
-      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "declarations": ["input anzahl", "input anbieter", "local anzahlPlural = anzahl: plural"],
       "selectors": ["anzahlPlural"],
       "match": {
-        "anzahlPlural=one": "{anzahl} neues Postfach in Microsoft 365. Archiviert wird es erst, wenn du es auswählst.",
-        "anzahlPlural=other": "{anzahl} neue Postfächer in Microsoft 365. Archiviert werden sie erst, wenn du sie auswählst."
+        "anzahlPlural=one": "{anzahl} neues Postfach in {anbieter}. Archiviert wird es erst, wenn du es auswählst.",
+        "anzahlPlural=other": "{anzahl} neue Postfächer in {anbieter}. Archiviert werden sie erst, wenn du sie auswählst."
       }
     }
   ],
@@ -1699,7 +1699,7 @@
   "company_mail_connected": "angebunden: {ordner}",
   "company_mail_deactivated": "deaktiviert: {ordner}",
   "company_mail_status_new": "neu",
-  "company_mail_status_gone": "nicht mehr in Microsoft 365",
+  "company_mail_status_gone": "nicht mehr in {anbieter}",
   "company_mail_folders": "Was archiviert wird",
   "company_mail_folders_help": "Nur diese Ordner selbst. Unterordner und Ordner, in die eine Outlook-Regel Mails verschiebt, archiviert Belegt dann nicht, auch nicht das Online-Archiv.",
   "company_mail_folders_all": "Alle Ordner, auch Unterordner und künftige",
@@ -1747,5 +1747,28 @@
   "company_mail_remove": "Firmenzugang entfernen",
   "company_mail_remove_title": "Firmenzugang entfernen?",
   "company_mail_remove_text": "Belegt löscht das Geheimnis der App und die Liste der Postfächer. Archivierte Mails bleiben. Angebundene Postfächer entfernst oder deaktivierst du vorher unter „Postfächer“.",
-  "company_mail_removed": "Firmenzugang entfernt."
+  "company_mail_removed": "Firmenzugang entfernt.",
+  "company_google_lede": "Dafür braucht es ein Dienstkonto in Google Cloud und eine Freigabe in der Admin-Konsole, beides nur mit Leserechten. Die Freigabe gilt technisch für jedes Postfach der Domain; Belegt ruft nur ab, was du anbindest.",
+  "company_google_docs": "Anleitung für Google Cloud und Admin-Konsole",
+  "company_google_key": "Schlüsseldatei des Dienstkontos",
+  "company_google_key_help": "Die JSON-Datei aus Google Cloud. Belegt speichert den Schlüssel verschlüsselt und zeigt ihn nie wieder; lösch die Datei danach.",
+  "company_google_admin": "Konto für die Nutzerliste",
+  "company_google_admin_help": "Ein Konto deiner Domain, das in der Admin-Konsole Nutzer lesen darf. Mit ihm liest Belegt nur die Liste.",
+  "company_google_probe_help": "Eine Adresse deiner Domain mit Gmail. Archiviert wird sie dadurch nicht.",
+  "company_google_err_app_title": "Belegt konnte sich mit dem Dienstkonto nicht anmelden.",
+  "company_google_err_app_do": "Prüfe in der Admin-Konsole die domainweite Delegierung: die Client-ID des Dienstkontos und beide Bereiche. Eine neue Freigabe kann bis zu 24 Stunden brauchen. Was genau fehlt, steht unter „Details“.",
+  "company_google_err_verzeichnis_do": "Nimm ein Konto, das in der Admin-Konsole Nutzer lesen darf, und aktiviere die Admin SDK API im Google-Cloud-Projekt.",
+  "company_google_err_admin_action": "Konto ändern",
+  "company_google_err_postfach_do": "Prüfe die Adresse, den Bereich gmail.readonly in der Admin-Konsole und ob die Gmail API im Google-Cloud-Projekt aktiviert ist.",
+  "company_google_err_domain_title": "Es sind noch Postfächer einer anderen Domain angebunden.",
+  "company_google_err_domain_do": "Bisher ist „{mandant}“ eingetragen. Nimm ein Konto dieser Domain. Für eine andere entferne oder deaktiviere zuerst die Postfächer daraus.",
+  "company_google_state": "Domain {mandant}, zuletzt abgeglichen {wann}.",
+  "company_google_all": "Alle Mails, gleich mit welchem Label",
+  "company_google_all_help": "Jede Mail einmal, auch private und archivierte. Ausgenommen sind Spam, Papierkorb, Entwürfe und Chats.",
+  "company_google_some": "Nur Posteingang und Gesendet",
+  "company_google_some_help": "Nur Mails, die beim Abruf dieses Label tragen. Was ein Filter am Posteingang vorbeiführt oder jemand vorher archiviert, fehlt dann.",
+  "company_google_remove_text": "Belegt löscht den Schlüssel des Dienstkontos und die Liste der Postfächer. Archivierte Mails bleiben. Angebundene Postfächer entfernst oder deaktivierst du vorher unter „Postfächer“.",
+  "mailboxes_gmail_note": "Dieses Postfach kommt aus Google Workspace. Hier lässt sich der Name ändern; für andere Labels binde es neu an.",
+  "mailboxes_gmail_labels": "Jede Mail einmal, gleich mit welchem Label. Ausgenommen: Spam, Papierkorb, Entwürfe und Chats.",
+  "mailbox_action_gmail": "Nach dem Abholen: keine Aktion. Belegt hat bei Google Workspace nur Leserechte, die Mails bleiben dort, wie sie sind."
 }

@@ -42,8 +42,9 @@ export type RegelZeile = Serialized<Rule>;
 export type Regel = Serialized<ListedRule>;
 export type Quelle = Serialized<MailSource>;
 export type CompanyMailboxList = Serialized<CompanyMailboxes>;
-/** PUT /api/firmenzugang: das Geheimnis geht nur hinein */
-export type CompanyAccessInput = { mandant: string; clientId: string; geheimnis: string; postfach: string };
+/** PUT /api/firmenzugang: Felder je Anbieter (company-providers.ts); das Geheimnis geht nur hinein */
+export type CompanyAccessInput = Record<string, string>;
+export type CompanyProvider = NonNullable<CompanyMailboxList["zugang"]>["anbieter"];
 export type PostfachOrdner = MailboxFolder;
 export type AbrufErgebnis = FetchResult;
 
@@ -128,13 +129,14 @@ export const betriebApi = {
   quelleOrdner: (id: string) => aufruf<MailboxFolders>(`/api/quellen/${id}/ordner`),
   fetchedFolders: (id: string) => aufruf<FetchedFolders>(`/api/quellen/${id}/abgerufene-ordner`),
   quelleAktionen: (id: string) => aufruf<AktionenProtokoll>(`/api/quellen/${id}/aktionen`),
-  companyMailboxes: () => aufruf<CompanyMailboxList>("/api/firmenzugang"),
-  saveCompanyAccess: (e: CompanyAccessInput) =>
-    aufruf<CompanyMailboxList>("/api/firmenzugang", { ...json(e), method: "PUT" }),
-  removeCompanyAccess: async () => {
-    await antwort("/api/firmenzugang", { method: "DELETE" });
+  companyMailboxes: (anbieter: CompanyProvider) => aufruf<CompanyMailboxList>(`/api/firmenzugang?anbieter=${anbieter}`),
+  saveCompanyAccess: (anbieter: CompanyProvider, e: CompanyAccessInput) =>
+    aufruf<CompanyMailboxList>(`/api/firmenzugang?anbieter=${anbieter}`, { ...json(e), method: "PUT" }),
+  removeCompanyAccess: async (anbieter: CompanyProvider) => {
+    await antwort(`/api/firmenzugang?anbieter=${anbieter}`, { method: "DELETE" });
   },
-  syncCompanyMailboxes: () => aufruf<CompanyMailboxList>("/api/firmenzugang/abgleichen", { method: "POST" }),
+  syncCompanyMailboxes: (anbieter: CompanyProvider) =>
+    aufruf<CompanyMailboxList>(`/api/firmenzugang/abgleichen?anbieter=${anbieter}`, { method: "POST" }),
   markMailboxesSeen: async (ids: string[]) => {
     await antwort("/api/firmenpostfaecher/gesehen", json({ ids }));
   },

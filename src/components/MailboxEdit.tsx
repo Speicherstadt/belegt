@@ -9,11 +9,14 @@ import { MailboxToggle } from "./MailboxToggle.tsx";
 const feld = "h-9 rounded-md border border-border bg-bg px-3 font-normal";
 const OAUTH = { microsoft: "Microsoft 365", google: "Google" } as const;
 
+/** Alle Ordner oder ein Label bei Google Workspace: Es gibt keinen Ordner zu ändern */
+const hasFixedFolder = (q: Quelle) => q.alleOrdner || q.art === "gmail";
+
 /** Nur Geändertes; das Passwort nur, wenn das Feld ausgefüllt ist (leer = bleibt). Bei OAuth nur Name und Ordner. */
 export function quelleAenderung(q: Quelle, f: FormData): QuelleAenderung {
   const neu: QuelleAenderung = {
     name: String(f.get("name") ?? ""),
-    ...(q.alleOrdner ? {} : { ordner: String(f.get("ordner") ?? "") }),
+    ...(hasFixedFolder(q) ? {} : { ordner: String(f.get("ordner") ?? "") }),
   };
   if (!q.oauth) {
     neu.host = String(f.get("host") ?? "");
@@ -71,9 +74,11 @@ export function MailboxEditForm({ quelle, fertig, id: formId }: { quelle: Quelle
       </label>
       {quelle.oauth ? (
         <p className="m-0 text-muted sm:col-span-2">
-          {(quelle.alleOrdner ? m.mailboxes_oauth_note_all : m.mailboxes_oauth_note)({
-            anbieter: OAUTH[quelle.oauth],
-          })}
+          {quelle.art === "gmail"
+            ? m.mailboxes_gmail_note()
+            : (quelle.alleOrdner ? m.mailboxes_oauth_note_all : m.mailboxes_oauth_note)({
+                anbieter: OAUTH[quelle.oauth],
+              })}
         </p>
       ) : (
         <>
@@ -105,7 +110,7 @@ export function MailboxEditForm({ quelle, fertig, id: formId }: { quelle: Quelle
           </label>
         </>
       )}
-      {!quelle.alleOrdner && (
+      {!hasFixedFolder(quelle) && (
         <label className="flex flex-col gap-1.5 font-medium">
           {m.mailboxes_folder()}
           <input name="ordner" required defaultValue={quelle.ordner} className={feld} />

@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { type ApiFehler, api, type CompanyMailboxList } from "../lib/api.ts";
+import {
+  type ApiFehler,
+  api,
+  type CompanyAccessInput,
+  type CompanyMailboxList,
+  type CompanyProvider,
+} from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
 import { mailboxKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
@@ -8,6 +14,7 @@ import { verwaltungsKarte } from "./Ausklappbar.tsx";
 import { CompanyAccessForm } from "./CompanyAccessForm.tsx";
 import { CompanyMailboxNotice, CompanyMailboxPicker } from "./CompanyMailboxPicker.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
+import { COMPANY_TEXTS } from "./company-providers.ts";
 import { knopf } from "./MailboxAnlegenTeile.tsx";
 
 /** Stand des Abgleichs mit „Jetzt abgleichen“, Ändern und Entfernen des Zugangs */
@@ -21,25 +28,27 @@ function AccessState({
   aendern: () => void;
 }) {
   const queryClient = useQueryClient();
+  const { anbieter } = zugang;
+  const texte = COMPANY_TEXTS[anbieter];
   const [fragen, setFragen] = useState(false);
   const abgleichen = useMutation({
-    mutationFn: api.syncCompanyMailboxes,
+    mutationFn: () => api.syncCompanyMailboxes(anbieter),
     onMutate: () => melden(null),
     onSuccess: () => melden(m.company_mail_synced()),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: mailboxKeys.company }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: mailboxKeys.company(anbieter) }),
   });
   const entfernen = useMutation({
-    mutationFn: api.removeCompanyAccess,
+    mutationFn: () => api.removeCompanyAccess(anbieter),
     onSuccess: async () => {
       setFragen(false);
       melden(m.company_mail_removed());
-      await queryClient.invalidateQueries({ queryKey: mailboxKeys.company });
+      await queryClient.invalidateQueries({ queryKey: mailboxKeys.company(anbieter) });
     },
   });
   return (
     <div className="flex flex-col gap-3 text-sm">
       <p className="m-0 text-muted [overflow-wrap:anywhere]">
-        {m.company_mail_state({ mandant: zugang.mandant, wann: zeitpunkt(zugang.abgeglichenAm) })}
+        {texte.stand({ mandant: zugang.mandant, wann: zeitpunkt(zugang.abgeglichenAm) })}
       </p>
       {abgleichen.error ? (
         <p role="alert" className="m-0 text-danger">
@@ -76,7 +85,7 @@ function AccessState({
       <ConfirmDialog
         open={fragen}
         titel={m.company_mail_remove_title()}
-        folge={m.company_mail_remove_text()}
+        folge={texte.entfernen()}
         verb={m.company_mail_remove()}
         pending={entfernen.isPending}
         fehler={entfernen.error?.message}
@@ -88,20 +97,21 @@ function AccessState({
 }
 
 /**
- * Alle Postfächer einer Firma aus Microsoft 365 (docs/eingang.md), nur für den Inhaber: Zugang der App hinterlegen, dann
- * Postfächer auswählen. Angebundene stehen danach in der Karte „Postfächer“ wie jedes andere.
+ * Alle Postfächer einer Firma aus Microsoft 365 oder Google Workspace (docs/eingang.md), je Anbieter eine Karte, nur für
+ * den Inhaber: Zugang hinterlegen, dann Postfächer auswählen. Angebundene stehen danach in der Karte „Postfächer“ wie jedes andere.
  */
-export function CompanyMailboxes() {
+export function CompanyMailboxes({ anbieter }: { anbieter: CompanyProvider }) {
+  const id = `firmenpostfaecher-${anbieter}`;
   const queryClient = useQueryClient();
   const zeile = useRef<HTMLParagraphElement>(null);
   const titel = useRef<HTMLHeadingElement>(null);
   const [formular, setFormular] = useState(false);
   const [rueckmeldung, setRueckmeldung] = useState<string | null>(null);
-  const liste = useQuery({ queryKey: mailboxKeys.company, queryFn: api.companyMailboxes });
+  const liste = useQuery({ queryKey: mailboxKeys.company(anbieter), queryFn: () => api.companyMailboxes(anbieter) });
   const speichern = useMutation({
-    mutationFn: api.saveCompanyAccess,
+    mutationFn: (e: CompanyAccessInput) => api.saveCompanyAccess(anbieter, e),
     onSuccess: (neu) => {
-      queryClient.setQueryData(mailboxKeys.company, neu);
+      queryClient.setQueryData(mailboxKeys.company(anbieter), neu);
       setRueckmeldung(m.company_mail_saved());
       setFormular(false);
     },
@@ -117,12 +127,13 @@ export function CompanyMailboxes() {
   };
 
   return (
-    <section aria-labelledby="firmenpostfaecher" className={verwaltungsKarte}>
-      <h2 id="firmenpostfaecher" ref={titel} tabIndex={-1} className="m-0 font-semibold text-base">
-        {m.company_mail_title()}
+    <section aria-labelledby={id} className={verwaltungsKarte}>
+      <h2 id={id} ref={titel} tabIndex={-1} className="m-0 font-semibold text-base">
+        {m.company_mail_title({ anbieter: COMPANY_TEXTS[anbieter].name })}
       </h2>
       {formular ? (
         <CompanyAccessForm
+          anbieter={anbieter}
           vorhanden={zugang}
           laeuft={speichern.isPending}
           fehler={speichern.error as ApiFehler | null}
@@ -148,10 +159,11 @@ export function CompanyMailboxes() {
           {zugang && liste.data && (
             <>
               <CompanyMailboxNotice
+                anbieter={anbieter}
                 postfaecher={liste.data.postfaecher}
                 bestaetigt={() => setRueckmeldung(m.company_mail_seen_done())}
               />
-              <CompanyMailboxPicker postfaecher={liste.data.postfaecher} />
+              <CompanyMailboxPicker anbieter={anbieter} postfaecher={liste.data.postfaecher} />
               <AccessState zugang={zugang} melden={setRueckmeldung} aendern={oeffnen} />
             </>
           )}

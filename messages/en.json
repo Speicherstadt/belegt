@@ -1709,7 +1709,7 @@
   "event_extended_until": "Retention extended until {datum}",
   "event_extended_open": "Retention extended until further notice",
   "event_extension_removed": "Extension of retention removed",
-  "company_mail_title": "Whole company from Microsoft 365",
+  "company_mail_title": "Whole company from {anbieter}",
   "company_mail_intro": "Set it up once, then choose the company’s mailboxes without each person signing in. Belegt archives only what you choose.",
   "company_mail_setup": "Set up company access",
   "company_mail_change": "Change company access",
@@ -1750,11 +1750,11 @@
   "company_mail_sync_failed": "Comparison failed: {meldung}",
   "company_mail_new": [
     {
-      "declarations": ["input anzahl", "local anzahlPlural = anzahl: plural"],
+      "declarations": ["input anzahl", "input anbieter", "local anzahlPlural = anzahl: plural"],
       "selectors": ["anzahlPlural"],
       "match": {
-        "anzahlPlural=one": "{anzahl} new mailbox in Microsoft 365. It is archived only once you choose it.",
-        "anzahlPlural=other": "{anzahl} new mailboxes in Microsoft 365. They are archived only once you choose them."
+        "anzahlPlural=one": "{anzahl} new mailbox in {anbieter}. It is archived only once you choose it.",
+        "anzahlPlural=other": "{anzahl} new mailboxes in {anbieter}. They are archived only once you choose them."
       }
     }
   ],
@@ -1777,7 +1777,7 @@
   "company_mail_connected": "connected: {ordner}",
   "company_mail_deactivated": "deactivated: {ordner}",
   "company_mail_status_new": "new",
-  "company_mail_status_gone": "no longer in Microsoft 365",
+  "company_mail_status_gone": "no longer in {anbieter}",
   "company_mail_folders": "What is archived",
   "company_mail_folders_help": "Only these folders themselves. Belegt then does not archive subfolders or folders an Outlook rule moves mail to, nor the online archive.",
   "company_mail_folders_all": "All folders, including subfolders and future ones",
@@ -1825,5 +1825,28 @@
   "company_mail_remove": "Remove company access",
   "company_mail_remove_title": "Remove company access?",
   "company_mail_remove_text": "Belegt deletes the app’s secret and the list of mailboxes. Archived mail stays. Remove or deactivate connected mailboxes under “Mailboxes” first.",
-  "company_mail_removed": "Company access removed."
+  "company_mail_removed": "Company access removed.",
+  "company_google_lede": "This needs a service account in Google Cloud and an approval in the Admin console, both read-only. Technically the approval covers every mailbox of the domain; Belegt fetches only what you connect.",
+  "company_google_docs": "Guide for Google Cloud and the Admin console",
+  "company_google_key": "Key file of the service account",
+  "company_google_key_help": "The JSON file from Google Cloud. Belegt stores the key encrypted and never shows it again; delete the file afterwards.",
+  "company_google_admin": "Account for the user list",
+  "company_google_admin_help": "An account of your domain that may read users in the Admin console. Belegt uses it only to read the list.",
+  "company_google_probe_help": "An address of your domain with Gmail. This does not archive it.",
+  "company_google_err_app_title": "Belegt could not sign in with the service account.",
+  "company_google_err_app_do": "Check domain-wide delegation in the Admin console: the client ID of the service account and both scopes. A new approval can take up to 24 hours. “Details” says what exactly is missing.",
+  "company_google_err_verzeichnis_do": "Use an account that may read users in the Admin console, and enable the Admin SDK API in the Google Cloud project.",
+  "company_google_err_admin_action": "Change account",
+  "company_google_err_postfach_do": "Check the address, the scope gmail.readonly in the Admin console and whether the Gmail API is enabled in the Google Cloud project.",
+  "company_google_err_domain_title": "Mailboxes of another domain are still connected.",
+  "company_google_err_domain_do": "“{mandant}” is entered so far. Use an account of that domain. For another one, remove or deactivate its mailboxes first.",
+  "company_google_state": "Domain {mandant}, last compared {wann}.",
+  "company_google_all": "All mail, whatever its label",
+  "company_google_all_help": "Each message once, including private and archived ones. Spam, trash, drafts and chats are left out.",
+  "company_google_some": "Only Inbox and Sent",
+  "company_google_some_help": "Only mail that has this label when Belegt fetches it. Mail a filter routes past the inbox, or that someone archives earlier, is then missing.",
+  "company_google_remove_text": "Belegt deletes the service account’s key and the list of mailboxes. Archived mail stays. Remove or deactivate connected mailboxes under “Mailboxes” first.",
+  "mailboxes_gmail_note": "This mailbox comes from Google Workspace. The name can be changed here; for other labels connect it again.",
+  "mailboxes_gmail_labels": "Each message once, whatever its label. Left out: spam, trash, drafts and chats.",
+  "mailbox_action_gmail": "After fetching: no action. Belegt has read-only access at Google Workspace; the mail there stays as it is."
 }

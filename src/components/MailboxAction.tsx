@@ -203,6 +203,7 @@ export function Formular({ quelle, fertig }: { quelle: Quelle; fertig: () => voi
 /** Aktion nach dem Abholen eines Postfachs: Anzeige, Ändern (nur der Inhaber) und Protokoll */
 export function MailboxAction({ quelle, inhaber }: { quelle: Quelle; inhaber: boolean }) {
   const [bearbeiten, setBearbeiten] = useState(false);
+  if (quelle.art === "gmail") return <p className="m-0 w-full text-sm">{m.mailbox_action_gmail()}</p>;
   return (
     <div className="flex w-full flex-col gap-2 text-sm">
       <span className="flex flex-wrap items-center gap-2">
