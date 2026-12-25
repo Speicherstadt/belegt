@@ -40,7 +40,7 @@ Ein neues Dokument liegt im Eingang, bis es eingeordnet ist. Auf seiner Seite w�
 entstanden, empfangen oder abgesandt wurde; Belegt rechnet daraus die Frist und speichert sie mit. Vor dem Speichern
 zeigt das Formular, bis wann das Dokument aufbewahrt wird und ob eine Sperre greift; der Server rechnet mit denselben
 Regeln wie beim Speichern, und Mitarbeiter bekommen keinen Sperr-Hinweis. Jede Einordnung ist versiegelt. Eine Änderung kommt als neue Version dazu, die alte
-bleibt im Verlauf; es gilt die neueste.
+bleibt im Verlauf; es gilt die zuletzt gespeicherte.
 
 ## Die Seite Fristen
 
@@ -98,7 +98,9 @@ endgültigen Schritt fragt Belegt nach (bei „Löschung bestätigen“ mit Häk
 „Jetzt löschen“ nach einer Rückfrage sofort; war es je anders eingeordnet, gilt der normale Antrag mit zweiter Person.
 
 Ob gelöscht werden darf, prüft Postgres bei Antrag und Bestätigung selbst: Einordnung vorhanden, Frist abgelaufen
-(Tag in Deutschland) oder frei, keine Verlängerung, die noch gilt, keine offene Sperre, zwei Personen. Nach der Bestätigung ist die Datei entfernt, außer
+(Tag in Deutschland) oder frei, keine Verlängerung, die noch gilt, keine offene Sperre, zwei Personen. Einordnungen,
+Verlängerungen und Löschungen laufen dabei nacheinander: Was gespeichert ist oder gerade gespeichert wird, hält eine
+spätere Bestätigung auf. Nach der Bestätigung ist die Datei entfernt, außer
 ein anderes Dokument hat denselben Inhalt; der aus ihr gelesene Text und die Kopfdaten einer E-Rechnung sind es
 immer, auch in der Suche. Den Text einer gelöschten Mail zeigt und findet Belegt nicht mehr, auch
 nicht im Z3-Export. In der Datenbank bleibt er in der Zeile der Mail, in Siegel und Audit-Log, die sich nicht ändern lassen. Absender, Empfänger, Betreff
