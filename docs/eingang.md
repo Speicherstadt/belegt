@@ -640,7 +640,8 @@ Ergebnis geht mit der bestätigten Löschung. Ohne den Dienst prüft Belegt nich
 
 Bilder (JPEG, PNG, WebP) und PDFs ohne Textebene gehen durch die Texterkennung (Tesseract, Deutsch und Englisch); die
 Seite des Dokuments sagt dann „aus der Texterkennung“, und es gibt ein [durchsuchbares
-PDF](dokument.md#durchsuchbares-pdf). HEIC liest sie nicht. Von einem PDF liest sie die ersten 50 Seiten; eine Seite
+PDF](dokument.md#durchsuchbares-pdf). HEIC liest sie nicht. Von einem PDF liest sie
+[die ersten 50 Seiten](dokument.md#lange-scans); eine Seite
 über 50 Millionen Bildpunkte mit 300 dpi (etwa größer als A1) lehnt sie ab, bevor sie gerastert wird.
 
 Aus Word, Excel und PowerPoint (`.docx`, `.xlsx`, `.pptx`) und OpenDocument (`.odt`, `.ods`, `.odp`) kommt der Text von
