@@ -21,7 +21,7 @@ Eine FTP-Kurzanleitung steht in Belegt unter Quellen › Scannen als Karte „Sc
 Für „Scan to FTP“ nutzt Belegt [vsftpd](https://security.appspot.com/vsftpd.html) im Profil `ftp`.
 
 1. Den Eingangsordner anlegen und beim Worker einhängen, wie unter [Betrieb](betrieb.md#eingangsordner) beschrieben
-   (`mkdir eingang && sudo chown 1000 eingang`, die Zeile `- ./eingang:/var/lib/belegt/eingang` einkommentieren,
+   (`mkdir eingang && sudo chown 1000 eingang`, den Ordner in `compose.override.yml` einhängen,
    `EINGANG_ORDNER=/var/lib/belegt/eingang`).
 2. In `.env` den Zugang für den Scanner setzen:
 

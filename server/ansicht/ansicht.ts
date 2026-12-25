@@ -5,6 +5,8 @@ import { OFFICE_MIME_TYPES } from "../documents/office.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { speicherbar } from "../inhalt/erechnung.ts";
 import { lesenImKind } from "../inhalt/inhalt.ts";
+import { loadOriginal } from "../speicher/original.ts";
+import { isUnavailable, unavailable } from "../unavailable.ts";
 
 /*
  * Ansicht als PDF für Office-Dateien über einen Vorschau-Dienst mit der Schnittstelle von Gotenberg
@@ -25,10 +27,6 @@ const ALT: string[] = Object.values(LEGACY_OFFICE_MIME_TYPES);
 export const MAX_ANSICHT = 50 * 1024 * 1024;
 
 export type Abfragen = (url: string, init: RequestInit) => Promise<Response>;
-
-/** Der Dienst ist gerade nicht da: nichts festhalten, im nächsten Lauf wieder */
-const nichtErreichbar = (meldung: string) => Object.assign(new Error(meldung), { nichtErreichbar: true });
-const istNichtErreichbar = (err: unknown) => err instanceof Error && "nichtErreichbar" in err;
 
 async function begrenztLesen(res: Response): Promise<Uint8Array> {
   if (Number(res.headers.get("content-length") ?? 0) > MAX_ANSICHT) throw new Error("Ansicht zu groß");
@@ -69,12 +67,12 @@ export async function zuPdf(
   } catch (err) {
     if (err instanceof Error && err.name === "TimeoutError" && (await gesund()))
       throw new Error("Nicht umwandelbar (Zeitlimit)");
-    throw nichtErreichbar("Vorschau-Dienst nicht erreichbar");
+    throw unavailable("Vorschau-Dienst nicht erreichbar");
   }
   // 429: Warteschlange voll, das liegt nie an der Datei
-  if (res.status === 429) throw nichtErreichbar("Vorschau-Dienst ausgelastet (429)");
+  if (res.status === 429) throw unavailable("Vorschau-Dienst ausgelastet (429)");
   if ([502, 503, 504].includes(res.status) && !(await gesund()))
-    throw nichtErreichbar(`Vorschau-Dienst antwortet ${res.status}`);
+    throw unavailable(`Vorschau-Dienst antwortet ${res.status}`);
   if (!res.ok) throw new Error(`Nicht umwandelbar (${res.status})`);
   const pdf = await begrenztLesen(res);
   if (new TextDecoder().decode(pdf.subarray(0, 5)) !== "%PDF-") throw new Error("Antwort ist kein PDF");
@@ -106,12 +104,10 @@ export async function ansichtenErzeugen(
     let pdf: Uint8Array;
     try {
       // Fehlt der Speicher kurz (S3 nicht erreichbar), liegt es nicht an der Datei: Lauf beenden, nichts festhalten
-      const bytes = await speicher.laden(d.sha256).catch(() => {
-        throw nichtErreichbar("Speicher nicht erreichbar");
-      });
-      pdf = await zuPdf(new Uint8Array(bytes), d.mime_type, url, { abfragen });
+      const bytes = await loadOriginal({ db, speicher }, d.sha256);
+      pdf = await zuPdf(bytes, d.mime_type, url, { abfragen });
     } catch (err) {
-      if (istNichtErreichbar(err)) return { erzeugt, fehler, meldung: (err as Error).message };
+      if (isUnavailable(err)) return { erzeugt, fehler, meldung: err.message };
       const meldung = speicherbar(
         (err instanceof Error ? err.message : "Nicht umwandelbar").split("\n")[0]!.slice(0, 300),
       );

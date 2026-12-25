@@ -33,11 +33,17 @@ describe("FTP-Dienst für Scanner", () => {
     },
   );
 
-  it.each(["deploy/compose.yml", "compose.yml"])("hängt in %s denselben Ordner ein wie der Worker", (datei) => {
-    const text = lesen(datei);
-    expect(dienst(text, "ftp")).toContain("- ./eingang:/eingang");
-    expect(dienst(text, "worker")).toContain("# - ./eingang:/var/lib/belegt/eingang");
-  });
+  it.each(["deploy/compose.yml", "compose.yml"])(
+    "hängt in %s denselben Ordner ein wie der Worker nach der Doku",
+    (datei) => {
+      const text = lesen(datei);
+      expect(dienst(text, "ftp")).toContain("- ./eingang:/eingang");
+      // Der Worker bekommt den Ordner in compose.override.yml
+      expect(lesen("docs/betrieb.md")).toContain(
+        "  worker:\n    volumes:\n      - ./eingang:/var/lib/belegt/eingang\n",
+      );
+    },
+  );
 
   it("lässt das Konto des Scanners nur hochladen, nicht herunterladen und nicht anonym", () => {
     // Ohne TLS geht das Passwort im Klartext durchs LAN; wer es mitliest, käme sonst an jede Datei, die im Ordner auf die

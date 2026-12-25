@@ -99,7 +99,7 @@ describe("Ansicht als PDF für Office-Dateien", () => {
     await expect(
       zuPdf(docx(), OFFICE_MIME_TYPES.docx, "http://v", { abfragen: zeitlimit(false) }),
     ).rejects.toMatchObject({
-      nichtErreichbar: true,
+      unavailable: true,
     });
   });
 });

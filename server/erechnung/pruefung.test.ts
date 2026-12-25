@@ -80,7 +80,7 @@ describe("Prüfbericht des KoSIT-Validators", () => {
       },
     ])
       await expect(beimDienstPruefen(xml, "http://v", { abfragen: validator(antwort) })).rejects.toMatchObject({
-        nichtErreichbar: true,
+        unavailable: true,
       });
     expect(
       await beimDienstPruefen(xml, "http://v", { abfragen: validator(() => new Response("", { status: 422 })) }),

@@ -165,6 +165,12 @@ jobs:
           docker compose exec -T server bun server/pdf/selbsttest.ts
           # Der Prozess für Outlook-Dateien startet im Image und meldet: ein Teil nicht lesbar (01), dann fertig (03)
           printf '!BDN' | docker compose exec -T server bun server/mail/pst-child.ts | od -An -tx1 | grep -q '01 01 00 00 00 03 00 00 00 00'
+      # Mit Daten von 19 im Volume darf ein Postgres 18 nicht mit einem leeren Archiv starten (compose.yml, postgres-start)
+      - name: Andere PostgreSQL-Hauptversion startet nicht auf vorhandenen Daten
+        run: |
+          if meldung=$(POSTGRES_VERSION=18 timeout 120 docker compose run --rm --no-deps -T postgres 2>&1); then echo "Postgres 18 ist gestartet"; exit 1; fi
+          echo "$meldung"
+          grep -q "Im Volume liegen Daten von PostgreSQL 19" <<< "$meldung"
       - name: Umgebung der Bun-Prozesse ist für andere Prozesse desselben Benutzers gesperrt
         run: |
           docker compose exec -T server sh -ec '

@@ -6,6 +6,7 @@ import { benachrichtigen } from "./benachrichtigungen/benachrichtigen.ts";
 import { mailAusEnv, type Versender } from "./benachrichtigungen/versand.ts";
 import { parseEncryptionKey } from "./crypto.ts";
 import { verbinden } from "./db/client.ts";
+import { assertNotNewer } from "./db/migrieren.ts";
 import { zugriffLesen, zugriffWarnung } from "./db/rollen.ts";
 import { readEnv } from "./env.ts";
 import { erechnungenPruefen } from "./erechnung/pruefung.ts";
@@ -13,17 +14,19 @@ import { inhalteErzeugen, removeBccFromTexts } from "./inhalt/inhalt.ts";
 import { ocrVerfuegbar } from "./inhalt/ocr.ts";
 import { klassifikatorLernen } from "./lernen/lernen.ts";
 import { entfernenNachholen } from "./loeschung/loeschung.ts";
+import { releaseHeldLocks } from "./mail/abruf-sperre.ts";
 import { mailboxLoops } from "./mail/mailbox-loops.ts";
 import { oauthAusEnv } from "./mail/oauth.ts";
 import { createMatchingSuggestions } from "./matching/suggestions.ts";
 import { ordnerEinlesen, type Zustand } from "./ordner/ordner.ts";
 import { naechsterImport } from "./paperless/ausfuehren.ts";
-import { leserSchliessen } from "./pdf/leser.ts";
 import { protectProcessMemory } from "./process-memory.ts";
 import { kettePruefen } from "./pruefung/kette.ts";
+import { onShutdown } from "./shutdown.ts";
 import { speicherAusEnv } from "./speicher/auswahl.ts";
 import { sperrenAbgleichen } from "./speicher/objektsperren.ts";
 import type { SperrbarerSpeicher } from "./speicher/s3.ts";
+import { storageRetryLoop } from "./speicher/storage-retry-loop.ts";
 import { dateiTeilen } from "./trennen/trennen.ts";
 import { checkForUpdate } from "./version-check/version-check.ts";
 import { vorschaubilderErzeugen } from "./vorschaubild/vorschaubild.ts";
@@ -44,6 +47,7 @@ if (!env.DATABASE_URL) throw new Error("DATABASE_URL fehlt");
 if (!env.BELEGT_SCHLUESSEL) throw new Error("BELEGT_SCHLUESSEL fehlt");
 const encryptionKey = parseEncryptionKey(env.BELEGT_SCHLUESSEL);
 const { db, sql } = verbinden(env.DATABASE_URL);
+await assertNotNewer(sql);
 // Mehr Rechte als nötig: Warnung im Log, Betrieb wie bisher (docs/betrieb.md, „Getrennte Datenbankrollen“)
 const warning = zugriffWarnung(await zugriffLesen(sql));
 if (warning) console.warn(`Worker: ${warning}`);
@@ -88,11 +92,13 @@ async function contentProcessingLoop() {
     (err) => console.error(`Blindkopien im Suchtext nicht entfernt: ${errorMessage(err)}`),
   );
   for (;;) {
-    const r = await inhalteErzeugen({ db, speicher: storage }).catch((err) => {
-      console.error(`Inhalte fehlgeschlagen: ${errorMessage(err)}`);
-      return { gelesen: 0, fehler: 0 };
-    });
+    const r = await inhalteErzeugen({ db, speicher: storage }).catch((err) => ({
+      gelesen: 0,
+      fehler: 0,
+      meldung: errorMessage(err),
+    }));
     if (r.gelesen || r.fehler) console.log(`Inhalte: ${r.gelesen} gelesen, ${r.fehler} nicht lesbar`);
+    if ("meldung" in r) console.error(`Inhalte: ${r.meldung}`);
     if (r.gelesen + r.fehler < 20) await Bun.sleep(15_000);
   }
 }
@@ -357,12 +363,8 @@ async function notificationLoop(sendMail: Versender) {
   }
 }
 
-// Beim Herunterfahren enden die Arbeitsprozesse der Leser für PDFs gleich mit, nicht erst, wenn sie es selbst merken
-for (const signal of ["SIGINT", "SIGTERM"] as const)
-  process.once(signal, () => {
-    leserSchliessen();
-    process.exit(0);
-  });
+// Ein laufender Abruf gibt sein Postfach frei, sonst wartet der nächste Prozess auf die Frist der Sperre
+onShutdown(() => releaseHeldLocks(db));
 
 const mail = mailAusEnv(env);
 if (!mail) console.log("Benachrichtigungen per Mail aus: MAIL_SMTP_URL fehlt");
@@ -372,6 +374,7 @@ await Promise.all([
   paperlessImportLoop(),
   webhookDeliveryLoop(),
   forwardingLoop(),
+  storageRetryLoop(db),
   contentProcessingLoop(),
   workflowLoop(),
   matchingLoop(),

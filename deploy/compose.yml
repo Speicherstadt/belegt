@@ -36,6 +36,8 @@ x-umgebung: &umgebung # Getrennte Rollen (docs/betrieb.md): App-Anmeldung aus .e
   EINGANG_ORDNER: ${EINGANG_ORDNER:-}
   EINGANG_ORDNER_TAGS: ${EINGANG_ORDNER_TAGS:-}
   TRENNBLATT_CODE: ${TRENNBLATT_CODE:-}
+  OCR_SPRACHEN: ${OCR_SPRACHEN:-}
+  ARCHIVFASSUNG: ${ARCHIVFASSUNG:-}
   IMPORT_MAX_GB: ${IMPORT_MAX_GB:-}
   OEFFNEN_MIT_NAME: ${OEFFNEN_MIT_NAME:-}
   OEFFNEN_MIT_URL: ${OEFFNEN_MIT_URL:-}
@@ -76,7 +78,10 @@ x-backup: &backup
 
 services:
   postgres:
-    image: docker.io/library/postgres:19
+    # Bleibt auf der Hauptversion aus POSTGRES_VERSION (docs/betrieb.md, „Neue PostgreSQL-Hauptversion“)
+    image: docker.io/library/postgres:${POSTGRES_VERSION:-19}
+    entrypoint: ["bash", "/belegt-postgres-start.sh"]
+    command: ["postgres"]
     restart: unless-stopped
     environment:
       POSTGRES_USER: belegt
@@ -85,6 +90,8 @@ services:
       # Legt beim ersten Start die App-Rolle belegt_app an, wenn APP_DB_PASSWORD gesetzt ist (configs.app-rolle)
       BELEGT_APP_PASSWORT: ${APP_DB_PASSWORD:-}
     configs:
+      - source: postgres-start
+        target: /belegt-postgres-start.sh
       - source: app-rolle
         target: /docker-entrypoint-initdb.d/belegt-app-rolle.sh
     volumes:
@@ -125,9 +132,7 @@ services:
     networks: [default, vorschau, validator]
     volumes:
       - dokumente:/var/lib/belegt
-      # Eingangsordner, etwa für einen Scanner (docs/eingang.md): mkdir eingang && sudo chown 1000 eingang,
-      # EINGANG_ORDNER=/var/lib/belegt/eingang in .env und diese Zeile einkommentieren
-      # - ./eingang:/var/lib/belegt/eingang
+      # Eigene Volumes, etwa der Eingangsordner: in compose.override.yml (docs/betrieb.md, „Eigene Volumes“)
     healthcheck:
       disable: true
 
@@ -144,10 +149,13 @@ services:
       <<: *umgebung
       SMTP_EMPFAENGER: ${SMTP_EMPFAENGER:-}
       SMTP_JOURNALBERICHTE: ${SMTP_JOURNALBERICHTE:-}
+      SMTP_TLS_KEY: ${SMTP_TLS_KEY:-}
+      SMTP_TLS_CERT: ${SMTP_TLS_CERT:-}
     ports:
       - "${SMTP_PORT:-2525}:2525"
     volumes:
       - dokumente:/var/lib/belegt
+      # Zertifikat für STARTTLS: in compose.override.yml (docs/betrieb.md, „Eigene Volumes“)
     healthcheck:
       disable: true
 
@@ -159,8 +167,7 @@ services:
     volumes:
       - dokumente:/belegt:ro
       - backups:/backups
-      # Repository über sftp: SSH-Schlüssel einhängen, Zeile einkommentieren
-      # - ~/.ssh:/root/.ssh:ro
+      # SSH-Schlüssel für ein Repository über sftp: in compose.override.yml (docs/betrieb.md, „Eigene Volumes“)
     healthcheck:
       # Ungesund, wenn der letzte Lauf fehlschlug oder seit zwei Tagen keiner durchlief; vor dem ersten Lauf gesund
       test: ["CMD", "backup-gesund"]
@@ -175,7 +182,6 @@ services:
     volumes:
       - dokumente:/belegt
       - backups:/backups
-      # - ~/.ssh:/root/.ssh:ro
   # HTTPS mit automatischem Zertifikat, nur mit: docker compose --profile https up -d (docs/betrieb.md, „HTTPS“);
   # DOMAIN und BELEGT_URL=https://<DOMAIN> in .env, Ports 80 und 443 offen
   caddy:
@@ -262,10 +268,22 @@ services:
     command: ["gotenberg", "--chromium-disable-routes=true"]
     networks: [vorschau]
 
-# Nur beim ersten Start mit leerem Volume (docker-entrypoint-initdb.d); bestehende Installationen legen die Rolle von
-# Hand an (docs/betrieb.md, „Getrennte Datenbankrollen“). Das Skript wird eingelesen, nicht ausgeführt: kein exit.
-# Das Passwort liest psql mit \getenv aus der Umgebung; als Argument stünde es in der Prozessliste.
 configs:
+  # Startet Postgres nicht mit einem leeren Archiv, wenn im Volume noch Daten einer anderen Hauptversion liegen
+  postgres-start:
+    content: |
+      for data in /var/lib/postgresql/[0-9]*/docker/PG_VERSION; do
+        if [ -e "$$data" ] && [ ! -e "$$PGDATA/PG_VERSION" ]; then
+          old="$$(cat "$$data")"
+          echo "Im Volume liegen Daten von PostgreSQL $$old, dieses Image hat eine andere Version. Mit POSTGRES_VERSION=$$old in .env läuft Belegt weiter wie bisher; umziehen: https://belegt.store/betrieb.html#postgres-version" >&2
+          exit 1
+        fi
+      done
+      exec docker-entrypoint.sh "$$@"
+
+  # Nur beim ersten Start mit leerem Volume (docker-entrypoint-initdb.d); bestehende Installationen legen die Rolle von
+  # Hand an (docs/betrieb.md, „Getrennte Datenbankrollen“). Das Skript wird eingelesen, nicht ausgeführt: kein exit.
+  # Das Passwort liest psql mit \getenv aus der Umgebung; als Argument stünde es in der Prozessliste.
   app-rolle:
     content: |
       if [ -n "$${BELEGT_APP_PASSWORT:-}" ]; then
