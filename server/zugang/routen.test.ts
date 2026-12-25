@@ -98,6 +98,8 @@ const ROUTEN: Record<string, "offen" | "dokument" | "sicht" | "verboten"> = {
   "POST /api/tokens/:id/widerrufen": "verboten",
   // Umschlagempfänger, auch BCC: nur Inhaber, Steuerberatung und Prüfer (server/mail/deliveries.test.ts)
   "GET /api/dokumente/:id/zustellungen": "verboten",
+  // Schreibt in ein Postfach: nur der Inhaber mit Sitzung (server/mail/return-mail.test.ts)
+  "POST /api/dokumente/:id/zuruecklegen": "verboten",
   "GET /api/loeschungen": "verboten",
   "POST /api/loeschungen/:id/bestaetigen": "verboten",
   "DELETE /api/loeschungen/:id": "verboten",

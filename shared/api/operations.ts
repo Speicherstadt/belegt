@@ -14,7 +14,10 @@ export type Rule = typeof regeln.$inferSelect;
 export type ListedRule = Omit<Rule, "ordnung"> & { ordnung: ResolvedSuggestion | null };
 
 /** Ein Postfach ohne Passwort und Token */
-export type MailSource = Omit<typeof quellen.$inferSelect, "ciphertext">;
+export type MailSource = Omit<typeof quellen.$inferSelect, "ciphertext"> & {
+  /** Belegt darf dort Mails ablegen (POST /api/dokumente/:id/zuruecklegen) */
+  ablage: boolean;
+};
 
 /** POST /api/quellen/:id/abrufen */
 export interface FetchResult {

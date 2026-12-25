@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { isReturnFolder } from "../../shared/api/documents.ts";
 import type { FetchResult, MailboxFolder, MailSource } from "../../shared/api/operations.ts";
 import { decrypt, encrypt } from "../crypto.ts";
 import { mitAkteur } from "../db/akteur.ts";
@@ -21,8 +22,10 @@ import { mailAufnehmen } from "./import.ts";
 import { type Abfragen, jmapHolen } from "./jmap.ts";
 import type { MailFolder } from "./mail-folders.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
+import { canStoreMail, type ImapStore } from "./mailbox-store.ts";
 import { accessToken, type OAuthKonfig } from "./oauth.ts";
 import { abrufFehler } from "./pruefen.ts";
+import { returnedMail } from "./returned-mails.ts";
 import { type MailboxActionResult, runMailboxActions } from "./run-actions.ts";
 
 /** Ein geöffnetes Postfach; die Umsetzung mit imapflow steht in imapflow.ts, Tests nehmen eine eigene */
@@ -31,12 +34,16 @@ export interface Postfach {
   /** Nachrichten mit UID größer als seitUid, aufsteigend */
   neue(seitUid: number): AsyncIterable<{ uid: number; roh: Uint8Array }>;
   schliessen(): Promise<void>;
+  /** IMAP: Präfix, unter dem der Server persönliche Ordner führt (RFC 2342), etwa „INBOX.“ */
+  praefix?: string;
   /** Alle Ordner des Kontos, für die Wahl des Zielordners */
   ordner?(): Promise<Ordner[]>;
   /** Für Quellen mit allen Ordnern: die Ordner mit Mails, und einen davon statt des bisherigen öffnen, nur lesend */
   alleOrdner?: { auflisten(): Promise<MailFolder[]>; oeffnen(pfad: string): Promise<{ uidValidity: number }> };
   /** Nur mit schreiben geöffnet: Aktionen nach dem Abholen (server/mail/run-actions.ts), je Mail über die UID */
   bearbeiten?: Bearbeiten;
+  /** Nur mit schreiben geöffnet: eine archivierte Mail ablegen (server/mail/return-mail.ts) */
+  ablage?: ImapStore;
 }
 
 /**
@@ -92,7 +99,10 @@ export const QuelleEingabe = z.object({
 
 /** Quelle ohne Chiffrat, für Antworten an die Oberfläche */
 export type QuelleOhneGeheimnis = MailSource;
-export const ohneGeheimnis = ({ ciphertext: _, ...q }: typeof quellen.$inferSelect): QuelleOhneGeheimnis => q;
+export const ohneGeheimnis = ({ ciphertext: _, ...q }: typeof quellen.$inferSelect): QuelleOhneGeheimnis => ({
+  ...q,
+  ablage: canStoreMail(q),
+});
 
 export async function anlegen(
   db: Datenbank,
@@ -295,11 +305,17 @@ async function abrufDurchfuehren(
     if (!gehalten) throw new Error("Ein anderer Abruf hat das Postfach übernommen");
     await assertActive(db, q.id);
     if (q.firmenpostfachId) await assertCompanyMailbox(db, q.id);
+    // Aus dem Archiv zurückgelegt: Der Mailserver kann sie umgeschrieben haben, und keine Aktion darf sie wieder wegräumen
+    const returned = await returnedMail(db, q, roh, adresse);
+    if (returned?.archived) {
+      ergebnis.doppelt++;
+      return;
+    }
     const { id, neu, anhaengeVorhanden } = await mailAufnehmen(umgebung, roh, "mail", akteur);
     ergebnis.anhaengeVorhanden += anhaengeVorhanden;
     if (neu) ergebnis.neu++;
     else ergebnis.doppelt++;
-    if (q.aktion === "keine") return;
+    if (q.aktion === "keine" || returned || isReturnFolder(adresse.folder, postfach?.praefix)) return;
     // Was schon im Zielordner liegt, bekäme dort bei jedem Verschieben eine neue UID und käme endlos wieder
     if (q.aktion === "verschieben" && adresse.folder === q.aktionZiel) return;
     // Nach einem Wechsel der Adresse gelten UID und Benutzer nicht mehr: nichts vormerken, was dem alten Postfach gehörte.

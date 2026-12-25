@@ -5,7 +5,7 @@ import { isTrashFolderName } from "./trash-folders.ts";
  * Abruf über JMAP (RFC 8620, RFC 8621), etwa von Stalwart. Beim ersten Abruf alle Mails des Ordners, danach nur, was
  * seit dem gemerkten Stand neu in den Ordner kam (Email/changes). Kann der Server das nicht mehr berechnen, holt Belegt
  * den Ordner neu; doppelte erkennt die Aufnahme am Hash. Anmeldung mit Basic (Benutzer und Passwort). Geschrieben wird
- * nur für die Aktionen nach dem Abholen (jmapBearbeiten).
+ * nur für die Aktionen nach dem Abholen (jmapBearbeiten) und beim Zurücklegen einer Mail (jmap-store.ts).
  */
 
 const MAIL = "urn:ietf:params:jmap:mail";
@@ -17,6 +17,7 @@ export type Abfragen = (url: string, init: RequestInit) => Promise<Response>;
 interface Sitzung {
   apiUrl: string;
   downloadUrl: string;
+  uploadUrl: string;
   primaryAccounts: Record<string, string>;
 }
 
@@ -29,7 +30,7 @@ interface Mailbox {
 }
 
 /** Sitzung, Konto und Aufrufe an den eingetragenen Server; Zugangsdaten gehen an keinen anderen Host */
-async function verbinden(zugang: Zugang, abfragen: Abfragen) {
+export async function verbinden(zugang: Zugang, abfragen: Abfragen) {
   const basis = `${zugang.tls ? "https" : "http"}://${zugang.host}:${zugang.port}`;
   const kopf = {
     authorization: `Basic ${Buffer.from(`${zugang.benutzer}:${zugang.passwort}`).toString("base64")}`,
@@ -88,7 +89,16 @@ async function verbinden(zugang: Zugang, abfragen: Abfragen) {
     return new Uint8Array(await (await holen(url)).arrayBuffer());
   }
 
-  return { konto, aufrufen, mailboxen, finden, laden };
+  async function hochladen(roh: Uint8Array): Promise<string> {
+    const res = await holen(sitzung.uploadUrl.replace("{accountId}", encodeURIComponent(konto!)), {
+      method: "POST",
+      headers: { "content-type": "message/rfc822" },
+      body: new Uint8Array(roh),
+    });
+    return ((await res.json()) as { blobId: string }).blobId;
+  }
+
+  return { konto, aufrufen, mailboxen, finden, laden, hochladen };
 }
 
 /** Holt neue Mails; aufnehmen bekommt Rohdaten und Email-ID. Gibt den neuen Stand zurück */
@@ -169,7 +179,7 @@ function pfadVon(liste: Mailbox[], m: Mailbox): string {
   return teile.join("/");
 }
 
-const ordnerVon =
+export const folderOf =
   (liste: Mailbox[]) =>
   (m: Mailbox): Ordner => ({
     id: m.id,
@@ -180,7 +190,7 @@ const ordnerVon =
 /** Alle Ordner des Kontos mit Mailbox-ID und Pfad */
 export async function jmapOrdner(zugang: Zugang, abfragen: Abfragen = fetch): Promise<Ordner[]> {
   const liste = await (await verbinden(zugang, abfragen)).mailboxen();
-  return liste.map(ordnerVon(liste));
+  return liste.map(folderOf(liste));
 }
 
 /** Prüft vor dem Speichern: Sitzung und Ordnerliste, und ob es den Ordner gibt (wie jmapHolen ihn findet) */
@@ -224,7 +234,7 @@ export async function jmapBearbeiten(zugang: Zugang, abfragen: Abfragen = fetch)
     /** Der Zielordner über die Mailbox-ID, null, wenn es ihn nicht gibt */
     ziel: (id: string) => {
       const m = liste.find((x) => x.id === id);
-      return m ? ordnerVon(liste)(m) : null;
+      return m ? folderOf(liste)(m) : null;
     },
     gibtEs: async (id: string) => Boolean(await imOrdner(id)),
     roh: async (id: string) => {

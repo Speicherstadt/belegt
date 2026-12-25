@@ -13,7 +13,7 @@ import { listen as zeitstempelListen, token as zeitstempelToken } from "../zeits
 import { schnitt } from "../zugang/pruefer.ts";
 import { accessReporter } from "./access-log.ts";
 
-import { type App, type AppUmgebung, akteur, Id, VERSION, Zeitraum } from "./gemeinsam.ts";
+import { type App, type AppUmgebung, akteur, Id, nurInhaber, VERSION, Zeitraum } from "./gemeinsam.ts";
 
 export function pruefungRouten(app: App, umgebung: AppUmgebung) {
   // Angaben zum Betrieb: lesen dürfen Inhaber und Steuerberatung, ändern nur der Inhaber
@@ -52,6 +52,7 @@ export function pruefungRouten(app: App, umgebung: AppUmgebung) {
     // Für den Prüfer nur die Einträge des Audit-Logs zu Dokumenten seiner Freigabe
     const stream = await exportZ3(umgebung, teil, {
       onlyPeriodDocuments: !!freigabe,
+      mailboxes: nurInhaber(c.get("nutzer")),
       onDocuments: accessReporter(c, umgebung.db, "z3"),
     });
     return c.body(stream, 200, {

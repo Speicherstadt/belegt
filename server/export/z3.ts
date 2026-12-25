@@ -146,6 +146,15 @@ async function loadChainHead({ db }: Umgebung): Promise<{ seq: number; hash: str
   return head ? { seq: Number(head.seq), hash: head.hash } : null;
 }
 
+interface ExportScope {
+  /** Prüferzugang: im Protokoll nur Einträge zu Dokumenten des Zeitraums, keine Sperren, Regeln oder Zugänge */
+  onlyPeriodDocuments?: boolean;
+  /** In welches Postfach eine Mail zurückging: nur für den Inhaber mit Sitzung */
+  mailboxes?: boolean;
+  /** Bekommt Dokumente, bevor ihr Inhalt hinausgeht; scheitert das, gibt es keinen Export, oder er bricht ab */
+  onDocuments?: (ids: string[]) => Promise<void>;
+}
+
 /**
  * Baut das ZIP als Stream: Jedes Original wird erst gelesen, wenn das ZIP bei ihm ankommt, und nach seinem Hash
  * geprüft (der Speicher lehnt eine veränderte Datei ab). Fehlt eine Datei oder passt sie nicht, bricht der Export ab,
@@ -155,15 +164,7 @@ async function loadChainHead({ db }: Umgebung): Promise<{ seq: number; hash: str
 export async function exportZ3(
   environment: Umgebung,
   dateRange: ExportDateRange,
-  /** Prüferzugang: im Protokoll nur Einträge zu Dokumenten des Zeitraums, keine Sperren, Regeln oder Zugänge */
-  {
-    onlyPeriodDocuments = false,
-    onDocuments = async () => {},
-  }: {
-    onlyPeriodDocuments?: boolean;
-    /** Bekommt Dokumente, bevor ihr Inhalt hinausgeht; scheitert das, gibt es keinen Export, oder er bricht ab */
-    onDocuments?: (ids: string[]) => Promise<void>;
-  } = {},
+  { onlyPeriodDocuments = false, mailboxes = false, onDocuments = async () => {} }: ExportScope = {},
 ): Promise<ReadableStream<Uint8Array>> {
   const documents = await loadDocumentsInRange(environment, dateRange);
   const ids = documents.map((d) => d.id);
@@ -193,7 +194,7 @@ export async function exportZ3(
     { name: DELIVERIES.path, content: csv(columnNames(DELIVERIES), deliveries) },
     { name: TAGS.path, content: csv(columnNames(TAGS), await tagRows(environment.db, ids)) },
     { name: FIELDS.path, content: csv(columnNames(FIELDS), fieldValues) },
-    { name: AUDIT_LOG.path, content: auditLogCsv(environment.db, auditBlocks) },
+    { name: AUDIT_LOG.path, content: auditLogCsv(environment.db, auditBlocks, { mailboxes }) },
     {
       name: "index.xml",
       content: beschreibungXml({

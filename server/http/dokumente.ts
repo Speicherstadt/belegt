@@ -6,6 +6,7 @@ import { TOO_MANY_MAIL_FILTERS } from "../../shared/mail-search.ts";
 import { canSeeEnvelopes } from "../../shared/roles.ts";
 import { ansichtZu, hatAnsicht } from "../ansicht/ansicht.ts";
 import { archivfassungZu, hatArchivfassung } from "../archivfassung/archivfassung.ts";
+import type { Angemeldet } from "../auth.ts";
 import { anzahl, laden, listen, verlauf, vormalsAnders } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, sha256Von, type Vorhanden, vorhandenes } from "../dokumente/doppelt.ts";
 import {
@@ -43,13 +44,23 @@ import { vorschaubildZu } from "../vorschaubild/vorschaubild.ts";
 import { istSichtbereichsFehler, sichtVon } from "../zugang/sicht.ts";
 import { accessReporter } from "./access-log.ts";
 
-import { type App, type AppUmgebung, akteur, dateinameKodiert, heute, Id, MAX_UPLOAD } from "./gemeinsam.ts";
+import {
+  type App,
+  type AppUmgebung,
+  akteur,
+  dateinameKodiert,
+  heute,
+  Id,
+  MAX_UPLOAD,
+  nurInhaber,
+} from "./gemeinsam.ts";
 import { originalRoute } from "./original.ts";
 
 /** Wie beim Verlauf: Prüfer sehen keine Notizen, Mitarbeiter nur Ableitungen in ihrer Sicht */
-const nachweisSicht = (n: Parameters<typeof sichtVon>[0] & { zeitraum?: unknown }) => ({
+const nachweisSicht = (n: Angemeldet) => ({
   notizen: !n.zeitraum,
   sicht: sichtVon(n),
+  mailboxes: nurInhaber(n),
 });
 
 /** Nummer einer Seite der Liste, ab 1 */
@@ -370,12 +381,7 @@ export function dokumenteRouten(app: App, umgebung: AppUmgebung) {
     const id = Id.safeParse(c.req.param("id"));
     const dokument = id.success ? await laden(umgebung.db, id.data) : null;
     return dokument
-      ? c.json(
-          await verlauf(umgebung.db, dokument.id, {
-            notizen: !c.get("nutzer").zeitraum,
-            sicht: sichtVon(c.get("nutzer")),
-          }),
-        )
+      ? c.json(await verlauf(umgebung.db, dokument.id, nachweisSicht(c.get("nutzer"))))
       : c.json({ fehler: "Nicht gefunden" }, 404);
   });
 }

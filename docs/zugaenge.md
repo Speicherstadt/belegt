@@ -144,6 +144,8 @@ nicht für den Inhaber. Im ZIP steht sie in `nicht-enthalten.txt`.
   HTML enthalten, kann die Adresse noch im Text stehen, weil dort die Zeilen fehlen.
   Umgekehrt kann eine von Hand geschriebene Zeile „Bcc: …“ in Anzeige oder Suche fehlen: in hochgeladenen `.eml` jede am
   Zeilenanfang, sonst nur zwischen zwei langen Strichlinien, wie sie weitergeleitete Mails haben. Im Original steht sie.
+- Legt der Inhaber eine solche Mail in ein Postfach zurück, muss er das [eigens bestätigen](eingang.md#zuruecklegen), denn
+  dort sieht die Blindkopien, wer das Postfach liest.
 - Dateien, die Belegt nicht als Mail liest, prüft es nicht: Outlook-Dateien (`.msg`) und Archive wie ZIP oder MBOX.
 
 Ein Dokument außerhalb gibt es für den Mitarbeiter nicht: Er findet es weder in Liste, Suche und Startseite noch über
@@ -166,7 +168,7 @@ Sichtbereich wie für alle anderen Dokumente. Lädt er eine Datei hoch, die scho
 außerhalb seines Sichtbereichs nur, dass sie vorliegt, ohne Archivnummer.
 
 Nie: Löschung beantragen oder bestätigen, Aufbewahrung verlängern, Sperren, Fristen, Prüfung, Z3-Export, Seiten
-bearbeiten, teilen per Link, „Öffnen mit …“, Mails importieren, Tags und andere Listen anlegen oder ändern, Regeln,
+bearbeiten, teilen per Link, „Öffnen mit …“, Mails importieren oder ins Postfach zurücklegen, Tags und andere Listen anlegen oder ändern, Regeln,
 Workflows, Quellen, Import aus Paperless-ngx, Einstellungen, Zugänge, API-Tokens, Webhooks und MCP. Auch die Empfänger
 aus dem [Umschlag einer Mail](eingang.md#umschlag) sieht und findet er nie, denn dort stehen Blindkopien (BCC); Cc sieht er. Statt eines [Journalberichts von Exchange](eingang.md#journalberichte) lädt er die enthaltene Mail herunter, und für Originale mit einer Zeile `Bcc` gilt [eine eigene Regel](#blindkopien). Das eigene Konto
 (zweiter Faktor) pflegt jede Rolle. API-Tokens gehören dem Inhaber und sehen alle Dokumente, finden und sehen aber ebenfalls keine Umschlagempfänger: Wer die

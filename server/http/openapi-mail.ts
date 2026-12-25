@@ -1,4 +1,4 @@
-/* OpenAPI für Mails: aufnehmen, ansehen und ihre Zustellungen aus dem SMTP-Journal (docs/eingang.md) */
+/* OpenAPI für Mails: aufnehmen, ansehen, zurücklegen und ihre Zustellungen aus dem SMTP-Journal (docs/eingang.md) */
 
 const uuid = { type: "string", format: "uuid" } as const;
 const idParam = { name: "id", in: "path", required: true, schema: uuid } as const;
@@ -6,6 +6,18 @@ const json = (schema: object) => ({ "application/json": { schema } });
 const fehler = {
   description: "Fehler",
   content: json({ type: "object", properties: { fehler: { type: "string" } } }),
+};
+const mailReturn = {
+  type: "object",
+  properties: {
+    ergebnis: { type: "string", enum: ["abgelegt", "vorhanden"] },
+    postfach: { type: "string" },
+    ordner: { type: "string" },
+    unveraendert: {
+      type: ["boolean", "null"],
+      description: "false: Der Mailserver hat die Mail beim Ablegen umgeschrieben; null: nicht prüfbar",
+    },
+  },
 };
 
 export const mailPaths = {
@@ -57,6 +69,44 @@ export const mailPaths = {
         },
         "403": fehler,
         "404": fehler,
+      },
+    },
+  },
+  "/api/dokumente/{id}/zuruecklegen": {
+    post: {
+      summary:
+        "Archivierte Mail unverändert in ein eingerichtetes Postfach zurücklegen, ohne Versand (nur Inhaber mit Sitzung, kein API-Token)",
+      parameters: [idParam],
+      requestBody: {
+        required: true,
+        content: json({
+          type: "object",
+          required: ["quelleId"],
+          properties: {
+            quelleId: uuid,
+            ordner: {
+              type: ["string", "null"],
+              description: "id aus /api/quellen/{id}/ordner; ohne Angabe „Aus dem Archiv“, bei Bedarf angelegt",
+            },
+            blindkopienBestaetigt: {
+              type: "boolean",
+              default: false,
+              description:
+                "Nötig, wenn das Original Blindkopien (BCC) nennt oder sich nicht sicher lesen lässt; sonst 409 mit grund blindkopien",
+            },
+          },
+        }),
+      },
+      responses: {
+        "200": { description: "Die Mail lag schon im Ordner, es kam keine zweite dazu", content: json(mailReturn) },
+        "201": { description: "Abgelegt", content: json(mailReturn) },
+        "400": fehler,
+        "403": fehler,
+        "404": fehler,
+        "409": fehler,
+        "410": fehler,
+        "502": fehler,
+        "503": fehler,
       },
     },
   },

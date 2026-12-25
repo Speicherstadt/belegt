@@ -60,9 +60,17 @@ const scopedOrganization = ({ von, bis }: ExportDateRange) => sql`
      and coalesce(new_value, old_value) ->> 'dokument_id' in (
        select d.id::text from dokumente d where belegt_dokument_tag(d.id) between ${von}::date and ${bis}::date))`;
 
-/** Die neue Zeile eines Eintrags; der Text einer gelöschten Mail ist durch einen Hinweis ersetzt */
-const auditValue = sql`
-    case when table_name = 'mails' and exists (select 1 from loeschungen l
+const HIDDEN = "[nur für den Inhaber]";
+
+/**
+ * Die neue Zeile eines Eintrags; der Text einer gelöschten Mail ist durch einen Hinweis ersetzt, ohne mailboxes auch, in
+ * welches Postfach eine Mail zurückging
+ */
+const auditValue = (mailboxes: boolean) => sql`
+    case when table_name = 'zurueckgelegte_mails' and not ${mailboxes}::boolean
+         then new_value || jsonb_build_object('host', ${HIDDEN}::text, 'benutzer', ${HIDDEN}::text, 'ordner', ${HIDDEN}::text,
+                                              'meldung', ${HIDDEN}::text)
+         when table_name = 'mails' and exists (select 1 from loeschungen l
                 where l.dokument_id::text = new_value ->> 'dokument_id' and l.bestaetigt_am is not null)
          then jsonb_set(new_value, '{text}', '"[mit der Löschung entfernt]"')
          else new_value end`;
@@ -114,11 +122,15 @@ type AuditRow = {
 };
 
 /** protokoll.csv, ein Block nach dem anderen */
-export async function* auditLogCsv(db: Datenbank, blocks: AuditBlock[]): AsyncGenerator<string> {
+export async function* auditLogCsv(
+  db: Datenbank,
+  blocks: AuditBlock[],
+  { mailboxes }: { mailboxes: boolean },
+): AsyncGenerator<string> {
   yield csvHeader(columnNames(AUDIT_LOG));
   for (const { seqs } of blocks) {
     const rows = await db.execute<AuditRow>(sql`
-      select seq, at, actor, table_name, row_id, action, ${auditValue} as new_value,
+      select seq, at, actor, table_name, row_id, action, ${auditValue(mailboxes)} as new_value,
              encode(prev_hash, 'hex') as prev_hash, encode(row_hash, 'hex') as row_hash
         from audit_log
        where seq in (select n::bigint from jsonb_array_elements_text(${JSON.stringify(seqs)}::jsonb) x(n))

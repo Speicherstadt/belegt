@@ -78,6 +78,7 @@ noch nicht hat, gelten für diese.
 | Zugang | `access` | `loadAccess`, `listAccess`, `revokeAccess`. |
 | Zugriff, Zugriffsprotokoll | `access`, `accessLog` | `recordAccesses`, `listAccesses`, `AccessLogSettings`; die Art heißt `AccessKind`. Nicht mit dem Zugang (`access`) einer Person verwechseln. |
 | Zuordnung, Zuordnungsregel | `matching` | `MatchingRule`, `MatchAlgorithm`; „unscharf“ heißt `fuzzy`. Oberfläche: „Matching“. |
+| Zurücklegen (einer Mail ins Postfach) | `returnMail` | `returnedMails`, `returnLocks`, `MailReturn`; Oberfläche: „Put back into mailbox“. |
 | Zustellung (einer Mail) | `delivery` | `mailDeliveries`, `recordDelivery`; Oberfläche: „Deliveries“. |
 | Zweiter Faktor | `twoFactor` | `loadTwoFactorPolicy`, `resetTwoFactor`. Gespeicherte Anmeldewege wie `zwei_faktor` behalten ihren Wert. |
 
