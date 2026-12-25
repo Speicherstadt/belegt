@@ -4,6 +4,7 @@ import nodemailer from "nodemailer";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Scope } from "../../shared/roles.ts";
 import { inhalteErzeugen, removeBccFromTexts } from "../inhalt/inhalt.ts";
+import { textFor } from "../matching/attributes.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
@@ -194,8 +195,61 @@ describe.skipIf(!testDatenbankUrl)("Mails mit Bcc im Original gegen Postgres", {
       await t.sql`alter table mails disable trigger user`;
       await t.sql`update mails set text = ${old} where dokument_id = ${id}`;
       await t.sql`alter table mails enable trigger user`;
-      expect(await text(owner)).toBe(old);
-      expect(await text(recipient)).toBe("Hallo\n\n--------------------\nFrom: a@x.de\n--------------------\n\nInnen");
+      const cleaned = "Hallo\n\n--------------------\nFrom: a@x.de\n--------------------\n\nInnen";
+      for (const cookie of [recipient, owner]) expect(await text(cookie)).toBe(cleaned);
+    });
+
+    it("nimmt sie aus dem älteren Text einer Mail auf jedem Weg: MCP, Suche, Ausschnitt, Vorschläge", async () => {
+      const id = await add(eml("Bestand"));
+      const old = `Hallo\n\n--------------------\nFrom: a@x.de\nBcc: ${BCC},\n     zweite@bestand.example\n--------------------\n\nInnen`;
+      await t.sql`alter table mails disable trigger user`;
+      await t.sql`update mails set text = ${old} where dokument_id = ${id}`;
+      await t.sql`alter table mails enable trigger user`;
+      await t.sql`select belegt_suchtext(${id})`;
+      const res = await t.anfrage("/api/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name: "dokument_text", arguments: { id } },
+        }),
+      });
+      const search = async (word: string) => (await t.anfrage(`/api/dokumente?suche=${word}`, {}, everything)).text();
+      const outputs = {
+        mcp: await res.text(),
+        search: await search("Innen"),
+        matching: await textFor(t.db, id),
+      };
+      for (const [way, output] of Object.entries(outputs)) {
+        expect(output, way).toContain("Innen");
+        expect(output, way).not.toMatch(/blind|bestand\.example/);
+      }
+      expect(await search("zweite@bestand.example")).toBe("[]");
+    });
+
+    it.each([
+      ["mit Leerzeile vorn", "\r\n"],
+      ["mit maskierter Trennzeile vorn", ">From mia Thu\r\n"],
+      ["mit einer Zeile, die kein Feld ist", "Hinweis\r\n"],
+    ])("sperrt eine hochgeladene .eml und nimmt die Adresse aus der Suche: %s", async (name, before) => {
+      const address = `a${name.length}@vorn.example`;
+      const raw = `${before}${eml(name, [`Bcc: ${address}`])}`;
+      const id = await upload(raw, `${name}.eml`);
+      const found = async () =>
+        (await (await t.anfrage(`/api/dokumente?suche=${address}`, {}, everything)).text()).includes(id);
+      while ((await inhalteErzeugen(t)).gelesen);
+      expect(await status(id, everything)).toBe(403);
+      expect(await found()).toBe(false);
+      await t.sql`update inhalte set text = ${raw} where dokument_id = ${id}`;
+      expect(await found()).toBe(true);
+      expect(await removeBccFromTexts(t.db)).toBe(1);
+      expect(await found()).toBe(false);
     });
 
     it("nennt sie auf keinem Weg, den ein Mitarbeiter zu einer Mail und ihrem Anhang hat", async () => {

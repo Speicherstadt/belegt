@@ -199,6 +199,7 @@ test("ein Mitarbeiter sieht über seine Mailadresse nur die eigenen Mails", asyn
     });
   await send(email, `Eigene ${info.project.name}`);
   await send(email, `Blindkopie ${info.project.name}`, "Bcc: blind@example.net\r\n");
+  await send(email, `Ohne Namen ${info.project.name}`, "Bcc: undisclosed-recipients:;\r\n");
   await send("tom@example.org", `Fremde ${info.project.name}`);
 
   await page.goto("/zugaenge");
@@ -250,7 +251,7 @@ test("ein Mitarbeiter sieht über seine Mailadresse nur die eigenen Mails", asyn
 
     await employee.reload();
     await expect(employee.getByRole("link", { name: `Eigene ${info.project.name}` })).toBeVisible();
-    await expect(employee.getByRole("row")).toHaveCount(3);
+    await expect(employee.getByRole("row")).toHaveCount(4);
 
     // Das Original gibt es, nur nicht das mit einer Zeile Bcc
     const original = employee.getByRole("link", { name: "Original herunterladen" });

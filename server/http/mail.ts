@@ -10,7 +10,6 @@ import { fuerDokument } from "../loeschung/loeschung.ts";
 import { journalReportOf, listDeliveries } from "../mail/deliveries.ts";
 import { importieren, mailZuDokument } from "../mail/import.ts";
 import { readJournalReport } from "../mail/journal-report.ts";
-import { withoutForwardedBcc } from "../mail/mail-head.ts";
 import { mailWithheld, WITHHELD } from "../mail/original-access.ts";
 import {
   aktivSetzen,
@@ -58,10 +57,8 @@ export function mailRouten(app: App, umgebung: AppUmgebung) {
 
   app.get("/api/dokumente/:id/mail", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const found = id.success ? await mailZuDokument(umgebung.db, id.data) : null;
-    if (!found) return c.json({ fehler: "Keine Mail" }, 404);
-    // Neue Mails kommen schon ohne diese Zeilen ins Archiv; versiegelte Texte von früher behalten sie
-    const mail = canSeeEnvelopes(c.get("nutzer")) ? found : { ...found, text: withoutForwardedBcc(found.text) };
+    const mail = id.success ? await mailZuDokument(umgebung.db, id.data) : null;
+    if (!mail) return c.json({ fehler: "Keine Mail" }, 404);
     const sicht = sichtVon(c.get("nutzer"));
     if (!sicht) return c.json(mail);
     // Prüfer und Mitarbeiter sehen von Unterhaltung, Anhängen und Mail nur, was in ihrer Sicht liegt

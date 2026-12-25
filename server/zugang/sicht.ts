@@ -2,7 +2,7 @@ import { type SQL, sql } from "drizzle-orm";
 import type { Scope } from "../../shared/roles.ts";
 import type { AccessDateRange } from "../access/invitations.ts";
 import type { Angemeldet } from "../auth.ts";
-import type { Tx } from "../db/akteur.ts";
+import { lockAuditLog, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
 
 /*
@@ -197,12 +197,13 @@ async function visibleMailsWith(tx: Tx, id: string, sicht: Sicht): Promise<Set<s
 /**
  * Jede Änderung eines Mitarbeiters an der Ordnung eines Dokuments läuft hierüber: Danach muss er das Dokument noch
  * sehen, und keine Mail, in der es steckt, darf neu sichtbar werden. Sonst wirft es, und die Transaktion rollt zurück.
- * Ohne Sichtbereich (Inhaber, Programme) nur die Änderung. Die Sperre des Audit-Logs (belegt_audit_chain) nimmt jede
- * Änderung ohnehin; hier schon vorher, damit zwischen dem Blick davor und dem danach keine andere abschließt.
+ * Ohne Sichtbereich (Inhaber, Programme) nur die Änderung. Die Sperre des Audit-Logs nimmt jede Änderung ohnehin; hier
+ * schon vorher, damit zwischen dem Blick davor und dem danach keine andere abschließt, und für alle in derselben
+ * Reihenfolge (lockAuditLog).
  */
 export async function changeWithinScope<T>(tx: Tx, id: string, sicht: Sicht | undefined, change: () => Promise<T>) {
+  await lockAuditLog(tx);
   if (!sicht?.bereich) return change();
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('belegt.audit_chain'))`);
   const before = await visibleMailsWith(tx, id, sicht);
   const result = await change();
   if (!(await sichtbareIds(tx, [id], sicht)).has(id)) throw nurFuerInhaber(AUS_DEM_SICHTBEREICH);

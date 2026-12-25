@@ -133,11 +133,15 @@ eingetragenen Mailadressen kommt; sonst antwortet Belegt mit einem Hinweis (`403
 nicht für den Inhaber. Im ZIP steht sie in `nicht-enthalten.txt`.
 
 - Belegt liest die Zeile bei jedem Zugriff aus dem Original, die Regel gilt also auch für Mails, die schon im Archiv liegen.
-  Eine leere Zeile zählt nicht, `Resent-Bcc` zählt wie `Bcc`; dort ist Absender, wer die Mail weitergeschickt hat.
+  Eine Zeile, die niemanden nennt, zählt nicht: leer oder `undisclosed-recipients:;`. `Resent-Bcc` zählt wie `Bcc`; dort ist
+  Absender, wer die Mail weitergeschickt hat.
 - Sie gilt ebenso für eine Mail, die an einer anderen hängt, für die äußere Mail und für eine `.eml`, die als Datei
-  hochgeladen wurde. Lässt sich eine Mail nicht sicher lesen, gibt Belegt sie wie eine mit Blindkopien nicht heraus.
-- In den Text für Suche, Ausschnitt und Vorschläge kommen die Zeilen nicht. Ist eine Mail direkt im Text einer anderen
-  weitergeleitet, gilt das für Mails, die ab dieser Version ankommen; bei älteren kann die Suche sie noch finden.
+  hochgeladen wurde. Lässt sich eine Mail nicht sicher lesen, gibt Belegt sie wie eine mit Blindkopien nicht heraus, etwa wenn vor dem
+  Kopf eine Leerzeile steht oder er länger ist als 1 MiB. Eine Textdatei, die nur zufällig mit `From:` und `To:` beginnt,
+  bleibt frei.
+- Im Text für Anzeige, Suche, Ausschnitt, Vorschläge, Workflows, API und MCP stehen die Zeilen nicht, auch nicht für den
+  Inhaber und auch nicht aus einer Mail, die direkt im Text einer anderen weitergeleitet ist. Bei älteren Mails, die nur
+  HTML enthalten, kann die Adresse noch im Text stehen, weil dort die Zeilen fehlen.
 - Dateien, die Belegt nicht als Mail liest, prüft es nicht: Outlook-Dateien (`.msg`) und Archive wie ZIP oder MBOX.
 
 Ein Dokument außerhalb gibt es für den Mitarbeiter nicht: Er findet es weder in Liste, Suche und Startseite noch über

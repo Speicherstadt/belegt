@@ -463,6 +463,13 @@
       "when": 1798153809492,
       "tag": "0065_firmenpostfaecher",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798158546256,
+      "tag": "0066_mail_text_ohne_blindkopien",
+      "breakpoints": true
     }
   ]
 }

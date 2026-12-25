@@ -8,6 +8,7 @@ import { aufnehmenEinmal, hashSperren, vorhandenes } from "../dokumente/doppelt.
 import { type Delivery, type Envelope, journalReportOf, recordDelivery } from "./deliveries.ts";
 import { type Anhang, emlLesen, type Mail, ohneAngaben } from "./eml.ts";
 import { readJournaled } from "./journal-report.ts";
+import { withoutForwardedBcc } from "./mail-head.ts";
 import { mboxAufteilen } from "./mbox.ts";
 import { istPst } from "./pst.ts";
 import { pstMailsInChild } from "./pst-process.ts";
@@ -300,7 +301,7 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
     journalbericht: await journalReportOf(db, dokumentId),
     betreff: m.betreff,
     gesendetAm: m.gesendetAm?.toISOString() ?? null,
-    text: deletion ? "" : m.text,
+    text: deletion ? "" : withoutForwardedBcc(m.text),
     anhaenge,
     unterhaltung: (unterhaltung.length ? [...unterhaltung] : [selbst]).map((u) => ({
       dokumentId: u.dokument_id,
