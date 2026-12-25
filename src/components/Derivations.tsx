@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { type Ableitungsart, api, type Verknuepfung } from "../lib/api.ts";
 import { zeitpunkt } from "../lib/format.ts";
 import { documentKeys } from "../lib/keys.ts";
+import { orderErrorText } from "../lib/order-error.ts";
 import { m } from "../paraglide/messages.js";
 
 export function operationLabel(op: string | null): string {
@@ -96,7 +97,7 @@ export function Derivations({ dokumentId, schreiben }: { dokumentId: string; sch
           )}
           {uebernehmen.error && (
             <p role="alert" className="m-0 text-red-700 text-sm dark:text-red-400">
-              {uebernehmen.error.message}
+              {orderErrorText(uebernehmen.error)}
             </p>
           )}
         </div>

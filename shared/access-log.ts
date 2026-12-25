@@ -15,6 +15,9 @@ export const ACCESS_KINDS = [
 ] as const;
 export type AccessKind = (typeof ACCESS_KINDS)[number];
 
+/** `code` der Antwort 503, wenn die Änderung gespeichert ist und nur der Eintrag scheiterte */
+export const SAVED_NOT_LOGGED = "saved_not_logged";
+
 /** Vorschlag beim Einschalten, bewusst kurz */
 export const SUGGESTED_DAYS = 30;
 export const MAX_DAYS = 3650;

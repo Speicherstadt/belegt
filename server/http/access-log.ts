@@ -1,9 +1,11 @@
 import type { Context } from "hono";
 import { matchedRoutes } from "hono/route";
+import { SAVED_NOT_LOGGED } from "../../shared/access-log.ts";
 import {
   AccessFilter,
   AccessLogInput,
   accessorOf,
+  CHANGE_SAVED,
   listAccesses,
   loadAccessLogSettings,
   NOT_LOGGED,
@@ -15,12 +17,13 @@ import { gibtEs } from "../ordnung/zuordnung.ts";
 import { type App, type AppContext, type AppUmgebung, akteur, Id, nurInhaber } from "./gemeinsam.ts";
 
 /** Ohne die fertige Antwort: Ihre Kopfzeilen (Dateiname) gehen nicht mit hinaus, ihr Strom endet */
-async function replaceResponse(c: Context, fehler: string, status: 404 | 503): Promise<void> {
+async function replaceResponse(c: Context, fehler: string, status: 404 | 503, code?: string): Promise<void> {
   await c.res.body?.cancel().catch(() => {});
   c.res = undefined;
-  c.res = c.json({ fehler }, status);
+  c.res = c.json({ fehler, code }, status);
 }
-const withhold = (c: Context) => replaceResponse(c, NOT_LOGGED, 503);
+const withhold = (c: Context, saved = false) =>
+  saved ? replaceResponse(c, CHANGE_SAVED, 503, SAVED_NOT_LOGGED) : replaceResponse(c, NOT_LOGGED, 503);
 
 /** Das Muster der Route, die geantwortet hat: die erste passende, die keine Middleware ist (zip steht vor :id) */
 const handledBy = (c: Context) => matchedRoutes(c).find((r) => r.method !== "ALL")?.path;
@@ -48,15 +51,17 @@ export function accessLogMiddleware(app: App, { db }: AppUmgebung) {
     const id = Id.safeParse(/^\/api\/dokumente\/([^/]+)/.exec(c.req.path)?.[1]);
     if (!id.success || !(await gibtEs(db, id.data))) return replaceResponse(c, "Nicht gefunden", 404);
     const kind = rule.kind === "original" && shownInline(c) ? "geoeffnet" : rule.kind;
-    await recordAccesses(db, accessorOf(c.get("nutzer")), kind, [id.data]).catch(() => withhold(c));
+    await recordAccesses(db, accessorOf(c.get("nutzer")), kind, [id.data]).catch(() => withhold(c, rule.saves));
   });
 }
 
-/** Für Routen mit mehreren Dokumenten (documents: "reported"): trägt ein, was gleich hinausgeht */
+/** Für Routen mit mehreren Dokumenten (documents: "reported"): trägt ein, was gleich hinausgeht; bei HEAD ist das nichts */
 export function accessReporter(c: AppContext, db: AppUmgebung["db"], kind: "zip" | "z3") {
   c.set("accessReported", true);
   const who = accessorOf(c.get("nutzer"));
-  return (ids: string[]) => recordAccesses(db, who, kind, ids);
+  return async (ids: string[]) => {
+    if (c.req.method !== "HEAD") await recordAccesses(db, who, kind, ids);
+  };
 }
 
 export function accessLogRoutes(app: App, { db }: AppUmgebung) {

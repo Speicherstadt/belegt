@@ -7,7 +7,7 @@ import type { AccessKind } from "../../shared/access-log.ts";
 
 export type RouteRule =
   /** Ein Zugriff auf das Dokument :id */
-  | { kind: AccessKind; documents: "path" }
+  | { kind: AccessKind; documents: "path" /** Schreibt, bevor der Eintrag entsteht */; saves?: true }
   /** Mehrere Dokumente: Die Route meldet sie selbst (accessReporter), sonst gibt es keine Antwort */
   | { kind: AccessKind; documents: "reported" }
   /** Kein eigener Eintrag, mit Grund */
@@ -69,7 +69,7 @@ export const ROUTE_RULES: Record<string, RouteRule> = {
   "POST /api/dokumente/:id/notizen": WRITES,
   "POST /api/dokumente/:id/notizen/:notiz/zurueckziehen": WRITES,
   // Antwortet mit allen Tags und Feldwerten, auch wenn sich nichts geändert hat
-  "POST /api/dokumente/:id/ordnung": opened,
+  "POST /api/dokumente/:id/ordnung": { kind: "geoeffnet", documents: "path", saves: true },
   "POST /api/dokumente/:id/links": WRITES,
   "POST /api/dokumente/:id/links/:link/widerrufen": WRITES,
 };

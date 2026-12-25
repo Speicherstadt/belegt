@@ -1762,6 +1762,7 @@
   "company_mail_remove_title": "Firmenzugang entfernen?",
   "company_mail_remove_text": "Belegt löscht das Geheimnis der App und die Liste der Postfächer. Archivierte Mails bleiben. Angebundene Postfächer entfernst oder deaktivierst du vorher unter „Postfächer“.",
   "company_mail_removed": "Firmenzugang entfernt.",
+  "access_log_change_saved": "Die Änderung ist gespeichert. Belegt konnte den Zugriff aber nicht protokollieren und zeigt deshalb den neuen Stand nicht. Lade die Seite gleich noch einmal.",
   "access_log_title": "Zugriffsprotokoll",
   "access_log_intro": "Hält fest, wer welches Dokument öffnet oder herunterlädt, auch über API-Tokens und Workflows. Ohne IP-Adressen und Suchbegriffe. Nur du siehst es, unter „Zugriffe“ und am Dokument im Verlauf.",
   "access_log_on": [

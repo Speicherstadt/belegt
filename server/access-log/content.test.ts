@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { AUDIT_BLOCK } from "../export/z3-audit.ts";
+import { AUDIT_BLOCK, selectAuditLog } from "../export/z3-audit.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
@@ -88,6 +88,30 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll: Inhalt ohne Datei", { tim
       } finally {
         await t.sql`drop trigger test_nein on zugriffe`;
       }
+    });
+
+    // Kommen während des Exports Einträge dazu, stünden sie sonst hinter dem Prüfwert, der sie nicht deckt
+    it("nimmt ins Protokoll nur, was der Prüfwert deckt", async () => {
+      const id = await addMail("pruefwert");
+      const range = { von: "2000-01-01", bis: "2099-12-31" };
+      const [last] = await t.sql`select max(seq)::int as n from audit_log`;
+      for (const onlyPeriodDocuments of [false, true]) {
+        const seqs = async (until: number) =>
+          (await selectAuditLog(t.db, range, { until, onlyPeriodDocuments })).flatMap((b) => b.seqs);
+        const all = await seqs(last!.n);
+        expect(all.length, id).toBeGreaterThan(3);
+        expect(await seqs(all.at(-3)!)).toEqual(all.slice(0, -2));
+      }
+    });
+
+    it.each(["Export", "ZIP"])("HEAD liefert nichts und trägt nichts ein (%s)", async (which) => {
+      const id = await addMail(`head-${which}`);
+      const path = which === "ZIP" ? `/api/dokumente/zip?ids=${id}` : EVERYTHING;
+      const res = await t.anfrage(path, { method: "HEAD" }, owner);
+      expect([res.status, await res.text()]).toEqual([200, ""]);
+      // Ein Strom, den niemand liest, trüge erst danach ein
+      await new Promise((r) => setTimeout(r, 300));
+      expect(await accesses()).toEqual([]);
     });
 
     it("trägt eine Mail ein, deren Text im Protokoll steht, obwohl ihr Dokument nicht im Zeitraum liegt", async () => {
@@ -192,6 +216,28 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll: Inhalt ohne Datei", { tim
       }
     });
   });
+
+  it.each(["Schnittstelle", "MCP"])(
+    "sagt, dass die Ordnung gespeichert ist, wenn nur der Eintrag scheitert (%s)",
+    async (via) => {
+      const id = await addFile(`gespeichert-${via}.pdf`);
+      const tag = await create("/api/tags", { name: `Gespeichert ${via}` });
+      await withoutLog(async () => {
+        if (via === "MCP") {
+          const answer = await callTool("dokument_ordnen", { id, tagsHinzu: [tag] });
+          expect(answer).toContain("Die Änderung ist gespeichert");
+          expect(answer).toContain('"isError":true');
+          return;
+        }
+        const res = await t.anfrage(`/api/dokumente/${id}/ordnung`, json({ tagsHinzu: [tag] }), owner);
+        expect([res.status, await res.json()]).toEqual([
+          503,
+          { fehler: expect.stringContaining("Die Änderung ist gespeichert"), code: "saved_not_logged" },
+        ]);
+      });
+      expect(await t.sql`select tag_id from dokument_tags where dokument_id = ${id}`).toEqual([{ tag_id: tag }]);
+    },
+  );
 
   it("antwortet ohne Dokument auf jeder Route mit 404, nie mit 503, und trägt nichts ein", async () => {
     const paths = Object.entries(ROUTE_RULES)

@@ -15,6 +15,9 @@ import { accessLogSettings } from "../db/schema.ts";
 
 export const NOT_LOGGED =
   "Der Zugriff ließ sich nicht protokollieren, und ohne Eintrag gibt Belegt nichts heraus. Bitte gleich noch einmal versuchen.";
+/** Für Aufrufe, die schon geschrieben haben, bevor der Eintrag scheiterte */
+export const CHANGE_SAVED =
+  "Die Änderung ist gespeichert. Belegt konnte den Zugriff aber nicht protokollieren und gibt deshalb den neuen Stand nicht heraus. Bitte gleich noch einmal laden.";
 
 /**
  * So lange gelten Anfragen derselben Person zum selben Dokument als ein Öffnen: Eine Seite lädt Angaben, Mail, Text und

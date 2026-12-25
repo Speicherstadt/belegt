@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { canEdit } from "../../shared/roles.ts";
 import { api, type Feld, type Ordnung, type OrdnungAenderung } from "../lib/api.ts";
 import { accessKeys, organizationKeys } from "../lib/keys.ts";
+import { orderErrorText } from "../lib/order-error.ts";
 import { feldwertText } from "../lib/ordnung.ts";
 import { useCorrespondents, useDocumentTypes, useTags } from "../lib/queries.ts";
 import { m } from "../paraglide/messages.js";
@@ -224,7 +225,7 @@ export function DocumentOrdnung({
           )}
       {aendern.error && (
         <p role="alert" className="m-0 text-red-700 text-sm dark:text-red-400">
-          {m.order_failed({ meldung: aendern.error.message })}
+          {orderErrorText(aendern.error)}
         </p>
       )}
     </section>
