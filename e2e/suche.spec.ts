@@ -66,7 +66,8 @@ test("Suchfeld im Archiv: ein Filter gleich nach dem Tippen fragt einmal, mit de
   const gefragt: string[] = [];
   page.on("request", (r) => {
     const { pathname, searchParams } = new URL(r.url());
-    if (pathname === "/api/dokumente" && searchParams.get("gruppe") === "offen") gefragt.push(searchParams.get("suche") ?? "");
+    if (pathname === "/api/dokumente" && searchParams.get("gruppe") === "offen")
+      gefragt.push(searchParams.get("suche") ?? "");
   });
   // Bei angehaltener Uhr endet die Pause nie: Nur der Klick kann die Anfrage auslösen
   await page.clock.install();
