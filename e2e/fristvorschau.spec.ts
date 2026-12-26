@@ -37,7 +37,7 @@ test("die Fristvorschau zeigt Datum, folgt der Art und warnt bei einer Sperre", 
 
   await einordnung.getByLabel("Art").selectOption("frei");
   await expect(kasten).toContainText("Keine Frist.");
-  await expect(kasten).toContainText("Du kannst es jederzeit löschen.");
+  await expect(kasten).toContainText("Du kannst es löschen, solange keine Sperre gilt.");
 
   await einordnung.getByLabel("Art").selectOption("freiwillig");
   await expect(kasten).toContainText("Die Frist erscheint, sobald ein Datum da ist.");
@@ -58,11 +58,11 @@ test("die Fristvorschau zeigt Datum, folgt der Art und warnt bei einer Sperre", 
     await einordnung.getByLabel("Art").selectOption("beleg");
     await expect(kasten).toContainText("Zusätzlich gesperrt, Löschen erst nach Aufhebung.");
     expect((await axe(page)).violations).toEqual([]);
-    // Frei und gesperrt: kein „jederzeit löschen“ neben der Sperrzeile
+    // Frei und gesperrt: kein „Du kannst es löschen“ neben der Sperrzeile
     await einordnung.getByLabel("Art").selectOption("frei");
     await expect(kasten).toContainText("Keine Frist.");
     await expect(kasten).toContainText("Zusätzlich gesperrt");
-    await expect(kasten).not.toContainText("jederzeit");
+    await expect(kasten).not.toContainText("Du kannst es löschen");
   } finally {
     await page.request.post(`/api/sperren/${sperre.id}/aufheben`);
   }

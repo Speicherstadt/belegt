@@ -14,7 +14,7 @@ Belegt kennt drei Arten der Aufbewahrung:
 - **Pflicht:** Buchungsbelege 8 Jahre, Geschäftsbriefe 6 Jahre, Bücher und Abschlüsse 10 Jahre (§ 147 AO), gesperrt bis
   Fristende.
 - **Freiwillig mit Frist:** Verträge, Garantien; gesperrt bis zu einem selbst gewählten Tag.
-- **Frei:** alles andere, jederzeit löschbar.
+- **Frei:** alles andere, löschbar, solange keine [Sperre](fristen.md#sperren) gilt.
 
 | Bereich | Was Belegt kann |
 | --- | --- |
