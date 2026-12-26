@@ -261,17 +261,22 @@ export type Befund = Finding;
 
 /**
  * Befunde zu Hash-Kette, Kopf und Siegeln aus Postgres (belegt_integrity_problems) und zum Text der Mails, von dem nur die
- * Prüfsumme versiegelt ist (belegt_mail_text_problems); höchstens 100
+ * Prüfsumme versiegelt ist (belegt_mail_text_problems); höchstens 100. Einem Backup von vor drizzle/0075_mail_texts.sql
+ * fehlt diese Prüfung. Das zeigt die Spalte in mails: Entfernt sie jemand später, passen die Siegel nicht mehr
  */
 export async function pruefen(db: Datenbank | Tx): Promise<Befund[]> {
+  const [separated] = await db.execute(sql`
+    select 1 from pg_attribute where attrelid = 'mails'::regclass and attname = 'text_sha256' and not attisdropped`);
+  const mailTexts = separated
+    ? sql`union all select art, tabelle, zeile, seq, befund from belegt_mail_text_problems(100) limit 100`
+    : sql``;
   const zeilen = await db.execute<{
     art: string;
     tabelle: string;
     zeile: string | null;
     seq: string | null;
     befund: string;
-  }>(sql`select art, tabelle, zeile, seq, befund from belegt_integrity_problems(100)
-         union all select art, tabelle, zeile, seq, befund from belegt_mail_text_problems(100) limit 100`);
+  }>(sql`select art, tabelle, zeile, seq, befund from belegt_integrity_problems(100) ${mailTexts}`);
   return [...zeilen].map((z) => ({ ...z, seq: z.seq === null ? null : Number(z.seq) }));
 }
 

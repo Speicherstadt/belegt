@@ -88,6 +88,8 @@ describe.skipIf(!testDatenbankUrl)("Migration: Text der Mails getrennt vom Siege
                         where relname in ('mails', 'audit_log', 'seals', 'seal_documents', 'suchtexte') order by relname`,
     });
     const before = await state(null);
+    // Ein Backup von vor der Migration prüft auch die neue Version (Test-Restore)
+    expect(await problems()).toEqual([]);
 
     await migrieren(target);
 
@@ -119,6 +121,23 @@ describe.skipIf(!testDatenbankUrl)("Migration: Text der Mails getrennt vom Siege
     expect(await tablesContaining(sql, "Neugeheim")).toEqual([]);
     expect(await tablesContaining(sql, "Altgeheim")).toEqual(["audit_log", "mails", "seal_documents"]);
     expect(await problems()).toEqual([]);
+  });
+
+  it("bleibt nicht still, wenn jemand die Tabelle der Texte oder die Spalte der Prüfsumme entfernt", async () => {
+    await addMail(6, "Bleibt");
+    /** Die Prüfung nach dem Eingriff, der danach zurückgerollt wird: ihre Befunde oder der Fehler von Postgres */
+    const after = async (attack: string) => {
+      const single = postgres(target, { max: 1, onnotice: () => {} });
+      try {
+        await single.unsafe(`begin; ${attack}`);
+        const found = await pruefen(drizzle(single)).catch((e) => String(e.cause ?? e));
+        return JSON.stringify(found);
+      } finally {
+        await single.end();
+      }
+    };
+    expect(await after("drop table mail_texts cascade")).toMatch(/mail_texts.*does not exist/);
+    expect(await after("alter table mails drop column text_sha256 cascade")).toMatch(/"art":"(siegel|abgleich)"/);
   });
 
   it("meldet, wenn jemand eine Mail aus dem Bestand als neue ausgibt, um ihren Text zu entfernen", async () => {
