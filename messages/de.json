@@ -99,7 +99,6 @@
   "logout": "Abmelden",
   "upload": "Hochladen",
   "upload_busy": "Lädt hoch …",
-  "upload_failed": "Hochladen fehlgeschlagen: {meldung}",
   "upload_failed_file": "„{name}“ ist nicht im Archiv: {meldung}",
   "upload_duplicates_label": "Schon im Archiv",
   "upload_duplicate": "„{name}“ liegt schon im Archiv, nichts Neues angelegt:",

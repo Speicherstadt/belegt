@@ -99,7 +99,6 @@
   "logout": "Sign out",
   "upload": "Upload",
   "upload_busy": "Uploading …",
-  "upload_failed": "Upload failed: {meldung}",
   "upload_failed_file": "“{name}” is not in the archive: {meldung}",
   "upload_duplicates_label": "Already in the archive",
   "upload_duplicate": "“{name}” is already in the archive, nothing new was added:",
