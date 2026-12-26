@@ -73,6 +73,19 @@ test("Regel anlegen, Mail mit Anhang importieren, Vorschlag übernehmen", async 
   await expect(page.getByRole("status")).toHaveText("0 neu, 1 schon vorhanden");
 });
 
+test("Mails importieren: Nach einer gescheiterten Datei kommen die übrigen dran", async ({ page }) => {
+  await page.route("**/api/mails", (route) =>
+    route.request().postData()?.includes("kaputt.eml")
+      ? route.fulfill({ status: 413, json: { fehler: "Datei zu groß" } })
+      : route.fulfill({ status: 201, json: { neu: ["1"], doppelt: [], anhaengeVorhanden: 0 } }),
+  );
+  await page.goto("/eingang");
+  const file = (name: string) => ({ name, mimeType: "message/rfc822", buffer: Buffer.from(name) });
+  await page.getByTestId("mail-import").setInputFiles([file("kaputt.eml"), file("gut.eml")]);
+  await expect(page.getByRole("status")).toHaveText("1 neu, 0 schon vorhanden");
+  await expect(page.getByRole("alert")).toHaveText("Import von „kaputt.eml“ fehlgeschlagen: Datei zu groß");
+});
+
 test("ein abgebrochener Import einer Outlook-Datei sagt, dass Mails fehlen", async ({ page }) => {
   await page.route("**/api/mails", (route) =>
     route.fulfill({

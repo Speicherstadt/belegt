@@ -4,40 +4,26 @@ import { type ArchiveView, EMPTY_VIEW, sortOf, withSort } from "../../shared/arc
 import { parseMailSearch } from "../../shared/mail-search.ts";
 import { canEdit, canWrite } from "../../shared/roles.ts";
 import { api, type Gruppe } from "../lib/api.ts";
-import type { MailImportErgebnis } from "../lib/api-dokumente.ts";
 import { listeMerken } from "../lib/blaettern.ts";
 import { accessKeys, documentKeys, organizationKeys } from "../lib/keys.ts";
 import { useMediaQuery } from "../lib/media-query.ts";
 import { filterParameter } from "../lib/ordnung.ts";
 import { searchErrorText } from "../lib/search-error.ts";
 import { uploadFiles } from "../lib/upload-files.ts";
+import { useTypingPause } from "../lib/use-typing-pause.ts";
 import { m } from "../paraglide/messages.js";
 import { ArchiveFilters } from "./ArchiveFilters.tsx";
 import { CameraButton } from "./CameraButton.tsx";
 import { DocumentCards } from "./DocumentCards.tsx";
 import { type Auswahl, DocumentGrid, DocumentTable } from "./DocumentTable.tsx";
 import { ListOptions } from "./ListOptions.tsx";
+import { MailImportButton, MailImportResult, useMailImport } from "./MailImport.tsx";
 import { EmptyState } from "./PageHeader.tsx";
 import { Pagination } from "./Pagination.tsx";
 import { AuswahlMeldung, SelectionBar } from "./SelectionBar.tsx";
 import { UploadDuplicates } from "./UploadDuplicates.tsx";
 import { UploadFailures } from "./UploadFailures.tsx";
 import { type Darstellung, darstellungMerken, gemerkteDarstellung, ViewSwitch } from "./ViewSwitch.tsx";
-
-/** Was der Import von Mails ergeben hat, über alle gewählten Dateien */
-function MailImportResult({ results }: { results: MailImportErgebnis[] }) {
-  const count = (of: (r: MailImportErgebnis) => number) => results.reduce((n, r) => n + of(r), 0);
-  const unread = count((r) => r.nichtGelesen ?? 0);
-  const empty = count((r) => r.leer ?? 0);
-  return (
-    <p role="status" className="m-0 text-sm">
-      {m.import_result({ neu: String(count((r) => r.neu.length)), doppelt: String(count((r) => r.doppelt.length)) })}
-      {unread > 0 && ` ${m.import_unread({ anzahl: String(unread) })}`}
-      {empty > 0 && ` ${m.import_empty({ anzahl: String(empty) })}`}
-      {results.some((r) => r.unvollstaendig) && <span className="block"> {m.import_incomplete()}</span>}
-    </p>
-  );
-}
 
 /** Merkt die Reihenfolge der Liste für das Blättern auf der Dokumentseite */
 function useRememberedOrder(entries: { id: string }[] | undefined) {
@@ -58,7 +44,7 @@ export function DocumentList({
   feste,
   kamera = false,
   ansicht,
-  setAnsicht,
+  setAnsicht: setzen,
 }: {
   suchbar: boolean;
   leer: { title: string; text: string };
@@ -69,8 +55,14 @@ export function DocumentList({
   ansicht: ArchiveView;
   setAnsicht: (a: ArchiveView) => void;
 }) {
-  const { suche, proSeite } = ansicht;
-  const sortierung = sortOf(ansicht);
+  const { proSeite } = ansicht;
+  // Das Feld und die Adresse folgen jedem Tastendruck, die Liste erst einer Pause
+  const { settled: suche, typing, typed } = useTypingPause(ansicht.suche);
+  const setAnsicht = (a: ArchiveView) => {
+    typed();
+    setzen(a);
+  };
+  const sortierung = sortOf({ ...ansicht, suche });
   const gruppe = feste ?? ansicht.gruppe;
   // Markiert wird nur, was im Text steht, nicht „von:“ und die übrigen Kürzel
   const suchtext = parseMailSearch(suche).text;
@@ -144,15 +136,7 @@ export function DocumentList({
   const eingabe = useRef<HTMLInputElement>(null);
   const suchEingabe = useRef<HTMLInputElement>(null);
   const uploadKnopf = useRef<HTMLButtonElement>(null);
-  const mailEingabe = useRef<HTMLInputElement>(null);
-  const mailImport = useMutation({
-    mutationFn: async (dateien: File[]) => {
-      const ergebnisse: MailImportErgebnis[] = [];
-      for (const datei of dateien) ergebnisse.push(await api.mailsImportieren(datei));
-      return ergebnisse;
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: documentKeys.lists }),
-  });
+  const mailImport = useMailImport();
   const hochladen = useMutation({
     // Schon archivierte Dateien stehen danach mit Link da, gescheiterte mit ihrem Grund
     mutationFn: (dateien: File[]) => uploadFiles(dateien),
@@ -168,8 +152,12 @@ export function DocumentList({
             <input
               ref={suchEingabe}
               type="search"
-              value={suche}
-              onChange={(e) => setAnsicht({ ...ansicht, suche: e.target.value })}
+              value={ansicht.suche}
+              onChange={(e) => {
+                typing(e.target.value);
+                setzen({ ...ansicht, suche: e.target.value });
+              }}
+              onKeyDown={(e) => e.key === "Enter" && typed()}
               placeholder={m.archive_search()}
               className="min-w-0 flex-1 bg-transparent outline-hidden placeholder:text-muted"
             />
@@ -203,33 +191,7 @@ export function DocumentList({
             {kamera && <CameraButton />}
           </>
         )}
-        {schreiben && (
-          <>
-            <input
-              ref={mailEingabe}
-              type="file"
-              multiple
-              accept=".eml,.mbox,.pst,.ost,message/rfc822,application/mbox"
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden="true"
-              data-testid="mail-import"
-              onChange={(e) => {
-                const dateien = [...(e.target.files ?? [])];
-                e.target.value = "";
-                if (dateien.length) mailImport.mutate(dateien);
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => mailEingabe.current?.click()}
-              disabled={mailImport.isPending}
-              className="h-10 rounded-md border border-border px-4 font-medium text-sm hover:bg-subtle disabled:opacity-60"
-            >
-              {mailImport.isPending ? m.import_mails_busy() : m.import_mails()}
-            </button>
-          </>
-        )}
+        {schreiben && <MailImportButton mailImport={mailImport} />}
         {feste && umschalter}
       </div>
       {!feste && (
@@ -245,12 +207,7 @@ export function DocumentList({
           {searchErrorText(liste.error)}
         </p>
       )}
-      {mailImport.data && <MailImportResult results={mailImport.data} />}
-      {mailImport.error && (
-        <p role="alert" className="m-0 text-red-700 text-sm dark:text-red-400">
-          {m.upload_failed({ meldung: mailImport.error.message })}
-        </p>
-      )}
+      {mailImport.data && <MailImportResult done={mailImport.data} />}
       {hochladen.data && <UploadFailures failed={hochladen.data.failed} />}
       {hochladen.data && <UploadDuplicates doppelt={hochladen.data.duplicates} />}
       {ausgewaehlt.length > 0 && (

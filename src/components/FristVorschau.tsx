@@ -79,7 +79,7 @@ export function FristVorschau({
   } else if (d) {
     if (d.grund === "keine" || !d.bis) {
       titel = m.classify_frist_frei();
-      // Mit Sperre würde „jederzeit löschen“ der Sperrzeile widersprechen
+      // Mit Sperre würde „Du kannst es löschen“ der Sperrzeile widersprechen
       if (!d.gesperrt) zeile = m.classify_frist_frei_detail();
     } else {
       Zeichen = Lock;

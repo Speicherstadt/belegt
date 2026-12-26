@@ -151,7 +151,7 @@ Mails importierst du im Eingang oder Archiv mit „Mails importieren“, als `.e
 oder Google Takeout); Belegt teilt ein Archiv an den Trennzeilen („From …“) in einzelne Mails. Jede Mail wird ein Dokument (`message/rfc822`), jeder
 Anhang ein eigenes Dokument mit Verweis auf seine Mail; beides ist versiegelt. Zu einem Anhang, der schon im Archiv
 liegt, siehe [Doppelte Dateien](#doppelte-dateien). Eine Mail mit denselben Rohdaten nimmt Belegt nicht zweimal auf, ein
-wiederholter Import ist also harmlos. Auf der Seite einer Mail stehen Kopf, Text, Anhänge und die Unterhaltung. Hat
+wiederholter Import ist also harmlos. Scheitert eine von mehreren gewählten Dateien, kommen die übrigen trotzdem dran. Auf der Seite einer Mail stehen Kopf, Text, Anhänge und die Unterhaltung. Hat
 Belegt eine Mail archiviert, bevor es Cc gespeichert hat, steht dort „nicht erfasst“; im Original ist Cc enthalten.
 
 Maßgeblich ist immer das Original. Auch eine Mail, die sich nicht zerlegen lässt, kommt Byte für Byte ins Archiv; auf
