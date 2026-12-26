@@ -118,5 +118,7 @@ Originaldatei bleibt als Löschnachweis; mit ihr lässt sich nur belegen, was je
 - **Mails, die vor dieser Trennung ins Archiv kamen** (Migration `0075_mail_texts`), haben ihren Text in der versiegelten
   Zeile, im Siegel und im Audit-Log. Dort bleibt er auch nach der Löschung: Wer Zugriff auf die Datenbank hat, kann ihn lesen.
 - **Sicherungen** von vor der Löschung enthalten Datei und Text, bis sie [ablaufen](betrieb.md#sichern).
+- **Dateien von PostgreSQL**, auch das WAL, können nach der Löschung noch Reste enthalten, bis der Platz neu beschrieben
+  ist. Abfragen und `pg_dump` liefern sie nicht.
 - **PostgreSQL 16 und 17:** Auszüge aus Suchtexten von vor dem Update können in der Statistik der Datenbank (`pg_stats`)
   stehen bleiben. Ab PostgreSQL 18 entfernt das Update sie; neue entstehen nirgends.

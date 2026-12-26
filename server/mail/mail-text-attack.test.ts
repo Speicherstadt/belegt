@@ -165,6 +165,18 @@ describe.skipIf(!testDatenbankUrl)("Angriffe auf den Text einer Mail", { timeout
       expect((await findings(...steps)).join("\n")).toMatch(finding);
     });
 
+    it("meldet einen veränderten Text auch neben vielen anderen Befunden", async () => {
+      const added = [];
+      for (let n = 0; n < 101; n++) added.push(await addMail("Original"));
+      const found = await findings(
+        BYPASS,
+        "update mails set betreff = 'anders'",
+        `update mail_texts set text = 'x' where dokument_id = '${added.at(-1)}'`,
+      );
+      expect(found.filter((f) => /weichen vom Dokument ab/.test(f)).length).toBeGreaterThanOrEqual(100);
+      expect(found).toContainEqual(expect.stringMatching(/passt nicht/));
+    });
+
     it("scheitert, wenn die Funktion der Prüfung fehlt", async () => {
       await expect(findings("drop function belegt_mail_text_problems(integer)")).rejects.toThrow();
     });
