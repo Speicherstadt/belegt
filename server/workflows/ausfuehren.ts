@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { conditionsMet, type DocumentAttributes, needsText, type WorkflowTrigger } from "../../shared/workflows.ts";
 import { lockAuditLog, mitAkteur, type Tx } from "../db/akteur.ts";
 import type { Datenbank } from "../db/client.ts";
+import { mailBody } from "../db/mail-body.ts";
 import { notizen, webhookEreignisse, weitergaben, workflowLaeufe } from "../db/schema.ts";
 import { aktuelle, einordnenIn } from "../einordnung/einordnung.ts";
 import { LESBAR } from "../inhalt/inhalt.ts";
@@ -82,7 +83,7 @@ async function merkmale(db: Datenbank | Tx, dokumentId: string, mitText: boolean
            (select a.actor from audit_log a where a.table_name = 'dokumente' and a.row_id = d.id::text
                and a.action = 'INSERT' order by a.seq limit 1) as herkunft,
            case when ${mitText} then concat_ws(' ', (select i.text from inhalte i where i.dokument_id = d.id),
-                                                 (select belegt_mail_text(m.text) from mails m where m.dokument_id = d.id)) end as text
+                                                 ${mailBody(sql`d.id`)}) end as text
       from dokumente d where d.id = ${dokumentId}`);
   if (!d) return null;
   const mail = await mailZuDokument(db as Datenbank, dokumentId);

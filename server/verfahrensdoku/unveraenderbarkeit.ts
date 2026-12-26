@@ -22,7 +22,7 @@ const VERSIEGELT = [
   "Dokumente, ab dem Einfügen",
   "Archivnummern, ab dem Einfügen",
   "Einordnungen mit Art, Frist und dem Namen des Korrespondenten beim Einordnen, ab dem Einfügen",
-  "Mails und die Verknüpfung ihrer Anhänge, ab dem Einfügen",
+  "Mails mit einer Prüfsumme ihres Textes und die Verknüpfung ihrer Anhänge, ab dem Einfügen",
   "Zustellungen über das SMTP-Journal mit den Empfängern des Umschlags, ab dem Einfügen",
   "Löschnachweise, sobald die Löschung bestätigt ist",
   "Verknüpfungen abgeleiteter Dokumente mit ihrer Quelle, ab dem Einfügen",
@@ -64,6 +64,7 @@ export function unveraenderbarkeit({
     : "Die Dateien liegen im Dateisystem des Servers.";
   const pruefung = [
     "Aufrufen lässt sie sich unter „Prüfung“; dort vergleicht sie auf Wunsch auch jede Datei mit ihrem Hash.",
+    "Den Text einer Mail vergleicht sie mit seiner versiegelten Prüfsumme: Ist er verändert oder ohne bestätigte Löschung verschwunden, ist das ein Befund.",
     `Der Worker prüft Kette, Kopf, Siegel und Abgleich einmal am Tag und hält jeden Lauf mit Zeitpunkt, Ergebnis, Befunden und Zahl der Einträge in einer Tabelle fest, die nur anwächst; die Startseite zeigt den letzten Lauf, meldet er Befunde, geht eine Benachrichtigung hinaus, und der Inhaber kann einen Lauf sofort starten. ${
       letzterLauf
         ? `Der letzte gespeicherte Lauf vom ${tagInDeutschland(new Date(letzterLauf.geprueftAm))} meldete ${letzterLauf.ok ? "keine Befunde" : countLabel(letzterLauf.befunde, "Befund", "Befunde")}.`

@@ -81,6 +81,11 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
     ["die Empfänger einer Zustellung ändern", "update mail_zustellungen set umschlag_an = '{a@example.org}'"],
     ["eine Zustellung löschen", "delete from mail_zustellungen"],
     ["die Zustellungen leeren", "truncate mail_zustellungen"],
+    // Schreiben und Löschen nur durch Trigger mit den Rechten des Eigentümers
+    ["den Text einer Mail ändern", "update mail_texts set text = 'anders'"],
+    ["den Text einer Mail löschen", "delete from mail_texts"],
+    ["einen Text zu einer Mail erfinden", "insert into mail_texts select * from mail_texts where false"],
+    ["die Texte der Mails leeren", "truncate mail_texts"],
     ["das Audit-Log ändern", "update audit_log set actor = 'jemand'"],
     ["das Audit-Log leeren", "truncate audit_log"],
     ["Siegel löschen", "delete from seals"],
@@ -142,6 +147,27 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
     ).toBeNull();
   });
 
+  it("trennt den Text einer Mail auch bei der App-Rolle ab und löscht ihn mit ihrer Löschung", async () => {
+    const mail = `(select id from dokumente where sha256 = '${sha}')`;
+    expect(
+      await alsApp(`${dokumentAnlegen};
+        insert into mails (dokument_id, verweise, an, betreff, text) values (${mail}, '{}', '{}', 'S', 'Geheim');
+        set constraints all immediate; set constraints all deferred;
+        do $$ begin
+          if (select text from mail_texts) is distinct from 'Geheim' then raise exception 'Text fehlt'; end if;
+          if exists (select 1 from audit_log where new_value::text like '%Geheim%') then raise exception 'im Audit-Log'; end if;
+          if exists (select 1 from belegt_mail_text_problems()) then raise exception 'Befund'; end if;
+        end $$;
+        insert into einordnungen (dokument_id, art, entstanden) values (${mail}, 'frei', '2026-01-01');
+        insert into loeschungen (dokument_id, beantragt_von, bestaetigt_von, bestaetigt_am) values (${mail}, 'a', 'a', now());
+        do $$ begin
+          if exists (select 1 from mail_texts) then raise exception 'Text noch da'; end if;
+          if exists (select 1 from suchtexte where text like '%Geheim%') then raise exception 'in der Suche'; end if;
+          if exists (select 1 from belegt_mail_text_problems()) then raise exception 'Befund nach Löschung'; end if;
+        end $$`),
+    ).toBeNull();
+  });
+
   it("erlaubt der App-Rolle, Dokumente aufzunehmen; Siegel und Kette entstehen dabei", async () => {
     expect(
       await alsApp(`${dokumentAnlegen}; set constraints all immediate;
@@ -168,7 +194,8 @@ describe.skipIf(!testDatenbankUrl)("Getrennte Datenbankrollen (Postgres)", () =>
     expect(t("dokumente")).toMatchObject(nurErgaenzen);
     expect(t("freigaben")).toMatchObject(nurErgaenzen);
     expect(t("audit_chain")).toMatchObject(nurLesen);
-    for (const name of ["seal_formats", "seal_documents", "seal_contents"]) expect(t(name)).toMatchObject(nurLesen);
+    for (const name of ["seal_formats", "seal_documents", "seal_contents", "mail_texts"])
+      expect(t(name)).toMatchObject(nurLesen);
     expect(t("sealed_tables")).toBeUndefined();
     expect(t("backup_status")).toMatchObject(nurLesen);
     // Festschreibung über eine Spalte: ändern, solange nicht festgeschrieben, prüft der Trigger

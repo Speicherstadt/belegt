@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import { containsPattern } from "../db/like.ts";
-import { nichtGeloescht } from "../loeschung/loeschung.ts";
+import { mailBody } from "../db/mail-body.ts";
 import { noteMatchIds } from "../notes/notes.ts";
 import { type Sicht, sichtBedingung } from "../zugang/sicht.ts";
 
@@ -28,7 +28,7 @@ export function archivnummerAus(suche: string | undefined): number | null {
  * Anhänge, deren Mail die Sicht nicht sieht (Mail und Anhänge nur gemeinsam, server/zugang/sicht.ts)
  */
 export const ownText = sql`(select concat_ws(' ', d.dateiname, e.titel, e.korrespondent, m.von, m.betreff,
-         case when ${nichtGeloescht} then belegt_mail_text(m.text) end,
+         ${mailBody(sql`d.id`)},
          i.erechnung ->> 'nummer', i.erechnung ->> 'verkaeufer', i.text,
          (select string_agg(t.name, ' ') from dokument_tags dt join tags t on t.id = dt.tag_id where dt.dokument_id = d.id),
          (select ty.name from dokument_dokumenttypen dd join dokumenttypen ty on ty.id = dd.dokumenttyp_id

@@ -14,7 +14,8 @@ von selbst; wer sicher ist, entfernt sie unter dem genannten Namen aus `DOCUMENT
 der Zugang dafür das Recht, den Bucket aufzulisten). Ein Siegel geht über ein Dokument: den Inhalt der Zeile als Text in fester
 Form mit einer Formatversion, den die Datenbank beim Versiegeln ablegt und der danach nicht mehr geändert werden kann.
 Die Prüfung rechnet jedes Siegel aus seinem Dokument nach und gleicht die Tabellen damit ab; weicht eine Zeile vom
-Dokument ab, steht sie mit der Art `abgleich` in der Liste der Befunde. Siegel, die vor der Umstellung entstanden sind (Migration
+Dokument ab, steht sie mit der Art `abgleich` in der Liste der Befunde. Vom Text einer Mail ist nur die Prüfsumme versiegelt; ist er verändert oder
+ohne bestätigte Löschung verschwunden, ist auch das ein Befund. Siegel, die vor der Umstellung entstanden sind (Migration
 `0060_siegel_dokumente`), behalten ihren Hash, ihr Text steht als Format 0 daneben. Darunter steht der Prüfbericht: Zeitpunkt, Ergebnis, wie viele Dokumente, Siegel und
 Einträge geprüft wurden, und der Prüfwert, der Kopf der Hash-Kette. Wer ihn notiert, kann später zeigen, dass bis zu
 diesem Eintrag nichts verändert wurde. „Drucken oder als PDF sichern“ gibt den Bericht ohne Navigation aus.
@@ -82,7 +83,7 @@ Dokumente fehlen, ihr Löschnachweis steht im Protokoll. Steuerberatung und Prü
 | `zustellungen.csv` | je Zustellung über das [SMTP-Journal](eingang.md#umschlag) und Empfänger eine Zeile, mit Zeitpunkt und Absender des Umschlags; auch Empfänger in BCC. „Herkunft“ sagt, ob die Angaben aus dem SMTP-Umschlag oder einem [Journalbericht](eingang.md#journalberichte) sind |
 | `tags.csv` | je Dokument und Tag eine Zeile ([Tags und Felder](ordnung.md)) |
 | `felder.csv` | je Dokument und eigenem Feld eine Zeile; Betrag in Euro mit zwei Nachkommastellen, Zahl, Datum, Text oder Ja/Nein in eigener Spalte |
-| `protokoll.csv` | Einträge des Audit-Logs zu den Dokumenten des Zeitraums, auch spätere wie ihre Löschung, und (außer für Prüfer) alle, die im Zeitraum entstanden, je mit dem Hash des Vorgängers und dem eigenen. Der Text einer gelöschten Mail ist durch einen Hinweis ersetzt. Die Hashes der Einträge rechnet Belegt nach, aus der CSV allein geht das nicht. In welches Postfach eine Mail [zurückging](eingang.md#zuruecklegen), steht nur im Export des Inhabers; sonst steht dort „[nur für den Inhaber]“ |
+| `protokoll.csv` | Einträge des Audit-Logs zu den Dokumenten des Zeitraums, auch spätere wie ihre Löschung, und (außer für Prüfer) alle, die im Zeitraum entstanden, je mit dem Hash des Vorgängers und dem eigenen. Vom Text einer Mail steht dort die Prüfsumme; bei Mails von vor der [Trennung](fristen.md#loeschen) der Text selbst, nach der Löschung ein Hinweis. Die Hashes der Einträge rechnet Belegt nach, aus der CSV allein geht das nicht. In welches Postfach eine Mail [zurückging](eingang.md#zuruecklegen), steht nur im Export des Inhabers; sonst steht dort „[nur für den Inhaber]“ |
 | `index.xml` | Beschreibung der Tabellen nach dem Beschreibungsstandard, mit dem Typ jeder Spalte |
 | `pruefwert.txt` | Nummer und Hash des letzten Eintrags im Audit-Log beim Export |
 | `nicht-enthalten.txt` | nur im Export eines Prüfers und nur, wenn etwas fehlt: je [ganzem Mailarchiv](zugaenge.md#mailarchive) die Archivnummer und der Grund |

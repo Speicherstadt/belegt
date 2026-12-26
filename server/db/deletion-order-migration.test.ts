@@ -40,12 +40,16 @@ describe.skipIf(!testDatenbankUrl)("Migration der Reihenfolge beim Löschen", ()
     "seals",
     "audit_log",
   ];
+  /** Ohne die Einträge, mit denen spätere Migrationen ein neues Siegelformat anmelden; die Kette darüber prüft der Test eigens */
   const content = async () =>
     Object.fromEntries(
       await Promise.all(
         TABLES.map(async (table) => [
           table,
-          [...(await sql`select to_jsonb(x)::text as z from ${sql(table)} x order by 1`)],
+          [
+            ...(await sql`select to_jsonb(x)::text as z from ${sql(table)} x
+                       where to_jsonb(x) ->> 'table_name' is distinct from 'seal_formats' order by 1`),
+          ],
         ]),
       ),
     );

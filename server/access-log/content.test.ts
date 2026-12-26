@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AUDIT_BLOCK, selectAuditLog } from "../export/z3-audit.ts";
+import { asLegacyMail } from "../mail/test-mail-text.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
@@ -115,16 +116,24 @@ describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll: Inhalt ohne Datei", { tim
       expect(await accesses()).toEqual([]);
     });
 
-    it("trägt eine Mail ein, deren Text im Protokoll steht, obwohl ihr Dokument nicht im Zeitraum liegt", async () => {
-      const id = await addMail("alt");
+    it("trägt eine Mail ein, die im Protokoll steht, obwohl ihr Dokument nicht im Zeitraum liegt", async () => {
+      const fresh = await addMail("alt");
+      const legacy = await asLegacyMail(t.sql, () => addMail("bestand"));
       const classified = { art: "geschaeftsbrief", entstanden: "2015-03-01" };
-      expect((await t.anfrage(`/api/dokumente/${id}/einordnung`, json(classified), owner)).status).toBe(201);
+      for (const id of [fresh, legacy])
+        expect((await t.anfrage(`/api/dokumente/${id}/einordnung`, json(classified), owner)).status).toBe(201);
       const today = new Date().toISOString().slice(0, 10);
       const res = await t.anfrage(`/api/export?von=${today}&bis=${today}`, {}, advisor);
       const zip = unzipSync(new Uint8Array(await res.arrayBuffer()));
-      expect(Object.keys(zip).filter((n) => n.includes(id))).toEqual([]);
-      expect(strFromU8(zip["protokoll.csv"]!)).toContain("Geheimtext-alt");
-      expect((await accesses()).filter((e) => e === `z3:${id}`)).toHaveLength(1);
+      const log = strFromU8(zip["protokoll.csv"]!);
+      // Den Text enthält nur der Eintrag einer Mail aus dem Bestand, der einer neuen ihren Kopf und die Prüfsumme
+      expect(log).toContain("Geheimtext-bestand");
+      expect(log).not.toContain("Geheimtext-alt");
+      for (const id of [fresh, legacy]) {
+        expect(Object.keys(zip).filter((n) => n.includes(id))).toEqual([]);
+        expect(log.split("\r\n").some((line) => line.includes(";mails;") && line.includes(id))).toBe(true);
+        expect((await accesses()).filter((e) => e === `z3:${id}`)).toHaveLength(1);
+      }
     });
 
     it("trägt Feldwerte im Protokoll ein, auch von einem Dokument außerhalb des Zeitraums", async () => {

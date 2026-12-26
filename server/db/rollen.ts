@@ -187,6 +187,7 @@ export async function appAnmeldungPruefen(
  * Tabellen, die die App nur liest: Den Stand der Sicherung trägt der Backup-Container mit dem Eigentümerzugang ein.
  * Audit-Log, Kopf der Kette, Siegel, ihre Dokumente und Inhalte schreiben nur die Trigger, deren Funktionen mit den
  * Rechten des Eigentümers laufen; Formate meldet nur eine Migration an (drizzle/0060_siegel_dokumente.sql).
+ * Den Text der Mails schreiben und löschen ebenso nur Trigger (drizzle/0075_mail_texts.sql).
  */
 export const NUR_LESEN = [
   "backup_status",
@@ -196,6 +197,7 @@ export const NUR_LESEN = [
   "seal_formats",
   "seal_documents",
   "seal_contents",
+  "mail_texts",
 ];
 
 /** Funktionen des GoBD-Kerns, mit denen nur die Migration Tabellen und Formate anmeldet */

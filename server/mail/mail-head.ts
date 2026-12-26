@@ -89,8 +89,8 @@ function bccLines(lines: string[]): Set<number> {
 
 /**
  * Der Text einer Mail (postal-mime) ohne die Blindkopien einer Mail, die ohne eigene Datei im Text weitergeleitet ist.
- * Neue Mails kommen so ins Archiv; der Text älterer ist versiegelt. Ihn gibt mailZuDokument (import.ts) bereinigt
- * heraus, und in Abfragen steht statt mails.text immer belegt_mail_text(text), das genauso rechnet
+ * Neue Mails kommen so ins Archiv; der Text älterer ist versiegelt. Ihn bereinigt beim Lesen belegt_mail_text, das genauso
+ * rechnet (server/db/mail-body.ts)
  */
 export function withoutForwardedBcc(text: string): string {
   if (!text.includes("Bcc")) return text;
