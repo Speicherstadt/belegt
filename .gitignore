@@ -11,3 +11,5 @@ site/
 .cache/
 dist-demo/
 .claude/agent-memory/
+result
+result-*

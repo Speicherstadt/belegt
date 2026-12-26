@@ -25,6 +25,7 @@ nav:
   - Betrieb:
       - Installation und Betrieb: betrieb.md
       - Zu Hause betreiben: zuhause.md
+      - NixOS: nixos.md
       - Anmelden über einen Anbieter, Einbetten: einbetten.md
       - Gehostet oder mit Partner: gehostet.md
   - Arbeiten mit Belegt:

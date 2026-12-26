@@ -117,6 +117,7 @@ oder über einen IT-Dienstleister aus dem [Partnerprogramm](https://speicherstad
   Sperre abschalten kann.
 - **Zu Hause:** Belegt auf dem Heimserver, erreichbar über einen Tunnel zu einem VPS:
   [Zu Hause betreiben](https://belegt.store/zuhause.html).
+- **NixOS:** Flake mit Modul, neben einem vorhandenen PostgreSQL: [NixOS](https://belegt.store/nixos.html).
 - **Von einem Agenten:** Gib Claude Code oder einem anderen Coding-Agenten dieses Repository und SSH-Zugang zu deinem
   Server und sag: „Setz Belegt auf meinem Server auf, nach der [Installationsanleitung](https://belegt.store/betrieb.html).“
 
