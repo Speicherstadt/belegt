@@ -1,5 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import type { Datenbank } from "../db/client.ts";
+import { mailBody } from "../db/mail-body.ts";
 import { LESBAR } from "../inhalt/inhalt.ts";
 import { nichtGeloescht } from "../loeschung/loeschung.ts";
 
@@ -13,7 +14,7 @@ import { nichtGeloescht } from "../loeschung/loeschung.ts";
 const MAX_CONTENT = 50_000;
 
 /** SQL für den Text eines Dokuments d */
-export const attributeText: SQL = sql`concat_ws(E'\\n', d.dateiname, m.von, m.betreff, belegt_mail_text(m.text), pm.von, pm.betreff,
+export const attributeText: SQL = sql`concat_ws(E'\\n', d.dateiname, m.von, m.betreff, ${mailBody(sql`d.id`)}, pm.von, pm.betreff,
                                          left(i.text, ${MAX_CONTENT}))`;
 
 /** Joins für attributeText */

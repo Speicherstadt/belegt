@@ -191,7 +191,7 @@ describe.skipIf(!testDatenbankUrl)("Journalberichte gegen Postgres", () => {
       ([name, bytes]) => [name, Buffer.from(bytes).toString("utf8")] as const,
     );
     expect(files.filter(([, text]) => text.includes("Loeschgeheim")).map(([name]) => name)).toEqual([]);
-    expect(files.find(([name]) => name === "protokoll.csv")![1]).toContain("[mit der Löschung entfernt]");
+    expect(files.find(([name]) => name === "protokoll.csv")![1]).toMatch(/Loeschfall.*text_sha256[":\s]+[0-9a-f]{64}/);
     // Die Empfänger aus dem Bericht gehören zum Löschnachweis, sichtbar wie vorher nur für den Inhaber und seine Prüfer
     const deliveries = await get(`/api/dokumente/${id}/zustellungen`);
     expect(deliveries).toContainEqual(expect.objectContaining({ herkunft: "journalbericht", umschlagAn: [BCC] }));
@@ -215,8 +215,10 @@ describe.skipIf(!testDatenbankUrl)("Journalberichte gegen Postgres", () => {
         expect(await (await read(`/api/dokumente?suche=${encodeURIComponent(search)}`)).json()).toEqual([]);
       expect(await (await read("/api/dokumente?suche=Vertraulich")).json()).toHaveLength(1);
     }
-    const [row] = await t.sql`select m.text, m::text as alles from mails m where dokument_id = ${id}`;
-    expect(row!.alles).not.toContain(BCC);
+    const [row] = await t.sql`
+      select m::text as head, x.text from mails m join mail_texts x using (dokument_id) where dokument_id = ${id}`;
+    expect(row!.text).toContain("das Angebot");
+    expect(`${row!.head} ${row!.text}`).not.toContain(BCC);
 
     const zip = async (cookie: string) => {
       const res = await t.anfrage(`/api/dokumente/zip?ids=${id}`, {}, cookie);

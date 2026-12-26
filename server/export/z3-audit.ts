@@ -6,9 +6,9 @@ import { columnNames, csvHeader, csvLines } from "./z3-csv.ts";
 import { ORGANIZATION_AUDIT_TABLES } from "./z3-organization.ts";
 
 /*
- * Das Audit-Log im Datenträger. Es enthält den vollen Text der Mails und kann sehr groß sein: Welche Einträge hineinkommen
- * und welche Dokumente sie wiedergeben, steht vorher fest (selectAuditLog); gelesen werden sie erst, wenn das ZIP bei
- * ihnen ankommt, Block für Block (auditLogCsv).
+ * Das Audit-Log im Datenträger. Es enthält den vollen Text der Mails aus der Zeit vor mail_texts und kann sehr groß
+ * sein: Welche Einträge hineinkommen und welche Dokumente sie wiedergeben, steht vorher fest (selectAuditLog); gelesen
+ * werden sie erst, wenn das ZIP bei ihnen ankommt, Block für Block (auditLogCsv).
  */
 
 /** So viele Einträge liegen höchstens zugleich im Speicher */
@@ -18,7 +18,7 @@ export const AUDIT_LOG: BeschriebeneTabelle = {
   path: "protokoll.csv",
   name: "Protokoll",
   beschreibung:
-    "Audit-Log zu den Dokumenten des Zeitraums und aus dem Zeitraum: jeder Eintrag mit dem Hash seines Vorgängers und seinem eigenen (SHA-256); der Text gelöschter Mails ist ersetzt",
+    "Audit-Log zu den Dokumenten des Zeitraums und aus dem Zeitraum: jeder Eintrag mit dem Hash seines Vorgängers und seinem eigenen (SHA-256); statt des Textes einer Mail steht seine Prüfsumme, bei älteren der Text selbst, nach der Löschung ersetzt",
   spalten: [
     { name: "Nr", typ: { art: "zahl", nachkommastellen: 0 } },
     ...["Zeitpunkt", "Akteur", "Tabelle", "Zeile", "Aktion", "Neuer Wert", "Hash Vorgänger", "Hash"].map((name) => ({
@@ -63,14 +63,14 @@ const scopedOrganization = ({ von, bis }: ExportDateRange) => sql`
 const HIDDEN = "[nur für den Inhaber]";
 
 /**
- * Die neue Zeile eines Eintrags; der Text einer gelöschten Mail ist durch einen Hinweis ersetzt, ohne mailboxes auch, in
- * welches Postfach eine Mail zurückging
+ * Die neue Zeile eines Eintrags. Der Text einer gelöschten Mail ist durch einen Hinweis ersetzt; bei neueren Mails steht
+ * dort nur seine Prüfsumme. Ohne mailboxes fehlt auch, in welches Postfach eine Mail zurückging
  */
 const auditValue = (mailboxes: boolean) => sql`
     case when table_name = 'zurueckgelegte_mails' and not ${mailboxes}::boolean
          then new_value || jsonb_build_object('host', ${HIDDEN}::text, 'benutzer', ${HIDDEN}::text, 'ordner', ${HIDDEN}::text,
                                               'meldung', ${HIDDEN}::text)
-         when table_name = 'mails' and exists (select 1 from loeschungen l
+         when table_name = 'mails' and new_value ->> 'text' is not null and exists (select 1 from loeschungen l
                 where l.dokument_id::text = new_value ->> 'dokument_id' and l.bestaetigt_am is not null)
          then jsonb_set(new_value, '{text}', '"[mit der Löschung entfernt]"')
          else new_value end`;

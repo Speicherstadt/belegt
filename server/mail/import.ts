@@ -1,7 +1,8 @@
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import type { MailImport, MailView } from "../../shared/api/documents.ts";
 import { mitAkteur, type Tx } from "../db/akteur.ts";
-import { dokumente, loeschungen, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
+import { mailBody } from "../db/mail-body.ts";
+import { dokumente, mailAnhaenge, mails, mailVerweise } from "../db/schema.ts";
 import { detectMimeType } from "../documents/mime-type.ts";
 import type { Umgebung } from "../dokumente/dokumente.ts";
 import { aufnehmenEinmal, vorhandenes } from "../dokumente/doppelt.ts";
@@ -252,7 +253,7 @@ export type MailAnsicht = MailView;
 
 /**
  * Angaben zur Mail eines Dokuments; für einen Anhang die Mail, aus der er stammt. Nach der bestätigten Löschung bleibt
- * der Kopf als Löschnachweis, der Text ist leer: Seine Zeile in mails ist versiegelt, herausgeben darf Belegt ihn nicht
+ * der Kopf als Löschnachweis, der Text ist leer (server/db/mail-body.ts)
  */
 export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Promise<MailAnsicht | null> {
   const [teil] = await db
@@ -260,12 +261,11 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
     .from(mailAnhaenge)
     .where(eq(mailAnhaenge.anhangDokumentId, dokumentId));
   const mailId = teil?.mail ?? dokumentId;
-  const [m] = await db.select().from(mails).where(eq(mails.dokumentId, mailId));
+  const [m] = await db
+    .select({ ...getTableColumns(mails), text: sql<string | null>`${mailBody(sql`${mailId}`)}` })
+    .from(mails)
+    .where(eq(mails.dokumentId, mailId));
   if (!m) return null;
-  const [deletion] = await db
-    .select({ id: loeschungen.id })
-    .from(loeschungen)
-    .where(and(eq(loeschungen.dokumentId, mailId), isNotNull(loeschungen.bestaetigtAm)));
   const eigene = await db
     .select({
       dokumentId: dokumente.id,
@@ -309,7 +309,7 @@ export async function mailZuDokument(db: Umgebung["db"], dokumentId: string): Pr
     journalbericht: await journalReportOf(db, dokumentId),
     betreff: m.betreff,
     gesendetAm: m.gesendetAm?.toISOString() ?? null,
-    text: deletion ? "" : withoutForwardedBcc(m.text),
+    text: withoutForwardedBcc(m.text ?? ""),
     anhaenge,
     unterhaltung: (unterhaltung.length ? [...unterhaltung] : [selbst]).map((u) => ({
       dokumentId: u.dokument_id,

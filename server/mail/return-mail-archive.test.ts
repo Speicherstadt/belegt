@@ -69,7 +69,7 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
     });
   /** So viele Mails im Archiv enthalten diesen Text */
   const archived = async (needle: string) =>
-    (await t.sql`select count(*)::int as n from mails where text like ${`%${needle}%`}`)[0]!.n as number;
+    (await t.sql`select count(*)::int as n from belegt_mail_bodies() where text like ${`%${needle}%`}`)[0]!.n as number;
   const withText = (raw: Uint8Array, text: string) => Buffer.concat([raw, Buffer.from(` ${text}`)]);
   const rewrite = (raw: Uint8Array) => Buffer.concat([Buffer.from("X-Server: umgeschrieben\r\n"), raw]);
   const rows = (id: string) =>

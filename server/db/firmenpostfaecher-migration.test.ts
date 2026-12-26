@@ -125,7 +125,10 @@ describe.skipIf(!testDatenbankUrl)("Migration der Firmenpostfächer", () => {
       ];
       const [quellen, ordnerVorher, kette, log] = await lesen();
       await migrieren(bestand);
-      expect(await lesen()).toEqual([
+      const [quellenDanach, ordnerDanach, ketteDanach, logDanach] = await lesen();
+      // Spätere Migrationen melden höchstens neue Siegelformate an
+      expect(logDanach!.slice(log!.length).filter((a) => a.table_name !== "seal_formats")).toEqual([]);
+      expect([quellenDanach, ordnerDanach, ketteDanach, logDanach!.slice(0, log!.length)]).toEqual([
         quellen!.map((q) => ({ ...q, abruf_unfertig: false, vollabgleich_am: null, mail_angekommen: true })),
         ordnerVorher,
         kette,

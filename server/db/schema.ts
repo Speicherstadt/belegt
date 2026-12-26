@@ -153,7 +153,8 @@ export const loeschungen = pgTable(
 
 /**
  * Eine Mail: das Original ist ein Dokument (message/rfc822), hier stehen die daraus gelesenen Angaben für Suche,
- * Anzeige und Unterhaltungen. Versiegelt ab dem Einfügen, wie das Original; neu erzeugbar aus der .eml.
+ * Anzeige und Unterhaltungen. Versiegelt ab dem Einfügen, wie das Original; neu erzeugbar aus der .eml. Beim Einfügen
+ * verlegt Postgres den Text nach mail_texts (schema-mail.ts); lesen lässt er sich nur über mailBody (server/db/mail-body.ts).
  */
 export const mails = pgTable(
   "mails",
@@ -169,11 +170,18 @@ export const mails = pgTable(
     an: text("an").array().notNull(),
     betreff: text("betreff").notNull(),
     gesendetAm: timestamp("gesendet_am", { withTimezone: true }),
-    text: text("text").notNull(),
+    /** Nur beim Einfügen und an Mails aus der Zeit vor mail_texts; sonst steht hier NULL und textSha256 */
+    text: text("text"),
     /** „Cc“; NULL heißt unbekannt: Die Mail kam ins Archiv, bevor Belegt es gespeichert hat. Leer heißt keine */
     kopie: text("kopie").array(),
+    /** Prüfsumme über Zufallswert und Text aus mail_texts; rechnet Postgres */
+    textSha256: text("text_sha256"),
   },
-  (t) => [index("mails_message_id").on(t.messageId), index("mails_von").on(t.von)],
+  (t) => [
+    index("mails_message_id").on(t.messageId),
+    index("mails_von").on(t.von),
+    check("mails_text", sql`num_nonnulls(${t.text}, ${t.textSha256}) = 1`),
+  ],
 );
 
 /** Anhang einer Mail: selbst ein Dokument, mit Verweis auf die Mail; versiegelt ab dem Einfügen */

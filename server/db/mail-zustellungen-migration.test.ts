@@ -99,8 +99,8 @@ describe.skipIf(!testDatenbankUrl)("Migration: Cc und Zustellungen an Mails aus 
     expect(neu.map((z) => [z.betreff, z.format, z.kopie])).toEqual([
       ["M1", 0, null],
       ["M2", 1, null],
-      ["M3", 2, ["c@example.org"]],
-      ["M4", 2, []],
+      ["M3", 3, ["c@example.org"]],
+      ["M4", 3, []],
     ]);
     expect(await befunde()).toEqual([]);
 

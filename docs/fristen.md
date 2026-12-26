@@ -91,7 +91,7 @@ anderes Datum nimmt es nicht aus der Sperre. Auch wer nur einen Tippfehler korri
 löschen, wenn die Sperre aufgehoben ist. Die Seite Fristen zählt, was im Archiv und im Eingang liegt, was
 gesperrt ist und was gelöscht werden dürfte.
 
-## Löschen
+## Löschen { #loeschen }
 
 Ist die Frist abgelaufen, gilt keine [Verlängerung](#verlaengern) mehr und liegt keine Sperre über dem Dokument, beantragt der Inhaber auf der Seite des Dokuments
 die Löschung. Eine zweite Person (die Steuerberatung) bestätigt sie unter Fristen › Übersicht › Offene Löschungen; wer beantragt
@@ -105,8 +105,15 @@ Verlängerungen und Löschungen laufen dabei nacheinander: Was gespeichert ist o
 spätere Bestätigung auf. Nach der Bestätigung ist die Datei entfernt, außer
 ein anderes Dokument hat denselben Inhalt; endet der Server vorher oder lehnt der Speicher ab, holt der Worker es
 stündlich nach; der aus ihr gelesene Text und die Kopfdaten einer E-Rechnung sind es
-immer, auch in der Suche. Den Text einer gelöschten Mail zeigt und findet Belegt nicht mehr, auch
-nicht im Z3-Export. In der Datenbank bleibt er in der Zeile der Mail, in Siegel und Audit-Log, die sich nicht ändern lassen. Absender, Empfänger, Betreff
-und [Zustellungen](eingang.md#umschlag) gehören zum Löschnachweis. Die Zeile mit Hash, Angaben und Verlauf bleibt als Löschnachweis,
+immer, auch in der Suche. Absender, Empfänger, Betreff
+und [Zustellungen](eingang.md#umschlag) einer Mail gehören zum Löschnachweis. Die Zeile mit Hash, Angaben und Verlauf bleibt als Löschnachweis,
 versiegelt; das Dokument lässt sich danach nicht mehr einordnen. Im Archiv zeigt der Filter „Gelöscht“ diese
 Nachweise.
+
+**Text einer Mail:** Nach der Bestätigung zeigt und findet Belegt ihn nicht mehr, auch nicht im Z3-Export. Aus der
+Datenbank verschwindet er im selben Schritt: Er liegt getrennt vom versiegelten Kopf der Mail, in Siegel und Audit-Log
+steht nur eine Prüfsumme. Sie bleibt als Nachweis; der Text lässt sich daraus nicht zurückrechnen. Zwei Grenzen:
+
+- **Mails, die vor dieser Trennung ins Archiv kamen** (Migration `0075_mail_texts`), haben ihren Text in der versiegelten
+  Zeile, im Siegel und im Audit-Log. Dort bleibt er auch nach der Löschung: Wer Zugriff auf die Datenbank hat, kann ihn lesen.
+- **Sicherungen** von vor der Löschung enthalten Datei und Text, bis sie [ablaufen](betrieb.md#sichern).

@@ -259,7 +259,10 @@ export async function laden(db: Datenbank, id: string): Promise<Dokument | null>
 
 export type Befund = Finding;
 
-/** Befunde zu Hash-Kette, Kopf und Siegeln aus Postgres (belegt_integrity_problems) */
+/**
+ * Befunde zu Hash-Kette, Kopf und Siegeln aus Postgres (belegt_integrity_problems) und zum Text der Mails, von dem nur die
+ * Prüfsumme versiegelt ist (belegt_mail_text_problems); höchstens 100
+ */
 export async function pruefen(db: Datenbank | Tx): Promise<Befund[]> {
   const zeilen = await db.execute<{
     art: string;
@@ -267,7 +270,8 @@ export async function pruefen(db: Datenbank | Tx): Promise<Befund[]> {
     zeile: string | null;
     seq: string | null;
     befund: string;
-  }>(sql`select art, tabelle, zeile, seq, befund from belegt_integrity_problems(100)`);
+  }>(sql`select art, tabelle, zeile, seq, befund from belegt_integrity_problems(100)
+         union all select art, tabelle, zeile, seq, befund from belegt_mail_text_problems(100) limit 100`);
   return [...zeilen].map((z) => ({ ...z, seq: z.seq === null ? null : Number(z.seq) }));
 }
 

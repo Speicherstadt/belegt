@@ -1,7 +1,38 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  check,
+  customType,
+  index,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import type { DeliveryOrigin } from "../../shared/api/documents.ts";
 import { dokumente } from "./schema.ts";
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+/**
+ * Der Text einer Mail, weder versiegelt noch im Audit-Log, damit er mit der bestätigten Löschung ganz verschwindet. In
+ * der versiegelten Zeile in mails steht seine Prüfsumme. Schreiben und Löschen geschieht nur durch Trigger
+ * (drizzle/0075_mail_texts.sql), die App liest. Mails aus der Zeit davor haben ihren Text in mails.text.
+ */
+export const mailTexts = pgTable(
+  "mail_texts",
+  {
+    dokumentId: uuid("dokument_id")
+      .primaryKey()
+      .references(() => dokumente.id),
+    text: text("text").notNull(),
+    /** Geht in die Prüfsumme ein und mit dem Text verloren: Ohne ihn ließe sich ein kurzer Text durch Probieren erraten */
+    salt: bytea("salt").notNull(),
+  },
+  (t) => [check("mail_texts_salt", sql`octet_length(${t.salt}) = 32`)],
+);
 
 /**
  * Zustellung einer Mail über das SMTP-Journal: Absender und Empfänger aus dem SMTP-Umschlag, nicht aus den Kopfzeilen,

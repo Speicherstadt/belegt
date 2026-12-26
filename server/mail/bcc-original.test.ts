@@ -193,7 +193,7 @@ describe.skipIf(!testDatenbankUrl)("Mails mit Bcc im Original gegen Postgres", {
       const old =
         "Hallo\n\n--------------------\nFrom: a@x.de\nBcc:  b@x.de,\n      c@x.de\n--------------------\n\nInnen";
       await t.sql`alter table mails disable trigger user`;
-      await t.sql`update mails set text = ${old} where dokument_id = ${id}`;
+      await t.sql`update mails set text = ${old}, text_sha256 = null where dokument_id = ${id}`;
       await t.sql`alter table mails enable trigger user`;
       const cleaned = "Hallo\n\n--------------------\nFrom: a@x.de\n--------------------\n\nInnen";
       for (const cookie of [recipient, owner]) expect(await text(cookie)).toBe(cleaned);
@@ -203,7 +203,7 @@ describe.skipIf(!testDatenbankUrl)("Mails mit Bcc im Original gegen Postgres", {
       const id = await add(eml("Bestand"));
       const old = `Hallo\n\n--------------------\nFrom: a@x.de\nBcc: ${BCC},\n     zweite@bestand.example\n--------------------\n\nInnen`;
       await t.sql`alter table mails disable trigger user`;
-      await t.sql`update mails set text = ${old} where dokument_id = ${id}`;
+      await t.sql`update mails set text = ${old}, text_sha256 = null where dokument_id = ${id}`;
       await t.sql`alter table mails enable trigger user`;
       await t.sql`select belegt_suchtext(${id})`;
       const res = await t.anfrage("/api/mcp", {
