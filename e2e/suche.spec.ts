@@ -58,6 +58,24 @@ test("Suchfeld im Archiv: fragt beim Tippen erst nach einer Pause, mit Enter sof
   await expect.poll(() => gesucht).toEqual(["archivprobe", "archivprob"]);
 });
 
+test("Suchfeld im Archiv: ein Filter gleich nach dem Tippen fragt einmal, mit dem neuen Suchtext", async ({ page }) => {
+  await page.goto("/archiv");
+  const feld = page.getByRole("searchbox", { name: "Volltext in Dokumenten" });
+  await expect(feld).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const gefragt: string[] = [];
+  page.on("request", (r) => {
+    const { pathname, searchParams } = new URL(r.url());
+    if (pathname === "/api/dokumente" && searchParams.get("gruppe") === "offen") gefragt.push(searchParams.get("suche") ?? "");
+  });
+  // Bei angehaltener Uhr endet die Pause nie: Nur der Klick kann die Anfrage auslösen
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await feld.fill("filterprobe");
+  await page.getByRole("button", { name: "Im Eingang", exact: true }).click();
+  await expect.poll(() => gefragt).toEqual(["filterprobe"]);
+});
+
 test("mit Suchtext stehen die besten Treffer oben; die eigene Wahl steht in der Adresse", async ({ page }, info) => {
   const wort = `Rangwort${info.project.name}`;
   const hochladen = async (name: string) => {

@@ -44,7 +44,7 @@ export function DocumentList({
   feste,
   kamera = false,
   ansicht,
-  setAnsicht,
+  setAnsicht: setzen,
 }: {
   suchbar: boolean;
   leer: { title: string; text: string };
@@ -58,6 +58,10 @@ export function DocumentList({
   const { proSeite } = ansicht;
   // Das Feld und die Adresse folgen jedem Tastendruck, die Liste erst einer Pause
   const { settled: suche, typing, typed } = useTypingPause(ansicht.suche);
+  const setAnsicht = (a: ArchiveView) => {
+    typed();
+    setzen(a);
+  };
   const sortierung = sortOf({ ...ansicht, suche });
   const gruppe = feste ?? ansicht.gruppe;
   // Markiert wird nur, was im Text steht, nicht „von:“ und die übrigen Kürzel
@@ -150,8 +154,8 @@ export function DocumentList({
               type="search"
               value={ansicht.suche}
               onChange={(e) => {
-                typing();
-                setAnsicht({ ...ansicht, suche: e.target.value });
+                typing(e.target.value);
+                setzen({ ...ansicht, suche: e.target.value });
               }}
               onKeyDown={(e) => e.key === "Enter" && typed()}
               placeholder={m.archive_search()}
