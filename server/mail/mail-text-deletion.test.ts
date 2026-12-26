@@ -110,6 +110,20 @@ describe.skipIf(!testDatenbankUrl)("Text einer Mail und ihre Löschung", { timeo
     expect(await pruefen(t.db)).toEqual([]);
   });
 
+  it("führt keine Statistik über Texte: Nach ANALYZE und Löschung steht nichts daraus in pg_stats", async () => {
+    const ids = [];
+    for (const n of [1, 2, 3]) ids.push((await add(eml(`Statistik ${n}`, `Der Kaisermantel${n} fliegt.`))).neu[0]!);
+    const id = ids[0]!;
+    const [saved] = await t.sql`select encode(salt, 'hex') as salt from mail_texts where dokument_id = ${id}`;
+    await t.sql`insert into notizen (dokument_id, text, erstellt_von) values (${id}, 'Kaisermantel als Notiz', 'a')`;
+    await t.sql`insert into inhalte (dokument_id, text, erechnung) values (${id}, 'Kaisermantel als Inhalt', '{"nummer": "Kaisermantel"}')`;
+    await t.sql`analyze`;
+    for (const each of ids) await remove(each);
+    expect(await tablesContaining(t.sql, "kaisermantel")).toEqual([]);
+    const statistics = await t.sql`select 1 from pg_stats where histogram_bounds::text like ${`%${saved!.salt}%`}`;
+    expect(statistics).toHaveLength(0);
+  });
+
   it("nimmt eine Mail ohne Text auf und löscht sie", async () => {
     const id = (await add("From: a@x.org\r\nTo: b@x.org\r\nSubject: Leer\r\n\r\n")).neu[0]!;
     expect(await t.sql`select text from mail_texts where dokument_id = ${id}`).toEqual([{ text: "" }]);

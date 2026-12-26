@@ -90,22 +90,30 @@ LANGUAGE sql STABLE AS $$
 $$;--> statement-breakpoint
 -- Ergänzt belegt_integrity_problems (gleiche Spalten): Dass die Prüfsumme in mails stimmt, prüft das Siegel; hier, dass
 -- der Text zu ihr passt und nur mit einer bestätigten Löschung fehlt. Eine eigene Funktion, weil eine neue Version des
--- GoBD-Kerns belegt_integrity_problems ersetzt.
+-- GoBD-Kerns belegt_integrity_problems ersetzt. Über belegt_integrity_rows wie dort: Scheitert die Abfrage, etwa an einem
+-- unlesbaren Text oder einer fehlenden Spalte, geht sie jede Mail einzeln durch und meldet die, an denen es liegt.
 CREATE FUNCTION belegt_mail_text_problems(max_rows integer DEFAULT 100)
 RETURNS TABLE (art text, tabelle text, zeile text, seq bigint, befund text)
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT 'siegel', 'mails', m.id::text, NULL::bigint, b.befund
-    FROM "public".mails m
+  SELECT * FROM "public".belegt_integrity_rows($q$
+  SELECT 'siegel'::text AS art, 'mails'::text AS tabelle, m.id::text AS zeile, NULL::bigint AS seq, b.befund
+    FROM "public".seals s
+    JOIN "public".mails m ON m.id = s.row_id
     LEFT JOIN "public".mail_texts t ON t.dokument_id = m.dokument_id
     LEFT JOIN "public".loeschungen l ON l.dokument_id = m.dokument_id AND l.bestaetigt_am IS NOT NULL
    CROSS JOIN LATERAL (SELECT CASE
      WHEN t.dokument_id IS NULL AND l.id IS NULL THEN 'Text der Mail fehlt ohne bestätigte Löschung'
      WHEN t.dokument_id IS NOT NULL AND l.id IS NOT NULL THEN 'Text der Mail ist trotz bestätigter Löschung noch da'
-     WHEN "public".belegt_mail_text_checksum(t.salt, t.text) <> m.text_sha256 THEN 'Text der Mail passt nicht zur versiegelten Prüfsumme'
+     -- NULL in Text oder Zufallswert ergibt keine Prüfsumme und passt damit auch nicht
+     WHEN t.dokument_id IS NOT NULL AND "public".belegt_mail_text_checksum(t.salt, t.text) IS DISTINCT FROM m.text_sha256
+       THEN 'Text der Mail passt nicht zur versiegelten Prüfsumme'
    END AS befund) b
-   WHERE m.text_sha256 IS NOT NULL AND b.befund IS NOT NULL
-   ORDER BY m.id
-   LIMIT max_rows
+   WHERE s.table_name = 'mails' AND ($2 IS NULL OR s.id = $2) AND m.text_sha256 IS NOT NULL AND b.befund IS NOT NULL
+   ORDER BY s.id
+   LIMIT $1$q$,
+    $q$SELECT s.id AS schluessel, 'siegel' AS art, 'mails' AS tabelle, s.row_id::text AS zeile, NULL::bigint AS seq,
+              'Prüfung des Textes der Mail scheitert' AS befund
+         FROM "public".seals s WHERE s.table_name = 'mails' ORDER BY s.id$q$, max_rows)
 $$;--> statement-breakpoint
 -- Volltext wie in 0067, mit dem Text aus belegt_mail_bodies. Der Trigger auf mails findet ihn: Er läuft nach dem Einfügen
 CREATE OR REPLACE FUNCTION belegt_suchtext(did uuid) RETURNS void
@@ -129,4 +137,31 @@ LANGUAGE sql AS $$
     LEFT JOIN inhalte i ON i.dokument_id = d.id
    WHERE d.id = did
   ON CONFLICT (dokument_id) DO UPDATE SET text = excluded.text
-$$;
+$$;--> statement-breakpoint
+-- Keine Statistik über Texte, die mit der Löschung verschwinden: ANALYZE hielte sonst Auszüge daraus fest. Kein Plan
+-- braucht sie; die Suche vergleicht vektor mit einer Anfrage, die Postgres beim Planen nicht kennt.
+ALTER TABLE mail_texts ALTER text SET STATISTICS 0, ALTER salt SET STATISTICS 0;--> statement-breakpoint
+ALTER TABLE suchtexte ALTER text SET STATISTICS 0, ALTER vektor SET STATISTICS 0;--> statement-breakpoint
+ALTER TABLE inhalte ALTER text SET STATISTICS 0, ALTER erechnung SET STATISTICS 0;--> statement-breakpoint
+ALTER TABLE notizen ALTER text SET STATISTICS 0;--> statement-breakpoint
+ALTER TABLE ki_vorschlaege ALTER vorschlag SET STATISTICS 0;--> statement-breakpoint
+ALTER TABLE zuordnung_vorschlaege ALTER vorschlag SET STATISTICS 0;--> statement-breakpoint
+ALTER TABLE klassifikator ALTER modell SET STATISTICS 0;--> statement-breakpoint
+ALTER TABLE erechnung_pruefungen ALTER meldungen SET STATISTICS 0;--> statement-breakpoint
+-- Die vorhandene Statistik bleibt dabei stehen. Den Typ auf denselben zu setzen entfernt sie, ohne die Tabelle
+-- umzuschreiben; nur der Index notizen_volltext entsteht neu.
+ALTER TABLE suchtexte ALTER vektor TYPE tsvector;--> statement-breakpoint
+ALTER TABLE inhalte ALTER text TYPE text, ALTER erechnung TYPE jsonb;--> statement-breakpoint
+ALTER TABLE notizen ALTER text TYPE text;--> statement-breakpoint
+ALTER INDEX notizen_volltext ALTER COLUMN 1 SET STATISTICS 0;--> statement-breakpoint
+ALTER TABLE ki_vorschlaege ALTER vorschlag TYPE jsonb;--> statement-breakpoint
+ALTER TABLE zuordnung_vorschlaege ALTER vorschlag TYPE jsonb;--> statement-breakpoint
+ALTER TABLE klassifikator ALTER modell TYPE jsonb;--> statement-breakpoint
+ALTER TABLE erechnung_pruefungen ALTER meldungen TYPE jsonb;--> statement-breakpoint
+-- suchtexte.text geht so nicht, weil vektor daraus entsteht; ab PostgreSQL 18 gibt es dafür eine Funktion. Vorher bleibt
+-- die alte Statistik dieser Spalte stehen (docs/fristen.md).
+DO $$ BEGIN
+  IF to_regprocedure('pg_catalog.pg_clear_attribute_stats(text,text,text,boolean)') IS NOT NULL THEN
+    PERFORM pg_clear_attribute_stats('public', 'suchtexte', 'text', false);
+  END IF;
+END $$;

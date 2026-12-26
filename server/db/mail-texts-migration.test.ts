@@ -77,6 +77,17 @@ describe.skipIf(!testDatenbankUrl)("Migration: Text der Mails getrennt vom Siege
     await migrateBefore("0075_mail_texts");
     await addMail(3, "Kopiensiegel");
     await remove(await addMail(4, "Altgeheim"));
+    await sql`insert into notizen (dokument_id, text, erstellt_von) select dokument_id, 'Notiz ' || betreff, 'a' from mails where betreff <> 'M4'`;
+    await sql`insert into inhalte (dokument_id, text) select dokument_id, 'Inhalt ' || betreff from mails where betreff <> 'M4'`;
+    await sql`analyze`;
+    const statistics = async () =>
+      (
+        await sql`select tablename || '.' || attname as name from pg_stats
+          where tablename in ('suchtexte', 'inhalte', 'notizen', 'notizen_volltext') order by 1`
+      ).map((s) => s.name);
+    expect(await statistics()).toEqual(
+      expect.arrayContaining(["suchtexte.text", "suchtexte.vektor", "inhalte.text", "notizen.text"]),
+    );
     const state = async (last: { seq: string; seal: string } | null) => ({
       mails: await sql`select dokument_id, betreff, text from mails order by betreff`,
       seals: await sql`select s.id, s.format, s.digest, d.body from seals s join seal_documents d on d.seal_id = s.id
@@ -85,7 +96,8 @@ describe.skipIf(!testDatenbankUrl)("Migration: Text der Mails getrennt vom Siege
                       where ${last?.seq ?? null}::bigint is null or seq <= ${last?.seq ?? null} order by seq`,
       // Eine umgeschriebene Tabelle bekommt eine neue Datei
       files: await sql`select relname, relfilenode from pg_class
-                        where relname in ('mails', 'audit_log', 'seals', 'seal_documents', 'suchtexte') order by relname`,
+                        where relname in ('mails', 'audit_log', 'seals', 'seal_documents', 'suchtexte',
+                                          'suchtexte_vektor', 'inhalte', 'notizen') order by relname`,
     });
     const before = await state(null);
     // Ein Backup von vor der Migration prüft auch die neue Version (Test-Restore)
@@ -96,6 +108,10 @@ describe.skipIf(!testDatenbankUrl)("Migration: Text der Mails getrennt vom Siege
     expect(await state({ seq: before.log.at(-1)!.seq, seal: before.seals.at(-1)!.id })).toEqual(before);
     expect(await sql`select 1 from mail_texts`).toHaveLength(0);
     expect(await problems()).toEqual([]);
+    // Über Texte führt Postgres keine Statistik mehr, auch keine alte; nur suchtexte.text behält sie vor PostgreSQL 18
+    const [server] = await sql`select current_setting('server_version_num')::int >= 180000 as clears`;
+    const texts = (await statistics()).filter((s) => /text$|vektor$/.test(s));
+    expect(texts).toEqual(server!.clears ? [] : ["suchtexte.text"]);
 
     const added = await addMail(5, "Neugeheim");
     const formats = await sql`select m.betreff, s.format, d.body like '%Neugeheim%' as readable
@@ -119,25 +135,11 @@ describe.skipIf(!testDatenbankUrl)("Migration: Text der Mails getrennt vom Siege
     await remove(added);
     expect((await bodies()).map((b) => b.text)).toEqual(["Dokumentsiegel", "Kopiensiegel"]);
     expect(await tablesContaining(sql, "Neugeheim")).toEqual([]);
-    expect(await tablesContaining(sql, "Altgeheim")).toEqual(["audit_log", "mails", "seal_documents"]);
+    // Die Grenze aus docs/fristen.md: Wo der Text einer alten Mail bleibt, steht er auch in der Statistik
+    const kept = ["audit_log", "mails", "seal_documents"];
+    const statistic = ["pg_stats: audit_log.new_value", "pg_stats: mails.text", "pg_stats: seal_documents.body"];
+    expect(await tablesContaining(sql, "Altgeheim")).toEqual([...kept, ...statistic]);
     expect(await problems()).toEqual([]);
-  });
-
-  it("bleibt nicht still, wenn jemand die Tabelle der Texte oder die Spalte der Prüfsumme entfernt", async () => {
-    await addMail(6, "Bleibt");
-    /** Die Prüfung nach dem Eingriff, der danach zurückgerollt wird: ihre Befunde oder der Fehler von Postgres */
-    const after = async (attack: string) => {
-      const single = postgres(target, { max: 1, onnotice: () => {} });
-      try {
-        await single.unsafe(`begin; ${attack}`);
-        const found = await pruefen(drizzle(single)).catch((e) => String(e.cause ?? e));
-        return JSON.stringify(found);
-      } finally {
-        await single.end();
-      }
-    };
-    expect(await after("drop table mail_texts cascade")).toMatch(/mail_texts.*does not exist/);
-    expect(await after("alter table mails drop column text_sha256 cascade")).toMatch(/"art":"(siegel|abgleich)"/);
   });
 
   it("meldet, wenn jemand eine Mail aus dem Bestand als neue ausgibt, um ihren Text zu entfernen", async () => {

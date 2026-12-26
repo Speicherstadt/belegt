@@ -112,8 +112,11 @@ Nachweise.
 
 **Text einer Mail:** Nach der Bestätigung zeigt und findet Belegt ihn nicht mehr, auch nicht im Z3-Export. Aus der
 Datenbank verschwindet er im selben Schritt: Er liegt getrennt vom versiegelten Kopf der Mail, in Siegel und Audit-Log
-steht nur eine Prüfsumme. Sie bleibt als Nachweis; der Text lässt sich daraus nicht zurückrechnen. Zwei Grenzen:
+steht nur eine Prüfsumme. Sie bleibt als Nachweis; der Text lässt sich daraus nicht zurückrechnen. Auch die Prüfsumme der
+Originaldatei bleibt als Löschnachweis; mit ihr lässt sich nur belegen, was jemand schon genau kennt. Grenzen:
 
 - **Mails, die vor dieser Trennung ins Archiv kamen** (Migration `0075_mail_texts`), haben ihren Text in der versiegelten
   Zeile, im Siegel und im Audit-Log. Dort bleibt er auch nach der Löschung: Wer Zugriff auf die Datenbank hat, kann ihn lesen.
 - **Sicherungen** von vor der Löschung enthalten Datei und Text, bis sie [ablaufen](betrieb.md#sichern).
+- **PostgreSQL 16 und 17:** Auszüge aus Suchtexten von vor dem Update können in der Statistik der Datenbank (`pg_stats`)
+  stehen bleiben. Ab PostgreSQL 18 entfernt das Update sie; neue entstehen nirgends.

@@ -1,3 +1,5 @@
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pruefen } from "../dokumente/dokumente.ts";
 import { kettePruefen } from "../pruefung/kette.ts";
@@ -115,6 +117,73 @@ describe.skipIf(!testDatenbankUrl)("Angriffe auf den Text einer Mail", { timeout
     expect(await pruefen(t.db)).toMatchObject([{ art: "abgleich", tabelle: "mails" }]);
     await write(text, before!.text_sha256);
     expect(await pruefen(t.db)).toEqual([]);
+  });
+
+  describe("Eingriffe als Eigentümer oder Superuser, danach zurückgerollt", () => {
+    const BYPASS = "set local session_replication_role = replica";
+    /** Befunde der Prüfung nach dem Eingriff; ein Fehler der Prüfung lässt den Test scheitern */
+    const findings = async (...steps: string[]) => {
+      const single = postgres(testDatenbankUrl!, { max: 1, onnotice: () => {} });
+      try {
+        await single.unsafe("begin");
+        for (const step of steps) await single.unsafe(step);
+        return (await pruefen(drizzle(single))).map((f) => `${f.tabelle}: ${f.befund}`);
+      } finally {
+        await single.end();
+      }
+    };
+
+    it.each([
+      [
+        "der Text NULL ist",
+        ["alter table mail_texts alter text drop not null", BYPASS, "update mail_texts set text = null"],
+        /passt nicht/,
+      ],
+      [
+        "der Text gefälscht und der Zufallswert NULL ist",
+        ["alter table mail_texts alter salt drop not null", BYPASS, "update mail_texts set text = 'x', salt = null"],
+        /passt nicht/,
+      ],
+      [
+        "der Text gefälscht und die Spalte der Prüfsumme umbenannt ist",
+        ["alter table mails rename text_sha256 to weg", BYPASS, "update mail_texts set text = 'x'"],
+        /des Textes der Mail scheitert/,
+      ],
+      [
+        "die Spalte der Prüfsumme entfernt ist",
+        ["alter table mails drop text_sha256 cascade"],
+        /belegt_doc_mails_3 fehlt[\s\S]*des Textes der Mail scheitert/,
+      ],
+      ["die Tabelle der Texte entfernt ist", ["drop table mail_texts cascade"], /des Textes der Mail scheitert/],
+      [
+        "die Tabelle der Texte umbenannt ist",
+        ["alter table mail_texts rename to weg"],
+        /des Textes der Mail scheitert/,
+      ],
+    ])("meldet, wenn %s", async (_what, steps, finding) => {
+      await addMail("Original");
+      expect((await findings(...steps)).join("\n")).toMatch(finding);
+    });
+
+    it("scheitert, wenn die Funktion der Prüfung fehlt", async () => {
+      await expect(findings("drop function belegt_mail_text_problems(integer)")).rejects.toThrow();
+    });
+
+    it("meldet eine unlesbare Zeile, ohne andere Befunde zu verdecken", async () => {
+      const broken = await addMail("Unlesbar");
+      const forged = await addMail("Original");
+      const found = await findings(
+        "create cast (bytea as text) without function",
+        BYPASS,
+        `update mail_texts set text = '\\xff'::bytea::text where dokument_id = '${broken}'`,
+        `update mail_texts set text = 'x' where dokument_id = '${forged}'`,
+        `update dokumente set dateiname = 'anders' where id = '${forged}'`,
+      );
+      expect(found).toHaveLength(3);
+      expect(found).toContainEqual(expect.stringMatching(/^dokumente: /));
+      expect(found).toContainEqual(expect.stringMatching(/^mails: Prüfung .*scheitert: /));
+      expect(found).toContainEqual(expect.stringMatching(/^mails: .*passt nicht/));
+    });
   });
 
   it("meldet einen Text, der die bestätigte Löschung überlebt hat", async () => {
