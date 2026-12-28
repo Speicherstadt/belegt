@@ -4,7 +4,7 @@ Belegt: selbst gehostetes Dokumentenarchiv mit GoBD-Modus (Mails, E-Rechnungen, 
 Pflicht, freiwillig mit Frist, frei). Server in `server/` (Hono, Postgres), Oberfläche in `src/` (React).
 
 Die Regeln stehen einmal: Beitragen in [`docs/mitwirken.md`](docs/mitwirken.md), Befehle und Tests in
-[`docs/entwicklung.md`](docs/entwicklung.md), der Plan in [`docs/plan.md`](docs/plan.md), die Oberfläche in
+[`docs/entwicklung.md`](docs/entwicklung.md), die Oberfläche in
 [`DESIGN.md`](DESIGN.md). Diese Datei sagt, wo was steht und was nie passieren darf. Sie gilt für jeden Agenten;
 `CLAUDE.md` verweist nur hierher.
 

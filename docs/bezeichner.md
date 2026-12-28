@@ -1,5 +1,5 @@
 ---
-title: "Bezeichner im Code"
+title: "Bezeichner im Code und was sie bedeuten"
 description: >-
   Welche englischen Namen Belegt im Code für seine Fachbegriffe nutzt: Siegel, Sperre, Art, Frist, Einordnung,
   Korrespondent und mehr, mit den wenigen Ausnahmen.

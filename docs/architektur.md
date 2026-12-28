@@ -1,0 +1,78 @@
+---
+title: "Architektur, Stack und GoBD-Kern"
+description: >-
+  Wie Belegt gebaut ist: Grundsätze, Datenfluss vom Eingang bis Postgres, Werkzeuge, GoBD-Kern als Paket und Anbindung anderer Produkte.
+---
+
+# Architektur
+
+Belegt ist eine selbst gehostete Ablage für alle Dokumente, wie paperless, mit einem GoBD-Modus für das, was aufbewahrt
+werden muss. Mails und E-Rechnungen sind vollwertige Dokumente, nicht nur Anhänge. Bauen und testen beschreibt
+[Entwicklung](entwicklung.md).
+
+## Grundsätze
+
+1. **Lose Kopplung:** Im Code von Belegt steht nirgends `haben` oder `kontext`. Belegt bietet offene Schnittstellen an; jedes Produkt baut seine Anbindung bei sich.
+2. **Allgemein erweitern:** Braucht ein Produkt mehr, wird die Schnittstelle allgemein erweitert.
+3. **Nichts geht verloren:** Was ankommt, wird zuerst roh gespeichert (Hash, dann Audit-Eintrag), erst danach zerlegt und erkannt.
+4. **Unveränderbar durch die Datenbank, nicht durch den Code:** Trigger in Postgres, getrennte Rollen, Hash-Kette. Fehler im Code oder SQL von Hand können nichts ändern.
+5. **Wenige Abhängigkeiten auf dem Server:** Belegt muss über 10 Jahre laufen. In der Oberfläche sind die Pakete von Kontext erlaubt.
+6. **Dieselben Regeln wie Haben:** Bun, Funktionen statt Klassen, Schreiben über `withActor`, Audit-Trigger für jede Tabelle, Tests für jede Änderung.
+
+**Deutsch zuerst, international vorbereitet:** Name, Recht und Marketing sind deutsch. Die Oberfläche gibt es von Anfang
+an auf Deutsch und Englisch mit Paraglide JS (`@inlang/paraglide-js`), wie in Kontext. Fristen sind ein Länderprofil:
+Deutschland zuerst, Österreich und Schweiz später.
+
+## Datenfluss
+
+```
+Mailserver (SMTP-Journal) ─┐
+Postfächer (IMAP, JMAP) ───┼─▶ Worker: roh speichern → zerlegen → OCR, E-Rechnung prüfen ─┐
+Ordner, Upload, Handy-Scan ┘                                                            ├─▶ gobd-kern ─▶ Postgres (Trigger, Kette, Siegel, Rollen)
+Apps und Nutzer ──────────────▶ Web-Server (Hono): REST-API, Webhooks, OIDC, Einbetten ──┘             └▶ Dateispeicher (SHA-256, Dateisystem oder S3 mit Object Lock)
+```
+
+## Stack und Prüfungen
+
+Belegt nutzt denselben Stack und dieselben Prüfungen wie Haben, Kontext und Schreibzeug. Kein Push ohne grüne Prüfungen;
+die CI auf GitHub Actions führt alle bei jedem Pull Request aus.
+
+| Bereich | Werkzeug | Wie in |
+| --- | --- | --- |
+| Laufzeit, Pakete | Bun (`bun run test`, nie `bun test`) | allen drei |
+| Server | Hono, Zod | Kontext, Schreibzeug |
+| Datenbank | Postgres, Drizzle, Migrationen mit drizzle-kit | Haben |
+| Anmeldung | Better Auth, OpenID Connect | allen drei |
+| Oberfläche | React, TanStack Router und Query, Vite, Tailwind, Radix, Geist | Kontext, Schreibzeug |
+| Übersetzung | Paraglide JS, Deutsch und Englisch | Kontext |
+| Lint und Format | Biome, TypeScript `tsc --noEmit` | allen drei |
+| Unit-Tests | Vitest, Testing Library für Komponenten | allen drei |
+| Tests gegen Postgres | Vitest neben dem Modul, eigene Testdatenbank je Lauf, nie echte Daten | Haben |
+| End-to-End | Playwright, eigene Ports, `--trace off` | allen drei |
+| Barrierefreiheit | `@axe-core/playwright` in den E2E-Tests | Haben, Kontext |
+| Regeln per Skript | Modulgrenzen, Dateigröße (~400 Zeilen) | Haben |
+| Mail-Tests | Test-SMTP-Server im Compose der Tests | Kontext |
+| Container | Dockerfile, Compose für Entwicklung und Tests | allen drei |
+
+## GoBD-Kern als Paket
+
+Der Kern liegt als `packages/gobd-kern` (`@speicherstadt/gobd-kern`) in
+[Speicherstadt/bausteine](https://github.com/Speicherstadt/bausteine), ursprünglich aus Haben herausgelöst
+([firsttris/haben#935](https://github.com/firsttris/haben/issues/935)). Er erscheint nicht auf npm, sondern als Datei an
+einem Release (Tag `gobd-kern-vX.Y.Z`); Belegt installiert ihn über deren URL, `bun.lock` hält den Hash fest.
+
+- **TypeScript** (Speicher unter SHA-256, `withActor`, Prüfung von Kette und Siegeln, `index.xml` nach dem Beschreibungsstandard) gibt es einmal.
+- **Verfahrensdokumentation** (Datenmodell, Angaben zum Betrieb, Texte zum Kern, Markdown) kommt ab Version 0.2.0 aus dem Paket; Belegt ergänzt eigene Abschnitte.
+- **SQL** (Trigger, Kette, Siegel, Sperre gegen `TRUNCATE`) kommt als Vorlage und wird einmal in die erste Migration übernommen.
+- **E-Rechnung:** Kopfdaten über `@speicherstadt/einvoice` (EN 16931, CII und UBL, auch in ZUGFeRD); vollständige Prüfung optional mit dem KoSIT-Validator.
+
+## Anbindung anderer Produkte
+
+| Produkt | Was es bei sich baut | Schnittstelle von Belegt |
+| --- | --- | --- |
+| Haben | Webhook „E-Rechnung eingegangen“ legt einen Beleg an; liefert festgeschriebene Rechnungen ein | REST-API, Webhooks, Token |
+| Kontext | Menüpunkt „Archiv“ im Frame wie „Dokumente“; Stalwart schickt das Journal | OIDC, Einbetten (`postMessage`), SMTP-Journal |
+| Schreibzeug | „Fassung ins Archiv“ | REST-API |
+| Fremde Apps | eigene Anbindung | REST-API mit OpenAPI, Webhooks, MCP |
+
+Vorlage für Einbetten und Anmeldung ist Schreibzeug (`docs/kontext.de.md` dort).

@@ -1,8 +1,7 @@
 ---
 title: "Dokumentenarchiv mit GoBD-Modus, selbst gehostet"
 description: >-
-  Belegt archiviert Mails, E-Rechnungen, Scans und beliebige Dokumente auf deinem Server: unveränderbar bis Fristende,
-  durchsuchbar, mit Prüferzugang und Datenträger für die Betriebsprüfung. Ein Rundgang in Bildern.
+  Open-Source-Archiv auf deinem Server: Mails, E-Rechnungen und Scans, unveränderbar bis Fristende, durchsuchbar, mit Prüferzugang.
 image: social-preview.png
 hide:
   - navigation
@@ -22,9 +21,9 @@ hide:
 Server. Was aufbewahrt werden muss, bleibt im GoBD-Modus bis zum Ende der Frist unverändert, und danach löschst du es
 nachweisbar.</p>
 
-<a href="demo/" class="md-button md-button--primary">Demo ausprobieren</a> [Rundgang starten](#rundgang){ .md-button } [Installieren](betrieb.md){ .md-button } [Alle Funktionen im Detail](ueberblick.md){ .md-button }
+<a href="demo/" class="md-button md-button--primary">Demo ausprobieren</a> [Dokumentation](ueberblick.md){ .md-button } [Installieren](betrieb.md){ .md-button }
 
-<p class="showcase-hinweis">Belegt ist noch in der Beta: vor jedem Update <a href="betrieb.html#sichern">sichern</a>.</p>
+<p class="showcase-hinweis">Belegt ist noch in der Beta: vor jedem Update <a href="sicherung.html#sichern">sichern</a>.</p>
 
 </div>
 
@@ -43,7 +42,7 @@ Dateiname, Einordnung, Mail und der Text im Dokument: aus PDFs, Word, Excel und 
 Texterkennung. Filter nach Tags, Korrespondent, Dokumenttyp, eigenen Feldern und Mails, jede Ansicht als Link speicherbar,
 jedes Dokument mit fortlaufender Archivnummer.
 
-[Eingang, Mails und Suche](eingang.md) · [Filter und Suche](ordnung.md#filter-und-suche)
+[Suchen und filtern](suche.md)
 </div>
 <div class="showcase-shot" markdown>
 ![Archiv mit der Suche nach „Rechnung“: Mail, XRechnung, Rechnung des Holzhandels und Stromrechnung mit Korrespondent, Typ, Tags und Frist](assets/screenshot-suche.png#only-light){ width="1440" height="900" loading="lazy" }
@@ -61,7 +60,7 @@ Postfächer per IMAP, JMAP, Microsoft 365 oder Google, das Journal deines Mailse
 legt per FTP in den Eingangsordner, das Handy fotografiert oder teilt direkt an Belegt. Alles ist sofort unverändert
 gesichert; im Eingang legst du fest, was es ist.
 
-[Postfächer](eingang.md#postfaecher) · [Scannen](scannen.md) · [Unterwegs mit dem Handy](eingang.md#unterwegs-mit-dem-handy)
+[Postfächer](postfaecher.md) · [Scannen](scannen.md) · [Unterwegs mit dem Handy](eingang.md#unterwegs-mit-dem-handy)
 </div>
 <div class="showcase-phone" markdown>
 ![Eingang am Handy mit Hochladen und Foto aufnehmen, darunter Mail, Scans und XRechnung als Kacheln](assets/screenshot-mobil.png#only-light){ width="390" height="844" loading="lazy" }
@@ -79,7 +78,7 @@ XRechnung, ZUGFeRD und Factur-X erkennt Belegt beim Eingang: Nummer, Datum, Verk
 Vorschau und als Vorschlag zur Einordnung. Auf Wunsch prüft der Validator der KoSIT jede Rechnung, auf deinem Server
 ohne Internet.
 
-[Dokument](dokument.md) · [E-Rechnungen](eingang.md#text-und-e-rechnungen) · [E-Rechnungen prüfen](betrieb.md#erechnung-pruefen)
+[Dokument](dokument.md) · [E-Rechnungen](e-rechnungen.md) · [E-Rechnungen prüfen](dienste.md#erechnung-pruefen)
 </div>
 <div class="showcase-shot" markdown>
 ![ZUGFeRD-Rechnung des Holzhandels Kranich: links das PDF, rechts Nummer, Datum, Verkäufer, Gesamtbetrag, Prüfung gültig und der Vorschlag zur Einordnung](assets/screenshot-dokument.png#only-light){ width="1440" height="900" loading="lazy" }
@@ -97,7 +96,7 @@ Korrespondenten, Tags in Farben, Dokumenttypen und eigene Felder wie Betrag oder
 Belegt aus deinen Einordnungen lernt, schlagen vor; gesetzt wird erst, wenn du übernimmst. Jede Änderung steht im
 Verlauf, die Frist hängt allein an der Art.
 
-[Korrespondenten, Tags, Typen und Felder](ordnung.md)
+[Tags und Felder](ordnung.md)
 </div>
 <div class="showcase-shot" markdown>
 ![Archiv als Kacheln mit Vorschaubildern, Korrespondent, Dokumenttyp und Tags, darüber Filter nach Art, Tags, Korrespondent, Typ und Feld](assets/screenshot-ordnung.png#only-light){ width="1440" height="900" loading="lazy" }
@@ -238,7 +237,7 @@ chmod 600 .env
 ```
 
 <p class="showcase-hinweis">Die Images erscheinen mit dem ersten Release auf Docker Hub; alles Weitere unter
-<a href="betrieb.html">Installation und Betrieb</a>.</p>
+<a href="betrieb.html">Installieren</a>.</p>
 
 <div class="showcase-hero" markdown>
 
@@ -246,6 +245,6 @@ chmod 600 .env
 
 <p class="showcase-claim">Open Source unter AGPL-3.0, kostenlos. Du brauchst nur einen Server.</p>
 
-[Installieren](betrieb.md){ .md-button .md-button--primary } [Alle Funktionen](ueberblick.md){ .md-button } [Quellcode auf GitHub](https://github.com/Speicherstadt/belegt){ .md-button }
+[Installieren](betrieb.md){ .md-button .md-button--primary } [Dokumentation](ueberblick.md){ .md-button } [Quellcode auf GitHub](https://github.com/Speicherstadt/belegt){ .md-button }
 
 </div>

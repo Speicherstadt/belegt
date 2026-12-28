@@ -1,7 +1,7 @@
 ---
-title: "Glossar"
+title: "Glossar: Begriffe rund um GoBD"
 description: >-
-  Kurze Erklärungen zu ASN, Siegel, Hash-Kette, Sperre, Art, GoBD sowie Z1 und Z3.
+  Was Begriffe wie GoBD, Hash-Kette, Siegel, Z1, Z3, ASN und Testat in Belegt bedeuten, kurz erklärt zum Nachschlagen während der Arbeit.
 ---
 
 # Glossar
