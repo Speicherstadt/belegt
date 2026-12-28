@@ -11,7 +11,7 @@ keins. Diese Seite sammelt, was eine solche Prüfung braucht: welche Anforderung
 steht und welcher Test es zeigt.
 
 Ein Testat sagt nur, dass die Software ordnungsmäßiges Arbeiten ermöglicht; ob der Betrieb ordnungsmäßig arbeitet, hängt
-auch an seinen eigenen Abläufen (unten).
+auch an seinen eigenen Abläufen.
 
 ## Anforderungen und Nachweise
 

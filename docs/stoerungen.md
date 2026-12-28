@@ -1,7 +1,7 @@
 ---
 title: "Häufige Probleme im Betrieb lösen"
 description: >-
-  Server antwortet nicht, Verbindung bricht ab, VPN unerreichbar oder Start schlägt fehl: die Ursachen und Lösungen für den Betrieb von Belegt.
+  Server antwortet nicht, Verbindung bricht ab, VPN gestört oder Start schlägt fehl: die Ursachen und Lösungen für den Betrieb von Belegt.
 ---
 
 # Wenn etwas nicht klappt
@@ -42,5 +42,5 @@ docker compose exec postgres psql -U belegt -c ANALYZE belegt
 **„Die Datenbank gehört zu einer neueren Version von Belegt“.** Starte die neuere Version oder spiel die Sicherung von
 vor dem Update ein: [Zurück auf die vorige Version](update.md#zurueck).
 
-**Meldet Compose den Server nach dem Update als ungesund,** wartet die Migration:
+**Meldet Compose den Server nach dem Update als ungesund,** läuft oft noch die Migration:
 [Wenn die Migration dauert](update.md#wenn-die-migration-dauert).

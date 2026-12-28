@@ -20,7 +20,7 @@ Eine FTP-Kurzanleitung steht in Belegt unter Quellen › Scannen als Karte „Sc
 
 Für „Scan to FTP“ nutzt Belegt [vsftpd](https://security.appspot.com/vsftpd.html) im Profil `ftp`.
 
-1. Den Eingangsordner anlegen und beim Worker einhängen, wie unter [Betrieb](dienste.md#eingangsordner) beschrieben
+1. Den Eingangsordner anlegen und beim Worker einhängen, wie unter [Zusatzdienste](dienste.md#eingangsordner) beschrieben
    (`mkdir eingang && sudo chown 1000 eingang`, den Ordner in `compose.override.yml` einhängen,
    `EINGANG_ORDNER=/var/lib/belegt/eingang`).
 2. In `.env` den Zugang für den Scanner setzen:
@@ -86,7 +86,7 @@ sperrt 30000–30009.
 Wähle am Gerät „Scan to SMB“ oder „In Netzwerkordner scannen“, um direkt in den Eingangsordner zu senden.
 
 1. Lege neben `compose.yml` den Ordner `eingang` an. Richte beim Worker den Mount und `EINGANG_ORDNER` wie unter
-    [Betrieb](dienste.md#eingangsordner) ein. Beide Dienste müssen denselben Ordner auf dem Host einhängen.
+    [Zusatzdienste](dienste.md#eingangsordner) ein. Beide Dienste müssen denselben Ordner auf dem Host einhängen.
 
     Nutzt du einen anderen Host-Ordner, ändere die Quelle des Mounts bei beiden Diensten. Auf Linux braucht UID 1000
     Lese- und Schreibrechte im Ordner, damit Scanner und Worker neue Dateien ablegen und der Worker sie nach der
@@ -146,4 +146,4 @@ Falls nur SMB1 funktioniert, setze in `.env` ausdrücklich `SMB_PROTOCOL=NT1` un
 ## Andere Scan-Wege
 
 Ein NAS oder eine vorhandene Freigabe kann den Eingangsordner ebenfalls bereitstellen. Ohne Scanner im Netz lädst du
-Scans in der Oberfläche hoch oder teilst sie vom Handy an Belegt ([Eingang](eingang.md#unterwegs-mit-dem-handy)).
+Scans in der Oberfläche hoch oder teilst sie vom Handy an Belegt ([Dokumente und Mails](eingang.md#unterwegs-mit-dem-handy)).

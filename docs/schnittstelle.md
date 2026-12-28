@@ -30,7 +30,7 @@ die Datei nicht (`403` mit `code: "bcc"`), auch nicht mit dem Recht zum Schreibe
 nicht sicher lesen lässt.
 
 Angaben, Text und Anhänge der Mail liest es weiter; im ZIP steht der Grund in `nicht-enthalten.txt`. Die ganze Regel
-steht unter [Zugänge](mitarbeiter-mails.md#blindkopien).
+steht unter [Mails und Mitarbeiter](mitarbeiter-mails.md#blindkopien).
 
 Wer wirklich alle Originale braucht, etwa für einen Umzug oder eine Kopie an einem zweiten Ort, nimmt kein Token, sondern
 die [Sicherung](sicherung.md#sichern) oder den [Z3-Export](pruefung.md#datenträger-für-die-betriebsprüfung-z3), den der Inhaber

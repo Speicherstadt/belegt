@@ -29,11 +29,11 @@ verschickt Belegt nichts; die Startseite sagt es dem Inhaber.
 
 | Anlass | Wann | Vorgabe |
 | --- | --- | --- |
-| Sicherung | Backup oder Test-Restore fehlgeschlagen, oder X Tage kein Backup ([Sichern](sicherung.md)) | an, 2 Tage |
-| Postfach | X Tage nicht abgerufen oder eine [Aktion](mail-aktionen.md#nach-dem-abholen) fehlgeschlagen | an, 1 Tag |
+| Sicherung | Backup oder Test-Restore fehlgeschlagen, oder seit X Tagen kein erfolgreiches Backup ([Sichern](sicherung.md)) | an, 2 Tage |
+| Postfach | seit X Tagen nicht erfolgreich abgerufen oder eine [Aktion](mail-aktionen.md#nach-dem-abholen) fehlgeschlagen | an, 1 Tag |
 | Kette | die [tägliche Prüfung](pruefung.md#taegliche-pruefung) meldet Befunde | an |
 | Löschung | ein Antrag wartet auf die zweite Person; an Inhaber und Steuerberatung außer dem Antragsteller | an |
-| Fristen | wöchentlich: Enden in 30 Tagen, getrennt nach gesetzlich (danach löschbar) und freiwillig | an |
+| Fristen | wöchentlich: Fristen, die in den nächsten 30 Tagen enden, getrennt nach gesetzlich (danach löschbar) und freiwillig | an |
 | Eingang | mehr als N Dokumente warten auf Einordnung | aus, 50 |
 | Workflows | Läufe fehlgeschlagen oder [Senden](workflows.md#original-an-adresse-senden) aufgegeben, mit Namen der Workflows | an |
 

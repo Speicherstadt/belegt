@@ -1,7 +1,7 @@
 ---
 title: "Postfach aufräumen und Mails zurücklegen"
 description: >-
-  Nach dem Archivieren Mails im Postfach markieren, verschieben oder löschen – und eine archivierte Mail byte-genau wieder ins Postfach zurücklegen.
+  Nach dem Archivieren Mails im Postfach markieren, verschieben oder löschen – und eine archivierte Mail wieder in ein Postfach zurücklegen, wenn du sie brauchst.
 ---
 
 # Aktionen im Postfach
@@ -12,7 +12,7 @@ aufräumen und eine Mail zurücklegen.
 ## Nach dem Abholen { #nach-dem-abholen }
 
 1. Unter **Quellen** beim Postfach **„Aktion ändern“** wählen. Das darf nur der Inhaber.
-2. Aktion wählen (Tabelle). Zum Verschieben wählst du einen vorhandenen Ordner des Postfachs.
+2. Aktion wählen (Tabelle). Zum Verschieben wählst du einen Ordner des Postfachs, angezeigt mit vollem Pfad. Einen, den es nicht gibt, nimmt Belegt nicht an.
 3. **Löschen** musst du ausdrücklich bestätigen; wer und wann steht am Postfach und in der [Verfahrensdokumentation](verfahrensdoku.md).
 
 | Aktion | Wirkung |
@@ -73,7 +73,7 @@ oder passt er nicht, geht nichts ins Postfach.
 
 - **Journalbericht:** Nur die enthaltene Mail kommt zurück, denn der [Bericht](smtp-journal.md#journalberichte) nennt Blindkopien.
 - **PST:** Mails aus einer PST sind aus Feldern nachgebaut und kommen so zurück.
-- **Blindkopien:** Nennt das Original welche (Zeile `Bcc`) oder ist es nicht sicher lesbar, legt Belegt es erst nach Bestätigung ab. Die steht im Audit-Log.
+- **Blindkopien:** Nennt das Original welche (Zeile `Bcc`) oder ist es nicht sicher lesbar, legt Belegt es erst nach deiner Bestätigung ab, unverändert. Wer das Postfach liest, kann die Blindkopien dann sehen. Die Bestätigung steht im Audit-Log.
 - **Umgeschrieben:** Exchange speichert in eigenem Format; Belegt liest zurück und sagt es, wenn es das sicher weiß.
 - **JMAP:** Liegt die Mail schon in einem anderen Ordner, kommt sie zusätzlich; aus Papierkorb oder Spam holt Belegt sie heraus.
 
@@ -87,10 +87,10 @@ Liegt die Mail mit gleichem Inhalt schon im Ordner, legt Belegt keine zweite ab,
 - **Abruf:** Er erkennt eine zurückgelegte Mail an den Rohdaten wieder, in jedem Ordner, auch in der zurückgelesenen Fassung.
 - **Im Zweifel doppelt:** wenn der Server umschreibt und gerade ein Abruf läuft, Belegt abstürzt oder der Server den Ort nicht nennt.
 
-??? warning "Sicher vor Aktionen, mit einer Grenze"
+!!! warning "Sicher vor Aktionen, mit einer Grenze"
     - **Gesperrte Ziele:** Ordner, aus denen Belegt löscht oder verschiebt, und Papierkörbe. Bei „alle Ordner“ alle außer „Aus dem Archiv“ ganz oben, groß oder klein geschrieben.
     - **„Aus dem Archiv“:** Was dort liegt, wird archiviert, bekommt aber nie eine Aktion, auch von Hand Hineingelegtes.
-    - **Später verschoben:** Stellst du die Aktion erst später ein oder schiebst die Mail in den Posteingang, bekommt sie keine mehr (im Protokoll „entfallen“).
+    - **Später verschoben:** Stellst du die Aktion erst später ein oder schiebst die Mail in den Posteingang, bekommt sie keine mehr, auch keine schon vorgemerkte (im Protokoll „entfallen“).
     - **Vom Server verändert:** Belegt erkennt sie an Message-ID oder am Datum mit Betreff oder Absender. Fehlen Datum und Message-ID, zählen Betreff und Absender zusammen.
 
     **Grenze:** Passt keine Regel mehr (etwa Message-ID und Datum geändert), ist sie außerhalb von „Aus dem Archiv“ eine
@@ -99,7 +99,7 @@ Liegt die Mail mit gleichem Inhalt schon im Ordner, legt Belegt keine zweite ab,
 
 ### Protokoll
 
-Person, Mail, Postfach, Ordner, Zeit und Ergebnis stehen im Audit-Log, auch wenn der Mailserver ablehnt.
+Person, Mail, Postfach, Ordner, Zeit und Ergebnis stehen im Audit-Log, auch wenn der Mailserver ablehnt. Der Verlauf der Mail nennt jedes Ablegen.
 
 - **Kein Eintrag,** wenn schon die Verbindung scheitert oder der Ordner gesperrt ist; dann ging nichts ins Postfach.
 - **Wessen Postfach** sieht nur der Inhaber; Verlauf, Nachweis und [Z3-Export](pruefung.md) verschweigen es anderen Zugängen und Tokens.

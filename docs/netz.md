@@ -14,7 +14,7 @@ Ordner einhängst.
 Nur `proxy` hat ein festes Subnetz (`172.31.250.0/29`, für Caddy). `default`, `vorschau` und `validator` nimmt Docker
 aus seinen Standardbereichen (`172.17.0.0` bis `172.31.255.255`, danach `192.168.0.0/16`).
 
-!!! warning "Ein Konflikt macht den Rechner unerreichbar"
+!!! warning "Ein Konflikt macht den Rechner über das VPN unerreichbar"
     Netze hinter Router oder VPN kennt Docker nicht. Überschneidet sich etwa ein WireGuard-Netz mit einem Docker-Netz,
     gehen Antworten dorthin statt in den Tunnel.
 

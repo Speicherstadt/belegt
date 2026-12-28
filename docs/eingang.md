@@ -9,6 +9,8 @@ description: >-
 Was ankommt, wird unverändert gesichert und landet im Eingang. Dort [ordnest du es ein](einordnen.md): Die Art
 bestimmt die [Frist](fristen.md).
 
+**Häufig gesucht:** [Handy](#unterwegs-mit-dem-handy) · [Scanner-Ordner](#eingangsordner) · [Postfach anbinden](postfaecher.md) · [Outlook-Datei](#outlook-datendateien-pst-ost)
+
 ## Der häufigste Weg
 
 1. **Hochladen:** Zieh Dateien auf einer beliebigen Seite ins Fenster. Du brauchst dafür das Recht hochzuladen.
@@ -19,7 +21,7 @@ bestimmt die [Frist](fristen.md).
 
 | Weg | Wofür | Mehr dazu |
 | --- | --- | --- |
-| Hochladen, Ziehen und Ablegen | einzelne Dateien am Rechner | oben |
+| Hochladen, Ziehen und Ablegen | einzelne Dateien am Rechner | [häufigster Weg](#der-häufigste-weg) |
 | Handy | Foto oder Datei aus einer anderen App | [Unterwegs mit dem Handy](#unterwegs-mit-dem-handy) |
 | Eingangsordner | Scanner und Netzwerkfreigaben | [Eingangsordner](#eingangsordner) |
 | Mails importieren | `.eml`, MBOX, PST, OST | [Mails importieren](#mails) |
@@ -143,15 +145,16 @@ auf.
 - **Was fehlt:** Lässt sich eine Mail, ein Ordner oder ein Anhang nicht übernehmen (etwa ein OLE-Objekt), kommt der Rest trotzdem; das Ergebnis nennt die Zahl.
 - **Gelöschte Reste:** Stehen mehr Mails in der Datei, als ihr Ordner angibt, übernimmt Belegt auch diese nicht und zählt sie mit.
 
-??? note "Abgebrochener oder wiederholter Import"
-    Belegt liest die Datei in einem [eigenen Prozess](absicherung.md#kindprozesse). Kommt eine halbe Minute lang nichts
-    mehr oder braucht das Lesen mehr als 3 GiB Arbeitsspeicher, bricht es ab.
+### Abgebrochener oder wiederholter Import
 
-    - **Unvollständig:** Die Mails bis dahin und die Datei selbst sind archiviert. Das Ergebnis sagt es, aber nicht, wie viele Mails fehlen.
-    - **Reparieren:** Outlook repariert solche Dateien mit `SCANPST.EXE`; importiere sie danach noch einmal.
-    - **Zweiter Import:** ergänzt, was fehlte; unveränderte Mails erkennt Belegt als vorhanden.
+Belegt liest die Datei in einem [eigenen Prozess](absicherung.md#kindprozesse). Kommt eine halbe Minute lang nichts
+mehr oder braucht das Lesen mehr als 3 GiB Arbeitsspeicher, bricht es ab.
 
-??? note "OST-Dateien, die du mit Belegt 0.1.4 oder älter importiert hast"
+- **Unvollständig:** Die Mails bis dahin und die Datei selbst sind archiviert. Das Ergebnis sagt es, aber nicht, wie viele Mails fehlen.
+- **Reparieren:** Outlook repariert solche Dateien mit `SCANPST.EXE`; importiere sie danach noch einmal.
+- **Zweiter Import:** ergänzt, was fehlte; unveränderte Mails erkennt Belegt als vorhanden.
+
+!!! note "OST-Dateien, die du mit Belegt 0.1.4 oder älter importiert hast"
     Importiere sie noch einmal: Aus langen Ordnern las Belegt damals nur den Anfang. Mails, die Belegt heute
     vollständiger liest, kommen als neue Dokumente neben die alten: solche mit angehängter Nachricht, die fehlte, und
     solche ohne Kopfzeilen, aber mit Kopie oder Blindkopie.
@@ -179,6 +182,14 @@ Dieselbe Datei (gleicher SHA-256 des Originals) kommt nur einmal ins Archiv. Was
 - **Mitarbeiter:** Wer das vorhandene Dokument nicht sehen darf, erfährt nur, dass die Datei vorliegt, ohne Archivnummer und Link ([Zugänge](zugaenge.md#mitarbeiter)).
 - **Mail mit fremdem Anhang:** Liegt ein Anhang außerhalb seines Sichtbereichs, sieht er die Mail nicht, denn die `.eml` enthält die Datei.
 - **Eigene Prüfung:** [Seiten bearbeiten](dokument.md#seiten-bearbeiten) und der [Umzug aus Paperless-ngx](umzug.md) prüfen auf ihre Weise.
+
+## Suchen { #suche }
+
+Volltext, Filter und Mail-Kürzel beschreibt [Suchen und filtern](suche.md#suche).
+
+## Text und E-Rechnungen { #text-und-e-rechnungen }
+
+Welchen Text Belegt liest und wie es E-Rechnungen erkennt, steht unter [E-Rechnungen](e-rechnungen.md).
 
 ## Postfächer, Firmenpostfächer und Journal { #postfaecher }
 

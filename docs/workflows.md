@@ -55,8 +55,8 @@ Braucht eine Bedingung den Text, wartet der Workflow, bis der Worker ihn gelesen
 - Tag hinzufügen oder entfernen, Korrespondent oder Dokumenttyp setzen, Feldwert setzen
 - Notiz anlegen
 - Webhook-Ereignis `dokument.workflow` auslösen; die Nachricht nennt den Workflow ([Webhooks](schnittstelle.md#webhooks))
-- Original an eine Adresse senden, etwa an eine Buchhaltung ([unten](#original-an-adresse-senden))
-- Ohne Bestätigung einordnen (siehe unten)
+- Original an eine Adresse senden, etwa an eine Buchhaltung ([Original an Adresse senden](#original-an-adresse-senden))
+- Ohne Bestätigung einordnen ([Einordnen durch einen Workflow](#einordnen-durch-einen-workflow))
 
 Die Aktionen eines Workflows laufen in einer Transaktion: Scheitert eine, etwa weil ein Tag inzwischen gelöscht ist,
 geschieht keine, und der Fehler steht in den letzten Läufen. Belegt versucht es nicht wieder. Im Audit-Log und im

@@ -6,7 +6,7 @@ description: >-
 
 # Zusatzdienste einschalten
 
-Jeder Dienst ist optional. Du schaltest ihn mit einem Profil oder einer Einstellung in `.env` ein.
+Die Texterkennung ist schon an. Die übrigen Dienste sind optional. Du schaltest ihn mit einem Profil oder einer Einstellung in `.env` ein.
 
 | Dienst | Ohne ihn |
 | --- | --- |

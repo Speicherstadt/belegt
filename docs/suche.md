@@ -18,7 +18,7 @@ Im Archiv zeigt ein Textausschnitt mit markiertem Wort, warum ein Dokument gefun
 
 - **Inhalte:** Dateiname, Titel, Korrespondent; Text aus PDFs, Office- und Textdateien.
 - **Mails:** Absender, Betreff und Text; bei Anhängen Absender und Betreff ihrer Mail.
-- **Ordnung:** Tags, Dokumenttyp, Textfelder, [Notizen](dokument.md#notizen) und Nummer und Verkäufer einer E-Rechnung.
+- **Ordnung:** Tags, Dokumenttyp, Werte der Felder vom Typ Text, Auswahl und Link, [Notizen](dokument.md#notizen) und Nummer und Verkäufer einer E-Rechnung.
 - **Sprache:** deutsche Wortformen („Rechnungen“ findet „Rechnung“), Wortgruppen in Anführungszeichen, Ausschlüsse mit Minus.
 - **Archivnummer:** `ASN 123` oder `123`.
 
@@ -57,7 +57,7 @@ Der Knopf „Mail“ filtert nach dem Kopf. Dasselbe geht als Kürzel im Suchfel
 | --- | --- | --- |
 | Von | `von:mueller`, `from:mueller` | Absender: ganz, Domain (`von:@example.org`) oder Teil |
 | An | `an:schmidt`, `to:schmidt` | Adressen aus „An“ und „Cc“ |
-| Betreff | `betreff:"Angebot Dach"`, `subject:…` | Zeichenfolge im Betreff |
+| Betreff | `betreff:"Angebot Dach"`, `subject:…` | diese Zeichenfolge im Betreff, ohne andere Wortformen |
 | Mit Anhang | `anhang:ja`, `attachment:yes` | Mails mit Anhang, ohne eingebettete Bilder |
 
 Alles gilt zugleich: `von:mueller an:schmidt anhang:ja Statik`. Höchstens 10 verschiedene Angaben je Suche.
@@ -68,7 +68,7 @@ Alles gilt zugleich: `von:mueller an:schmidt anhang:ja Statik`. Höchstens 10 ve
 - **Zeitraum:** Tag der Entstehung oder des Eingangs, nicht Sendedatum.
 - **Alte Mails:** „Cc“ fehlt bei früher archivierten; „An“ findet sie trotzdem.
 
-??? warning "Blindkopien in der Suche"
+!!! warning "Blindkopien in der Suche"
     Für Inhaber, Steuerberatung und Prüfer (in ihrem Zeitraum) trifft „An“ auch Empfänger aus
     [Umschlag](smtp-journal.md#umschlag) oder [Journalbericht](smtp-journal.md#journalberichte). Für Mitarbeiter und
     Tokens nie, auch nicht über Trefferzahl oder Ansicht. Ohne Kürzel findet niemand diese Empfänger.
@@ -92,7 +92,7 @@ die Auswahl neu. Unten schwebt eine Leiste mit den Aktionen:
 | --- | --- |
 | Tags, Korrespondent, Typ | durchsuchbare Liste, ein Klick wirkt sofort; bei Tags ✓ alle, – manche |
 | Feld, Einordnen, Zusammenfügen (PDF) | öffnen ein Formular |
-| ZIP | siehe unten |
+| ZIP | [Als ZIP herunterladen](#zip) |
 
 - **Neuer Name** in der Tag-Liste legt den Tag an. Das Ergebnis bleibt stehen, bis du es schließt.
 - **Einordnen:** Art, Entstehung (auf Wunsch Eingangstag je Dokument), Titel, Korrespondent.

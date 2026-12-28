@@ -64,6 +64,8 @@ Ergebnis und Fehler stehen auf der Startseite unter „Betrieb“, unter „Prü
 !!! danger "Ersetzt Datenbank und Originale vollständig"
     Auch durch einen älteren Stand. Gibt es die Datenbank nicht mehr (neuer Server), legt `restore` sie an.
 
+    **Neuer Server:** Leg zuerst die Rolle `belegt_app` an ([Getrennte Datenbankrollen](absicherung.md#getrennte-datenbankrollen)).
+
 ```bash
 docker compose stop server worker smtp
 docker compose run --rm restore          # verfügbare Stände
@@ -74,11 +76,12 @@ docker compose up -d
 Danach unter **Prüfung** mit „Auch alle Dateien prüfen“ prüfen. Text, Vorschau und durchsuchbares PDF, die wegen einer
 fehlenden oder beschädigten Datei ausblieben, erzeugt der Worker nach dem Start neu, im Betrieb innerhalb einer Stunde.
 
-??? note "Was vor dem Ersetzen geprüft wird"
-    - **Probelauf:** `restore` spielt die Sicherung in eine eigene Datenbank ein und prüft sie wie der Test-Restore. Meldet die Prüfung etwas, bleibt alles, wie es war.
-    - **Platz:** Die Originale kommen zuerst neben die bisherigen; das Volume `dokumente` braucht Platz für alles Fehlende und Andere. Reicht er nicht, ändert sich nichts.
-    - **Trotz Befunden:** Gibt es keine bessere Sicherung, stellt `restore latest --trotz-befunden` wieder her. Ein hier heiles Original, das in der Sicherung beschädigt ist oder fehlt, bleibt.
-    - **Rollen:** Der Start vergibt die Rechte der App-Rolle neu (auf neuem Server die Rolle [vorher anlegen](absicherung.md#getrennte-datenbankrollen)).
+### Was vor dem Ersetzen geprüft wird
+
+- **Probelauf:** `restore` spielt die Sicherung in eine eigene Datenbank ein und prüft sie wie der Test-Restore. Meldet die Prüfung etwas, bleibt alles, wie es war.
+- **Platz:** Die Originale kommen zuerst neben die bisherigen; das Volume `dokumente` braucht Platz für alles Fehlende und Andere. Reicht er nicht, ändert sich nichts.
+- **Trotz Befunden:** Gibt es keine bessere Sicherung, stellt `restore latest --trotz-befunden` wieder her. Ein hier heiles Original, das in der Sicherung beschädigt ist oder fehlt, bleibt.
+- **Rollen:** Der Start danach vergibt die Rechte der App-Rolle neu.
 
 ## Ohne den Container
 

@@ -11,8 +11,8 @@ sie nur in eigenen Prozessen.
 
 ## Getrennte Datenbankrollen { #getrennte-datenbankrollen }
 
-Server, Worker und SMTP-Journal melden sich mit der Rolle `belegt_app` an (`DATABASE_URL`). Sie besitzt keine Tabelle
-und kann weder Trigger abschalten noch Tabellen ändern, leeren oder `session_replication_role` setzen.
+Server, Worker und SMTP-Journal melden sich mit der Rolle `belegt_app` an (`DATABASE_URL`). Sie besitzt keine Tabelle,
+hat keine Rechte als Superuser, für Rollen oder neue Datenbanken und kann deshalb weder Trigger abschalten noch Tabellen ändern, leeren oder `session_replication_role` setzen.
 
 ### Neue Installation
 

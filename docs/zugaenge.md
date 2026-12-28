@@ -8,6 +8,8 @@ description: >-
 
 Der Inhaber lädt weitere Personen ein und legt fest, was jede sieht und darf.
 
+**Häufig gesucht:** [Person einladen](#person-einladen) · [Rollen](#rollen) · [Sichtbereich](#sichtbereich) · [Passwort vergessen](anmeldung.md)
+
 ## Person einladen
 
 1. Öffne **Zugänge** und lade die Person mit einer Rolle ein.
@@ -110,7 +112,7 @@ Mitarbeiter wartet kaum länger als der Inhaber.
 ??? note "Für Prüfende und Entwickelnde"
     - **Eine Stelle** entscheidet über Zeitraum und Sichtbereich (`server/access/document-visibility.ts`), vor jedem Aufruf unter `/api/dokumente/:id/…`.
     - **Positivliste:** Was ein Mitarbeiter aufrufen darf, steht in `server/access/employee-permissions.ts`; alles andere lehnt der Server ab.
-    - **Test:** prüft jede Route mit einem Dokument außerhalb; eine neue fällt auf, bis sie eingeordnet ist. Die Geschwindigkeit misst `server/access/visibility-performance.test.ts`.
+    - **Test:** prüft jede Route mit einem Dokument außerhalb; eine neue fällt auf, bis sie eingeordnet ist. `server/access/visibility-performance.test.ts` misst das bei einigen hundert Dokumenten.
 
 ??? note "Langsame Startseite bei sehr großen Archiven"
     Mit 60.000 Dokumenten brauchen Startseite und Tags eines Mitarbeiters mit Mailadressen rund eine Sekunde länger, weil

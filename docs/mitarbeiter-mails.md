@@ -57,13 +57,14 @@ Im ZIP steht die Datei in `nicht-enthalten.txt`. Legt der Inhaber sie in ein Pos
 - **Gilt auch** für angehängte Mails, die äußere Mail und als Datei hochgeladene `.eml`.
 - **Unsicher lesbar:** wie eine mit Blindkopien, etwa bei Leerzeile vor dem Kopf oder Kopf über 1 MiB. Eine Textdatei, die zufällig mit `From:` und `To:` beginnt, bleibt frei.
 
-??? note "Was in Anzeige und Suche fehlt"
-    Text für Anzeige, Suche, Ausschnitt, Vorschläge, Workflows, API und MCP enthält die Zeilen nicht, auch nicht für den
-    Inhaber und auch nicht aus direkt im Text weitergeleiteten Mails.
+### Was in Anzeige und Suche fehlt
 
-    - **Alte HTML-Mails:** Die Adresse kann noch im Text stehen, weil die Zeilen fehlen.
-    - **Von Hand geschriebene „Bcc: …“-Zeilen** können fehlen: in hochgeladenen `.eml` jede am Zeilenanfang, sonst nur zwischen zwei langen Strichlinien wie in Weiterleitungen. Im Original stehen sie.
-    - **Nicht geprüft:** Dateien, die Belegt nicht als Mail liest: `.msg` und Archive wie ZIP oder MBOX.
+Text für Anzeige, Suche, Ausschnitt, Vorschläge, Workflows, API und MCP enthält die Zeilen nicht, auch nicht für den
+Inhaber und auch nicht aus direkt im Text weitergeleiteten Mails.
+
+- **Alte HTML-Mails:** Die Adresse kann noch im Text stehen, weil die Zeilen fehlen.
+- **Von Hand geschriebene „Bcc: …“-Zeilen** können fehlen: in hochgeladenen `.eml` jede am Zeilenanfang, sonst nur zwischen zwei langen Strichlinien wie in Weiterleitungen. Im Original stehen sie.
+- **Nicht geprüft:** Dateien, die Belegt nicht als Mail liest: `.msg` und Archive wie ZIP oder MBOX.
 
 ## Ganze Mailarchive { #mailarchive }
 

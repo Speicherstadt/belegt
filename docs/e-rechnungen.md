@@ -38,7 +38,7 @@ Seite des Dokuments sagt dann „aus der Texterkennung“, und es gibt ein
 
 - **Office und OpenDocument** (`.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`): Absätze, Kopf- und Fußzeilen, Zellen, Folien und Notizen.
 - **Textdateien** (`.txt`, `.csv`, `.md`, UTF-8): der ganze Inhalt.
-- **Alte Formate** (`.doc`, `.xls`, `.ppt`, `.rtf`): nur mit der Ansicht unten.
+- **Alte Formate** (`.doc`, `.xls`, `.ppt`, `.rtf`): nur mit der [Ansicht](#ansicht-von-office-dateien).
 
 Den Typ erkennt Belegt am Inhalt, nicht an der Endung. Früher unbekannte Dateien liest der Worker nach.
 

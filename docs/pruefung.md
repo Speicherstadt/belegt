@@ -19,16 +19,21 @@ Der Bericht nennt Zeitpunkt, Ergebnis, wie viele Dokumente, Siegel und Einträge
 
 ### Was die Meldungen bedeuten
 
-| Meldung | Bedeutung | Was tun |
-| --- | --- | --- |
-| Befund der Art `abgleich` | eine Zeile weicht von ihrem versiegelten Dokument ab | Kette und Zugriff auf die Datenbank untersuchen |
-| Mailtext verändert oder fehlt | Prüfsumme des Texts passt nicht, ohne bestätigte Löschung | wie oben |
-| Datei ohne Dokument | liegt seit über einem Tag im Speicher, kein Befund | entfernen nur, wenn du sicher bist |
+Einige Meldungen sind nicht selbsterklärend. Befunde zu Kette, Siegeln und Dateien nennt der Bericht im Klartext.
 
-??? note "Dateien ohne Dokument"
-    Sie entstehen etwa nach abgebrochener Aufnahme oder wenn bei einer Löschung eine ältere Version vor dem Entfernen
-    endete. Belegt löscht sie nicht selbst. Entfernen: unter dem genannten Namen aus `DOCUMENTS_DIR` oder dem Bucket (bei
-    S3 braucht der Zugang das Recht, den Bucket aufzulisten).
+| Meldung | Bedeutung |
+| --- | --- |
+| Befund der Art `abgleich` | eine Zeile weicht von ihrem versiegelten Dokument ab |
+| Befund zum Mailtext | verändert oder ohne bestätigte Löschung verschwunden |
+| Datei ohne Dokument | liegt seit über einem Tag im Speicher, kein Befund |
+
+### Dateien ohne Dokument
+
+Sie entstehen etwa nach abgebrochener Aufnahme oder wenn bei einer Löschung eine ältere Version vor dem Entfernen
+endete. Belegt löscht sie nicht selbst.
+
+Wer sicher ist, entfernt sie unter dem genannten Namen aus `DOCUMENTS_DIR` oder dem Bucket. Bei S3 braucht der Zugang
+dafür das Recht, den Bucket aufzulisten.
 
 ??? note "Wie die Siegel funktionieren"
     - **Siegel:** Die Datenbank legt den Inhalt der Zeile als Text in fester Form mit Formatversion ab; danach ist er unveränderlich.
@@ -93,10 +98,11 @@ liegt. Den Zeitraum ändern geht nicht; lade neu ein und entziehe den alten Zuga
 - **SMTP-Journal:** Er sieht auch [Umschlag-Empfänger](smtp-journal.md#umschlag) samt BCC.
 - **Z3-Export** schneidet Belegt auf den Zeitraum zu; im Protokoll nur Einträge zu diesen Dokumenten.
 
-??? note "Was mit ganzen Mails und Archiven passiert"
-    Eine Mail im Zeitraum geht vollständig als Original mit allen Anhängen in den Export, auch wenn ein Anhang einem anderen
-    Tag zugeordnet ist: Sie ist ein Geschäftsbrief. [Ganze Mailarchive](mitarbeiter-mails.md#mailarchive) (PST, OST, MBOX)
-    und Mails damit gehen nicht mit: Sie stehen in `dokumente.csv` ohne Pfad und mit Archivnummer in `nicht-enthalten.txt`.
+### Was mit ganzen Mails und Archiven passiert
+
+Eine Mail im Zeitraum geht vollständig als Original mit allen Anhängen in den Export, auch wenn ein Anhang einem anderen
+Tag zugeordnet ist: Sie ist ein Geschäftsbrief. [Ganze Mailarchive](mitarbeiter-mails.md#mailarchive) (PST, OST, MBOX)
+und Mails damit gehen nicht mit: Sie stehen in `dokumente.csv` ohne Pfad und mit Archivnummer in `nicht-enthalten.txt`.
 
 ## Datenträger für die Betriebsprüfung (Z3)
 

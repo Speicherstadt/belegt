@@ -10,6 +10,8 @@ In wenigen Schritten läuft Belegt auf deinem Server. Du brauchst Docker oder Po
 
 Keinen eigenen Server oder keine IT? Belegt gibt es auf Anfrage [gehostet oder über einen IT-Dienstleister](gehostet.md).
 
+**Häufig gesucht:** [Geheimnisse](#geheimnisse) · [HTTPS](#https) · [Sichern](sicherung.md) · [Aktualisieren](update.md) · [Störungen](stoerungen.md)
+
 ## Starten
 
 Das Image `tristanteu/belegt` (auch `ghcr.io/speicherstadt/belegt`, für amd64 und arm64) liegt auf Docker Hub und GHCR.
@@ -23,7 +25,7 @@ Das Image `tristanteu/belegt` (auch `ghcr.io/speicherstadt/belegt`, für amd64 u
     chmod 600 .env
     ```
 
-2. Trag in `.env` die [Geheimnisse](#geheimnisse) ein, mindestens die ersten vier.
+2. Öffne `.env` (etwa mit `nano .env`) und trag die [Geheimnisse](#geheimnisse) ein, mindestens die ersten vier.
 3. Setz `BELEGT_URL` auf die Adresse, unter der Belegt erreichbar ist (hinter einem Proxy die öffentliche mit HTTPS).
 4. Starte:
 
@@ -74,13 +76,14 @@ bereit.
     Caddy setzt HSTS mit `includeSubDomains`: Browser öffnen ein Jahr lang jede Subdomain nur über HTTPS. Läuft eine noch
     ohne, nimm `includeSubDomains` heraus. Ohne `DOMAIN` (`localhost`) setzt Caddy kein HSTS, sonst gälte es für alle Ports.
 
-??? note "Eigener Proxy, Uploads und Anmeldelimit"
-    - **Vorlage:** `deploy/Caddyfile` für einen eigenen Caddy, mit demselben Block. Rahmen und Inhaltstyp setzt Belegt selbst.
-    - **Uploads:** Caddy setzt keine Grenze, weil der Export aus Paperless-ngx bis `IMPORT_MAX_GB` groß sein darf.
-    - **SMTP-Journal** geht nicht über Caddy; für STARTTLS siehe [SMTP-Journal](smtp-journal.md#einrichten).
-    - **Anmeldeversuche** begrenzt Belegt je Client-Adresse aus der Verbindung.
-    - **`X-Forwarded-For`** gilt nur von Proxys aus `BELEGT_TRUSTED_PROXIES` (Adressen oder Netze, mit Komma); dann zählt der rechteste Eintrag, der selbst kein solcher Proxy ist.
-    - **Compose** setzt dafür die feste Adresse von Caddy im Netz `proxy`. Für einen eigenen Proxy trägst du seine Adresse ein; ohne Eintrag teilen sich alle einen Zähler.
+### Eigener Proxy, Uploads und Anmeldelimit
+
+- **Vorlage:** `deploy/Caddyfile` für einen eigenen Caddy, mit demselben Block. Rahmen und Inhaltstyp setzt Belegt selbst.
+- **Uploads:** Caddy setzt keine Grenze, weil der Export aus Paperless-ngx bis `IMPORT_MAX_GB` groß sein darf.
+- **SMTP-Journal** geht nicht über Caddy; für STARTTLS siehe [SMTP-Journal](smtp-journal.md#einrichten).
+- **Anmeldeversuche** begrenzt Belegt je Client-Adresse aus der Verbindung.
+- **`X-Forwarded-For`** gilt nur von Proxys aus `BELEGT_TRUSTED_PROXIES` (Adressen oder Netze, mit Komma); dann zählt der rechteste Eintrag, der selbst kein solcher Proxy ist.
+- **Compose** setzt dafür die feste Adresse von Caddy im Netz `proxy`. Für einen eigenen Proxy trägst du seine Adresse ein; ohne Eintrag teilen sich alle einen Zähler.
 
 Belegt zu Hause, Caddy auf einem VPS und ein Tunnel dazwischen: [Zu Hause betreiben](zuhause.md).
 
@@ -98,6 +101,14 @@ Belegt zu Hause, Caddy auf einem VPS und ein Tunnel dazwischen: [Zu Hause betrei
 Belegt läuft als ein Image für Server und Worker neben PostgreSQL. Der Server wendet beim Start die Migrationen an und
 liefert die Oberfläche aus. Der Worker ruft Postfächer ab, überwacht den Eingangsordner, stellt Webhooks zu, führt
 Workflows aus und liest Text, auch aus Scans.
+
+## Neue PostgreSQL-Hauptversion { #postgres-version }
+
+Startet PostgreSQL nach einem Update nicht: [Neue PostgreSQL-Hauptversion](update.md#postgres-version).
+
+## E-Rechnungen prüfen { #erechnung-pruefen }
+
+Die Prüfung schaltest du unter [Zusatzdienste](dienste.md#erechnung-pruefen) ein.
 
 ## Sichern, Rollen und Updates { #sichern }
 

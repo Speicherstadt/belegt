@@ -78,14 +78,14 @@ Gelöschte Dokumente zählen nirgends mit.
 ### Kacheln wählen
 
 Unter „Kacheln wählen“ bestimmst du, welche [gespeicherten Ansichten](suche.md#gespeicherte-ansichten) als Kachel
-erscheinen. Jede zeigt die Zahl der Treffer und die ersten fünf Dokumente, mit Vorschaubild, Korrespondent, Eingang und
+erscheinen. Jede zeigt die Zahl der Treffer und die ersten fünf Dokumente in der gewählten Sortierung, sonst die neuesten, mit Vorschaubild, Korrespondent, Eingang und
 Tags. Die Auswahl gilt für deinen Zugang. Die Seitenleiste zeigt die Trefferzahl neben jeder Ansicht.
 
 ### Wer was sieht
 
 | Rolle | Startseite |
 | --- | --- |
-| Steuerberatung | wie oben, ohne den nächsten Schritt |
+| Steuerberatung | wie der Inhaber, ohne den nächsten Schritt |
 | Prüfer | nur Zahlen seines Zeitraums und die Kette; nichts zu Löschanträgen, Sperren, Quellen, Speicher |
 | [Mitarbeiter](zugaenge.md#mitarbeiter) | nur Zahlen seines Sichtbereichs |
 

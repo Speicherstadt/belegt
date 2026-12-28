@@ -6,6 +6,7 @@ import { version } from "../package.json";
 import { footer } from "./src/footer.ts";
 import { nav } from "./src/nav.ts";
 import { DESCRIPTION, DOCKER_HUB, LANGUAGES, REPO, SITE, structuredData } from "./src/site.ts";
+import { symbols } from "./src/symbols.ts";
 
 export default defineConfig(
   docsConfig({
@@ -18,6 +19,7 @@ export default defineConfig(
     version,
     repo: REPO,
     nav,
+    symbols,
     footer,
     // Wie bisher: Umlaute bleiben in den Ankern (#zurück-auf-die-vorige-version)
     anchors: "unicode",

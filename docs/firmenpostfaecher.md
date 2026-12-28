@@ -8,14 +8,13 @@ description: >-
 
 Du bindest alle Postfächer einer Firma an, ohne dass sich jede Person anmeldet. Belegt ruft sie nur lesend ab.
 
-1. **Fachlich klären** (siehe unten).
-2. **App einrichten:** [Microsoft 365](#app-in-microsoft-entra-id) oder [Google Workspace](#firmenpostfaecher-google).
-3. Unter **Quellen › Ganze Firma aus …** hinterlegt der Inhaber einmal den Zugang.
-4. Wähle die Postfächer, mit allen Ordnern (Vorgabe) oder nur Posteingang und Gesendet.
-
 !!! warning "Vorher klären, am besten mit einer Fachperson"
     Wie geht ihr mit privaten Mails in den Postfächern um, wie informiert ihr die Beschäftigten, und ist der Betriebsrat
     zu beteiligen? Belegt entscheidet das nicht.
+
+1. **App einrichten:** [Microsoft 365](#app-in-microsoft-entra-id) oder [Google Workspace](#firmenpostfaecher-google).
+2. Unter **Quellen › Ganze Firma aus …** hinterlegt der Inhaber einmal den Zugang.
+3. Wähle die Postfächer, mit allen Ordnern (Vorgabe) oder nur Posteingang und Gesendet.
 
 Nur der Inhaber richtet den Zugang ein, wählt aus und sieht die Liste. Das Geheimnis liegt verschlüsselt in der
 Datenbank und steht in keiner Antwort, keinem Log und keinem Protokoll. Nicht angebundene Personen nennt das Protokoll

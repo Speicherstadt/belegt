@@ -118,7 +118,7 @@ nicht, weil der [Export aus Paperless-ngx](umzug.md) groß sein darf. Gilt HSTS 
 ## Mit Tailscale
 
 Statt WireGuard von Hand geht es mit [Tailscale](https://tailscale.com) (auch mit dem selbst betriebenen Headscale):
-Tailscale auf VPS und Heimserver, dann wie oben mit den Adressen aus dem Tailnet: `BELEGT_PORT=<Tailscale-Adresse des
+Tailscale auf VPS und Heimserver, dann wie mit WireGuard, mit den Adressen aus dem Tailnet: `BELEGT_PORT=<Tailscale-Adresse des
 Heimservers>:3000`, `BELEGT_TRUSTED_PROXIES=<Tailscale-Adresse des VPS>`, in Caddy `reverse_proxy <Tailscale-Adresse des
 Heimservers>:3000` und in der Unit `tailscaled.service` statt `wg-quick@wg0`.
 

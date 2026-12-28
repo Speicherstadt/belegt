@@ -1,5 +1,5 @@
 ---
-title: "Mails per SMTP-Journal revisionssicher ablegen"
+title: "Mails per SMTP-Journal ins Archiv leiten"
 description: >-
   Der Mailserver schickt jede Mail zusätzlich an Belegt: Einrichtung mit API-Token, Blindkopien im Umschlag und Journalberichte von Exchange.
 ---
@@ -13,9 +13,10 @@ eine eigene Adresse mit Weiterleitung). Belegt archiviert sie unverändert.
 
 1. **Dienst starten:** eigener Prozess (`bun server/smtp.ts`, in Compose mit `--profile journal`) auf `SMTP_PORT` (2525).
 2. **Token anlegen:** ein [API-Token](schnittstelle.md) mit dem Recht schreiben.
-3. **Mailserver einstellen:** AUTH mit beliebigem Benutzernamen und dem Token als Passwort.
-4. **Empfänger begrenzen** mit `SMTP_EMPFAENGER` (mit Komma getrennt), wenn du möchtest.
-5. **STARTTLS** mit `SMTP_TLS_KEY` und `SMTP_TLS_CERT` einschalten ([Volume einhängen](netz.md#eigene-volumes)).
+3. **Nur bei Exchange:** vorher `SMTP_JOURNALBERICHTE=exchange` setzen, sonst sind BCC-Empfänger für jeden sichtbar, der die Mail sieht ([Journalberichte](#journalberichte)).
+4. **Mailserver einstellen:** AUTH mit beliebigem Benutzernamen und dem Token als Passwort.
+5. **Empfänger begrenzen** mit `SMTP_EMPFAENGER` (mit Komma getrennt), wenn du möchtest.
+6. **STARTTLS** mit `SMTP_TLS_KEY` und `SMTP_TLS_CERT` einschalten ([Volume einhängen](netz.md#eigene-volumes)).
 
 !!! warning "Ohne TLS geht die Anmeldung im Klartext"
     Das nur in einem eigenen, geschützten Netz.
@@ -63,7 +64,9 @@ Mit `SMTP_JOURNALBERICHTE=exchange` packt Belegt ihn aus.
 
 !!! warning "Nur Exchange darf an die Journaladresse schreiben"
     Ein Mailserver dazwischen darf dort nur Mails deines Exchange annehmen. Sonst kann jemand einen erfundenen Bericht
-    einliefern. Halte die Adresse geheim und gib das API-Token nur diesem Server.
+    einliefern, und Belegt kann ihn nicht von einem echten unterscheiden.
+
+    Halte die Adresse geheim und gib das API-Token nur diesem Server.
 
 ### Was beim Auspacken passiert
 
@@ -74,11 +77,17 @@ Mit `SMTP_JOURNALBERICHTE=exchange` packt Belegt ihn aus.
 - **[Löschung](fristen.md):** Weder Bericht noch Mail oder Text gibt es danach; Kopf und Zustellungen bleiben als Nachweis.
 - **Aufgeteilte Zustellung:** Jeder Bericht ist ein eigenes Dokument in derselben Unterhaltung.
 
-??? note "Fehlerhafte oder ältere Berichte"
-    - **Fehlerhaft** (etwas fehlt, eine Empfängerzeile ist keine Adresse, Message-ID passt nicht, Mail nicht zerlegbar): archiviert als Original ohne Text und Anhänge, mit Fehler im Log. Mitarbeiter und Tokens bekommen ihn nicht.
-    - **Schon im Archiv** oder über Postfach (IMAP, Microsoft 365) und Import: wird nicht ausgepackt, auch nicht beim erneuten Eingang. Im Log steht die ID.
-    - **Journalpostfach** deshalb nicht als Postfach abrufen, wenn Mitarbeiter Mails sehen.
+!!! warning "Journalpostfach nicht als Postfach abrufen"
+    Sehen Mitarbeiter Mails, rufe es nicht ab. Ein Bericht, der über ein Postfach (IMAP, Microsoft 365) oder einen Import
+    kommt, wird nicht ausgepackt: Er bleibt eine gewöhnliche Mail mit allen Empfängern im Text.
 
-??? note "Was nicht geprüft ist"
-    - **Anmeldung:** Belegt verlangt am Journal eine [Anmeldung](#einrichten). Ob Exchange Online sich so anmelden kann, ist nicht geprüft; sonst braucht es einen Mailserver dazwischen, der unverändert weitergibt.
-    - **Echte Berichte:** Geprüft ist das Auspacken nur mit nach Microsofts Beschreibung nachgebauten Berichten.
+    Das gilt auch für Berichte, die schon im Archiv liegen, selbst wenn sie mit Schalter noch einmal kommen. Im Log steht
+    ein Hinweis mit der ID des Dokuments.
+
+??? note "Fehlerhafte Berichte"
+    - **Fehlerhaft** (etwas fehlt, eine Empfängerzeile ist keine Adresse, Message-ID passt nicht, Mail nicht zerlegbar): archiviert als Original ohne Text und Anhänge, mit Fehler im Log. Mitarbeiter und Tokens bekommen ihn nicht.
+
+### Was nicht geprüft ist
+
+- **Anmeldung:** Belegt verlangt am Journal eine [Anmeldung](#einrichten). Ob Exchange Online sich so anmelden kann, ist nicht geprüft; sonst braucht es einen Mailserver dazwischen, der unverändert weitergibt.
+- **Echte Berichte:** Geprüft ist das Auspacken nur mit nach Microsofts Beschreibung nachgebauten Berichten.

@@ -19,6 +19,8 @@ werden muss. Mails und E-Rechnungen sind vollwertige Dokumente, nicht nur Anhän
 5. **Wenige Abhängigkeiten auf dem Server:** Belegt muss über 10 Jahre laufen. In der Oberfläche sind die Pakete von Kontext erlaubt.
 6. **Dieselben Regeln wie Haben:** Bun, Funktionen statt Klassen, Schreiben über `withActor`, Audit-Trigger für jede Tabelle, Tests für jede Änderung.
 
+**Eine Instanz je Firma:** Mandanten gibt es nicht.
+
 **Deutsch zuerst, international vorbereitet:** Name, Recht und Marketing sind deutsch. Die Oberfläche gibt es von Anfang
 an auf Deutsch und Englisch mit Paraglide JS (`@inlang/paraglide-js`), wie in Kontext. Fristen sind ein Länderprofil:
 Deutschland zuerst, Österreich und Schweiz später.
@@ -67,6 +69,8 @@ einem Release (Tag `gobd-kern-vX.Y.Z`); Belegt installiert ihn über deren URL, 
 - **E-Rechnung:** Kopfdaten über `@speicherstadt/einvoice` (EN 16931, CII und UBL, auch in ZUGFeRD); vollständige Prüfung optional mit dem KoSIT-Validator.
 
 ## Anbindung anderer Produkte
+
+Noch nicht geprüft ist, wie Stalwart jede ein- und ausgehende Mail als Kopie ans Journal weitergibt.
 
 | Produkt | Was es bei sich baut | Schnittstelle von Belegt |
 | --- | --- | --- |

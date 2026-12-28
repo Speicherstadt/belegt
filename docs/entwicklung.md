@@ -21,7 +21,7 @@ bun run lint         # Biome und checks; bun run format behebt Formatfehler
 bun run test         # Vitest
 bun run e2e          # Playwright mit axe gegen echten Server (Port 3185) und Vite (5185), braucht E2E_DATABASE_URL
 bun run build
-bun run build:demo   # die Demo ohne Server nach dist-demo (unten)
+bun run build:demo   # die Demo ohne Server nach dist-demo ([Die Demo](#die-demo))
 ```
 
 ### Regeln von `bun run lint`

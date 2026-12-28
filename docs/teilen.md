@@ -17,7 +17,7 @@ Darunter stehen die gültigen Links mit Ablauf und Abrufen. **Widerrufen** beend
 Widerruf antwortet der Link mit 404, nach der [Löschung](fristen.md) des Dokuments mit 410.
 
 - **Was nicht**: ein [Journalbericht von Exchange](smtp-journal.md#journalberichte) und eine Mail mit einer Zeile `Bcc`, denn beide nennen
-  Blindkopien ([Zugänge](mitarbeiter-mails.md#blindkopien)). Auch ein schon bestehender Link liefert sie nicht mehr.
+  Blindkopien ([Mails und Mitarbeiter](mitarbeiter-mails.md#blindkopien)). Auch ein schon bestehender Link liefert sie nicht mehr.
 - **Wer**: nur der Inhaber. Steuerberatung und Prüfer lesen nur, und ein API-Token teilt nicht; ein Original an Dritte
   zu geben, entscheidet der Inhaber.
 - **Protokoll**: Anlegen und Widerruf stehen mit Person im Protokoll, jeder Abruf mit Zeitpunkt.

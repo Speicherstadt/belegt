@@ -6,6 +6,9 @@ description: >-
 
 # Postfächer anbinden
 
+!!! note "Microsoft 365 oder Google?"
+    Richte zuerst [die App ein](#microsoft-365-und-google). Ohne sie fehlt die Anmeldung mit deinem Konto.
+
 Belegt holt Mails aus einem Postfach ab und archiviert sie. Für eine ganze Firma gibt es
 [Firmenpostfächer](firmenpostfaecher.md), für jede Mail direkt vom Server das [SMTP-Journal](smtp-journal.md).
 
@@ -88,7 +91,7 @@ zählt sie nicht mehr. Für Google Workspace gilt [das hier](firmenpostfaecher.m
 Leere Mails, auch nur aus Leerzeichen und Zeilenenden, nimmt Belegt auf keinem Weg auf. Beim Hochladen steht ein
 Fehler, in einem Archiv (MBOX, PST) überspringt Belegt sie und nennt die Zahl, das SMTP-Journal lehnt sie ab.
 
-??? warning "Leere Dokumente aus Version 0.1.4 und älter"
+!!! warning "Leere Dokumente aus Version 0.1.4 und älter"
     Damals wurde daraus ein leeres Dokument, und eine [Aktion nach dem Abholen](mail-aktionen.md#nach-dem-abholen) konnte
     das Original im Postfach löschen oder verschieben. Aktionen laufen für solche Dokumente nicht mehr. Du erkennst sie am
     Dateinamen „Mail.eml“ ohne Absender und Text. Liegt das Original noch im Postfach, binde es neu an.

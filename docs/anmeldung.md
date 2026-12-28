@@ -39,15 +39,16 @@ nach der Anmeldung nur die Einrichtung; alles andere lehnt der Server ab. Wer si
 Der Inhaber setzt unter **Zugänge** den zweiten Faktor zurück: TOTP, Backup-Codes und Passkeys sind weg, die Sitzungen
 enden, im Protokoll steht der Inhaber. Seinen eigenen setzt er mit einem Backup-Code zurück.
 
-??? warning "Notfall: Der Inhaber hat auch keinen Backup-Code"
-    Mit dem Eigentümerzugang der Datenbank auf dem Server:
+### Notfall: Der Inhaber hat auch keinen Backup-Code
 
-    ```sh
-    docker compose exec server bun server/access/emergency-two-factor.ts inhaber@firma.de
-    ```
+Mit dem Eigentümerzugang der Datenbank auf dem Server:
 
-    Das Skript läuft nur mit `MIGRATION_DATABASE_URL` ([getrennte Rollen](absicherung.md#getrennte-datenbankrollen)) und
-    steht als `system:notfall` im Protokoll.
+```sh
+docker compose exec server bun server/access/emergency-two-factor.ts inhaber@firma.de
+```
+
+Das Skript läuft nur mit `MIGRATION_DATABASE_URL` ([getrennte Rollen](absicherung.md#getrennte-datenbankrollen)) und
+steht als `system:notfall` im Protokoll.
 
 TOTP-Geheimnis und Backup-Codes speichert Belegt verschlüsselt mit `BETTER_AUTH_SECRET` und nie im Protokoll, von einem
 Passkey nur den öffentlichen Schlüssel. Die [Verfahrensdokumentation](verfahrensdoku.md) nennt je Zugang den zweiten
@@ -66,12 +67,13 @@ Belegt schickt den Link nicht selbst. Der Inhaber setzt ihn zurück:
 - **Protokoll:** wer den Link ausgestellt hat; gespeichert ist nur der Hash des Tokens.
 - **Kein Link** für entzogene Zugänge und Konten nur über OIDC.
 
-??? warning "Der Inhaber hat sein Passwort vergessen"
-    Nicht in der Oberfläche, sondern mit dem Eigentümerzugang der Datenbank auf dem Server:
+### Der Inhaber hat sein Passwort vergessen
 
-    ```sh
-    docker compose exec server bun server/access/emergency-password.ts inhaber@firma.de
-    ```
+Nicht in der Oberfläche, sondern mit dem Eigentümerzugang der Datenbank auf dem Server:
 
-    Das Skript läuft nur mit `MIGRATION_DATABASE_URL`, baut den Link aus `BETTER_AUTH_URL`, gibt ihn einmal auf der
-    Konsole aus und steht als `system:notfall` im Protokoll.
+```sh
+docker compose exec server bun server/access/emergency-password.ts inhaber@firma.de
+```
+
+Das Skript läuft nur mit `MIGRATION_DATABASE_URL`, baut den Link aus `BETTER_AUTH_URL`, gibt ihn einmal auf der
+Konsole aus und steht als `system:notfall` im Protokoll.
