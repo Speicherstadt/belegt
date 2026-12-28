@@ -1,8 +1,8 @@
 ---
 title: "Mitwirken an Belegt: Pull Requests"
 description: >-
-  Wie ein Beitrag zu Belegt entsteht: Aufgabe übernehmen, Branches, Titel und Commits, Arbeit mit KI-Agenten,
-  automatische Prüfungen, Issues, Beiträge annehmen und Review.
+  Wie ein Beitrag zu Belegt entsteht: Aufgabe übernehmen, Branches, Commits, KI-Agenten, automatische Prüfungen,
+  Issues und Review.
 ---
 
 # Mitwirken

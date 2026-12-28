@@ -198,5 +198,3 @@ Mails kommen auch von selbst ins Archiv:
 - **[Postfächer](postfaecher.md):** IMAP, JMAP, Microsoft 365 und Google abrufen.
 - **[Alle Postfächer einer Firma](firmenpostfaecher.md):** Microsoft 365 und Google Workspace ohne Anmeldung jeder Person.
 - **[SMTP-Journal](smtp-journal.md):** Der Mailserver schickt jede Mail selbst an Belegt, auch mit Blindkopien.
-
-<span id="firmenpostfaecher"></span><span id="firmenpostfaecher-google"></span><span id="smtp-journal"></span>

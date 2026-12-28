@@ -1,8 +1,8 @@
 ---
 title: "Zu Hause betreiben"
 description: >-
-  Belegt auf einem Heimserver, von außen erreichbar über einen VPS mit WireGuard und Caddy, ohne offene Ports am Router;
-  dazu Sicherung außer Haus, Stromausfall und Scanner im LAN.
+  Belegt auf einem Heimserver, erreichbar über einen VPS mit WireGuard und Caddy, ohne offene Ports am Router,
+  mit Sicherung außer Haus.
 ---
 
 # Zu Hause betreiben
@@ -94,7 +94,7 @@ Wants=wg-quick@wg0.service
 
 Zu Hause gehst du genauso über `https://belegt.example.de`; die Anfragen nehmen dann den Weg über den VPS.
 
-Liefert ein Mailserver auf dem VPS das [SMTP-Journal](eingang.md#smtp-journal), geht es ebenfalls durch den Tunnel:
+Liefert ein Mailserver auf dem VPS das [SMTP-Journal](smtp-journal.md), geht es ebenfalls durch den Tunnel:
 `SMTP_PORT=10.8.0.2:2525` und als Ziel des Journals `10.8.0.2:2525`.
 
 ## Caddy auf dem VPS

@@ -1,9 +1,8 @@
 ---
 title: "Workflows"
 description: >-
-  Workflows in Belegt: wenn ein Dokument ankommt oder eingeordnet wird und Bedingungen zutreffen, Tags, Korrespondent,
-  Dokumenttyp, Feldwerte, Notiz oder Webhook setzen oder das Original an eine Adresse senden, protokolliert und genau
-  einmal je Dokument.
+  Workflows in Belegt: beim Eingang oder Einordnen Tags, Typ, Feldwerte, Notiz oder Webhook setzen oder das
+  Original senden, genau einmal je Dokument.
 ---
 
 # Workflows

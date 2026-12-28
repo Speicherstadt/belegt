@@ -115,4 +115,3 @@ Die Prüfung schaltest du unter [Zusatzdienste](dienste.md#erechnung-pruefen) ei
 Die Schritte stehen auf eigenen Seiten: [Sichern](sicherung.md#sichern), [Datenbankrollen](absicherung.md#getrennte-datenbankrollen)
 und [Aktualisieren](update.md#aktualisieren).
 
-<span id="getrennte-datenbankrollen"></span><span id="aktualisieren"></span>
