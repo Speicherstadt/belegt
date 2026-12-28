@@ -154,6 +154,21 @@ Einmalig im Repository einzurichten:
 - Die GitHub-App [Renovate](https://github.com/apps/renovate) für dieses Repository (`.github/renovate.json5`).
   Postgres und Gotenberg hebt sie in Compose, Containerfiles und CI nur gemeinsam an, je in einem eigenen Pull Request.
 
+## Website der Doku
+
+`docs/` erscheint als [belegt.store](https://belegt.store/), gebaut mit [Astro Starlight](https://starlight.astro.build/)
+aus `website/` und dem Paket [`@speicherstadt/docs`](https://github.com/Speicherstadt/bausteine/tree/main/packages/docs).
+`.github/workflows/docs.yml` prüft sie in Pull Requests und veröffentlicht sie von `main`, mit der Demo unter `/demo/`.
+
+```sh
+cd website
+bun install --frozen-lockfile
+bun run dev         # Vorschau beim Schreiben
+bun run build && bun run typecheck && bun run check:dist
+```
+
+Eine neue Seite in `docs/` braucht eine `description:` im Front Matter und ihren Eintrag in `website/src/nav.ts`.
+
 ## Bilder für README und Doku
 
 ```sh

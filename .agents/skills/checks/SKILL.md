@@ -15,7 +15,8 @@ bun run lint             # Biome und checks (Dateigröße, Zyklen, Texte)
 TEST_DATABASE_URL=postgres://belegt:belegt@localhost:5432/belegt_test bun run test
 bun run build
 bun run e2e              # bei Änderungen an der Oberfläche
-zensical build --strict  # wenn docs/ oder mkdocs.yml geändert sind (pip install -r requirements-docs.txt)
+# wenn docs/ oder website/ geändert sind, in website/ (docs/entwicklung.md, „Website der Doku“):
+bun install --frozen-lockfile && bun run build && bun run typecheck && bun run check:dist
 ```
 
 - Die Testdatenbank wird geleert: nie auf eine Datenbank mit echten Daten zeigen lassen. Was GoBD betrifft (Siegel,

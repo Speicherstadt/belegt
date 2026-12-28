@@ -16,7 +16,7 @@ werden muss, bleibt bis Fristende unverändert, und danach löschst du es nachwe
 [![CI](https://github.com/Speicherstadt/belegt/actions/workflows/ci.yml/badge.svg)](https://github.com/Speicherstadt/belegt/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Speicherstadt/belegt?logo=github&label=release)](https://github.com/Speicherstadt/belegt/releases/latest)
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
-[![Doku](https://img.shields.io/badge/Doku-belegt.store-4f46e5?logo=zensical&logoColor=white)](https://belegt.store/)
+[![Doku](https://img.shields.io/badge/Doku-belegt.store-4f46e5?logo=astro&logoColor=white)](https://belegt.store/)
 [![Docker Pulls](https://img.shields.io/docker/pulls/tristanteu/belegt?logo=docker&logoColor=white)](https://hub.docker.com/r/tristanteu/belegt)
 
 [Warum?](#warum-belegt) •

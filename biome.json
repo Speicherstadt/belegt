@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/*.md", "!src/paraglide", "!overrides", "!demo"]
+    "includes": ["**", "!**/*.md", "!src/paraglide", "!demo"]
   },
   "formatter": {
     "indentStyle": "space",

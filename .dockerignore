@@ -8,3 +8,4 @@ src/paraglide
 .git
 .env
 *.log
+website

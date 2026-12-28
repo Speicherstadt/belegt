@@ -102,8 +102,8 @@ Beispiele:
 
 ### Eigene Mails { #eigene-mails }
 
-Unter **Eigene Mails** trägst du eine oder mehrere Mailadressen ein, auch gemeinsame wie `info@example.org`, höchstens
-50. Der Mitarbeiter sieht dann Mails, in denen eine davon als Absender, „An“ oder „Cc“ steht, samt ihren Anhängen. Die
+Unter **Eigene Mails** trägst du eine oder mehrere Mailadressen ein, auch gemeinsame wie `info@example.org`,
+höchstens 50. Der Mitarbeiter sieht dann Mails, in denen eine davon als Absender, „An“ oder „Cc“ steht, samt ihren Anhängen. Die
 Adresse seines Kontos schlägt Belegt beim Ändern vor; sie gilt erst, wenn du sie übernimmst. Nur der Inhaber ändert die
 Adressen, und jede Änderung steht im Protokoll.
 

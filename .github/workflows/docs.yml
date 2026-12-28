@@ -1,4 +1,5 @@
-# Baut docs/ mit Zensical und die Demo (bun run build:demo, src/demo/) und veröffentlicht beides auf GitHub Pages:
+# Baut docs/ mit Astro Starlight (website/) und die Demo (bun run build:demo, src/demo/) und veröffentlicht beides auf
+# GitHub Pages:
 # https://belegt.store/ und …/demo/
 # In Pull Requests nur bauen (ein kaputter Link oder eine fehlende Seite fällt vor dem Merge auf), auf main
 # veröffentlichen. Voraussetzung einmalig, von Hand: Settings → Pages → Source „GitHub Actions“. Anlegen kann die
@@ -10,9 +11,7 @@ on:
     branches: [main]
     paths:
       - "docs/**"
-      - "overrides/**"
-      - "mkdocs.yml"
-      - "requirements-docs.txt"
+      - "website/**"
       - ".github/workflows/docs.yml"
       # Die Demo ist die App: jede Änderung an ihr ändert die Demo
       - "src/**"
@@ -27,9 +26,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "docs/**"
-      - "overrides/**"
-      - "mkdocs.yml"
-      - "requirements-docs.txt"
+      - "website/**"
       - ".github/workflows/docs.yml"
       # Die Demo ist die App: jede Änderung an ihr ändert die Demo
       - "src/**"
@@ -66,32 +63,37 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: requirements-docs.txt
-      - run: pip install -r requirements-docs.txt
-      - run: zensical build --strict
-      # Start page as https://belegt.store/, not index.html: canonical, og:url and sitemap. With
-      # use_directory_urls: false Zensical writes index.html, Google then reports it as a duplicate
-      - run: |
-          sed -i 's#"https://belegt.store/index.html"#"https://belegt.store/"#g' site/index.html
-          sed -i 's#<loc>https://belegt.store/index.html</loc>#<loc>https://belegt.store/</loc>#' site/sitemap.xml
-          grep -q '<link rel="canonical" href="https://belegt.store/"' site/index.html
-      # Jede Seite mit eigener Beschreibung (Suchmaschinen, Vorschau beim Teilen)
-      - run: test -z "$(grep -L '^description:' docs/*.md)"
-      # Die Demo unter /demo/, mit der Aufnahme aus „Screenshots erneuern“ (demo/aufnahme.json)
+          # Ganze Historie: das Änderungsdatum unter jeder Seite kommt aus dem letzten Commit ihrer Datei
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
-      - run: bun install --frozen-lockfile && bun run build:demo && cp -r dist-demo site/demo
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+        working-directory: website
+      # Bricht ab bei fehlender description: oder unbekanntem Kasten-Typ. Das Token liest nur Sterne und Forks für den
+      # Kopf der Seiten
+      - run: bun run build
+        working-directory: website
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      # Erst nach dem Build: Er erzeugt die Typen der Sammlungen (website/.astro/)
+      - run: bun run typecheck
+        working-directory: website
+      # Kaputte Links und Anker, Startseite als „/“, Angaben für Suchmaschinen, stehengebliebene Markdown-Zeichen,
+      # Änderungsdatum, keine Dateien von fremden Servern, Impressum und Datenschutz auf jeder Seite
+      # (website/scripts/check-dist.ts und check.ts des Pakets)
+      - run: bun run check:dist
+        working-directory: website
+      # Die Demo unter /demo/, mit der Aufnahme aus „Screenshots erneuern“ (demo/aufnahme.json)
+      - run: bun install --frozen-lockfile && bun run build:demo && cp -r dist-demo website/dist/demo
+      # ci.yml überspringt Änderungen nur an website/, darum hier der Lint dafür
+      - run: bunx biome check --error-on-warnings website
       - uses: actions/configure-pages@v6
         if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
         with:
-          path: site
+          path: website/dist
 
   deploy:
     if: github.event_name != 'pull_request'
