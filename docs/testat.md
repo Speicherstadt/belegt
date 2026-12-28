@@ -1,15 +1,17 @@
 ---
-title: "Unterlagen für ein Testat"
+title: "Unterlagen für ein Testat (IDW PS 880)"
 description: >-
-  Anforderungen der GoBD mit Umsetzung und Tests als Nachweis, für eine Prüfung nach IDW PS 880.
+  Welche GoBD-Anforderungen Belegt wie erfüllt, wo das steht und welcher Test es zeigt: die Unterlagen für ein Testat nach IDW PS 880.
 ---
 
 # Unterlagen für ein Testat
 
 Ein Testat zu Belegt erteilt ein Wirtschaftsprüfer, etwa nach IDW PS 880 (Prüfung von Softwareprodukten). Belegt hat
 keins. Diese Seite sammelt, was eine solche Prüfung braucht: welche Anforderung der GoBD Belegt wie erfüllt, wo das
-steht und welcher Test es zeigt. Ein Testat sagt nur, dass die Software ordnungsmäßiges Arbeiten ermöglicht; ob der
-Betrieb ordnungsmäßig arbeitet, hängt auch an seinen eigenen Abläufen (unten).
+steht und welcher Test es zeigt.
+
+Ein Testat sagt nur, dass die Software ordnungsmäßiges Arbeiten ermöglicht; ob der Betrieb ordnungsmäßig arbeitet, hängt
+auch an seinen eigenen Abläufen (unten).
 
 ## Anforderungen und Nachweise
 
@@ -27,7 +29,7 @@ Betrieb ordnungsmäßig arbeitet, hängt auch an seinen eigenen Abläufen (unten
 | Vorschläge statt Automatik | Regeln, E-Rechnung und Sprachmodell schlagen nur vor; eingeordnet wird erst, was ein Mensch bestätigt. | `server/ai/ai.test.ts`, `e2e/einordnung.spec.ts`, `e2e/erechnung.spec.ts` |
 
 Die Tests laufen gegen eine echte PostgreSQL-Datenbank, die Oberflächentests mit Playwright und axe gegen einen echten
-Server ([`entwicklung.md`](entwicklung.md)). Die CI führt bei jeder Änderung alle aus, dazu `bun audit` und einen Bau
+Server ([Entwicklung](entwicklung.md)). Die CI führt bei jeder Änderung alle aus, dazu `bun audit` und einen Bau
 und Start des Containers. Jeden Funktionsbereich hat nach dem Einbau ein unabhängiges Review geprüft; jeder Fund kam mit einem
 roten Test und blieb als Test erhalten.
 

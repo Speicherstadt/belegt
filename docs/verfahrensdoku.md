@@ -6,18 +6,24 @@ description: >-
 
 # Verfahrensdokumentation
 
-Unter **Verfahrensdokumentation** erzeugt Belegt die Verfahrensdokumentation (GoBD Rz. 151 ff.) bei jedem Aufruf neu:
-Erfassung, Einordnung und Fristen, Unveränderbarkeit (mit der Datenbankanmeldung der App und ihren wirksamen
-Rechten je Art von Tabelle), Löschung, Zugriff und Betrieb mit der Datensicherung: Ziel, Rhythmus, letzte
-Sicherung und letzter Test-Restore, wie der [Backup-Container](betrieb.md#sichern) sie eingetragen hat, und die
-[Benachrichtigungen](betrieb.md#benachrichtigungen) mit ihren eingeschalteten Anlässen, dazu der [Hinweis auf neue
-Versionen](betrieb.md#neue-version), wenn er an ist. Zur Erfassung gehören die
-Erkennung [doppelter Dateien](eingang.md#doppelte-dateien) und, wenn eingerichtet, die [Prüfung von
-E-Rechnungen](betrieb.md#erechnung-pruefen) mit dem KoSIT-Validator. Was Belegt selbst tut, Postfächer (bei einem
-[Firmenzugang](eingang.md#firmenpostfaecher) jedes angebundene mit Adresse, von den übrigen nur die Zahl),
-Eingangsordner, Regeln, [Zuordnungsregeln und gelernte Vorschläge](ordnung.md#zuordnungsregeln) mit dem Stand des
-letzten Lernens, aktive [Workflows](workflows.md) mit Auslöser, Bedingungen und Aktionen (beim [Senden des Originals](workflows.md#original-an-adresse-senden) mit Ziel und Dateifeld, nie dem Wert der Kopfzeile), Sperren, die [tägliche Prüfung der Kette](pruefung.md#taegliche-pruefung) mit ihrem letzten Lauf, Zugänge (Mitarbeiter mit Recht und [Sichtbereich](zugaenge.md#mitarbeiter), je Zugang der [zweite Faktor](zugaenge.md#zwei-faktor), dazu für welche Rollen er Pflicht ist), das [Zugriffsprotokoll](zugaenge.md#zugriffsprotokoll) mit seiner Frist oder dass es aus ist, und API-Tokens stehen darin, wie sie gerade eingerichtet sind, ebenso der [Download als ZIP](ordnung.md#zip) mit seinen Grenzen und jeder
-[Import aus Paperless-ngx](umzug.md) mit Zeitpunkt, Quelle, Zahlen und dem Abgleich der Prüfsummen.
+Unter **Verfahrensdokumentation** erzeugt Belegt die Verfahrensdokumentation (GoBD Rz. 151 ff.) bei jedem Aufruf neu,
+so wie Belegt gerade eingerichtet ist.
+
+## Was darin steht
+
+- **Erfassung:** [doppelte Dateien](eingang.md#doppelte-dateien), Eingangsordner, Regeln und, wenn eingerichtet, die [Prüfung von E-Rechnungen](dienste.md#erechnung-pruefen) mit dem KoSIT-Validator.
+- **Postfächer:** bei einem [Firmenzugang](firmenpostfaecher.md) jedes angebundene mit Adresse, von den übrigen nur die Zahl.
+- **Ordnung:** [Zuordnungsregeln und gelernte Vorschläge](ordnung.md#zuordnungsregeln) mit dem Stand des letzten Lernens.
+- **Workflows:** aktive [Workflows](workflows.md) mit Auslöser, Bedingungen und Aktionen.
+- **Original senden:** beim [Senden des Originals](workflows.md#original-an-adresse-senden) mit Ziel und Dateifeld, nie dem Wert der Kopfzeile.
+- **Fristen und Löschen:** Einordnung und Fristen, Sperren, Löschung.
+- **Unveränderbarkeit:** die Datenbankanmeldung der App mit ihren wirksamen Rechten je Art von Tabelle.
+- **Prüfung:** die [tägliche Prüfung der Kette](pruefung.md#taegliche-pruefung) mit ihrem letzten Lauf.
+- **Zugänge:** Mitarbeiter mit Recht und [Sichtbereich](zugaenge.md#mitarbeiter), je Zugang der [zweite Faktor](anmeldung.md#zwei-faktor), für welche Rollen er Pflicht ist, und API-Tokens.
+- **Zugriffsprotokoll:** das [Zugriffsprotokoll](zugriffsprotokoll.md#zugriffsprotokoll) mit seiner Frist oder dass es aus ist.
+- **Datensicherung:** Ziel, Rhythmus, letzte Sicherung und letzter Test-Restore, wie der [Backup-Container](sicherung.md#sichern) sie eingetragen hat.
+- **Benachrichtigungen:** die [eingeschalteten Anlässe](benachrichtigungen.md#benachrichtigungen) und, wenn er an ist, der [Hinweis auf neue Versionen](update.md#neue-version).
+- **Ausgaben und Importe:** der [Download als ZIP](suche.md#zip) mit seinen Grenzen und jeder [Import aus Paperless-ngx](umzug.md) mit Zeitpunkt, Quelle, Zahlen und dem Abgleich der Prüfsummen.
 
 Die Seite hat zwei Reiter: **Angaben** (das Formular) und **Dokument** (die fertige Fassung). Sie öffnet die
 Angaben, solange etwas fehlt, sonst das Dokument.
