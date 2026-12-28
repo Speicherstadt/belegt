@@ -18,13 +18,16 @@ setzt `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` und optional `OIDC_N
 Authorization Code und PKCE an und prüft das ID-Token gegen die Schlüssel des Anbieters.
 
 Zugänge entstehen weiter nur mit Einladung. Wer schon ein Konto hat, verbindet es einmal: mit E-Mail und Passwort
-anmelden, unten links „Mit … verbinden“. Danach meldet „Anmelden mit …“ auf der Anmeldeseite direkt an; Belegt erkennt
-die Person an ihrer festen Kennung beim Anbieter (`sub`), nicht an der Adresse; nach einem Wechsel von `OIDC_ISSUER`
-verbindet jede Person ihr Konto neu. Eine Verknüpfung allein über die
-Adresse gibt es nicht: Belegt bestätigt keine Adressen, und wer einen Einladungslink öffnet, wählt seine Adresse selbst.
-Ob der Anbieter die Adresse als bestätigt meldet, spielt deshalb keine Rolle. Tokens des Anbieters speichert Belegt nicht.
+anmelden, unten links „Mit … verbinden“.
 
-Über den Anbieter verlangt Belegt keinen eigenen zweiten Faktor, auch nicht bei Pflicht ([Zwei-Faktor](zugaenge.md#zwei-faktor));
+Danach meldet „Anmelden mit …“ auf der Anmeldeseite direkt an; Belegt erkennt die Person an ihrer festen Kennung beim
+Anbieter (`sub`), nicht an der Adresse; nach einem Wechsel von `OIDC_ISSUER` verbindet jede Person ihr Konto neu.
+
+Eine Verknüpfung allein über die Adresse gibt es nicht: Belegt bestätigt keine Adressen, und wer einen Einladungslink
+öffnet, wählt seine Adresse selbst. Ob der Anbieter die Adresse als bestätigt meldet, spielt deshalb keine Rolle. Tokens
+des Anbieters speichert Belegt nicht.
+
+Über den Anbieter verlangt Belegt keinen eigenen zweiten Faktor, auch nicht bei Pflicht ([Zwei-Faktor](anmeldung.md#zwei-faktor));
 ob einer nötig ist, regelt der Anbieter. Mit E-Mail und Passwort gilt der zweite Faktor von Belegt.
 
 ## Einbetten
@@ -35,9 +38,11 @@ selbst einbetten. Damit die Anmeldung im Frame gilt, liegen beide unter einer Do
 `belegt.firma.de`), sonst schickt der Browser das Cookie im Frame nicht mit.
 
 Die Seite öffnet den Frame mit `?embedded=1`. Belegt gilt nur im Frame, nur mit gesetztem Origin und nur so geöffnet als
-eingebettet und merkt es sich für den Frame. Dann zeigt es weder seinen Namen noch das Konto und die Abmeldung (die
-hat die einbettende Seite), und es meldet sich einmal still über den Anbieter an (`prompt=none`), wenn niemand
-angemeldet ist; hat die Person dort keine Sitzung, erscheint die Anmeldeseite.
+eingebettet und merkt es sich für den Frame.
+
+Dann zeigt es weder seinen Namen noch das Konto und die Abmeldung (die hat die einbettende Seite), und es meldet sich
+einmal still über den Anbieter an (`prompt=none`), wenn niemand angemeldet ist; hat die Person dort keine Sitzung,
+erscheint die Anmeldeseite.
 
 ### Nachrichten
 
@@ -54,4 +59,4 @@ schickt sie nur dorthin, mit `source: "belegt"`.
 | Seite | `navigate` | Eine Seite von Belegt öffnen (`path`; nur Pfade von Belegt, nie eine andere Seite) |
 | Seite | `logout` | Belegt meldet ab und antwortet mit `signed-out` |
 
-Zwischen den Servern nutzt die andere Seite API-Tokens, Webhooks und MCP ([`schnittstelle.md`](schnittstelle.md)).
+Zwischen den Servern nutzt die andere Seite API-Tokens, Webhooks und MCP ([Schnittstellen](schnittstelle.md)).

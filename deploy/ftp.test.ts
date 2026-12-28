@@ -39,9 +39,7 @@ describe("FTP-Dienst für Scanner", () => {
       const text = lesen(datei);
       expect(dienst(text, "ftp")).toContain("- ./eingang:/eingang");
       // Der Worker bekommt den Ordner in compose.override.yml
-      expect(lesen("docs/betrieb.md")).toContain(
-        "  worker:\n    volumes:\n      - ./eingang:/var/lib/belegt/eingang\n",
-      );
+      expect(lesen("docs/netz.md")).toContain("  worker:\n    volumes:\n      - ./eingang:/var/lib/belegt/eingang\n");
     },
   );
 
