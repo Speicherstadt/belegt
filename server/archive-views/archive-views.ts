@@ -8,7 +8,7 @@ import type { Database } from "../db/client.ts";
 import { savedViewsTable } from "../db/schema.ts";
 
 /*
- * Gespeicherte Ansichten des Archivs (docs/ordnung.md#gespeicherte-ansichten): Suche und Filter unter einem Namen, je
+ * Gespeicherte Ansichten des Archivs (docs/suche.md#gespeicherte-ansichten): Suche und Filter unter einem Namen, je
  * Zugang. Der Inhaber kann eine Ansicht für alle freigeben; die Steuerberatung sieht sie, der Prüfer nicht, er sieht
  * nur seine eigenen (die Liste zeigt ihm ohnehin nur seinen Zeitraum). Ansichten sind Einstellungen: löschen geht,
  * jede Änderung steht im Audit-Log. Programme mit Token haben keine Ansichten.

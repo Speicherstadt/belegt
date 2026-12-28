@@ -122,7 +122,7 @@ describe.skipIf(!testDatenbankUrl || !hatWerkzeuge)(
       mkdirSync(dokumente);
       await dokumentAnlegen("Rechnung 1");
       await dokumentAnlegen("Rechnung 2");
-      // Ein Zugriffsprotokoll mit Einträgen: In keine Sicherung gehören sie (docs/zugaenge.md#zugriffsprotokoll)
+      // Ein Zugriffsprotokoll mit Einträgen: In keine Sicherung gehören sie (docs/zugriffsprotokoll.md#zugriffsprotokoll)
       await admin.begin(async (tx) => {
         await tx`select set_config('belegt.actor', 'test:backup', true)`;
         await tx`update zugriffsprotokoll_einstellungen set an = true, tage = 90`;

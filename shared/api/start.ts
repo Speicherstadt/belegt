@@ -1,4 +1,4 @@
-/* Antworten der Startseite, gespeicherter Ansichten und der Verarbeitung (docs/eingang.md#startseite, docs/api.md) */
+/* Antworten der Startseite, gespeicherter Ansichten und der Verarbeitung (docs/einordnen.md#startseite, docs/api.md) */
 
 export interface DeadlineEntry {
   id: string;

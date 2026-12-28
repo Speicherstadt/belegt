@@ -14,7 +14,7 @@ import {
 
 /*
  * Fremde PDFs (Uploads, Mail-Anhänge, Scans) liest nur @speicherstadt/pdf: MuPDF als WebAssembly in einem eigenen
- * Arbeitsprozess mit Zeit- und Speichergrenze, der von der Umgebung der App nur PATH sieht (docs/betrieb.md). Zwei
+ * Arbeitsprozess mit Zeit- und Speichergrenze, der von der Umgebung der App nur PATH sieht (docs/absicherung.md). Zwei
  * Leser, jeder mit eigenem Prozess: einer für die Oberfläche (Seitenbilder, Text einer Seite), einer für die Arbeit im
  * Hintergrund (Volltext, Rastern für Tesseract und Barcodes, Vorschaubilder). So wartet die Vorschau nicht hinter
  * einem Stapel Scans. Ein Prozess startet erst mit dem ersten Auftrag und endet nach einer Minute ohne Arbeit.

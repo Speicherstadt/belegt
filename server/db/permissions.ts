@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 
 /*
- * Getrennte Datenbankrollen (docs/betrieb.md#getrennte-datenbankrollen): Server, Worker und SMTP-Journal melden sich
+ * Getrennte Datenbankrollen (docs/absicherung.md#getrennte-datenbankrollen): Server, Worker und SMTP-Journal melden sich
  * mit einer App-Rolle an, die die Tabellen nicht besitzt. Nur der Migrationsschritt nutzt die Eigentümerverbindung
  * (MIGRATION_DATABASE_URL) und vergibt danach die Rechte neu. So kann die App weder Trigger abschalten noch Tabellen
  * ändern oder leeren; was sie schreiben darf, prüfen weiterhin die Trigger.
@@ -160,7 +160,7 @@ export async function readDatabaseAccess(sql: SqlReader): Promise<DatabaseAccess
 /** Für Log und Oberfläche: Warnung, wenn die App mit mehr Rechten läuft als nötig, sonst null */
 export function databaseAccessWarning(z: DatabaseAccess): string | null {
   if (z.eingeschraenkt) return null;
-  return `Warnung: Die Datenbankanmeldung ${z.anmeldung} hat mehr Rechte als nötig (${problemText(z.probleme)}) Getrennte Rollen einrichten: docs/betrieb.md, „Getrennte Datenbankrollen“.`;
+  return `Warnung: Die Datenbankanmeldung ${z.anmeldung} hat mehr Rechte als nötig (${problemText(z.probleme)}) Getrennte Rollen einrichten: docs/absicherung.md, „Getrennte Datenbankrollen“.`;
 }
 
 /**

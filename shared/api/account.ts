@@ -1,7 +1,7 @@
 import type { Role } from "../roles.ts";
 
 /*
- * Antworten zu Konto und zweitem Faktor (docs/zugaenge.md#zwei-faktor). Was unter /api/auth/ liegt, beantwortet
+ * Antworten zu Konto und zweitem Faktor (docs/anmeldung.md#zwei-faktor). Was unter /api/auth/ liegt, beantwortet
  * Better Auth; diese Typen beschreiben dessen Antworten, eine eigene Tabelle steht nicht dahinter.
  */
 

@@ -8,7 +8,7 @@ import { syncCompanyMailboxes } from "./company-mailboxes.ts";
 import { companyTest } from "./test-company.ts";
 import { testUser } from "./test-microsoft.ts";
 
-/* Alle Postfächer einer Firma aus Microsoft 365 (docs/eingang.md), gegen Postgres und ein nachgebautes Microsoft */
+/* Alle Postfächer einer Firma aus Microsoft 365 (docs/firmenpostfaecher.md), gegen Postgres und ein nachgebautes Microsoft */
 describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Microsoft 365", () => {
   const c = companyTest();
   const { senden, einrichten, laden, postfach, verbinden, abgleichen, abrufen, anzahl } = c;

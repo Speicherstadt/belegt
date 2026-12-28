@@ -48,7 +48,7 @@ export type CompanyProvider = NonNullable<CompanyMailboxList["zugang"]>["anbiete
 export type PostfachOrdner = MailboxFolder;
 export type AbrufErgebnis = FetchResult;
 
-/** Aktion im Postfach nach dem Abholen (docs/eingang.md#nach-dem-abholen) */
+/** Aktion im Postfach nach dem Abholen (docs/mail-aktionen.md#nach-dem-abholen) */
 export type PostfachAktion = Quelle["aktion"];
 
 export interface AktionEingabe {

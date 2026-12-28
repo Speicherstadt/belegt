@@ -4,7 +4,7 @@ import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { zugangAnlegen } from "../test-zugaenge.ts";
 
-/* Mitarbeiter sehen Mails über ihre Mailadresse (server/access/document-visibility.ts, docs/zugaenge.md#eigene-mails) */
+/* Mitarbeiter sehen Mails über ihre Mailadresse (server/access/document-visibility.ts, docs/mitarbeiter-mails.md#eigene-mails) */
 
 describe("Mailadresse im Sichtbereich", () => {
   it("nimmt eine ganze Adresse, klein geschrieben, und sonst nichts", () => {

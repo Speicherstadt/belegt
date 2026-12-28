@@ -31,7 +31,7 @@ export function ResetErgebnis({ email, link }: { email: string; link: string }) 
   );
 }
 
-/** Passwort eines Zugangs zurücksetzen: Rückfrage, dann der Link einmal (docs/zugaenge.md#passwort-vergessen) */
+/** Passwort eines Zugangs zurücksetzen: Rückfrage, dann der Link einmal (docs/anmeldung.md#passwort-vergessen) */
 export function PasswordReset({ id, email, knopf }: { id: string; email: string; knopf: string }) {
   const [frage, setFrage] = useState(false);
   const [link, setLink] = useState<string | null>(null);

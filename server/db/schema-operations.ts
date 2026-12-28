@@ -40,7 +40,7 @@ export const backupStatus = pgTable(
 );
 
 /**
- * Benachrichtigungen per Mail (docs/betrieb.md#benachrichtigungen): je Anlass an oder aus mit Schwellen, Empfänger.
+ * Benachrichtigungen per Mail (docs/benachrichtigungen.md#benachrichtigungen): je Anlass an oder aus mit Schwellen, Empfänger.
  * Genau eine Zeile, protokolliert; die App ändert sie, löscht sie aber nie (server/db/permissions.ts).
  */
 export const notificationSettingsTable = pgTable(
@@ -107,7 +107,7 @@ export const chainChecksTable = pgTable(
 );
 
 /**
- * Hinweis auf neue Versionen (docs/betrieb.md#neue-version): ob Belegt danach fragt. Genau eine Zeile, protokolliert; die
+ * Hinweis auf neue Versionen (docs/update.md#neue-version): ob Belegt danach fragt. Genau eine Zeile, protokolliert; die
  * App ändert sie, löscht sie aber nie (server/db/permissions.ts).
  */
 export const versionCheckSettings = pgTable(

@@ -5,7 +5,7 @@ import type { Database } from "../db/client.ts";
 import { notificationSettingsTable } from "../db/schema.ts";
 
 /*
- * Einstellungen der Benachrichtigungen (docs/betrieb.md#benachrichtigungen): je Anlass an oder aus, dazu die Schwelle.
+ * Einstellungen der Benachrichtigungen (docs/benachrichtigungen.md#benachrichtigungen): je Anlass an oder aus, dazu die Schwelle.
  * Fehlt ein Anlass in der gespeicherten Zeile (älterer Stand), gilt seine Vorgabe.
  */
 

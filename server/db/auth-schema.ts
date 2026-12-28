@@ -206,7 +206,7 @@ export const passkey = pgTable(
 
 /**
  * Einstellungen der Anmeldung, genau eine Zeile, protokolliert: für welche Rollen ein zweiter Faktor Pflicht ist
- * (docs/zugaenge.md#zwei-faktor)
+ * (docs/anmeldung.md#zwei-faktor)
  */
 export const signInSettingsTable = pgTable(
   "anmeldung_einstellungen",

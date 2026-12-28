@@ -59,7 +59,7 @@ export function smtpServer(
     closeTimeout: 5_000,
     authMethods: ["PLAIN", "LOGIN"],
     authOptional: false,
-    // Ohne TLS-Zertifikat geht AUTH im Klartext; das ist nur im eigenen Netz vertretbar (docs/eingang.md)
+    // Ohne TLS-Zertifikat geht AUTH im Klartext; das ist nur im eigenen Netz vertretbar (docs/smtp-journal.md)
     allowInsecureAuth: !tls,
     secure: false,
     ...(tls ? { key: tls.key, cert: tls.cert } : { disabledCommands: ["STARTTLS"] }),
@@ -85,7 +85,7 @@ export function smtpServer(
       strom.on("end", () => {
         if ((strom as { sizeExceeded?: boolean }).sizeExceeded) return fertig(smtpFehler(552, "Mail zu gross"));
         const roh = new Uint8Array(Buffer.concat(teile));
-        // Umschlag statt Kopfzeilen: Nur hier stehen die BCC-Empfänger (docs/eingang.md#umschlag)
+        // Umschlag statt Kopfzeilen: Nur hier stehen die BCC-Empfänger (docs/smtp-journal.md#umschlag)
         const { mailFrom, rcptTo } = sitzung.envelope;
         const envelope = { sender: mailFrom ? mailFrom.address : "", recipients: rcptTo.map((r) => r.address) };
         mailAufnehmen(umgebung, roh, "mail", `token:${String(sitzung.user)}`, { envelope, exchangeReports }).then(

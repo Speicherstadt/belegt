@@ -7,7 +7,7 @@ import type { Database } from "../db/client.ts";
 import { passkey, session, signInSettingsTable, twoFactor, user } from "../db/schema.ts";
 
 /*
- * Zweiter Faktor (docs/zugaenge.md#zwei-faktor): TOTP mit Backup-Codes und Passkeys kommen aus den Plugins twoFactor und
+ * Zweiter Faktor (docs/anmeldung.md#zwei-faktor): TOTP mit Backup-Codes und Passkeys kommen aus den Plugins twoFactor und
  * passkey von Better Auth (server/auth.ts). Hier steht, was Belegt dazu tut: wie eine Sitzung entstand, für welche
  * Rollen ein zweiter Faktor Pflicht ist, und das Zurücksetzen durch den Inhaber oder im Notfall (emergency-two-factor.ts).
  */

@@ -210,7 +210,7 @@ export async function weitergeben(
     let text: string | null = null;
     try {
       const load = async () => new Uint8Array(await speicher.laden(dok.sha256));
-      // Blindkopien bekommt ein Programm nie (docs/zugaenge.md)
+      // Blindkopien bekommt ein Programm nie (docs/mitarbeiter-mails.md)
       const withheld = await originalWithheld(db, { ...dok.angaben, mimeType: dok.mimeType }, null, load);
       if (withheld) {
         await festhalten(db, z.id, { stand: "entfallen", fehler: WITHHELD[withheld] });

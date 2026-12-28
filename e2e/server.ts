@@ -45,7 +45,7 @@ adminUrl.pathname = "/postgres";
 const admin = postgres(adminUrl.toString(), { max: 1, onnotice: () => {} });
 await admin`drop database if exists ${admin(name)} with (force)`;
 await admin`create database ${admin(name)}`;
-// Getrennte Rollen wie im Betrieb (docs/betrieb.md): Der Server läuft als App-Rolle ohne Eigentum an den Tabellen
+// Getrennte Rollen wie im Betrieb (docs/absicherung.md): Der Server läuft als App-Rolle ohne Eigentum an den Tabellen
 const appRolle = `${name}_app`;
 await admin.unsafe(`do $$ begin
   if not exists (select 1 from pg_roles where rolname = '${appRolle}') then

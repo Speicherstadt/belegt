@@ -35,7 +35,7 @@ werden muss, bleibt bis Fristende unverändert, und danach löschst du es nachwe
 
 > [!WARNING]
 > **Beta:** Belegt wird noch stark weiterentwickelt. Vor jedem Update sichern
-> ([Sichern](https://belegt.store/betrieb.html#sichern)); Migrationen lassen sich nicht zurückspielen.
+> ([Sichern](https://belegt.store/sicherung.html#sichern)); Migrationen lassen sich nicht zurückspielen.
 
 ## Warum Belegt?
 
@@ -67,9 +67,9 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite, alles auf einen Bl
 | Bereich | Was Belegt kann |
 |---|---|
 | 📥 [Eingang](https://belegt.store/eingang.html) | Hochladen, Foto mit dem Handy, Teilen an die installierte App, [Scanner per FTP](https://belegt.store/scannen.html) mit Trennblättern, Postfächer per IMAP, JMAP, Microsoft 365 und Google, SMTP-Journal, EML, MBOX und PST |
-| 🔎 [Suche](https://belegt.store/eingang.html#suche) | Volltext in PDFs, Office-Dateien, Mails und Scans (Texterkennung), fortlaufende Archivnummer |
+| 🔎 [Suche](https://belegt.store/suche.html) | Volltext in PDFs, Office-Dateien, Mails und Scans (Texterkennung), fortlaufende Archivnummer |
 | 🏷️ [Tags und Felder](https://belegt.store/ordnung.html) | Korrespondenten, Tags, Dokumenttypen und eigene Felder, Zuordnungsregeln und gelernte Vorschläge, gespeicherte Ansichten |
-| 🧾 [E-Rechnungen](https://belegt.store/eingang.html#text-und-e-rechnungen) | XRechnung und ZUGFeRD erkannt, als Vorschlag zur Einordnung, auf Wunsch [mit dem KoSIT-Validator geprüft](https://belegt.store/betrieb.html#erechnung-pruefen) |
+| 🧾 [E-Rechnungen](https://belegt.store/e-rechnungen.html) | XRechnung und ZUGFeRD erkannt, als Vorschlag zur Einordnung, auf Wunsch [mit dem KoSIT-Validator geprüft](https://belegt.store/dienste.html#erechnung-pruefen) |
 | ⏳ [Fristen und Löschen](https://belegt.store/fristen.html) | Fristen nach § 147 AO, Sperren bei Außenprüfung oder Rechtsstreit, Löschen nach Fristende mit zweiter Person |
 | 🔒 [Prüfung](https://belegt.store/pruefung.html) | Siegel und Hash-Kette in PostgreSQL, Prüfbericht, Prüferzugang (Z1), Datenträger mit `index.xml` (Z3), Zeitstempel nach RFC 3161 |
 | 📘 [Verfahrensdokumentation](https://belegt.store/verfahrensdoku.html) | Aus dem tatsächlichen Stand erzeugt, mit deinen Angaben und den Lücken, die noch fehlen |
@@ -124,7 +124,7 @@ Mit dem Einrichtungscode aus dem Log (`docker compose logs server`) legst du unt
 Konto an, den Inhaber. Weitere Dienste sind Profile (`docker compose --profile <name> up -d`): `https` (Caddy),
 `backup` (tägliche Sicherung mit Test-Restore), `journal` (SMTP-Journal), `ftp` (für Scanner), `validator`
 (E-Rechnungen prüfen), `vorschau` (Office-Dateien als PDF) und `ki` (Sprachmodell). S3, Zeitstempel, Microsoft 365,
-Google und OpenID Connect stehen in [Installation und Betrieb](https://belegt.store/betrieb.html).
+Google und OpenID Connect stehen in der [Dokumentation](https://belegt.store/ueberblick.html).
 
 > [!IMPORTANT]
 > Sichere `BELEGT_SCHLUESSEL` zusätzlich an einem zweiten Ort. Ohne ihn lassen sich Postfach-Passwörter,
@@ -154,7 +154,7 @@ muss, legst du „frei“ ab und löschst es, wann du willst.
 
 Ja: alle Postfächer einer Firma aus Microsoft 365 oder Google Workspace auf einmal, einzelne Postfächer per OAuth (Microsoft 365, Google), IMAP oder JMAP abrufen, alle Mails per SMTP-Journal vom Mailserver
 bekommen, oder eine PST-Datei aus Outlook importieren. Siehe
-[Eingang, Mails und Suche](https://belegt.store/eingang.html).
+[Dokumente und Mails erfassen](https://belegt.store/eingang.html) und [Suchen](https://belegt.store/suche.html).
 </details>
 
 <details>
@@ -191,9 +191,9 @@ Die Software ist kostenlos (AGPL-3.0). Du brauchst nur einen Server.
 ## Dokumentation
 
 Alles im Detail, mit Suche: **[belegt.store](https://belegt.store/)** (auf Deutsch). Zum Einstieg
-[Installation und Betrieb](https://belegt.store/betrieb.html), zum Hintergrund das
+[Installieren](https://belegt.store/betrieb.html), zum Hintergrund das
 [Glossar](https://belegt.store/glossar.html) und die [Unterlagen für ein Testat](https://belegt.store/testat.html),
-für eigene Programme die [REST-API](https://belegt.store/api.html), zum Stand der [Plan](https://belegt.store/plan.html).
+für eigene Programme die [REST-API](https://belegt.store/api.html).
 
 ## Entwicklung
 

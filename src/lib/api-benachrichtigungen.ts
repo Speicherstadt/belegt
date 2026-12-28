@@ -2,7 +2,7 @@ import type { NotificationSettings, Notifications, Occasions, TestMail } from ".
 import type { Serialized } from "../../shared/api/serialized.ts";
 import { aufruf, json } from "./api-aufruf.ts";
 
-/* Benachrichtigungen per Mail (docs/betrieb.md#benachrichtigungen), nur für den Inhaber */
+/* Benachrichtigungen per Mail (docs/benachrichtigungen.md#benachrichtigungen), nur für den Inhaber */
 
 export type Anlaesse = Occasions;
 export type BenachrichtigungsEinstellungen = NotificationSettings;

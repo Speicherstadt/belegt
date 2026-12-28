@@ -149,7 +149,7 @@ async function redeliver(tx: Transaction, id: string, deliveries: Delivery[]): P
   await recordDelivery(tx, id, { ...smtp, origin: known === "unlesbarer_bericht" ? known : "umschlag" });
   if (known === "umschlag")
     console.warn(
-      `SMTP-Journal: Der Journalbericht ${id} liegt schon als gewöhnliche Mail im Archiv und bleibt es, mit den Empfängern in seinem Text (docs/eingang.md#journalberichte)`,
+      `SMTP-Journal: Der Journalbericht ${id} liegt schon als gewöhnliche Mail im Archiv und bleibt es, mit den Empfängern in seinem Text (docs/smtp-journal.md#journalberichte)`,
     );
 }
 

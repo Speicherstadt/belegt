@@ -5,7 +5,7 @@ import { begrenzt } from "./begrenzt.ts";
 import { menueOeffnen } from "./menue.ts";
 
 /*
- * Zweiter Faktor (docs/zugaenge.md#zwei-faktor) mit eigenen Zugängen, nie mit dem Inhaber: dessen Sitzung teilen alle
+ * Zweiter Faktor (docs/anmeldung.md#zwei-faktor) mit eigenen Zugängen, nie mit dem Inhaber: dessen Sitzung teilen alle
  * anderen Tests. Den TOTP-Code rechnet der Test selbst (RFC 6238), den Passkey hält der virtuelle Authenticator von
  * Chromium (WebAuthn über CDP).
  */

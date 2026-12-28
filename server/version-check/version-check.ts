@@ -7,7 +7,7 @@ import { versionCheckSettings, versionCheckState } from "../db/schema.ts";
 import { VERSION } from "../runtime.ts";
 
 /*
- * Hinweis auf neue Versionen (docs/betrieb.md#neue-version), nur wenn der Inhaber ihn einschaltet: Der Worker fragt
+ * Hinweis auf neue Versionen (docs/update.md#neue-version), nur wenn der Inhaber ihn einschaltet: Der Worker fragt
  * einmal am Tag die öffentliche Liste der Releases bei GitHub ab. Die Anfrage ist für jede Installation gleich und
  * nennt nichts über sie. Aus der Antwort nimmt Belegt nur Versionsnummern.
  */

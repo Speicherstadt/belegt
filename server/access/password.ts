@@ -6,7 +6,7 @@ import type { Database } from "../db/client.ts";
 import { account, passwordLinksTable, session, user } from "../db/schema.ts";
 
 /*
- * Passwort vergessen (docs/zugaenge.md#passwort-vergessen): Der Inhaber (oder im Notfall emergency-password.ts) stellt
+ * Passwort vergessen (docs/anmeldung.md#passwort-vergessen): Der Inhaber (oder im Notfall emergency-password.ts) stellt
  * einen Link aus, mit dem die Person ihr neues Passwort selbst setzt. Der zweite Faktor bleibt, wie er ist.
  */
 

@@ -13,7 +13,7 @@ import { smtpServer } from "./smtp.ts";
 import { containedMail, journalReport, reportLines } from "./test-journal-report.ts";
 import { UNPARSABLE } from "./test-unreadable-mail.ts";
 
-/* Blindkopien im Original einer Mail bekommt nur, wer sie sehen darf (server/mail/original-access.ts, docs/zugaenge.md) */
+/* Blindkopien im Original einer Mail bekommt nur, wer sie sehen darf (server/mail/original-access.ts, docs/mitarbeiter-mails.md) */
 describe.skipIf(!testDatenbankUrl)("Mails mit Bcc im Original gegen Postgres", { timeout: 60_000 }, () => {
   const BCC = "blind@example.net";
   let t: Awaited<ReturnType<typeof testApp>>;

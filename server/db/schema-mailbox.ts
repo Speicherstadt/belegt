@@ -15,7 +15,7 @@ import {
 import { documentsTable, mailboxSourcesTable } from "./schema.ts";
 
 /*
- * Aktionen im Postfach nach dem Abholen (server/mail/actions.ts, docs/eingang.md#nach-dem-abholen). Vorbild ist
+ * Aktionen im Postfach nach dem Abholen (server/mail/actions.ts, docs/mail-aktionen.md#nach-dem-abholen). Vorbild ist
  * Paperless-ngx (src/paperless_mail/mail.py): Die Aktion läuft erst, wenn die Mail aufgenommen ist, und jede Mail wird
  * mit Ordner, UID und UIDVALIDITY festgehalten, damit nichts doppelt geschieht.
  */

@@ -13,7 +13,7 @@ import type { Role } from "../../shared/roles.ts";
 import { aufruf, json } from "./api-aufruf.ts";
 
 /*
- * Konto und zweiter Faktor (docs/zugaenge.md#zwei-faktor): TOTP, Backup-Codes und Passkeys über die Plugins von
+ * Konto und zweiter Faktor (docs/anmeldung.md#zwei-faktor): TOTP, Backup-Codes und Passkeys über die Plugins von
  * Better Auth unter /api/auth/, Stand, QR-Code, Pflicht und Zurücksetzen über /api/konto und /api/zwei-faktor.
  */
 

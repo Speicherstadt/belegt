@@ -5,7 +5,7 @@ import { hidesBcc, looksLikeMail } from "./bcc.ts";
 import { journalReportOf } from "./deliveries.ts";
 
 /*
- * Die eine Stelle, die entscheidet, wer das Original einer Mail bekommt (docs/zugaenge.md). Nennt es Blindkopien, sehen
+ * Die eine Stelle, die entscheidet, wer das Original einer Mail bekommt (docs/mitarbeiter-mails.md). Nennt es Blindkopien, sehen
  * es nur Zugänge, die auch Umschläge sehen (canSeeEnvelopes), und ein Mitarbeiter, der die Mail selbst geschickt hat.
  */
 

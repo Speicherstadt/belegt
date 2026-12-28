@@ -8,7 +8,7 @@ import { findAccessByEmail, resetTwoFactor } from "./two-factor.ts";
  *
  *   docker compose exec server bun server/access/emergency-two-factor.ts inhaber@firma.de
  *
- * Braucht MIGRATION_DATABASE_URL (im Container des Servers gesetzt, docs/betrieb.md#getrennte-datenbankrollen) und
+ * Braucht MIGRATION_DATABASE_URL (im Container des Servers gesetzt, docs/absicherung.md#getrennte-datenbankrollen) und
  * bricht mit der App-Anmeldung ab. Entfernt TOTP, Backup-Codes und Passkeys des Zugangs und beendet seine Sitzungen;
  * im Audit-Log steht system:notfall. Danach meldet er sich mit dem Passwort an und richtet neu ein.
  */

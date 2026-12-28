@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 
 /*
  * Ganze Mailarchive als Dokument: Outlook-Dateien (PST, OST) und MBOX. Darin stecken Mails, die Belegt jede für sich
- * archiviert und zeigt; die Datei selbst sehen nur Zugänge ohne Einschränkung (docs/zugaenge.md#mailarchive).
+ * archiviert und zeigt; die Datei selbst sehen nur Zugänge ohne Einschränkung (docs/mitarbeiter-mails.md#mailarchive).
  */
 
 /** Typ einer Outlook-Datei; Dokumente von früher haben application/octet-stream, bei ihnen zählt die Endung */

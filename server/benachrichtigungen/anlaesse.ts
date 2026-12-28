@@ -9,7 +9,7 @@ import { letztePruefung } from "../pruefung/kette.ts";
 import type { Anlaesse, Anlass } from "./einstellungen.ts";
 
 /*
- * Was gemeldet wird, je Anlass (docs/betrieb.md#benachrichtigungen). Datensparsam: Zahlen, Namen von Postfächern und
+ * Was gemeldet wird, je Anlass (docs/benachrichtigungen.md#benachrichtigungen). Datensparsam: Zahlen, Namen von Postfächern und
  * Workflows, die der Inhaber selbst vergeben hat, Archivnummern; nie Titel, Dateinamen, Absender oder Text von Dokumenten.
  * Jede Meldung trägt einen Zustand: Dieselbe Meldung im selben Zustand geht höchstens einmal je Abstand hinaus
  * (benachrichtigen.ts), ein neuer Zustand sofort.

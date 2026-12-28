@@ -3,7 +3,7 @@ import type { Database } from "../db/client.ts";
 import { describeVersionCheck } from "../version-check/version-check.ts";
 
 /*
- * Benachrichtigungen per Mail für die Verfahrensdokumentation (docs/betrieb.md#benachrichtigungen): ob sie eingerichtet
+ * Benachrichtigungen per Mail für die Verfahrensdokumentation (docs/benachrichtigungen.md#benachrichtigungen): ob sie eingerichtet
  * sind und bei welchen Anlässen Belegt meldet. Sie gehören zur Überwachung des Verfahrens (Sicherung, Abruf, Kette,
  * Löschanträge, Fristen).
  */

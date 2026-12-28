@@ -16,7 +16,7 @@ const env = readEnv();
 if (!env.DATABASE_URL) throw new Error("DATABASE_URL fehlt");
 const { db, sql } = connectDatabase(env.DATABASE_URL);
 await assertNotNewer(sql);
-// Mehr Rechte als nötig: Warnung im Log, Betrieb wie bisher (docs/betrieb.md, „Getrennte Datenbankrollen“)
+// Mehr Rechte als nötig: Warnung im Log, Betrieb wie bisher (docs/absicherung.md, „Getrennte Datenbankrollen“)
 const warning = databaseAccessWarning(await readDatabaseAccess(sql));
 if (warning) console.warn(`SMTP-Journal: ${warning}`);
 const { speicher: storage } = speicherAusEnv(env);

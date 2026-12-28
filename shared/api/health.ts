@@ -1,6 +1,6 @@
 import type { DatabaseAccess } from "../../server/db/permissions.ts";
 
-/* Stand des Betriebs (GET /api/betrieb): Rechte der Datenbankanmeldung und Sicherung (docs/betrieb.md) */
+/* Stand des Betriebs (GET /api/betrieb): Rechte der Datenbankanmeldung und Sicherung (docs/absicherung.md) */
 
 export type {
   AccessProblem as DatabaseProblem,

@@ -181,7 +181,7 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
       ["Message-ID und Betreff", full("m-beide"), full("m-beide", "[EXTERN] Angebot", "<neu2@server>"), 1],
       ["die fehlende Message-ID", bare("m-ohne"), bare("m-ohne", "Message-ID: <neu3@server>"), 1],
       ["Message-ID und Datum, die fehlten", bare("m-leer"), bare("m-leer", "Message-ID: <neu4@server>", DATE), 1],
-      // Die Grenze, die docs/eingang.md nennt: Nichts verbindet sie mehr mit der zurückgelegten
+      // Die Grenze, die docs/mail-aktionen.md nennt: Nichts verbindet sie mehr mit der zurückgelegten
       [
         "Message-ID, Betreff und Datum",
         full("m-alles"),

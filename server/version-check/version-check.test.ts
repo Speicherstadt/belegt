@@ -9,7 +9,7 @@ import { zugangAnlegen } from "../test-zugaenge.ts";
 import { verfahrensdoku } from "../verfahrensdoku/verfahrensdoku.ts";
 import { checkForUpdate, fetchNewestVersion, isNewer, newestStable, RELEASES_URL } from "./version-check.ts";
 
-/* Hinweis auf neue Versionen (docs/betrieb.md#neue-version). GitHub ist hier immer nachgebaut, höchstens auf localhost. */
+/* Hinweis auf neue Versionen (docs/update.md#neue-version). GitHub ist hier immer nachgebaut, höchstens auf localhost. */
 
 const release = (tag_name: string, rest: object = {}) => ({ tag_name, draft: false, prerelease: false, ...rest });
 

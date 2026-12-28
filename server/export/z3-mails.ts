@@ -5,7 +5,7 @@ import { idArray } from "./z3-organization.ts";
 
 /*
  * Mails im Datenträger: die Köpfe und je Zustellung über das SMTP-Journal die Empfänger des Umschlags. Exportieren
- * dürfen nur Inhaber, Steuerberatung und Prüfer, und nur sie sehen auch die Umschlagempfänger (docs/zugaenge.md).
+ * dürfen nur Inhaber, Steuerberatung und Prüfer, und nur sie sehen auch die Umschlagempfänger (docs/mitarbeiter-mails.md).
  */
 
 const textColumns = (names: string[]) => names.map((name) => ({ name, typ: { art: "text" as const } }));

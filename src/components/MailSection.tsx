@@ -10,7 +10,7 @@ import { MailReturnButton } from "./MailReturn.tsx";
 
 /**
  * Kopf, Text, Anhänge, Unterhaltung und Zustellungen einer Mail; bei einem Anhang der Verweis auf seine Mail.
- * Zustellungen nennen auch Bcc und stehen Mitarbeitern nicht offen (docs/zugaenge.md)
+ * Zustellungen nennen auch Bcc und stehen Mitarbeitern nicht offen (docs/mitarbeiter-mails.md)
  */
 export function MailSection({
   dokumentId,

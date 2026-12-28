@@ -7,7 +7,7 @@ import { laden as einstellungenLaden } from "./einstellungen.ts";
 import type { Versender } from "./versand.ts";
 
 /*
- * Benachrichtigungen per Mail, im Worker (docs/betrieb.md#benachrichtigungen): sammelt die Meldungen der eingeschalteten
+ * Benachrichtigungen per Mail, im Worker (docs/benachrichtigungen.md#benachrichtigungen): sammelt die Meldungen der eingeschalteten
  * Anlässe, entprellt sie und schickt sie an Inhaber und weitere Empfänger. Jeder Versuch steht im Protokoll
  * (benachrichtigungen, nur ergänzen), mit Betreff, nie mit dem Text. Ohne Versender (MAIL_SMTP_URL) geschieht nichts.
  */

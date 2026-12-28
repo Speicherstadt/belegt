@@ -4,7 +4,7 @@ import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
 import { googleCompanyTest } from "./test-company.ts";
 import { KEY_SNIPPET, testGoogleUser, testKeyFile } from "./test-google.ts";
 
-/* Alle Postfächer einer Firma aus Google Workspace (docs/eingang.md), gegen Postgres und ein nachgebautes Google */
+/* Alle Postfächer einer Firma aus Google Workspace (docs/firmenpostfaecher.md), gegen Postgres und ein nachgebautes Google */
 describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Google Workspace", () => {
   const c = googleCompanyTest();
   const { senden, einrichten, laden, postfach, verbinden, abgleichen, abrufen, anzahl } = c;

@@ -9,7 +9,7 @@ import {
 import { type App, type AppEnvironment, akteur } from "./common.ts";
 
 /*
- * Benachrichtigungen per Mail (docs/betrieb.md#benachrichtigungen): Einstellungen, letzte gesendete und Testmail, nur
+ * Benachrichtigungen per Mail (docs/benachrichtigungen.md#benachrichtigungen): Einstellungen, letzte gesendete und Testmail, nur
  * für den Inhaber mit Sitzung. Verschickt wird im Worker; die Adresse des SMTP-Servers und das Passwort nennt keine
  * Antwort, nur ob der Versand eingerichtet ist und mit welchem Absender.
  */

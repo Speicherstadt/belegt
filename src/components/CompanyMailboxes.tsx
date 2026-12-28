@@ -97,7 +97,7 @@ function AccessState({
 }
 
 /**
- * Alle Postfächer einer Firma aus Microsoft 365 oder Google Workspace (docs/eingang.md), je Anbieter eine Karte, nur für
+ * Alle Postfächer einer Firma aus Microsoft 365 oder Google Workspace (docs/firmenpostfaecher.md), je Anbieter eine Karte, nur für
  * den Inhaber: Zugang hinterlegen, dann Postfächer auswählen. Angebundene stehen danach in der Karte „Postfächer“ wie jedes andere.
  */
 export function CompanyMailboxes({ anbieter }: { anbieter: CompanyProvider }) {

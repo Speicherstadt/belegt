@@ -10,7 +10,7 @@ const MAYBE_MAIL = ["message/rfc822", "text/plain", "application/mbox", "applica
 
 /**
  * Herunterladen des Originals, auf der Seite des Dokuments und in den Kacheln. Einen Journalbericht von Exchange bekommt
- * ein Mitarbeiter nicht, denn er nennt auch BCC (docs/zugaenge.md); er lädt die enthaltene Mail. Bis feststeht, was die
+ * ein Mitarbeiter nicht, denn er nennt auch BCC (docs/mitarbeiter-mails.md); er lädt die enthaltene Mail. Bis feststeht, was die
  * Mail ist, hält ein leerer Platz die Stelle: Ein Link auf den Bericht ginge ins Leere.
  * Ob im Original Blindkopien stehen, prüft der Server erst beim Klick, sonst läse er für jede Kachel die ganze Mail.
  * Gibt er es nicht heraus oder scheitert eine Abfrage, steht dort ein kurzer Text

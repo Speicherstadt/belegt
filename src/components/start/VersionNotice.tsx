@@ -5,7 +5,7 @@ import { operationKeys } from "../../lib/keys.ts";
 import { m } from "../../paraglide/messages.js";
 
 /**
- * Hinweis auf neue Versionen in der Karte „Betrieb“, nur für den Inhaber (docs/betrieb.md#neue-version). Ab Werk aus;
+ * Hinweis auf neue Versionen in der Karte „Betrieb“, nur für den Inhaber (docs/update.md#neue-version). Ab Werk aus;
  * was beim Einschalten passiert, steht vor dem Knopf. Bleibt GitHub stumm, ist das kein Fehler von Belegt.
  */
 export function VersionNotice() {

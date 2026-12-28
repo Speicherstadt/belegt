@@ -205,7 +205,7 @@ function ReturnDialog({ dokumentId, mail, onClose }: { dokumentId: string; mail:
   );
 }
 
-/** Legt eine archivierte Mail in ein eingerichtetes Postfach zurück; nur für den Inhaber (docs/eingang.md) */
+/** Legt eine archivierte Mail in ein eingerichtetes Postfach zurück; nur für den Inhaber (docs/mail-aktionen.md) */
 export function MailReturnButton({ dokumentId, mail }: { dokumentId: string; mail: MailView }) {
   const [open, setOpen] = useState(false);
   return (

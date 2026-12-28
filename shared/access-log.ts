@@ -1,4 +1,4 @@
-/* Zugriffsprotokoll, was Server und Oberfläche teilen (docs/zugaenge.md#zugriffsprotokoll) */
+/* Zugriffsprotokoll, was Server und Oberfläche teilen (docs/zugriffsprotokoll.md#zugriffsprotokoll) */
 
 /** Art eines Zugriffs, wie sie in der Tabelle zugriffe steht */
 export const ACCESS_KINDS = [

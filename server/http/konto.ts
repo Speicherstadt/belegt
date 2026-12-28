@@ -20,7 +20,7 @@ import { codeSchreiben } from "../trennen/barcode.ts";
 import { type App, type AppEnvironment, akteur } from "./common.ts";
 
 /*
- * Konto und zweiter Faktor (docs/zugaenge.md#zwei-faktor). Einrichten, Bestätigen und Entfernen laufen über die
+ * Konto und zweiter Faktor (docs/anmeldung.md#zwei-faktor). Einrichten, Bestätigen und Entfernen laufen über die
  * Plugins von Better Auth unter /api/auth/two-factor/ und /api/auth/passkey/; hier stehen der Stand fürs eigene Konto,
  * der QR-Code (lokal erzeugt, kein Dienst draußen) und, nur für den Inhaber, Pflicht und Zurücksetzen.
  */
@@ -116,7 +116,7 @@ export function kontoRouten(app: App, umgebung: AppEnvironment) {
     const id = c.req.param("id");
     if (id === nutzer.id)
       return c.json(
-        { fehler: "Dein eigenes Passwort setzt du im Notfall auf dem Server zurück (docs/zugaenge.md)." },
+        { fehler: "Dein eigenes Passwort setzt du im Notfall auf dem Server zurück (docs/anmeldung.md)." },
         400,
       );
     const pfad = await issuePasswordLink(db, id, akteur(nutzer));

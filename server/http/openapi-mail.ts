@@ -1,4 +1,4 @@
-/* OpenAPI für Mails: aufnehmen, ansehen, zurücklegen und ihre Zustellungen aus dem SMTP-Journal (docs/eingang.md) */
+/* OpenAPI für Mails: aufnehmen, ansehen, zurücklegen und ihre Zustellungen aus dem SMTP-Journal (docs/smtp-journal.md) */
 
 const uuid = { type: "string", format: "uuid" } as const;
 const idParam = { name: "id", in: "path", required: true, schema: uuid } as const;

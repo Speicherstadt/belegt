@@ -1,6 +1,6 @@
 import type { notificationsTable } from "../../server/db/schema.ts";
 
-/* Antworten zu den Benachrichtigungen per Mail (docs/betrieb.md#benachrichtigungen), nur für den Inhaber */
+/* Antworten zu den Benachrichtigungen per Mail (docs/benachrichtigungen.md#benachrichtigungen), nur für den Inhaber */
 
 /** Je Anlass: an oder aus, dazu die Schwelle (server/benachrichtigungen/einstellungen.ts prüft die Eingabe) */
 export interface Occasions {

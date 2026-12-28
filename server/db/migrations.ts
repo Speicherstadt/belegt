@@ -32,7 +32,7 @@ export async function assertNotNewer(sql: postgres.Sql, folder = MIGRATIONS_DIR)
   const { code, database } = await newestMigrations(sql, folder);
   if (database !== null && database > code)
     throw new Error(
-      "Die Datenbank gehört zu einer neueren Version von Belegt. Die neuere Version starten oder die Sicherung von vor dem Update einspielen (docs/betrieb.md, „Zurück auf die vorige Version“).",
+      "Die Datenbank gehört zu einer neueren Version von Belegt. Die neuere Version starten oder die Sicherung von vor dem Update einspielen (docs/update.md, „Zurück auf die vorige Version“).",
     );
 }
 

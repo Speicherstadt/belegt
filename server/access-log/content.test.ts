@@ -11,7 +11,7 @@ import { ROUTE_RULES } from "./routes.ts";
 
 /*
  * Inhalt, der nicht als Datei hinausgeht: die Tabellen des Z3-Exports und die Antworten schreibender Aufrufe
- * (docs/zugaenge.md#zugriffsprotokoll). Auch dafür gibt es einen Eintrag, und ohne ihn nichts.
+ * (docs/zugriffsprotokoll.md#zugriffsprotokoll). Auch dafür gibt es einen Eintrag, und ohne ihn nichts.
  */
 describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll: Inhalt ohne Datei", { timeout: 60_000 }, () => {
   let t: Awaited<ReturnType<typeof testApp>>;

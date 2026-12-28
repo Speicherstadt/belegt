@@ -27,7 +27,7 @@ export interface Werkzeug {
   description: string;
   annotations: { readOnlyHint: boolean; destructiveHint: false; idempotentHint: boolean; openWorldHint: false };
   schreibt: boolean;
-  /** Gibt etwas aus dem Dokument id heraus, das nicht gerade geschrieben wurde, und zählt im Zugriffsprotokoll (docs/zugaenge.md#zugriffsprotokoll) */
+  /** Gibt etwas aus dem Dokument id heraus, das nicht gerade geschrieben wurde, und zählt im Zugriffsprotokoll (docs/zugriffsprotokoll.md#zugriffsprotokoll) */
   accesses: boolean;
   eingabe: z.ZodObject<z.ZodRawShape>;
   ausfuehren: (umgebung: DocumentEnvironment, nutzer: AuthenticatedUser, eingabe: never) => Promise<unknown>;

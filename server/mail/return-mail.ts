@@ -25,7 +25,7 @@ import { withReturnLock } from "./return-lock.ts";
 import { sameMailbox } from "./returned-mails.ts";
 
 /*
- * Legt eine archivierte Mail in ein eingerichtetes Postfach zurück (docs/eingang.md). Der Versuch steht im Protokoll
+ * Legt eine archivierte Mail in ein eingerichtetes Postfach zurück (docs/mail-aktionen.md). Der Versuch steht im Protokoll
  * (zurueckgelegte_mails), bevor etwas ins Postfach geht: Bricht er ab, wissen Abruf und Aktionen trotzdem von der Mail
  * (returned-mails.ts), und der nächste Versuch findet sie im Ordner, statt sie noch einmal abzulegen.
  */

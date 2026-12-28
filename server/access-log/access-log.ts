@@ -8,7 +8,7 @@ import type { Database } from "../db/client.ts";
 import { accessLogSettings } from "../db/schema.ts";
 
 /*
- * Zugriffsprotokoll (docs/zugaenge.md#zugriffsprotokoll). Welche Route wie zählt, steht in routes.ts; eingetragen wird
+ * Zugriffsprotokoll (docs/zugriffsprotokoll.md#zugriffsprotokoll). Welche Route wie zählt, steht in routes.ts; eingetragen wird
  * nur hier, bevor etwas hinausgeht: Scheitert der Eintrag, gibt Belegt nichts heraus. Ein Protokoll mit unbemerkten
  * Lücken wäre schlechter als eine Störung, die jemand meldet.
  */

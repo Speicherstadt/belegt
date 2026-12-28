@@ -48,7 +48,7 @@ if (!env.BELEGT_SCHLUESSEL) throw new Error("BELEGT_SCHLUESSEL fehlt");
 const encryptionKey = parseEncryptionKey(env.BELEGT_SCHLUESSEL);
 const { db, sql } = connectDatabase(env.DATABASE_URL);
 await assertNotNewer(sql);
-// Mehr Rechte als nötig: Warnung im Log, Betrieb wie bisher (docs/betrieb.md, „Getrennte Datenbankrollen“)
+// Mehr Rechte als nötig: Warnung im Log, Betrieb wie bisher (docs/absicherung.md, „Getrennte Datenbankrollen“)
 const warning = databaseAccessWarning(await readDatabaseAccess(sql));
 if (warning) console.warn(`Worker: ${warning}`);
 const { speicher: storage, sperrbar: lockableStorage } = speicherAusEnv(env);

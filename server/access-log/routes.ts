@@ -1,7 +1,7 @@
 import type { AccessKind } from "../../shared/access-log.ts";
 
 /*
- * Wie jede Route zählt, die zu einem Dokument gehört (docs/zugaenge.md#zugriffsprotokoll). Eine neue Route
+ * Wie jede Route zählt, die zu einem Dokument gehört (docs/zugriffsprotokoll.md#zugriffsprotokoll). Eine neue Route
  * gehört hierher; routes.test.ts schlägt fehl, bis sie eingeordnet ist.
  */
 

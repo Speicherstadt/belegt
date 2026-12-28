@@ -17,7 +17,7 @@ import { apiTokens, documentsTable } from "./schema.ts";
 import { forwardingsTable } from "./schema-forwarding.ts";
 
 /*
- * Zugriffsprotokoll (docs/zugaenge.md#zugriffsprotokoll): wer welches Dokument geöffnet oder heruntergeladen hat, nur
+ * Zugriffsprotokoll (docs/zugriffsprotokoll.md#zugriffsprotokoll): wer welches Dokument geöffnet oder heruntergeladen hat, nur
  * wenn der Inhaber es einschaltet (server/access-log/).
  */
 

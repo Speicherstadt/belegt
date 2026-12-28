@@ -121,7 +121,7 @@ export async function readJournaled(
   if (!report || !exchangeReports) {
     if (report)
       console.warn(
-        "SMTP-Journal: Eine Mail trägt die Kopfzeile eines Journalberichts von Exchange. Kommt dein Journal von Exchange, setze SMTP_JOURNALBERICHTE=exchange (docs/eingang.md).",
+        "SMTP-Journal: Eine Mail trägt die Kopfzeile eines Journalberichts von Exchange. Kommt dein Journal von Exchange, setze SMTP_JOURNALBERICHTE=exchange (docs/smtp-journal.md).",
       );
     return { mail: await emlLesen(raw), deliveries: [{ ...envelope, origin: "umschlag" }] };
   }

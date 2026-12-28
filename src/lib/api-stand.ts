@@ -9,7 +9,7 @@ import type {
 } from "../../shared/api/health.ts";
 import { aufruf, json } from "./api-aufruf.ts";
 
-/* Stand des Betriebs (GET /api/betrieb): wirksame Rechte der Datenbankanmeldung und Stand der Sicherung (docs/betrieb.md) */
+/* Stand des Betriebs (GET /api/betrieb): wirksame Rechte der Datenbankanmeldung und Stand der Sicherung (docs/absicherung.md) */
 
 export type DatenbankProblem = DatabaseProblem;
 export type TabellenRechte = TablePrivileges;

@@ -12,7 +12,7 @@ import { workflowsAusfuehren } from "../workflows/ausfuehren.ts";
 import { deleteExpiredAccesses, NOT_LOGGED } from "./access-log.ts";
 
 /*
- * Zugriffsprotokoll (docs/zugaenge.md#zugriffsprotokoll): ausgeschaltet kein Eintrag, eingeschaltet je Weg und Dokument
+ * Zugriffsprotokoll (docs/zugriffsprotokoll.md#zugriffsprotokoll): ausgeschaltet kein Eintrag, eingeschaltet je Weg und Dokument
  * genau einer, ohne Eintrag keine Datei.
  */
 describe.skipIf(!testDatenbankUrl)("Zugriffsprotokoll gegen Postgres", { timeout: 60_000 }, () => {

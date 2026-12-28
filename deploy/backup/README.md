@@ -30,4 +30,4 @@ Belegt und Belegts Skripte in `/opt/belegt-backup`:
 | `backup-gesund` | Healthcheck: ungesund, wenn das letzte Backup fehlschlug oder seit zwei Tagen keins durchlief |
 
 Die Tags folgen Belegt (`:latest`, `:0.2`, `:0.2.0`, `:next`). Einrichten und Wiederherstellen:
-[Betrieb › Sichern](https://belegt.store/betrieb.html#sichern).
+[Betrieb › Sichern](https://belegt.store/sicherung.html#sichern).

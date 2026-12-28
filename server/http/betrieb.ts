@@ -5,9 +5,9 @@ import { loadVersionCheck, saveVersionCheck, VersionCheckInput } from "../versio
 import { type App, type AppEnvironment, akteur, isOwner } from "./common.ts";
 
 /*
- * Betrieb: wirksame Rechte der Datenbankanmeldung (docs/betrieb.md#getrennte-datenbankrollen) und Stand der Sicherung
- * (docs/betrieb.md#sichern). Lesen dürfen Inhaber und Steuerberatung; Mitarbeiter, Prüfer und Tokens nicht (Listen
- * in server/access/). Den Hinweis auf neue Versionen (docs/betrieb.md#neue-version) sieht und schaltet nur der Inhaber.
+ * Betrieb: wirksame Rechte der Datenbankanmeldung (docs/absicherung.md#getrennte-datenbankrollen) und Stand der Sicherung
+ * (docs/sicherung.md#sichern). Lesen dürfen Inhaber und Steuerberatung; Mitarbeiter, Prüfer und Tokens nicht (Listen
+ * in server/access/). Den Hinweis auf neue Versionen (docs/update.md#neue-version) sieht und schaltet nur der Inhaber.
  */
 export function betriebRouten(app: App, umgebung: AppEnvironment) {
   app.get("/api/betrieb", async (c) => {

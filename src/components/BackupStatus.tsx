@@ -4,7 +4,7 @@ import { zeitpunkt } from "../lib/format.ts";
 import { operationKeys } from "../lib/keys.ts";
 import { m } from "../paraglide/messages.js";
 
-export const BACKUP_DOKU = "https://belegt.store/betrieb.html#sichern";
+export const BACKUP_DOKU = "https://belegt.store/sicherung.html#sichern";
 
 const fehler = "m-0 text-red-700 text-sm dark:text-red-400";
 

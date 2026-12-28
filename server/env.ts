@@ -6,7 +6,7 @@ const EnvironmentSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   /** Postgres; nur der Server braucht sie, Tests nutzen TEST_DATABASE_URL */
   DATABASE_URL: z.string().url().optional(),
-  /** Eigentümer der Datenbank, nur für Migrationen und die Rechte der App-Anmeldung (docs/betrieb.md) */
+  /** Eigentümer der Datenbank, nur für Migrationen und die Rechte der App-Anmeldung (docs/absicherung.md) */
   MIGRATION_DATABASE_URL: z.string().url().optional(),
   /** Wurzel des Dateispeichers (Dateien unter ihrem SHA-256) */
   DOCUMENTS_DIR: z.string().min(1).default("data/dokumente"),
@@ -21,11 +21,11 @@ const EnvironmentSchema = z.object({
   /** SMTP-Journal (bun server/smtp.ts): Port, erlaubte Empfänger (mit Komma getrennt, leer: alle), TLS-Schlüssel und -Zertifikat */
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(2525),
   SMTP_EMPFAENGER: z.string().optional(),
-  /** exchange: Das Journal kommt von Exchange, seine Journalberichte auspacken (docs/eingang.md#journalberichte) */
+  /** exchange: Das Journal kommt von Exchange, seine Journalberichte auspacken (docs/smtp-journal.md#journalberichte) */
   SMTP_JOURNALBERICHTE: z.enum(["exchange"]).optional(),
   SMTP_TLS_KEY: z.string().min(1).optional(),
   SMTP_TLS_CERT: z.string().min(1).optional(),
-  /** IMAP mit OAuth: beim Anbieter registrierte App (docs/eingang.md) */
+  /** IMAP mit OAuth: beim Anbieter registrierte App (docs/postfaecher.md) */
   MICROSOFT_CLIENT_ID: z.string().min(1).optional(),
   MICROSOFT_CLIENT_SECRET: z.string().min(1).optional(),
   MICROSOFT_TENANT: z.string().min(1).optional(),
@@ -36,7 +36,7 @@ const EnvironmentSchema = z.object({
   OIDC_CLIENT_ID: z.string().min(1).optional(),
   OIDC_CLIENT_SECRET: z.string().min(1).optional(),
   OIDC_NAME: z.string().min(1).default("Firmenkonto"),
-  /** Dateien in einem S3-Bucket mit Object Lock statt in DOCUMENTS_DIR (docs/betrieb.md) */
+  /** Dateien in einem S3-Bucket mit Object Lock statt in DOCUMENTS_DIR (docs/s3.md) */
   S3_ENDPUNKT: z.string().url().optional(),
   S3_BUCKET: z.string().min(1).optional(),
   S3_REGION: z.string().min(1).default("us-east-1"),
@@ -68,7 +68,7 @@ const EnvironmentSchema = z.object({
     .optional(),
   /** Vorschau-Dienst mit der Schnittstelle von Gotenberg, etwa http://gotenberg:3000; Ansichten für Office-Dateien */
   VORSCHAU_URL: z.string().url().optional(),
-  /** Prüfdienst für E-Rechnungen: Validator der KoSIT als Daemon, etwa http://validator:8080 (docs/betrieb.md) */
+  /** Prüfdienst für E-Rechnungen: Validator der KoSIT als Daemon, etwa http://validator:8080 (docs/dienste.md) */
   VALIDATOR_URL: z.string().url().optional(),
   /** Ordner, den der Worker überwacht (etwa Ziel eines Scanners), im Container /var/lib/belegt/eingang */
   EINGANG_ORDNER: z.string().min(1).optional(),
@@ -89,7 +89,7 @@ const EnvironmentSchema = z.object({
   /** Inhalt des Barcodes auf Trennblättern, an denen ein gescannter Stapel geteilt wird */
   TRENNBLATT_CODE: z.string().trim().min(1).max(200).default("BELEGT-TRENNER"),
   /**
-   * Benachrichtigungen per Mail (docs/betrieb.md#benachrichtigungen): SMTP-Server als smtp://benutzer@host:587 (STARTTLS)
+   * Benachrichtigungen per Mail (docs/benachrichtigungen.md#benachrichtigungen): SMTP-Server als smtp://benutzer@host:587 (STARTTLS)
    * oder smtps://…:465, Passwort getrennt (oder in der Adresse), Absender; ohne MAIL_SMTP_URL keine Mails
    */
   MAIL_SMTP_URL: z

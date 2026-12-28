@@ -17,7 +17,7 @@ import { applyDirectory } from "./company-sync.ts";
 import type { AnbieterKonfig } from "./oauth.ts";
 
 /*
- * Zugang einer Firma zu allen ihren Postfächern in Microsoft 365 oder Google Workspace (docs/eingang.md), je Anbieter
+ * Zugang einer Firma zu allen ihren Postfächern in Microsoft 365 oder Google Workspace (docs/firmenpostfaecher.md), je Anbieter
  * höchstens einer: Statt dass sich jede Person anmeldet, meldet sich Belegt mit dem hinterlegten Zugang an. Was sich je
  * Anbieter unterscheidet, steht in company-providers.ts.
  */

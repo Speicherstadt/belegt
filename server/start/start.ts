@@ -16,7 +16,7 @@ import { missingMails } from "../mail/missing-mails.ts";
 import { laeufeListen as listImportRuns } from "../paperless/laeufe.ts";
 
 /*
- * Zahlen für die Startseite (docs/eingang.md#startseite). Gelöschte Dokumente zählen nirgends als aktiv. Der Prüfer
+ * Zahlen für die Startseite (docs/einordnen.md#startseite). Gelöschte Dokumente zählen nirgends als aktiv. Der Prüfer
  * bekommt nur, was in seinem Zeitraum liegt, und nichts zu Fristen, Löschanträgen, Sperren, Quellen und Speicher,
  * die er auch sonst nicht sieht. Kette und Zeitstempel holt die Oberfläche aus /api/pruefung und /api/zeitstempel.
  */
