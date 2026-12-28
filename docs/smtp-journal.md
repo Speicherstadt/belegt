@@ -1,0 +1,84 @@
+---
+title: "Mails per SMTP-Journal revisionssicher ablegen"
+description: >-
+  Der Mailserver schickt jede Mail zusätzlich an Belegt: Einrichtung mit API-Token, Blindkopien im Umschlag und Journalberichte von Exchange.
+---
+
+# SMTP-Journal { #smtp-journal }
+
+Statt Postfächer abzurufen, schickt der Mailserver jede Mail zusätzlich per SMTP an Belegt (Journal, etwa als Kopie an
+eine eigene Adresse mit Weiterleitung). Belegt archiviert sie unverändert.
+
+## Einrichten
+
+1. **Dienst starten:** eigener Prozess (`bun server/smtp.ts`, in Compose mit `--profile journal`) auf `SMTP_PORT` (2525).
+2. **Token anlegen:** ein [API-Token](schnittstelle.md) mit dem Recht schreiben.
+3. **Mailserver einstellen:** AUTH mit beliebigem Benutzernamen und dem Token als Passwort.
+4. **Empfänger begrenzen** mit `SMTP_EMPFAENGER` (mit Komma getrennt), wenn du möchtest.
+5. **STARTTLS** mit `SMTP_TLS_KEY` und `SMTP_TLS_CERT` einschalten ([Volume einhängen](netz.md#eigene-volumes)).
+
+!!! warning "Ohne TLS geht die Anmeldung im Klartext"
+    Das nur in einem eigenen, geschützten Netz.
+
+- **Protokoll:** Dort steht `token:<Name>`; ein widerrufenes Token wird abgelehnt.
+- **Doppelt:** Eine archivierte Mail nimmt Belegt an, ohne sie zweimal abzulegen.
+- **Ausfall:** Sind Datenbank, Speicher oder Arbeitsspeicher nicht verfügbar, antwortet Belegt mit 451; der Mailserver versucht es später.
+- **Startet der Container immer neu,** steht der Grund in `docker compose logs smtp`.
+
+## Umschlag und Zustellungen { #umschlag }
+
+Blindkopien (BCC) stehen meist nicht in den Kopfzeilen, nur im SMTP-Umschlag. Darum speichert Belegt zu jeder
+Zustellung Absender und Empfänger des Umschlags mit Zeitpunkt, versiegelt wie die Mail.
+
+- **Zweite Zustellung:** Kommt die Mail mit anderem Umschlag, bekommt das Dokument eine weitere; mit gleichem passiert nichts.
+- **Bestätigung:** Belegt nimmt eine Mail erst an, wenn auch die Zustellung gespeichert ist.
+- **Sichtbar:** auf der Seite der Mail und im [Z3-Export](pruefung.md), nur für Inhaber, Steuerberatung und Prüfer.
+- **Suche:** Nur sie finden Umschlag-Empfänger mit dem Filter „An“ oder `an:` ([Mails suchen](suche.md#mails)). Ohne Kürzel findet sie niemand.
+
+### Damit BCC ankommt
+
+- **Feste Archivadresse:** Leitet dein Server an eine Adresse weiter, steht nur diese im Umschlag. Für BCC muss er die ursprünglichen Empfänger in den Umschlag schreiben.
+- **`SMTP_EMPFAENGER`** muss dann alle diese Empfänger enthalten oder leer sein; was fehlt, lehnt Belegt ab.
+- **Zeile `Bcc:` im Original:** Mitarbeiter und Tokens bekommen diese Datei nicht, außer der Mitarbeiter ist der Absender ([Blindkopien](mitarbeiter-mails.md#blindkopien)).
+- **Ohne Zustellung:** Mails aus Postfächern, Importen und von früher; nachträglich lässt sie sich nicht ermitteln.
+- **Nach der Löschung** einer Mail bleiben die Zustellungen wie ihr Kopf erhalten.
+
+## Journalberichte von Exchange { #journalberichte }
+
+Exchange schickt keine Kopie der Mail, sondern einen Bericht: Im Text stehen Absender und alle Empfänger, auch BCC und
+Verteilermitglieder; die Mail hängt unverändert daran
+([Microsoft](https://learn.microsoft.com/en-us/exchange/security-and-compliance/journaling/journaling),
+[MS-XJRNL](https://learn.microsoft.com/en-us/openspecs/exchange_server_protocols/ms-xjrnl/1972c2c4-edcc-467c-a3ee-199ff0a2342d)).
+
+Mit `SMTP_JOURNALBERICHTE=exchange` packt Belegt ihn aus.
+
+!!! warning "Nur einschalten, wenn das Journal ausschließlich von Exchange kommt"
+    Die Kopfzeile `X-MS-Journal-Report` kann jeder in eine Mail schreiben. Von Exchange kommt so eine Mail wieder in
+    einem Bericht an, und Belegt packt nur den äußeren aus. Ein anderer Server reicht sie unverpackt weiter: Ein Fremder
+    könnte Absender und Empfänger erfinden.
+
+!!! warning "Setz den Schalter vor der ersten Mail"
+    Ohne ihn archiviert Belegt Berichte wie gewöhnliche Mails und schreibt einen Hinweis ins Log. **Ihr Text mit allen
+    Empfängern ist dann für jeden sichtbar, der die Mail sieht**, und die Suche findet ihn.
+
+!!! warning "Nur Exchange darf an die Journaladresse schreiben"
+    Ein Mailserver dazwischen darf dort nur Mails deines Exchange annehmen. Sonst kann jemand einen erfundenen Bericht
+    einliefern. Halte die Adresse geheim und gib das API-Token nur diesem Server.
+
+### Was beim Auspacken passiert
+
+- **Original** bleibt der Bericht, Byte für Byte. Absender, Empfänger, Cc, Betreff, Text, Anhänge und Unterhaltung kommen aus der enthaltenen Mail; danach suchst du.
+- **Zustellung** „laut Journalbericht“ neben der aus dem Umschlag, gleich sichtbar. Von aufgelösten Verteilern speichert Belegt die Mitglieder; ihre Adresse steht im Original.
+- **Download:** Mitarbeiter und Tokens bekommen statt des Berichts die enthaltene Mail.
+- **Nach außen:** [Links](teilen.md), [Öffnen mit](schnittstelle.md#öffnen-mit-einer-anderen-app) und die Aktion [senden](workflows.md#original-an-adresse-senden) geben keinen Bericht heraus.
+- **[Löschung](fristen.md):** Weder Bericht noch Mail oder Text gibt es danach; Kopf und Zustellungen bleiben als Nachweis.
+- **Aufgeteilte Zustellung:** Jeder Bericht ist ein eigenes Dokument in derselben Unterhaltung.
+
+??? note "Fehlerhafte oder ältere Berichte"
+    - **Fehlerhaft** (etwas fehlt, eine Empfängerzeile ist keine Adresse, Message-ID passt nicht, Mail nicht zerlegbar): archiviert als Original ohne Text und Anhänge, mit Fehler im Log. Mitarbeiter und Tokens bekommen ihn nicht.
+    - **Schon im Archiv** oder über Postfach (IMAP, Microsoft 365) und Import: wird nicht ausgepackt, auch nicht beim erneuten Eingang. Im Log steht die ID.
+    - **Journalpostfach** deshalb nicht als Postfach abrufen, wenn Mitarbeiter Mails sehen.
+
+??? note "Was nicht geprüft ist"
+    - **Anmeldung:** Belegt verlangt am Journal eine [Anmeldung](#einrichten). Ob Exchange Online sich so anmelden kann, ist nicht geprüft; sonst braucht es einen Mailserver dazwischen, der unverändert weitergibt.
+    - **Echte Berichte:** Geprüft ist das Auspacken nur mit nach Microsofts Beschreibung nachgebauten Berichten.

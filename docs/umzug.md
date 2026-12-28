@@ -12,9 +12,10 @@ Belegt übernimmt Dokumente aus Paperless-ngx mit Tags, Dokumenttyp, eigenen Fel
 
 Übernommen wird immer das Original, nie die Archivversion (das PDF/A, das Paperless-ngx aus Scans erzeugt). Vor der
 Aufnahme prüft Belegt die Prüfsumme aus Paperless-ngx gegen das Original, das ankommt (SHA-256, bei älteren Versionen
-MD5); passt sie nicht, kommt das Dokument nicht ins Archiv und steht mit Grund in der Fehlerliste. Liegt dasselbe
-Original schon im Archiv, verknüpft Belegt es nur und legt kein zweites Dokument an. Übernommene Dokumente haben die
-Quelle „Importiert“, eine eigene Archivnummer und im Protokoll den Akteur `import:paperless`.
+MD5); passt sie nicht, kommt das Dokument nicht ins Archiv und steht mit Grund in der Fehlerliste.
+
+Liegt dasselbe Original schon im Archiv, verknüpft Belegt es nur und legt kein zweites Dokument an. Übernommene
+Dokumente haben die Quelle „Importiert“, eine eigene Archivnummer und im Protokoll den Akteur `import:paperless`.
 
 ## Über die API
 
@@ -23,14 +24,18 @@ Quelle „Importiert“, eine eigene Archivnummer und im Protokoll den Akteur `i
 3. **Import starten**.
 
 Der Worker holt die Dokumente seitenweise im Hintergrund; die Seite zeigt „x von y übernommen, z Fehler“, darunter auf
-Wunsch die Fehler mit Grund. **Abbrechen** hält nach dem laufenden Dokument an. Ein neuer Import derselben Quelle
-überspringt, was schon übernommen ist, und versucht die Fehler noch einmal; so geht es nach einem Abbruch weiter oder
-später mit neuen Dokumenten. Wird der Worker mitten im Import neu gestartet, macht er beim nächsten Dokument weiter.
+Wunsch die Fehler mit Grund. **Abbrechen** hält nach dem laufenden Dokument an.
 
-Das Token liegt verschlüsselt in der Datenbank wie das Passwort eines Postfachs (`BELEGT_SCHLUESSEL`) und erscheint weder
-in der Oberfläche noch im Protokoll. Belegt schickt es nur an die eingetragene Adresse und folgt keiner Weiterleitung
-auf einen anderen Host. Hat ein Dokument in Paperless-ngx mehrere Versionen, übernimmt Belegt die neueste, wie
-Paperless-ngx sie zeigt. Größer als 100 MB darf ein Original nicht sein.
+Ein neuer Import derselben Quelle überspringt, was schon übernommen ist, und versucht die Fehler noch einmal; so geht es
+nach einem Abbruch weiter oder später mit neuen Dokumenten. Wird der Worker mitten im Import neu gestartet, macht er
+beim nächsten Dokument weiter.
+
+Das Token liegt verschlüsselt in der Datenbank wie das Passwort eines Postfachs (`BELEGT_SCHLUESSEL`) und erscheint
+weder in der Oberfläche noch im Protokoll. Belegt schickt es nur an die eingetragene Adresse und folgt keiner
+Weiterleitung auf einen anderen Host. Hat ein Dokument in Paperless-ngx mehrere Versionen, übernimmt Belegt die neueste,
+wie Paperless-ngx sie zeigt.
+
+Größer als 100 MB darf ein Original nicht sein.
 
 ## Aus einem Export
 
@@ -42,15 +47,18 @@ docker compose exec -T webserver document_exporter ../export --zip --no-archive 
 
 `--no-archive` und `--no-thumbnail` machen das ZIP kleiner; Belegt braucht nur die Originale. **Export hochladen (ZIP)**
 legt die Datei in den Importordner (`IMPORT_ORDNER`, Server und Worker müssen ihn teilen, in Compose liegt er im Volume
-unter `/var/lib/belegt/import`), dann importiert der Worker wie über die API, mit Stand und Abbrechen. Danach löscht
-Belegt das ZIP wieder, denn es enthält auch Benutzer, Passwörter von Postfächern und anderes, was nicht ins Archiv
-gehört. Aus dem Manifest liest Belegt nur Dokumente, Korrespondenten, Dokumenttypen, Tags, eigene Felder, Notizen und
-die Namen der Benutzer.
+unter `/var/lib/belegt/import`), dann importiert der Worker wie über die API, mit Stand und Abbrechen.
+
+Danach löscht Belegt das ZIP wieder, denn es enthält auch Benutzer, Passwörter von Postfächern und anderes, was nicht
+ins Archiv gehört. Aus dem Manifest liest Belegt nur Dokumente, Korrespondenten, Dokumenttypen, Tags, eigene Felder,
+Notizen und die Namen der Benutzer.
 
 Grenzen: höchstens `IMPORT_MAX_GB` (Vorgabe 20 GB) je ZIP und 500 MB je Manifest; ein größeres Manifest teilt
 `--split-manifest`. Die Kompression muss DEFLATE sein, die Vorgabe des Exporters (nicht `--zip-compression bzip2` oder
-`zstd`). Ein Export mit `--data-only` enthält keine Originale. Dokumente im Papierkorb von Paperless-ngx übernimmt
-Belegt nicht. Einen abgebrochenen Export lädst du neu hoch; was schon übernommen ist, verknüpft Belegt dann nur.
+`zstd`). Ein Export mit `--data-only` enthält keine Originale.
+
+Dokumente im Papierkorb von Paperless-ngx übernimmt Belegt nicht. Einen abgebrochenen Export lädst du neu hoch; was
+schon übernommen ist, verknüpft Belegt dann nur.
 
 ## Zuordnung
 
@@ -61,8 +69,10 @@ eingeordnet wird erst beim Einordnen. Nach der Löschung des Dokuments zeigt Bel
 
 Unter **Zuordnung zur Art** legst du fest, welche Dokumenttypen oder Tags aus Paperless-ngx schon eine Art bestimmen,
 etwa Dokumenttyp „Rechnung“ → Buchungsbelege. Passt eine Zuordnung, ordnet der Import das Dokument gleich ein, mit
-Datum, Titel und Korrespondent aus Paperless-ngx; zuerst zählt der Dokumenttyp, dann die Tags. Freiwillig mit Frist
-gibt es dort nicht, denn dafür braucht es ein Datum. Die Zuordnung gilt für Importe, die danach starten.
+Datum, Titel und Korrespondent aus Paperless-ngx; zuerst zählt der Dokumenttyp, dann die Tags.
+
+Freiwillig mit Frist gibt es dort nicht, denn dafür braucht es ein Datum. Die Zuordnung gilt für Importe, die danach
+starten.
 
 | Paperless-ngx | Belegt |
 | --- | --- |
@@ -87,10 +97,12 @@ Eigene Felder legt Belegt mit passendem Typ an oder findet sie per Namen:
 | URL | Link |
 | Gleitkommazahl, Dokumentverknüpfung, unbekannte Typen | Text, mit Hinweis am Import |
 
-Gibt es schon ein Feld dieses Namens mit anderem Typ, heißt das neue „Name (Paperless-ngx)“. Ein Wert, der nicht
-passt, etwa ein Betrag in einer anderen Währung als Euro oder ein Text über 1000 Zeichen, steht in einer Notiz am
-Dokument. Was beim Abbilden nicht eins zu eins ging, steht als Hinweis am Import. Nullzeichen (U+0000), die Paperless-ngx mit SQLite oder MariaDB in Titeln, Namen
-und Notizen haben kann, lässt Belegt weg.
+Gibt es schon ein Feld dieses Namens mit anderem Typ, heißt das neue „Name (Paperless-ngx)“. Ein Wert, der nicht passt,
+etwa ein Betrag in einer anderen Währung als Euro oder ein Text über 1000 Zeichen, steht in einer Notiz am Dokument. Was
+beim Abbilden nicht eins zu eins ging, steht als Hinweis am Import.
+
+Nullzeichen (U+0000), die Paperless-ngx mit SQLite oder MariaDB in Titeln, Namen und Notizen haben kann, lässt Belegt
+weg.
 
 Die [Verfahrensdokumentation](verfahrensdoku.md) führt jeden Import mit Zeitpunkt, Quelle, Zahlen und dem Abgleich der
 Prüfsummen auf.

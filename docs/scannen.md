@@ -1,7 +1,7 @@
 ---
-title: "Scannen"
+title: "Scanner anbinden: Ordner, FTP und SMB"
 description: >-
-  Netzwerkscanner per FTP oder SMB an den Eingangsordner anbinden.
+  Netzwerkscanner direkt ins Archiv scannen lassen: Eingangsordner, FTP- oder SMB-Freigabe einrichten und Stapel mit Trennblättern teilen.
 ---
 
 # Scannen
@@ -20,7 +20,7 @@ Eine FTP-Kurzanleitung steht in Belegt unter Quellen › Scannen als Karte „Sc
 
 Für „Scan to FTP“ nutzt Belegt [vsftpd](https://security.appspot.com/vsftpd.html) im Profil `ftp`.
 
-1. Den Eingangsordner anlegen und beim Worker einhängen, wie unter [Betrieb](betrieb.md#eingangsordner) beschrieben
+1. Den Eingangsordner anlegen und beim Worker einhängen, wie unter [Betrieb](dienste.md#eingangsordner) beschrieben
    (`mkdir eingang && sudo chown 1000 eingang`, den Ordner in `compose.override.yml` einhängen,
    `EINGANG_ORDNER=/var/lib/belegt/eingang`).
 2. In `.env` den Zugang für den Scanner setzen:
@@ -86,21 +86,26 @@ sperrt 30000–30009.
 Wähle am Gerät „Scan to SMB“ oder „In Netzwerkordner scannen“, um direkt in den Eingangsordner zu senden.
 
 1. Lege neben `compose.yml` den Ordner `eingang` an. Richte beim Worker den Mount und `EINGANG_ORDNER` wie unter
-   [Betrieb](betrieb.md#eingangsordner) ein. Beide Dienste müssen denselben Ordner auf dem Host einhängen. Nutzt du einen
-   anderen Host-Ordner, ändere die Quelle des Mounts bei beiden Diensten. Auf Linux braucht UID 1000 Lese- und
-   Schreibrechte im Ordner, damit Scanner und Worker neue Dateien ablegen und der Worker sie nach der Aufnahme
-   entfernen kann.
-2. Setze in `.env` die LAN-Adresse des Belegt-Rechners als `SMB_BIND_ADRESSE` und ein eigenes `SMB_PASSWORT`.
-   Erzeuge es etwa mit `openssl rand -hex 16`. Es braucht 8 bis 128 Bytes ohne Steuerzeichen. Setze Sonderzeichen
-   wie `$` oder `#` in einfache Anführungszeichen. Ohne Bind-Adresse veröffentlicht Docker den Port auf
-   `127.0.0.1`. Bei Docker Engine vor Version 28 konnte der Port trotzdem im selben Netzsegment erreichbar sein.
-   Optional sind `SMB_BENUTZER` (Vorgabe `scanner`), `SMB_SHARE` (`scan`) und `SMB_PORT` (`445`). Namen beginnen mit
-   einem Kleinbuchstaben und dürfen Kleinbuchstaben, Ziffern, Bindestrich und Unterstrich enthalten. Die
-   Freigabenamen `global`, `homes` und `printers` sind reserviert.
+    [Betrieb](dienste.md#eingangsordner) ein. Beide Dienste müssen denselben Ordner auf dem Host einhängen.
+
+    Nutzt du einen anderen Host-Ordner, ändere die Quelle des Mounts bei beiden Diensten. Auf Linux braucht UID 1000
+    Lese- und Schreibrechte im Ordner, damit Scanner und Worker neue Dateien ablegen und der Worker sie nach der
+    Aufnahme entfernen kann.
+2. Setze in `.env` die LAN-Adresse des Belegt-Rechners als `SMB_BIND_ADRESSE` und ein eigenes `SMB_PASSWORT`. Erzeuge es
+    etwa mit `openssl rand -hex 16`. Es braucht 8 bis 128 Bytes ohne Steuerzeichen.
+
+    Setze Sonderzeichen wie `$` oder `#` in einfache Anführungszeichen. Ohne Bind-Adresse veröffentlicht Docker den Port
+    auf `127.0.0.1`. Bei Docker Engine vor Version 28 konnte der Port trotzdem im selben Netzsegment erreichbar sein.
+
+    Optional sind `SMB_BENUTZER` (Vorgabe `scanner`), `SMB_SHARE` (`scan`) und `SMB_PORT` (`445`). Namen beginnen mit
+    einem Kleinbuchstaben und dürfen Kleinbuchstaben, Ziffern, Bindestrich und Unterstrich enthalten. Die Freigabenamen
+    `global`, `homes` und `printers` sind reserviert.
 3. Starte den Dienst mit `docker compose --profile smb up -d`.
-4. Trage am Gerät die LAN-Adresse, den Port und die Freigabe ein. Erwartet das Gerät einen ganzen Pfad, lautet
-   er zum Beispiel `\\192.168.1.20\scan`. Melde dich mit `SMB_BENUTZER` (oder `scanner`) und `SMB_PASSWORT` an und
-   sende eine Testseite als PDF. Manche Geräte unterstützen nur den Standardport 445.
+4. Trage am Gerät die LAN-Adresse, den Port und die Freigabe ein. Erwartet das Gerät einen ganzen Pfad, lautet er zum
+    Beispiel `\\192.168.1.20\scan`. Melde dich mit `SMB_BENUTZER` (oder `scanner`) und `SMB_PASSWORT` an und sende eine
+    Testseite als PDF.
+
+    Manche Geräte unterstützen nur den Standardport 445.
 
 Der Scanner kann im Eingangsordner Dateien ablegen, umbenennen und löschen und den Ordner auflisten. Verwende ein
 eigenes Konto nur dafür. Den Fehlerordner `fehler/` sieht das Scanner-Konto nicht.
@@ -111,26 +116,31 @@ eigenes Konto nur dafür. Den Fehlerordner `fehler/` sieht das Scanner-Konto nic
 > Nutze SMB deshalb nur im Heimnetz und mit eigenem Passwort.
 
 Kommt nichts an, prüfe LAN-Adresse, Port und Kennwort. Startfehler meldet `docker compose logs smb`, die Aufnahme
-`docker compose logs worker`. Ist Port 445 auf dem Belegt-Rechner schon belegt, nutze eine vorhandene Freigabe für
-den Eingangsordner oder wähle mit `SMB_PORT` einen anderen Port, den dein Scanner unterstützt.
-Bleibt die Datei liegen, prüfe den Worker-Mount, `EINGANG_ORDNER`, die Ordnerrechte und den Unterordner `fehler/`
-auf dem Host. Falls dein Scanner unter einem temporären Namen schreiben kann, nutze das. Der Worker lässt etwa `beleg.part`
-liegen. Lass den Scanner die Datei erst nach der vollständigen Übertragung in `beleg.pdf` umbenennen. Bei direktem
-Schreiben unter dem endgültigen Namen kann Belegt nach einer längeren Übertragungspause einen unvollständigen
-Scan aufnehmen.
+`docker compose logs worker`. Ist Port 445 auf dem Belegt-Rechner schon belegt, nutze eine vorhandene Freigabe für den
+Eingangsordner oder wähle mit `SMB_PORT` einen anderen Port, den dein Scanner unterstützt.
+
+Bleibt die Datei liegen, prüfe den Worker-Mount, `EINGANG_ORDNER`, die Ordnerrechte und den Unterordner `fehler/` auf
+dem Host. Falls dein Scanner unter einem temporären Namen schreiben kann, nutze das. Der Worker lässt etwa `beleg.part`
+liegen.
+
+Lass den Scanner die Datei erst nach der vollständigen Übertragung in `beleg.pdf` umbenennen. Bei direktem Schreiben
+unter dem endgültigen Namen kann Belegt nach einer längeren Übertragungspause einen unvollständigen Scan aufnehmen.
 
 ### Ältere Scanner { #smb1 }
 
 Ohne `SMB_PROTOCOL` ist SMB2 die kleinste zugelassene Version. Für SMB3 als Mindestversion setze `SMB_PROTOCOL=SMB3`.
 Wenn ein älterer Scanner wie der HP Color LaserJet MFP M477fdn mit SMB2 nicht verbindet, prüfe zuerst Firmware und
-SMB-Einstellungen am Gerät. Falls nur SMB1 funktioniert, setze in `.env` ausdrücklich `SMB_PROTOCOL=NT1` und
-starte den Dienst mit `docker compose --profile smb up -d` erneut. NetBIOS ist ausgeschaltet. Nutze die IP-Adresse
-und den angegebenen TCP-Port.
+SMB-Einstellungen am Gerät.
+
+Falls nur SMB1 funktioniert, setze in `.env` ausdrücklich `SMB_PROTOCOL=NT1` und starte den Dienst mit `docker compose
+--profile smb up -d` erneut. NetBIOS ist ausgeschaltet. Nutze die IP-Adresse und den angegebenen TCP-Port.
 
 > [!WARNING]
 > SMB darf nie direkt aus dem Internet erreichbar sein. Gib den Port am Router nicht frei und erlaube den Zugriff
 > per Firewall nur aus dem Netz des Scanners. SMB1 hat veraltete Anmeldeverfahren und kann den Verkehr nicht
-> verschlüsseln. Aktiviere NT1 nur, wenn das Gerät es braucht, und nur in einem vertrauenswürdigen, möglichst
+> verschlüsseln.
+>
+> Aktiviere NT1 nur, wenn das Gerät es braucht, und nur in einem vertrauenswürdigen, möglichst
 > getrennten lokalen Netz.
 
 ## Andere Scan-Wege
