@@ -28,6 +28,10 @@ Mit Namen hinzufügen (Fingerabdruck, Gesicht, Sicherheitsschlüssel), umbenenne
 - **„Passkey verwenden“** meldet ohne Passwort an. Wer Passkeys, aber kein TOTP hat, meldet sich nur mit dem Passkey an.
 - **Limits:** je Anmeldung fünf Codes, je Adresse fünf in der Minute; nach zehn falschen 15 Minuten Sperre.
 
+TOTP-Geheimnis und Backup-Codes speichert Belegt verschlüsselt mit `BETTER_AUTH_SECRET` und nie im Protokoll, von einem
+Passkey nur den öffentlichen Schlüssel. Die [Verfahrensdokumentation](verfahrensdoku.md) nennt je Zugang den zweiten
+Faktor und die Pflicht.
+
 ## Zweiten Faktor zur Pflicht machen
 
 Unter **Zugänge → Zwei-Faktor-Anmeldung** legt der Inhaber fest, für welche Rollen er Pflicht ist. Wer keinen hat, sieht
@@ -49,10 +53,6 @@ docker compose exec server bun server/access/emergency-two-factor.ts inhaber@fir
 
 Das Skript läuft nur mit `MIGRATION_DATABASE_URL` ([getrennte Rollen](absicherung.md#getrennte-datenbankrollen)) und
 steht als `system:notfall` im Protokoll.
-
-TOTP-Geheimnis und Backup-Codes speichert Belegt verschlüsselt mit `BETTER_AUTH_SECRET` und nie im Protokoll, von einem
-Passkey nur den öffentlichen Schlüssel. Die [Verfahrensdokumentation](verfahrensdoku.md) nennt je Zugang den zweiten
-Faktor und die Pflicht.
 
 ## Passwort vergessen { #passwort-vergessen }
 

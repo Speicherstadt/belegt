@@ -27,6 +27,12 @@ Einige Meldungen sind nicht selbsterklärend. Befunde zu Kette, Siegeln und Date
 | Befund zum Mailtext | verändert oder ohne bestätigte Löschung verschwunden |
 | Datei ohne Dokument | liegt seit über einem Tag im Speicher, kein Befund |
 
+??? note "Wie die Siegel funktionieren"
+    - **Siegel:** Die Datenbank legt den Inhalt der Zeile als Text in fester Form mit Formatversion ab; danach ist er unveränderlich.
+    - **Prüfung:** rechnet jedes Siegel aus seinem Dokument nach und gleicht die Tabellen ab.
+    - **Mailtext:** Nur seine Prüfsumme ist versiegelt.
+    - **Ältere Siegel** (vor Migration `0060_siegel_dokumente`) behalten ihren Hash, ihr Text steht als Format 0 daneben.
+
 ### Dateien ohne Dokument
 
 Sie entstehen etwa nach abgebrochener Aufnahme oder wenn bei einer Löschung eine ältere Version vor dem Entfernen
@@ -34,12 +40,6 @@ endete. Belegt löscht sie nicht selbst.
 
 Wer sicher ist, entfernt sie unter dem genannten Namen aus `DOCUMENTS_DIR` oder dem Bucket. Bei S3 braucht der Zugang
 dafür das Recht, den Bucket aufzulisten.
-
-??? note "Wie die Siegel funktionieren"
-    - **Siegel:** Die Datenbank legt den Inhalt der Zeile als Text in fester Form mit Formatversion ab; danach ist er unveränderlich.
-    - **Prüfung:** rechnet jedes Siegel aus seinem Dokument nach und gleicht die Tabellen ab.
-    - **Mailtext:** Nur seine Prüfsumme ist versiegelt.
-    - **Ältere Siegel** (vor Migration `0060_siegel_dokumente`) behalten ihren Hash, ihr Text steht als Format 0 daneben.
 
 ### Datenbankzugriff und Sicherung
 

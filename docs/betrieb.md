@@ -76,6 +76,8 @@ bereit.
     Caddy setzt HSTS mit `includeSubDomains`: Browser öffnen ein Jahr lang jede Subdomain nur über HTTPS. Läuft eine noch
     ohne, nimm `includeSubDomains` heraus. Ohne `DOMAIN` (`localhost`) setzt Caddy kein HSTS, sonst gälte es für alle Ports.
 
+Belegt zu Hause, Caddy auf einem VPS und ein Tunnel dazwischen: [Zu Hause betreiben](zuhause.md).
+
 ### Eigener Proxy, Uploads und Anmeldelimit
 
 - **Vorlage:** `deploy/Caddyfile` für einen eigenen Caddy, mit demselben Block. Rahmen und Inhaltstyp setzt Belegt selbst.
@@ -84,8 +86,6 @@ bereit.
 - **Anmeldeversuche** begrenzt Belegt je Client-Adresse aus der Verbindung.
 - **`X-Forwarded-For`** gilt nur von Proxys aus `BELEGT_TRUSTED_PROXIES` (Adressen oder Netze, mit Komma); dann zählt der rechteste Eintrag, der selbst kein solcher Proxy ist.
 - **Compose** setzt dafür die feste Adresse von Caddy im Netz `proxy`. Für einen eigenen Proxy trägst du seine Adresse ein; ohne Eintrag teilen sich alle einen Zähler.
-
-Belegt zu Hause, Caddy auf einem VPS und ein Tunnel dazwischen: [Zu Hause betreiben](zuhause.md).
 
 ## Was du als Nächstes einschaltest
 

@@ -11,9 +11,9 @@ eine eigene Adresse mit Weiterleitung). Belegt archiviert sie unverändert.
 
 ## Einrichten
 
-1. **Dienst starten:** eigener Prozess (`bun server/smtp.ts`, in Compose mit `--profile journal`) auf `SMTP_PORT` (2525).
-2. **Token anlegen:** ein [API-Token](schnittstelle.md) mit dem Recht schreiben.
-3. **Nur bei Exchange:** vorher `SMTP_JOURNALBERICHTE=exchange` setzen, sonst sind BCC-Empfänger für jeden sichtbar, der die Mail sieht ([Journalberichte](#journalberichte)).
+1. **Nur bei Exchange, vor dem Start:** `SMTP_JOURNALBERICHTE=exchange` in `.env` setzen, sonst sind BCC-Empfänger für jeden sichtbar, der die Mail sieht ([Journalberichte](#journalberichte)). Läuft der Dienst schon, danach neu starten.
+2. **Dienst starten:** eigener Prozess (`bun server/smtp.ts`, in Compose mit `--profile journal`) auf `SMTP_PORT` (2525).
+3. **Token anlegen:** ein [API-Token](schnittstelle.md) mit dem Recht schreiben.
 4. **Mailserver einstellen:** AUTH mit beliebigem Benutzernamen und dem Token als Passwort.
 5. **Empfänger begrenzen** mit `SMTP_EMPFAENGER` (mit Komma getrennt), wenn du möchtest.
 6. **STARTTLS** mit `SMTP_TLS_KEY` und `SMTP_TLS_CERT` einschalten ([Volume einhängen](netz.md#eigene-volumes)).
