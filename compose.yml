@@ -290,7 +290,7 @@ configs:
       for data in /var/lib/postgresql/[0-9]*/docker/PG_VERSION; do
         if [ -e "$$data" ] && [ ! -e "$$PGDATA/PG_VERSION" ]; then
           old="$$(cat "$$data")"
-          echo "Im Volume liegen Daten von PostgreSQL $$old, dieses Image hat eine andere Version. Mit POSTGRES_VERSION=$$old in .env läuft Belegt weiter wie bisher; umziehen: https://belegt.store/betrieb.html#postgres-version" >&2
+          echo "Im Volume liegen Daten von PostgreSQL $$old, dieses Image hat eine andere Version. Mit POSTGRES_VERSION=$$old in .env läuft Belegt weiter wie bisher; umziehen: https://belegt.store/update.html#postgres-version" >&2
           exit 1
         fi
       done

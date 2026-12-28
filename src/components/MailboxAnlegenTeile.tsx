@@ -2,7 +2,7 @@ import { ChevronRight, LoaderCircle } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { m } from "../paraglide/messages.js";
 
-export const POSTFACH_DOKU = "https://belegt.store/eingang.html#postfaecher";
+export const POSTFACH_DOKU = "https://belegt.store/postfaecher.html";
 export const OAUTH = { microsoft: "Microsoft 365", google: "Google" } as const;
 
 /** Start der Anmeldung beim Anbieter; ein leerer Ordner entfällt, der Server nimmt dann INBOX */

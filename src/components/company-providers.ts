@@ -38,7 +38,7 @@ interface ProviderTexts {
 
 const microsoft: ProviderTexts = {
   name: "Microsoft 365",
-  doku: "https://belegt.store/eingang.html#firmenpostfaecher",
+  doku: "https://belegt.store/firmenpostfaecher.html",
   einleitung: m.company_mail_lede,
   dokuText: m.company_mail_docs,
   felder: (vorhanden) => [
@@ -88,7 +88,7 @@ const microsoft: ProviderTexts = {
 
 const google: ProviderTexts = {
   name: "Google Workspace",
-  doku: "https://belegt.store/eingang.html#firmenpostfaecher-google",
+  doku: "https://belegt.store/firmenpostfaecher.html#firmenpostfaecher-google",
   hinweis: m.company_google_untested,
   einleitung: m.company_google_lede,
   dokuText: m.company_google_docs,
