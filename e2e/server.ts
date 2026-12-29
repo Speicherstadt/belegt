@@ -10,20 +10,20 @@ import { createAiSuggestions } from "../server/ai/suggestions.ts";
 import { createApp } from "../server/app.ts";
 import { createPendingArchiveCopies } from "../server/archive-copies/archive-copies.ts";
 import { createAuth } from "../server/auth.ts";
-import { smtpVersender } from "../server/benachrichtigungen/versand.ts";
 import { extractPendingContent } from "../server/content/content.ts";
 import { connectDatabase } from "../server/db/client.ts";
 import { migrateAndGrantPermissions } from "../server/db/migrations.ts";
 import { validateInvoices } from "../server/e-invoice/validation.ts";
 import { sendPendingForwardings } from "../server/forwarding/forwarding.ts";
-import type { Oeffnen } from "../server/mail/abruf.ts";
-import { imapOeffnen } from "../server/mail/imapflow.ts";
+import { openImapMailbox } from "../server/mail/imapflow.ts";
+import type { OpenImapMailbox } from "../server/mail/polling.ts";
 import { smtpServer } from "../server/mail/smtp.ts";
 import { testGoogle, testGoogleUser } from "../server/mail/test-google.ts";
+import { createTestMailboxes } from "../server/mail/test-mailboxes.ts";
 import { testMicrosoft, testUser } from "../server/mail/test-microsoft.ts";
-import { testPostfaecher } from "../server/mail/test-postfach.ts";
 import { createMatchingSuggestions } from "../server/matching/suggestions.ts";
-import { naechsterImport } from "../server/paperless/ausfuehren.ts";
+import { createSmtpSender } from "../server/notifications/smtp.ts";
+import { runNextImport } from "../server/paperless/run-import.ts";
 import { testPaperless } from "../server/paperless/test-paperless.ts";
 import { generatePreviews } from "../server/preview/preview.ts";
 import { generateThumbnails } from "../server/thumbnails/thumbnails.ts";
@@ -75,13 +75,13 @@ const smtp = new SMTPServer({
   },
 });
 await new Promise<void>((ok) => smtp.listen(SMTP_PORT, "127.0.0.1", ok));
-const absender = "belegt@e2e.example";
-const mail = { absender, versender: smtpVersender({ url: `smtp://127.0.0.1:${SMTP_PORT}?tls=nein`, absender }) };
+const sender = "belegt@e2e.example";
+const mail = { sender, sendMail: createSmtpSender({ url: `smtp://127.0.0.1:${SMTP_PORT}?tls=nein`, sender }) };
 /**
  * Postfächer: Hosts unter .test sind nachgebaut (e2e/postfach-zugang.ts), damit „Postfach anlegen“ seine Prüfung
  * besteht; alle anderen gehen ins echte Netz. Fehler haben die Form der Fehler von imapflow.
  */
-const attrappe = testPostfaecher();
+const attrappe = createTestMailboxes();
 const schonGeoeffnet = new Set<string>();
 /**
  * Nachgebautes Microsoft 365 für Firmenpostfächer (e2e/firmenpostfaecher.spec.ts): „gesperrt“ ist in Exchange nicht
@@ -110,30 +110,30 @@ const google = testGoogle([testGoogleUser("gerda", "Gerda Google"), testGoogleUs
   jederSchluessel: true,
 });
 for (const { primaryEmail } of google.stand.users) google.postfach(primaryEmail);
-google.einliefern("gerda@firma.example", google.mailRoh(901), ["INBOX", "Label_1"]);
-google.einliefern("gerda@firma.example", google.mailRoh(902), ["SPAM"]);
+google.einliefern("gerda@firma.example", google.rawEmail(901), ["INBOX", "Label_1"]);
+google.einliefern("gerda@firma.example", google.rawEmail(902), ["SPAM"]);
 const istWorkspace = (url: string, init: RequestInit) =>
   /^https:\/\/(admin|gmail)\.googleapis\.com\//.test(url) || String(init.body).includes("jwt-bearer");
-const oeffnen: Oeffnen = async (zugang) => {
+const oeffnen: OpenImapMailbox = async (zugang) => {
   if (zugang.host === "outlook.office365.com") return microsoft.oeffnen(zugang);
-  if (!zugang.host.endsWith(".test")) return imapOeffnen(zugang);
-  if (zugang.passwort !== POSTFACH_PASSWORT)
+  if (!zugang.host.endsWith(".test")) return openImapMailbox(zugang);
+  if (zugang.password !== POSTFACH_PASSWORT)
     throw Object.assign(new Error("Command failed"), {
       authenticationFailed: true,
       serverResponseCode: "AUTHENTICATIONFAILED",
       responseText: "Invalid credentials",
     });
-  if (!attrappe.konto(zugang.benutzer).ordner.has(zugang.ordner))
+  if (!attrappe.getAccount(zugang.username).folders.has(zugang.folder))
     throw Object.assign(new Error("Command failed"), {
       serverResponseCode: "NONEXISTENT",
-      responseText: `Mailbox doesn't exist: ${zugang.ordner}`,
+      responseText: `Mailbox doesn't exist: ${zugang.folder}`,
     });
-  if (zugang.benutzer.startsWith(POSTFACH_UNTERBROCHEN)) {
-    if (schonGeoeffnet.has(zugang.benutzer))
+  if (zugang.username.startsWith(POSTFACH_UNTERBROCHEN)) {
+    if (schonGeoeffnet.has(zugang.username))
       throw Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
-    schonGeoeffnet.add(zugang.benutzer);
+    schonGeoeffnet.add(zugang.username);
   }
-  return attrappe.oeffnen(zugang);
+  return attrappe.openMailbox(zugang);
 };
 const auth = createAuth({
   db,
@@ -271,7 +271,7 @@ await testPaperless({
   ],
   correspondents: [{ id: 1, name: "Stadtwerke Beispiel" }],
   document_types: [{ id: 1, name: "Rechnung" }],
-  dokumente: [
+  documents: [
     {
       id: 1,
       title: "Strom März",
@@ -293,5 +293,5 @@ await testPaperless({
   ],
 });
 // Statt des Workers: Importe aus Paperless-ngx
-immerWieder(() => naechsterImport({ db, speicher }, { schluessel, importOrdner }));
+immerWieder(() => runNextImport({ db, speicher }, { key: schluessel, importDirectory: importOrdner }));
 console.log(`E2E-Server auf Port ${port}`);

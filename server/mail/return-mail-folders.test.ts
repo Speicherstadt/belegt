@@ -4,7 +4,7 @@ import { canWriteToMailbox } from "../../shared/mailbox-kinds.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { runMailboxActions } from "./run-actions.ts";
-import { mailRoh, testPostfaecher } from "./test-postfach.ts";
+import { createTestMailboxes, rawEmail } from "./test-mailboxes.ts";
 
 it("legt nur in Arten von Postfächern ab, in die Belegt schreiben darf", () => {
   expect(canWriteToMailbox({ art: "imap" })).toBe(true);
@@ -14,7 +14,7 @@ it("legt nur in Arten von Postfächern ab, in die Belegt schreiben darf", () => 
 
 /* Zurücklegen in ein Postfach, aus dem Belegt alle Ordner abholt, auch „Aus dem Archiv“, und danach löscht oder verschiebt */
 describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Postgres", () => {
-  const p = testPostfaecher();
+  const p = createTestMailboxes();
   const ZIEL = "Aus dem Archiv";
   const LOESCHEN = { aktion: "loeschen", loeschenBestaetigt: true };
   let t: Awaited<ReturnType<typeof testApp>>;
@@ -28,7 +28,7 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Po
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
   async function source(benutzer: string, folders: string[], action: Record<string, unknown>) {
-    for (const f of folders) p.konto(benutzer).ordner.set(f, p.neuerOrdner());
+    for (const f of folders) p.getAccount(benutzer).folders.set(f, p.createFolder());
     const { body } = await request("/api/quellen", {
       name: benutzer,
       host: "imap.example.org",
@@ -51,13 +51,13 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Po
     request(`/api/dokumente/${id}/zuruecklegen`, { quelleId, ordner });
   const poll = async (id: string) => (await request(`/api/quellen/${id}/abrufen`)).body;
   const later = (id: string) =>
-    runMailboxActions({ db: t.db, speicher: t.speicher }, t.schluessel, id, p.oeffnen, {
+    runMailboxActions({ db: t.db, speicher: t.speicher }, t.schluessel, id, p.openMailbox, {
       now: new Date(Date.now() + 100 * 3_600_000),
     });
-  const folder = (user: string, name = ZIEL) => [...(p.konto(user).ordner.get(name)?.mails.values() ?? [])];
+  const folder = (user: string, name = ZIEL) => [...(p.getAccount(user).folders.get(name)?.messages.values() ?? [])];
 
   beforeAll(async () => {
-    t = await testApp({ openMailbox: p.oeffnen });
+    t = await testApp({ openMailbox: p.openMailbox });
     cookie = (await t.registrieren("anna@example.org")).cookie;
   });
   afterAll(() => t?.aufraeumen());
@@ -68,29 +68,29 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Po
   ])("holt „Aus dem Archiv“ mit ab, nimmt die Mail nicht neu auf und %s sie nicht", async (art, action) => {
     const user = `alle-${art}@example.org`;
     const quelle = await source(user, ["Erledigt"], action);
-    const raw = mailRoh(1, art);
+    const raw = rawEmail(1, art);
     const id = await archive(raw);
     expect((await giveBack(id, quelle)).status).toBe(201);
     // Auch eine andere Mail in diesem Ordner archiviert Belegt nur; im Posteingang läuft die Aktion weiter
-    p.einliefern(user, mailRoh(2, art), ZIEL);
-    p.einliefern(user, mailRoh(3, art));
+    p.deliver(user, rawEmail(2, art), ZIEL);
+    p.deliver(user, rawEmail(3, art));
     expect(await poll(quelle)).toMatchObject({ neu: 2, doppelt: 1, fehler: null });
     expect(await later(quelle)).toEqual({ ausgefuehrt: 1, entfallen: 0, fehler: 0 });
-    expect(folder(user).map((m) => sha256Of(m.roh))).toEqual([sha256Of(raw), sha256Of(mailRoh(2, art))]);
+    expect(folder(user).map((m) => sha256Of(m.raw))).toEqual([sha256Of(raw), sha256Of(rawEmail(2, art))]);
     expect(folder(user, "INBOX")).toHaveLength(0);
   });
 
   it("behandelt nachgeholte Mails in „Aus dem Archiv“ wie neue: nicht neu aufnehmen, nicht löschen", async () => {
     const user = "alle-nachgeholt@example.org";
     const quelle = await source(user, [], LOESCHEN);
-    const returned = mailRoh(1, "nachgeholt");
-    const other = mailRoh(2, "nachgeholt");
-    const inbox = mailRoh(3, "nachgeholt");
+    const returned = rawEmail(1, "nachgeholt");
+    const other = rawEmail(2, "nachgeholt");
+    const inbox = rawEmail(3, "nachgeholt");
     expect((await giveBack(await archive(returned), quelle)).status).toBe(201);
-    p.einliefern(user, other, ZIEL);
-    p.einliefern(user, inbox);
-    const { gesperrt, ordner } = p.konto(user);
-    for (const o of ordner.values()) for (const m of o.mails.values()) gesperrt.add(m.roh);
+    p.deliver(user, other, ZIEL);
+    p.deliver(user, inbox);
+    const { gesperrt, folders: ordner } = p.getAccount(user);
+    for (const o of ordner.values()) for (const m of o.messages.values()) gesperrt.add(m.raw);
     expect(await poll(quelle)).toMatchObject({ neu: 0, doppelt: 0, refused: 3 });
     gesperrt.clear();
     expect(await poll(quelle)).toEqual({ neu: 2, doppelt: 1, anhaengeVorhanden: 0, fehler: null });
@@ -102,9 +102,9 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Po
   it("lässt in „Aus dem Archiv“ auch entfallen, was dort schon vorgemerkt war", async () => {
     const user = "alle-vorgemerkt@example.org";
     const quelle = await source(user, [ZIEL], LOESCHEN);
-    p.einliefern(user, mailRoh(6, "vorgemerkt"));
+    p.deliver(user, rawEmail(6, "vorgemerkt"));
     await poll(quelle);
-    p.einliefern(user, mailRoh(6, "vorgemerkt"), ZIEL);
+    p.deliver(user, rawEmail(6, "vorgemerkt"), ZIEL);
     await t.sql`update postfach_mails set ordner = ${ZIEL} where quelle_id = ${quelle}`;
     expect(await later(quelle)).toEqual({ ausgefuehrt: 0, entfallen: 1, fehler: 0 });
     expect(folder(user)).toHaveLength(1);
@@ -112,22 +112,22 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Po
 
   it("erkennt „Aus dem Archiv“ unter dem Präfix des Servers, aber keinen gleichnamigen Unterordner", async () => {
     const user = "alle-praefix@example.org";
-    p.konto(user).praefix = "Mail/";
+    p.getAccount(user).praefix = "Mail/";
     const own = `Mail/${ZIEL}`;
     const other = `Mail/Projekte/${ZIEL}`;
     const quelle = await source(user, [other], LOESCHEN);
-    const id = await archive(mailRoh(8, "praefix"));
+    const id = await archive(rawEmail(8, "praefix"));
     expect(await giveBack(id, quelle)).toMatchObject({ status: 201, body: { ordner: own } });
     // Auch ausdrücklich gewählt; aus dem Unterordner löscht Belegt dagegen
     expect(await giveBack(id, quelle, own)).toMatchObject({ status: 200, body: { ergebnis: "vorhanden" } });
     expect((await giveBack(id, quelle, other)).status).toBe(409);
-    p.einliefern(user, mailRoh(9, "praefix"), own);
-    p.einliefern(user, mailRoh(10, "praefix"), other);
+    p.deliver(user, rawEmail(9, "praefix"), own);
+    p.deliver(user, rawEmail(10, "praefix"), other);
     expect(await poll(quelle)).toMatchObject({ neu: 2, doppelt: 1, fehler: null });
     // Von früher vorgemerkt, als noch keine Regel für den Ordner galt
     await t.sql`update postfach_mails set ordner = ${own} where quelle_id = ${quelle}`;
     expect(await later(quelle)).toEqual({ ausgefuehrt: 0, entfallen: 1, fehler: 0 });
-    p.einliefern(user, mailRoh(11, "praefix"), other);
+    p.deliver(user, rawEmail(11, "praefix"), other);
     await poll(quelle);
     expect(await later(quelle)).toEqual({ ausgefuehrt: 1, entfallen: 0, fehler: 0 });
     expect(folder(user, own)).toHaveLength(2);
@@ -136,11 +136,11 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Po
   it("erkennt „Aus dem Archiv“ auch in anderer Schreibweise", async () => {
     const user = "alle-schreibweise@example.org";
     const quelle = await source(user, ["Aus dem archiv"], LOESCHEN);
-    p.einliefern(user, mailRoh(12, "schreibweise"), "Aus dem archiv");
+    p.deliver(user, rawEmail(12, "schreibweise"), "Aus dem archiv");
     expect(await poll(quelle)).toMatchObject({ neu: 1, fehler: null });
     expect(await later(quelle)).toEqual({ ausgefuehrt: 0, entfallen: 0, fehler: 0 });
     expect(folder(user, "Aus dem archiv")).toHaveLength(1);
-    const id = await archive(mailRoh(13, "schreibweise"));
+    const id = await archive(rawEmail(13, "schreibweise"));
     expect((await giveBack(id, quelle, "Aus dem archiv")).status).toBe(201);
   });
 
@@ -150,8 +150,8 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Po
     const bare = (from: string, text: string) => Buffer.from(`From: ${from}\r\nTo: b@example.org\r\n\r\n${text}`);
     const id = await archive(bare("a@example.org", "leer"));
     expect((await giveBack(id, quelle)).status).toBe(201);
-    p.einliefern(user, bare("scanner@example.org", "fremd"));
-    p.einliefern(user, bare("a@example.org", "leer, vom Server ergänzt"));
+    p.deliver(user, bare("scanner@example.org", "fremd"));
+    p.deliver(user, bare("a@example.org", "leer, vom Server ergänzt"));
     expect(await poll(quelle)).toMatchObject({ neu: 2, fehler: null });
     expect(await later(quelle)).toEqual({ ausgefuehrt: 1, entfallen: 0, fehler: 0 });
     expect(folder(user, "INBOX")).toHaveLength(1);
@@ -160,8 +160,9 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Po
   it("rührt eine zurückgelegte Mail nicht an, die der Server ganz umschreibt, solange sie in „Aus dem Archiv“ liegt", async () => {
     const user = "alle-umgeschrieben@example.org";
     const quelle = await source(user, [], LOESCHEN);
-    const id = await archive(mailRoh(7, "ganz"));
-    p.konto(user).umschreiben = () => Buffer.from("Message-ID: <neu@server>\r\nSubject: anders\r\n\r\nanderer Text");
+    const id = await archive(rawEmail(7, "ganz"));
+    p.getAccount(user).umschreiben = () =>
+      Buffer.from("Message-ID: <neu@server>\r\nSubject: anders\r\n\r\nanderer Text");
     expect((await giveBack(id, quelle)).body).toMatchObject({ ergebnis: "abgelegt", unveraendert: null });
     expect(await poll(quelle)).toMatchObject({ neu: 1, fehler: null });
     expect(await later(quelle)).toEqual({ ausgefuehrt: 0, entfallen: 0, fehler: 0 });
@@ -172,8 +173,8 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Po
     const user = "alle-sperre@example.org";
     const quelle = await source(user, ["Projekte", "Notizen", "Erledigt"], { aktion: "verschieben", ziel: "Erledigt" });
     await poll(quelle);
-    p.konto(user).ordner.set("Neu angelegt", p.neuerOrdner());
-    const id = await archive(mailRoh(3, "sperre"));
+    p.getAccount(user).folders.set("Neu angelegt", p.createFolder());
+    const id = await archive(rawEmail(3, "sperre"));
     for (const name of ["INBOX", "Projekte", "Neu angelegt"]) {
       const { status, body } = await giveBack(id, quelle, name);
       expect(status, name).toBe(409);
@@ -188,14 +189,14 @@ describe.skipIf(!testDatenbankUrl)("Mail zurücklegen bei allen Ordnern gegen Po
   it("rührt eine umgeschriebene Mail nicht an, wenn Belegt vor dem Protokoll abstürzt", async () => {
     const user = "alle-absturz@example.org";
     const quelle = await source(user, [ZIEL], LOESCHEN);
-    const raw = mailRoh(4, "absturz");
+    const raw = rawEmail(4, "absturz");
     const rewritten = Buffer.concat([Buffer.from("X-Server: umgeschrieben\r\n"), raw]);
     const id = await archive(raw);
-    p.einliefern(user, rewritten, ZIEL);
+    p.deliver(user, rewritten, ZIEL);
     await t.sql`insert into zurueckgelegte_mails (dokument_id, host, benutzer, ordner, sha256, ergebnis)
                 values (${id}, 'imap.example.org', ${user}, ${ZIEL}, ${sha256Of(raw)}, 'laeuft')`;
     // Ob es dieselbe ist, steht nicht fest: Belegt archiviert sie lieber noch einmal, als sie auszulassen
-    p.einliefern(user, mailRoh(5, "absturz"));
+    p.deliver(user, rawEmail(5, "absturz"));
     expect(await poll(quelle)).toMatchObject({ neu: 2, fehler: null });
     expect(await later(quelle)).toEqual({ ausgefuehrt: 1, entfallen: 0, fehler: 0 });
     expect(folder(user)).toHaveLength(1);

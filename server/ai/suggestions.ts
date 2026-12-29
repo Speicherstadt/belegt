@@ -3,7 +3,7 @@ import { contentForDocument, documentText, READABLE_MIME_TYPES } from "../conten
 import type { Database } from "../db/client.ts";
 import { aiSuggestionsTable, correspondentsTable, documentTypesTable, tags } from "../db/schema.ts";
 import { LEGACY_OFFICE_MIME_TYPES } from "../documents/mime-type.ts";
-import { mailZuDokument } from "../mail/import.ts";
+import { loadDocumentMail } from "../mail/mail-import.ts";
 import { type AiConfig, askAi, type FetchFn, ModelSuggestion } from "./ai.ts";
 
 const LEGACY_OFFICE_TYPES = sql`array[${sql.join(
@@ -71,7 +71,7 @@ export async function createAiSuggestions(
   for (const d of pending) {
     try {
       const [mail, content, text] = await Promise.all([
-        mailZuDokument(db, d.id),
+        loadDocumentMail(db, d.id),
         contentForDocument(db, d.id),
         documentText(db, d.id, 0, 6000),
       ]);

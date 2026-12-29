@@ -8,41 +8,41 @@ import { withoutForwardedBcc } from "./mail-head.ts";
  * Datei gemeint ist.
  */
 
-export interface Person {
+export interface MailAddress {
   name: string;
-  adresse: string;
+  address: string;
 }
 
-export interface Anhang {
-  dateiname: string | null;
+export interface MailAttachment {
+  fileName: string | null;
   /** Inhalt des Anhangs, für die Aufnahme als eigenes Dokument */
   bytes: Uint8Array;
   mimeType: string;
-  groesse: number;
+  size: number;
   sha256: string;
   /** im Text eingebettet (Content-ID), etwa ein Logo */
-  eingebettet: boolean;
+  embedded: boolean;
 }
 
-export interface Mail {
+export interface ParsedMail {
   /** SHA-256 der Rohdaten */
   sha256: string;
-  von: Person | null;
-  an: Person[];
-  kopie: Person[];
+  from: MailAddress | null;
+  to: MailAddress[];
+  cc: MailAddress[];
   /** „Reply-To“ */
-  antwortAn: Person[];
-  betreff: string;
+  antwortAn: MailAddress[];
+  subject: string;
   /** Sendezeit als ISO 8601; null, wenn der Kopf fehlt oder kein Datum ist */
-  datum: string | null;
+  date: string | null;
   messageId: string | null;
-  antwortAuf: string | null;
+  inReplyTo: string | null;
   /** Message-IDs aus References, für den Verlauf einer Unterhaltung */
-  verweise: string[];
+  references: string[];
   text: string;
   /** HTML-Teil, wie er in der Mail steht; leer ohne */
   html: string;
-  anhaenge: Anhang[];
+  attachments: MailAttachment[];
   /** Was von der Mail nicht gelesen ist und warum, für das Log; nennt nie Inhalt der Mail. null: alles gelesen */
   ungelesen: string | null;
   /** false: Die Mail lässt sich nicht zerlegen, gelesen ist höchstens ihr Kopf */
@@ -63,36 +63,37 @@ const MAX_TEXT_BYTES = 200_000;
 const MAX_KOPF = 1024 * 1024;
 
 /** Postgres speichert U+0000 nicht in text; in Kopf und Text einer Mail trägt es nichts */
-const ohneNull = <T extends string | null | undefined>(wert: T): T => wert?.replaceAll("\u0000", "") as T;
+const withoutNullCharacters = <T extends string | null | undefined>(value: T): T =>
+  value?.replaceAll("\u0000", "") as T;
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
-type Adresse = { name: string; address?: string; group?: Adresse[] };
+type ParsedAddress = { name: string; address?: string; group?: ParsedAddress[] };
 
 /** Gruppen („Team: a@x, b@y;“) aufgelöst, ohne Einträge ohne Adresse */
-function personen(liste: Adresse[] | undefined): Person[] {
-  return (liste ?? []).flatMap((a) =>
+function parseAddresses(addresses: ParsedAddress[] | undefined): MailAddress[] {
+  return (addresses ?? []).flatMap((a) =>
     a.group
-      ? personen(a.group)
+      ? parseAddresses(a.group)
       : a.address
-        ? [{ name: ohneNull(a.name), adresse: ohneNull(a.address).toLowerCase() }]
+        ? [{ name: withoutNullCharacters(a.name), address: withoutNullCharacters(a.address).toLowerCase() }]
         : [],
   );
 }
 
-function isoDatum(wert: string | undefined): string | null {
-  if (!wert) return null;
-  const zeit = Date.parse(wert);
-  if (Number.isNaN(zeit)) return null;
+function isoDate(value: string | undefined): string | null {
+  if (!value) return null;
+  const time = Date.parse(value);
+  if (Number.isNaN(time)) return null;
   // Jahre außerhalb von 0 bis 9999 schreibt toISOString sechsstellig (+010000-…), das nimmt Postgres nicht an, das Jahr 0 auch nicht; ein
   // solches Datum ist ohnehin nicht echt, die Mail kommt trotzdem ins Archiv
-  const iso = new Date(zeit).toISOString();
+  const iso = new Date(time).toISOString();
   return /^(?!0000)\d{4}-/.test(iso) ? iso : null;
 }
 
 /** Message-IDs aus einem Kopf wie References: „<a@x> <b@y>“ */
-function messageIds(wert: string | undefined): string[] {
-  return ohneNull(wert)?.match(/<[^<>\s]+>/g) ?? [];
+function messageIds(value: string | undefined): string[] {
+  return withoutNullCharacters(value)?.match(/<[^<>\s]+>/g) ?? [];
 }
 
 // Benannte Zeichen von HTML 4 für U+00A0 bis U+00FF, in dieser Reihenfolge (HTML 4.01, Abschnitt 24.2)
@@ -104,7 +105,7 @@ const LATIN1 =
   "ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc " +
   "uuml yacute thorn yuml";
 
-const ZEICHEN: Record<string, string> = {
+const ENTITIES: Record<string, string> = {
   ...Object.fromEntries(LATIN1.split(" ").map((n, i) => [n, String.fromCodePoint(0xa0 + i)])),
   amp: "&",
   lt: "<",
@@ -126,25 +127,25 @@ const ZEICHEN: Record<string, string> = {
 };
 
 /** Zeichenreferenzen in einem Durchgang, damit „&amp;uuml;“ zu „&uuml;“ wird; Unbekanntes bleibt stehen */
-function zeichenAufloesen(html: string): string {
-  return html.replace(/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([A-Za-z][A-Za-z0-9]*));/g, (roh, dez, hex, name) => {
-    if (name) return ZEICHEN[name] ?? roh;
-    const code = dez ? Number(dez) : Number.parseInt(hex, 16);
-    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : roh;
+function decodeEntities(html: string): string {
+  return html.replace(/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([A-Za-z][A-Za-z0-9]*));/g, (raw, decimal, hex, name) => {
+    if (name) return ENTITIES[name] ?? raw;
+    const code = decimal ? Number(decimal) : Number.parseInt(hex, 16);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : raw;
   });
 }
 
 /** Text der Mail; ohne Textteil aus dem HTML, ohne Tags und Skripte */
-function klartext(text: string | undefined, html: string | undefined): string {
+function plainText(text: string | undefined, html: string | undefined): string {
   if (text?.trim()) return text.trim();
   if (!html) return "";
   // Ein Skript ohne Ende reicht bis zum Schluss, und Tags gibt es nur bis zum letzten „>“: So sucht kein Ausdruck von
   // jeder Stelle aus vergeblich bis ans Ende
   const ohneSkripte = html.replace(/<(script|style)[\s\S]*?(?:<\/\1>|$)/gi, " ");
   const ende = ohneSkripte.lastIndexOf(">") + 1;
-  const ohneTags = ohneSkripte.slice(0, ende).replace(/<[^>]+>/g, " ") + ohneSkripte.slice(ende);
+  const withoutTags = ohneSkripte.slice(0, ende).replace(/<[^>]+>/g, " ") + ohneSkripte.slice(ende);
   // erst nach den Tags, sonst würde „&lt;b&gt;“ als Tag entfernt; &nbsp; wird zu U+00A0 und fällt unter \s
-  return zeichenAufloesen(ohneTags).replace(/\s+/g, " ").trim();
+  return decodeEntities(withoutTags).replace(/\s+/g, " ").trim();
 }
 
 /** Der Anfang eines Textes, höchstens MAX_TEXT_BYTES und ohne angeschnittenes Zeichen am Ende */
@@ -153,44 +154,44 @@ const textStart = (text: string) =>
   new TextDecoder().decode(Buffer.from(text.slice(0, MAX_TEXT_BYTES)).subarray(0, MAX_TEXT_BYTES), { stream: true });
 
 /** Eine Angabe für eine Spalte mit Index; null, wenn sie dafür zu lang ist */
-const kurz = (wert: string | null | undefined) => (wert && Buffer.byteLength(wert) <= MAX_ZEILE ? wert : null);
+const kurz = (value: string | null | undefined) => (value && Buffer.byteLength(value) <= MAX_ZEILE ? value : null);
 
-async function zerlegen(roh: Uint8Array): Promise<Mail> {
-  const mail = await PostalMime.parse(roh, { attachmentEncoding: "arraybuffer" });
-  const von = personen(mail.from ? [mail.from as Adresse] : [])[0] ?? null;
+async function zerlegen(raw: Uint8Array): Promise<ParsedMail> {
+  const mail = await PostalMime.parse(raw, { attachmentEncoding: "arraybuffer" });
+  const sender = parseAddresses(mail.from ? [mail.from as ParsedAddress] : [])[0] ?? null;
   const messageId = messageIds(mail.messageId)[0] ?? null;
-  const ganzerText = klartext(
-    withoutForwardedBcc(ohneNull(mail.text) ?? ""),
-    withoutForwardedBcc(ohneNull(mail.html) ?? ""),
+  const ganzerText = plainText(
+    withoutForwardedBcc(withoutNullCharacters(mail.text) ?? ""),
+    withoutForwardedBcc(withoutNullCharacters(mail.html) ?? ""),
   );
   const text = textStart(ganzerText);
   const ungelesen = [
-    von && !kurz(von.adresse) && "Absender (zu lang)",
+    sender && !kurz(sender.address) && "Absender (zu lang)",
     messageId && !kurz(messageId) && "Message-ID (zu lang)",
     text.length < ganzerText.length && "Text nach dem Anfang",
   ].filter(Boolean);
   return {
-    sha256: sha256(roh),
-    von: von && kurz(von.adresse) ? von : null,
-    an: personen(mail.to as Adresse[] | undefined),
-    kopie: personen(mail.cc as Adresse[] | undefined),
-    antwortAn: personen(mail.replyTo as Adresse[] | undefined),
-    betreff: ohneNull(mail.subject)?.trim().slice(0, MAX_NAME) ?? "",
-    datum: isoDatum(mail.date),
+    sha256: sha256(raw),
+    from: sender && kurz(sender.address) ? sender : null,
+    to: parseAddresses(mail.to as ParsedAddress[] | undefined),
+    cc: parseAddresses(mail.cc as ParsedAddress[] | undefined),
+    antwortAn: parseAddresses(mail.replyTo as ParsedAddress[] | undefined),
+    subject: withoutNullCharacters(mail.subject)?.trim().slice(0, MAX_NAME) ?? "",
+    date: isoDate(mail.date),
     messageId: kurz(messageId),
-    antwortAuf: messageIds(mail.inReplyTo)[0] ?? null,
-    verweise: messageIds(mail.references),
+    inReplyTo: messageIds(mail.inReplyTo)[0] ?? null,
+    references: messageIds(mail.references),
     text,
     html: mail.html ?? "",
-    anhaenge: mail.attachments.map((a) => {
+    attachments: mail.attachments.map((a) => {
       const bytes = typeof a.content === "string" ? new TextEncoder().encode(a.content) : new Uint8Array(a.content);
       return {
-        dateiname: ohneNull(a.filename)?.slice(0, MAX_NAME) ?? null,
+        fileName: withoutNullCharacters(a.filename)?.slice(0, MAX_NAME) ?? null,
         bytes,
-        mimeType: ohneNull(a.mimeType),
-        groesse: bytes.byteLength,
+        mimeType: withoutNullCharacters(a.mimeType),
+        size: bytes.byteLength,
         sha256: sha256(bytes),
-        eingebettet: a.disposition === "inline" && Boolean(a.contentId),
+        embedded: a.disposition === "inline" && Boolean(a.contentId),
       };
     }),
     ungelesen: ungelesen.join(", ") || null,
@@ -199,28 +200,28 @@ async function zerlegen(roh: Uint8Array): Promise<Mail> {
 }
 
 /** Der Kopf bis zur ersten Leerzeile, höchstens MAX_KOPF */
-export function kopfVon(roh: Uint8Array): Uint8Array {
+export function kopfVon(raw: Uint8Array): Uint8Array {
   // latin1 bildet jedes Byte auf genau ein Zeichen ab
-  const anfang = Buffer.from(roh.subarray(0, MAX_KOPF)).toString("latin1");
+  const anfang = Buffer.from(raw.subarray(0, MAX_KOPF)).toString("latin1");
   const leerzeile = /\r?\n\r?\n/.exec(anfang);
-  return roh.subarray(0, leerzeile ? leerzeile.index : MAX_KOPF);
+  return raw.subarray(0, leerzeile ? leerzeile.index : MAX_KOPF);
 }
 
 /** Eine Mail ohne Angaben: nur das Original zählt */
-export const ohneAngaben = (roh: Uint8Array, ungelesen: string): Mail => ({
-  sha256: sha256(roh),
-  von: null,
-  an: [],
-  kopie: [],
+export const ohneAngaben = (raw: Uint8Array, ungelesen: string): ParsedMail => ({
+  sha256: sha256(raw),
+  from: null,
+  to: [],
+  cc: [],
   antwortAn: [],
-  betreff: "",
-  datum: null,
+  subject: "",
+  date: null,
   messageId: null,
-  antwortAuf: null,
-  verweise: [],
+  inReplyTo: null,
+  references: [],
   text: "",
   html: "",
-  anhaenge: [],
+  attachments: [],
   ungelesen,
   zerlegt: false,
 });
@@ -233,18 +234,18 @@ export const outOfMemory = (err: unknown) => err instanceof RangeError && /memor
  * Angaben aus ihrem Kopf, sonst keine; archiviert wird sie in jedem Fall. Wirft nur, wenn gerade der Arbeitsspeicher
  * fehlt: Später lässt sich dieselbe Mail ganz lesen
  */
-export async function emlLesen(roh: Uint8Array): Promise<Mail> {
+export async function parseEml(raw: Uint8Array): Promise<ParsedMail> {
   try {
-    return await zerlegen(roh);
+    return await zerlegen(raw);
   } catch (err) {
     if (outOfMemory(err)) throw err;
     const grund = `Text und Anhänge (${(err as { code?: string }).code ?? "nicht zerlegbar"})`;
     try {
-      const kopf = await zerlegen(kopfVon(roh));
-      return { ...kopf, sha256: sha256(roh), text: "", html: "", anhaenge: [], ungelesen: grund, zerlegt: false };
+      const kopf = await zerlegen(kopfVon(raw));
+      return { ...kopf, sha256: sha256(raw), text: "", html: "", attachments: [], ungelesen: grund, zerlegt: false };
     } catch (kopfFehler) {
       if (outOfMemory(kopfFehler)) throw kopfFehler;
-      return ohneAngaben(roh, `alle Angaben und ${grund}`);
+      return ohneAngaben(raw, `alle Angaben und ${grund}`);
     }
   }
 }

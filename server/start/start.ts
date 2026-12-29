@@ -13,7 +13,7 @@ import type { Database } from "../db/client.ts";
 import { runWithoutJit } from "../db/run-without-jit.ts";
 import { mailboxSourcesTable, startTilesTable } from "../db/schema.ts";
 import { missingMails } from "../mail/missing-mails.ts";
-import { laeufeListen as listImportRuns } from "../paperless/laeufe.ts";
+import { listImportRuns } from "../paperless/import-runs.ts";
 
 /*
  * Zahlen für die Startseite (docs/einordnen.md#startseite). Gelöschte Dokumente zählen nirgends als aktiv. Der Prüfer

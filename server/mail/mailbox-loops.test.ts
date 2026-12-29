@@ -6,8 +6,8 @@ const { sync, abruf } = vi.hoisted(() => ({
   abruf: vi.fn((): Promise<Record<string, object>> => new Promise<never>(() => {})),
 }));
 vi.mock("./company-mailboxes.ts", () => ({ syncCompanyMailboxes: sync }));
-vi.mock("./abruf.ts", () => ({ alleAbrufen: abruf }));
-vi.mock("./imapflow.ts", () => ({ imapOeffnen: vi.fn() }));
+vi.mock("./polling.ts", () => ({ pollAllMailboxes: abruf }));
+vi.mock("./imapflow.ts", () => ({ openImapMailbox: vi.fn() }));
 afterEach(() => vi.restoreAllMocks());
 
 it("gleicht die Firmenpostfächer weiter ab, auch nach einem Fehler, solange ein langer Abruf noch läuft", async () => {

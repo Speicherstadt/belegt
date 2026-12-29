@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { testDatenbankUrl } from "../test-db.ts";
-import { alleAbrufen } from "./abruf.ts";
 import { syncCompanyMailboxes } from "./company-mailboxes.ts";
+import { pollAllMailboxes } from "./polling.ts";
 import { companyTest } from "./test-company.ts";
 
 /* Was sich am Firmenzugang nach dem Einrichten ändert: Mandant, Geheimnis, Postfächer, Entfernen */
@@ -12,8 +12,8 @@ describe.skipIf(!testDatenbankUrl)("Firmenzugang ändern und entfernen", () => {
   it("bindet jeden Ordner für Gesendetes an, wenn das Postfach mehrere hat", async () => {
     c.ms.postfach("anna@firma.example", { gesendet: "Sent Messages" });
     await einrichten();
-    c.ms.einliefern("anna@firma.example", c.ms.mailRoh(1), "Gesendete Elemente");
-    c.ms.einliefern("anna@firma.example", c.ms.mailRoh(2), "Sent Messages");
+    c.ms.einliefern("anna@firma.example", c.ms.rawEmail(1), "Gesendete Elemente");
+    c.ms.einliefern("anna@firma.example", c.ms.rawEmail(2), "Sent Messages");
     expect(await (await verbinden("anna@firma.example", ["gesendet"])).json()).toEqual({
       ordner: ["Gesendete Elemente", "Sent Messages"],
     });
@@ -38,7 +38,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenzugang ändern und entfernen", () => {
   /** Bindet Annas Posteingang an, mit einer protokollierten Aktion: Entfernen geht dann nicht mehr, nur Deaktivieren */
   const mitProtokoll = async () => {
     await einrichten();
-    c.ms.einliefern("anna@firma.example", c.ms.mailRoh(1));
+    c.ms.einliefern("anna@firma.example", c.ms.rawEmail(1));
     await verbinden("anna@firma.example", ["posteingang"]);
     const id = (await c.t.sql`select id from quellen`)[0]!.id as string;
     await senden("POST", `/api/quellen/${id}/aktion`, { aktion: "gelesen" });
@@ -79,18 +79,18 @@ describe.skipIf(!testDatenbankUrl)("Firmenzugang ändern und entfernen", () => {
     "beendet den laufenden Abruf bald, wenn das Postfach %s",
     async (art) => {
       await einrichten();
-      for (const n of [1, 2, 3]) c.ms.einliefern("bernd@firma.example", c.ms.mailRoh(n));
+      for (const n of [1, 2, 3]) c.ms.einliefern("bernd@firma.example", c.ms.rawEmail(n));
       await verbinden("bernd@firma.example", ["posteingang"]);
       const [q] = await c.t.sql`select id from quellen`;
-      await alleAbrufen(
+      await pollAllMailboxes(
         c.t,
         c.t.schluessel,
         async (z) => {
           const p = await c.ms.oeffnen(z);
           return {
             ...p,
-            async *neue(seit: number) {
-              for await (const m of p.neue(seit)) {
+            async *messagesAfter(seit: number) {
+              for await (const m of p.messagesAfter(seit)) {
                 yield m;
                 if (m.uid !== 1) continue;
                 if (art === "verschwindet") {
@@ -105,7 +105,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenzugang ändern und entfernen", () => {
             },
           };
         },
-        { abfragen: c.ms.abfragen },
+        { fetchRequest: c.ms.abfragen },
       );
       expect(await anzahl("mails")).toBe(1);
       expect((await c.t.sql`select letzter_fehler from quellen`)[0]!.letzter_fehler).toBe(
@@ -117,20 +117,20 @@ describe.skipIf(!testDatenbankUrl)("Firmenzugang ändern und entfernen", () => {
   it("ruft ein Postfach nicht mehr ab, das in derselben Runde vorher deaktiviert wurde", async () => {
     await einrichten();
     for (const wer of ["anna", "bernd"]) {
-      c.ms.einliefern(`${wer}@firma.example`, c.ms.mailRoh(1, wer));
+      c.ms.einliefern(`${wer}@firma.example`, c.ms.rawEmail(1, wer));
       await verbinden(`${wer}@firma.example`, ["posteingang"]);
     }
     const geoeffnet: string[] = [];
-    await alleAbrufen(
+    await pollAllMailboxes(
       c.t,
       c.t.schluessel,
       async (z) => {
-        geoeffnet.push(z.benutzer);
-        for (const q of await c.t.sql`select id from quellen where benutzer <> ${z.benutzer}`)
+        geoeffnet.push(z.username);
+        for (const q of await c.t.sql`select id from quellen where benutzer <> ${z.username}`)
           await senden("POST", `/api/quellen/${q.id}/deaktivieren`);
         return c.ms.oeffnen(z);
       },
-      { abfragen: c.ms.abfragen },
+      { fetchRequest: c.ms.abfragen },
     );
     expect(geoeffnet).toHaveLength(1);
     expect(await anzahl("mails")).toBe(1);
@@ -159,7 +159,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenzugang ändern und entfernen", () => {
     const neu = (await laden()).postfaecher.find((p) => p.name === "Nachfolge")!;
     const res = await senden("POST", `/api/firmenpostfaecher/${neu.id}/verbinden`, { ordner: ["posteingang"] });
     expect(res.status).toBe(201);
-    c.ms.einliefern("bernd@firma.example", c.ms.mailRoh(9));
+    c.ms.einliefern("bernd@firma.example", c.ms.rawEmail(9));
     await abrufen();
     expect(await anzahl("mails")).toBe(1);
   });

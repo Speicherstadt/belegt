@@ -12,20 +12,20 @@ import { learnedSuggestionFor, restrictLearnedSuggestionToScope } from "../learn
 import { excludePreviouslySuggested } from "../learning/suggestion-order.ts";
 import { journalReportOf, listDeliveries } from "../mail/deliveries.ts";
 import { isEmptyMail } from "../mail/empty-mail.ts";
-import { importieren, mailZuDokument } from "../mail/import.ts";
 import { readJournalReport } from "../mail/journal-report.ts";
+import { importMail, loadDocumentMail } from "../mail/mail-import.ts";
 import { mailWithheld, WITHHELD } from "../mail/original-access.ts";
-import {
-  aktivSetzen,
-  RegelEingabe,
-  anlegen as regelAnlegen,
-  listenMitOrdnung as regelnListen,
-  vorschlag,
-} from "../mail/regeln.ts";
 import { MailReturnError, MailReturnInput, returnMail } from "../mail/return-mail.ts";
+import {
+  createMailRule,
+  listMailRulesWithOrganization,
+  MailRuleInput,
+  setMailRuleActive,
+  suggestMailRule,
+} from "../mail/rules.ts";
 import { matchingSuggestionFor } from "../matching/suggestions.ts";
 import { isConflictError, restrictSuggestionToScope } from "../organization/catalog.ts";
-import { importVorschlagZu } from "../paperless/kern.ts";
+import { loadImportSuggestion } from "../paperless/import-document.ts";
 
 import { accessReporter } from "./access-log.ts";
 import { type App, type AppEnvironment, akteur, encodeFileName, Id, isOwner, MAX_UPLOAD, readForm } from "./common.ts";
@@ -39,7 +39,7 @@ function mailImportRoute(app: App, umgebung: AppEnvironment) {
       if (!(datei instanceof File)) return c.json({ fehler: "Feld „datei“ fehlt (.eml oder MBOX)" }, 400);
       const bytes = new Uint8Array(await datei.arrayBuffer());
       if (isEmptyMail(bytes)) return c.json({ fehler: "Die Datei ist leer, sie enthält keine Mail" }, 400);
-      const ergebnis = await importieren(umgebung, bytes, akteur(c.get("nutzer")), datei.name || null);
+      const ergebnis = await importMail(umgebung, bytes, akteur(c.get("nutzer")), datei.name || null);
       return c.json(ergebnis, 201);
     },
   );
@@ -50,7 +50,7 @@ export function mailRouten(app: App, umgebung: AppEnvironment) {
 
   app.get("/api/dokumente/:id/mail", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
-    const mail = id.success ? await mailZuDokument(umgebung.db, id.data) : null;
+    const mail = id.success ? await loadDocumentMail(umgebung.db, id.data) : null;
     if (!mail) return c.json({ fehler: "Keine Mail" }, 404);
     const sicht = documentVisibilityFor(c.get("nutzer"));
     if (!sicht) return c.json(mail);
@@ -118,7 +118,7 @@ function returnRoute(app: App, umgebung: AppEnvironment) {
       const actor = akteur(c.get("nutzer"));
       const result = await returnMail(umgebung, schluessel, id.data, input.data, actor, oeffnen, {
         oauth,
-        abfragen,
+        fetchRequest: abfragen,
         onSend: accessReporter(c, umgebung.db, "zurueckgelegt"),
       });
       return c.json(result satisfies MailReturn, result.ergebnis === "abgelegt" ? 201 : 200);
@@ -140,12 +140,12 @@ function suggestionRoute(app: App, umgebung: AppEnvironment) {
     if (!id.success) return c.json({ fehler: "Nicht gefunden" }, 404);
     // Dazu die Kopfdaten einer erkannten E-Rechnung: Datum, Nummer und Verkäufer für die Einordnung
     const [regelRoh, zuordnungRoh, gelerntRoh, inhalt, kiRoh, aus] = await Promise.all([
-      vorschlag(umgebung.db, id.data),
+      suggestMailRule(umgebung.db, id.data),
       matchingSuggestionFor(umgebung.db, id.data),
       learnedSuggestionFor(umgebung.db, id.data),
       contentForDocument(umgebung.db, id.data),
       aiSuggestionFor(umgebung.db, id.data),
-      importVorschlagZu(umgebung.db, id.data),
+      loadImportSuggestion(umgebung.db, id.data),
     ]);
     // Ein Mitarbeiter sieht nur Tags, Typen und Korrespondenten seines Sichtbereichs, auch nicht die Namen der Regeln,
     // die übersprungen wurden (server/organization/catalog.ts)
@@ -192,13 +192,13 @@ function suggestionRoute(app: App, umgebung: AppEnvironment) {
 
 /** Regeln für Vorschläge: Liste, anlegen, ein- und ausschalten */
 function ruleRoutes(app: App, umgebung: AppEnvironment) {
-  app.get("/api/regeln", async (c) => c.json(await regelnListen(umgebung.db)));
+  app.get("/api/regeln", async (c) => c.json(await listMailRulesWithOrganization(umgebung.db)));
 
   app.post("/api/regeln", async (c) => {
-    const eingabe = RegelEingabe.safeParse(await c.req.json().catch(() => null));
+    const eingabe = MailRuleInput.safeParse(await c.req.json().catch(() => null));
     if (!eingabe.success) return c.json({ fehler: "Ungültige Regel", details: eingabe.error.issues }, 400);
     try {
-      return c.json(await regelAnlegen(umgebung.db, eingabe.data, akteur(c.get("nutzer"))), 201);
+      return c.json(await createMailRule(umgebung.db, eingabe.data, akteur(c.get("nutzer"))), 201);
     } catch (err) {
       // Unbekannter Tag, Dokumenttyp oder Feld im Vorschlag, oder ein Wert, der nicht zum Feld passt
       if (!isConflictError(err)) throw err;
@@ -209,7 +209,7 @@ function ruleRoutes(app: App, umgebung: AppEnvironment) {
   app.post("/api/regeln/:id/:schalter{aktivieren|deaktivieren}", async (c) => {
     const id = Id.safeParse(c.req.param("id"));
     const r = id.success
-      ? await aktivSetzen(umgebung.db, id.data, c.req.param("schalter") === "aktivieren", akteur(c.get("nutzer")))
+      ? await setMailRuleActive(umgebung.db, id.data, c.req.param("schalter") === "aktivieren", akteur(c.get("nutzer")))
       : null;
     return r ? c.json(r) : c.json({ fehler: "Nicht gefunden" }, 404);
   });

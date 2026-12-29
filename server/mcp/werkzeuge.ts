@@ -6,7 +6,7 @@ import { contentForDocument, documentText } from "../content/content.ts";
 import { fuerDokument, regelVerletzt } from "../deletion/deletion.ts";
 import { type DocumentEnvironment, listDocuments, loadDocument } from "../documents/documents.ts";
 import { ingestDocumentOnce } from "../documents/duplicates.ts";
-import { mailZuDokument } from "../mail/import.ts";
+import { loadDocumentMail } from "../mail/mail-import.ts";
 import { createNote, NoteInput, notesFor } from "../notes/notes.ts";
 import { applyBulkOrganizationChange, organizationForDocument } from "../organization/assignments.ts";
 import { isConflictError, listDocumentTypes, listFields, listTags } from "../organization/catalog.ts";
@@ -117,7 +117,7 @@ export const WERKZEUGE: Werkzeug[] = [
       const [einordnung, loeschung, mail, inhalt, ordnung] = await Promise.all([
         currentClassification(umgebung.db, d.id),
         fuerDokument(umgebung.db, d.id),
-        mailZuDokument(umgebung.db, d.id),
+        loadDocumentMail(umgebung.db, d.id),
         contentForDocument(umgebung.db, d.id),
         organizationForDocument(umgebung.db, d.id),
       ]);
@@ -154,7 +154,7 @@ export const WERKZEUGE: Werkzeug[] = [
     }),
     ausfuehren: async (umgebung, _n, e: { id: string; von: number; laenge: number }) => {
       const d = await dokumentOderFehler(umgebung, e.id);
-      const mail = await mailZuDokument(umgebung.db, d.id);
+      const mail = await loadDocumentMail(umgebung.db, d.id);
       if (mail && !mail.ausMail)
         return { text: mail.text.slice(e.von, e.von + e.laenge), von: e.von, gesamt: mail.text.length };
       return (

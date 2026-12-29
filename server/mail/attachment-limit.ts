@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import type { Mail } from "./eml.ts";
+import type { ParsedMail } from "./eml.ts";
 
 /**
  * So viele Anhänge einer Mail werden höchstens eigene Dokumente. Jedes braucht wegen Siegel, Audit-Log und Suche mehrere
@@ -23,9 +23,9 @@ async function archivedHashes(db: Database, hashes: string[]): Promise<Set<strin
  * und so sehen es alle, die sie öffnen. Dateien kommen vor Bildern aus dem Text dran. Was schon im Archiv liegt, bleibt
  * verknüpft: Wer es nicht sehen darf, sieht auch die Mail nicht (server/access/document-visibility.ts)
  */
-export async function limitAttachments(db: Database, mail: Mail): Promise<{ mail: Mail; notice: string }> {
-  if (mail.anhaenge.length <= MAX_ATTACHMENTS) return { mail, notice: "" };
-  const sorted = [...mail.anhaenge.filter((a) => !a.eingebettet), ...mail.anhaenge.filter((a) => a.eingebettet)];
+export async function limitAttachments(db: Database, mail: ParsedMail): Promise<{ mail: ParsedMail; notice: string }> {
+  if (mail.attachments.length <= MAX_ATTACHMENTS) return { mail, notice: "" };
+  const sorted = [...mail.attachments.filter((a) => !a.embedded), ...mail.attachments.filter((a) => a.embedded)];
   const rest = sorted.slice(MAX_ATTACHMENTS);
   const archived = await archivedHashes(
     db,
@@ -36,11 +36,11 @@ export async function limitAttachments(db: Database, mail: Mail): Promise<{ mail
   const kept = sorted.slice(0, MAX_ATTACHMENTS);
   for (const { sha256 } of kept) linked.delete(sha256);
   kept.push(...linked.values());
-  const missing = mail.anhaenge.length - kept.length;
-  if (!missing) return { mail: { ...mail, anhaenge: kept }, notice: "" };
-  const notice = `[Hinweis von Belegt: Diese Mail hat ${mail.anhaenge.length} Anhänge. ${missing} davon sind keine eigenen Dokumente und stehen nur im Original der Mail.]`;
+  const missing = mail.attachments.length - kept.length;
+  if (!missing) return { mail: { ...mail, attachments: kept }, notice: "" };
+  const notice = `[Hinweis von Belegt: Diese Mail hat ${mail.attachments.length} Anhänge. ${missing} davon sind keine eigenen Dokumente und stehen nur im Original der Mail.]`;
   const ungelesen = [mail.ungelesen, `${missing} Anhänge über der Grenze von ${MAX_ATTACHMENTS}`]
     .filter(Boolean)
     .join(", ");
-  return { mail: { ...mail, anhaenge: kept, text: `${notice}\n\n${mail.text}`, ungelesen }, notice };
+  return { mail: { ...mail, attachments: kept, text: `${notice}\n\n${mail.text}`, ungelesen }, notice };
 }

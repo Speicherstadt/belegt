@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { MAX_ATTACHMENTS } from "./attachment-limit.ts";
-import { importieren, mailAufnehmen, mailZuDokument } from "./import.ts";
+import { importMail, ingestMail, loadDocumentMail } from "./mail-import.ts";
 
 /** Eine Mail mit vielen kleinen Dateien; die Bilder aus dem Text stehen vor den Dateien */
 const mailWith = (files: string[], images: string[] = []) =>
@@ -44,8 +44,8 @@ describe.skipIf(!testDatenbankUrl)("Mail mit sehr vielen Anhängen", { timeout: 
   };
 
   it("macht bis zur Grenze jede Datei zum Dokument, ohne Hinweis", async () => {
-    const { neu } = await importieren(t, mailWith(names("genau", MAX_ATTACHMENTS)), "test");
-    const mail = (await mailZuDokument(t.db, neu[0]!))!;
+    const { neu } = await importMail(t, mailWith(names("genau", MAX_ATTACHMENTS)), "test");
+    const mail = (await loadDocumentMail(t.db, neu[0]!))!;
     expect(mail.anhaenge).toHaveLength(MAX_ATTACHMENTS);
     expect(mail.text.trim()).toBe("Der Text der Mail");
   });
@@ -54,11 +54,11 @@ describe.skipIf(!testDatenbankUrl)("Mail mit sehr vielen Anhängen", { timeout: 
     // Zwei der letzten liegen schon im Archiv; sie bleiben mit der Mail verknüpft
     const files = names("viele", MAX_ATTACHMENTS + 10);
     const known = files.slice(-2);
-    await importieren(t, mailWith(known), "test");
+    await importMail(t, mailWith(known), "test");
     const raw = mailWith(files, names("bild", 5));
-    const { id, neu } = await mailAufnehmen(t, raw, "mail", "test");
-    expect(neu).toBe(true);
-    const mail = (await mailZuDokument(t.db, id))!;
+    const { id, created } = await ingestMail(t, raw, "mail", "test");
+    expect(created).toBe(true);
+    const mail = (await loadDocumentMail(t.db, id))!;
     const attached = mail.anhaenge.map((a) => a.dateiname);
     expect(attached).toHaveLength(MAX_ATTACHMENTS + 2);
     expect(attached).toEqual(expect.arrayContaining(known.map((n) => `${n}.txt`)));
@@ -67,14 +67,14 @@ describe.skipIf(!testDatenbankUrl)("Mail mit sehr vielen Anhängen", { timeout: 
     expect(mail.text).toContain("Der Text der Mail");
     expect((await original(id)).equals(Buffer.from(raw))).toBe(true);
     // Dieselbe Datei hundertfach: Eine Verknüpfung genügt
-    const same = await mailAufnehmen(
+    const same = await ingestMail(
       t,
       mailWith([...files, ...Array.from({ length: 500 }, () => known[0]!)]),
       "mail",
       "test",
     );
-    expect((await mailZuDokument(t.db, same.id))!.anhaenge).toHaveLength(MAX_ATTACHMENTS + 2);
+    expect((await loadDocumentMail(t.db, same.id))!.anhaenge).toHaveLength(MAX_ATTACHMENTS + 2);
     // Noch einmal: dieselbe Mail, nichts Neues
-    expect(await mailAufnehmen(t, raw, "mail", "test")).toMatchObject({ id, neu: false });
+    expect(await ingestMail(t, raw, "mail", "test")).toMatchObject({ id, created: false });
   });
 });

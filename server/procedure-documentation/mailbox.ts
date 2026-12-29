@@ -1,10 +1,10 @@
 import type { CompanyMailboxes } from "../../shared/api/operations.ts";
 import { countLabel } from "../../shared/count.ts";
 import type { Database } from "../db/client.ts";
-import { type QuelleOhneGeheimnis, listen as quellenListen } from "../mail/abruf.ts";
 import { loadCompanyMailboxes } from "../mail/company-access.ts";
 import { COMPANY_PROVIDERS, type CompanyProvider } from "../mail/company-providers.ts";
-import { ANBIETER } from "../mail/oauth.ts";
+import { OAUTH_PROVIDERS } from "../mail/oauth.ts";
+import { type PublicMailboxSource, listMailboxSources as quellenListen } from "../mail/polling.ts";
 
 /* Postfächer in der Verfahrensdokumentation: Abruf, Aktionen nach dem Abholen (server/mail/actions.ts), Firmenzugang */
 
@@ -12,11 +12,11 @@ const formatDateTime = (d: Date) =>
   new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(d);
 
 /** Wartezeit, Sperre und Bestätigung beim Löschen oder Verschieben in einen Papierkorb */
-const describeDeletion = (source: QuelleOhneGeheimnis) =>
+const describeDeletion = (source: PublicMailboxSource) =>
   `frühestens ${source.loeschenWarteStunden === 1 ? "1 Stunde" : `${source.loeschenWarteStunden} Stunden`} nach der Archivierung${source.loeschenNachSperre ? " und erst mit Sperre im Bucket" : ""}; ausdrücklich bestätigt von ${source.loeschenBestaetigtVon ?? "?"} am ${source.loeschenBestaetigtAm ? formatDateTime(source.loeschenBestaetigtAm) : "?"}`;
 
 /** Die Aktion eines Postfachs in Worten; bei Löschen mit Wartezeit, Sperre und Bestätigung */
-function describeMailboxAction(source: QuelleOhneGeheimnis): string {
+function describeMailboxAction(source: PublicMailboxSource): string {
   if (source.aktion === "gelesen") return "als gelesen markieren";
   if (source.aktion === "markieren") return "markieren (Flagge)";
   if (source.aktion === "verschieben" && source.aktionZielPapierkorb)
@@ -28,7 +28,7 @@ function describeMailboxAction(source: QuelleOhneGeheimnis): string {
 }
 
 /** Absatz zur Erfassung: wie Aktionen im Postfach abgesichert sind, nur wenn eine eingestellt ist */
-function describeMailboxActions(sources: QuelleOhneGeheimnis[]): string {
+function describeMailboxActions(sources: PublicMailboxSource[]): string {
   if (sources.every((source) => source.aktion === "keine"))
     return "Belegt ruft die Postfächer nur lesend ab; es markiert, verschiebt und löscht dort nichts.";
   return [
@@ -87,7 +87,7 @@ export async function describeMailboxes(
 ): Promise<{ absaetze: string[]; liste: string[] }> {
   const [sources, firma] = await Promise.all([
     quellenListen(db),
-    Promise.all(ANBIETER.map((anbieter) => loadCompanyMailboxes(db, anbieter))),
+    Promise.all(OAUTH_PROVIDERS.map((anbieter) => loadCompanyMailboxes(db, anbieter))),
   ]);
   return {
     absaetze: [

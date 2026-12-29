@@ -13,7 +13,7 @@ describe("Einstellungen des SMTP-Journals", () => {
 
   it("übernimmt Empfänger und bleibt ohne Zertifikat ohne TLS", () => {
     expect(smtpOptions(readEnv({ SMTP_EMPFAENGER: "a@example.org,b@example.org" }))).toMatchObject({
-      empfaenger: ["a@example.org", "b@example.org"],
+      recipients: ["a@example.org", "b@example.org"],
       tls: undefined,
     });
   });

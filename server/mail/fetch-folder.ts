@@ -1,6 +1,5 @@
 import type { Transaction } from "../db/actor.ts";
 import type { Database } from "../db/client.ts";
-import type { Postfach } from "./abruf.ts";
 import {
   countFailure,
   dropMissing,
@@ -9,6 +8,7 @@ import {
   pendingMissing,
   recordMissing,
 } from "./missing-imap.ts";
+import type { OpenMailbox } from "./polling.ts";
 
 /** Bis wohin ein Ordner abgeholt ist; UIDs gelten nur zusammen mit UIDVALIDITY (RFC 3501, 2.3.1.1) */
 export interface FolderState {
@@ -33,7 +33,7 @@ const MAX_PROBES = 3;
 
 export interface Fetching extends FolderSteps {
   db: Database;
-  postfach: Postfach;
+  postfach: OpenMailbox;
   ort: FolderPlace;
 }
 
@@ -52,10 +52,10 @@ async function fetchNew({ db, postfach, ort, aufnehmen, speichern }: Fetching, s
     lauf.letzteUid = bis;
     await speichern({ uidValidity, letzteUid: bis }, (tx) => recordMissing(tx, ort, fehlend));
   };
-  const mails = postfach.neue(seit, (uids) => {
+  const mails = postfach.messagesAfter(seit, (uids) => {
     lauf.erwartet = uids.toSorted((a, b) => a - b);
   });
-  for await (const { uid, roh } of mails) {
+  for await (const { uid, raw: roh } of mails) {
     await aufnehmen(roh, { folder, uidValidity, uid });
     lauf.angekommen++;
     if (uid > lauf.letzteUid) await vorruecken(uid, uid);

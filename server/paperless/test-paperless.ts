@@ -10,7 +10,7 @@ import type { AddressInfo } from "node:net";
  * original=true (sonst die Archivversion). Erfundene Daten, kein Code aus Paperless-ngx.
  */
 
-export interface TestDokument {
+export interface FixtureDocument {
   id: number;
   title: string;
   correspondent?: number | null;
@@ -33,41 +33,41 @@ export interface TestPaperless {
   correspondents: { id: number; name: string }[];
   document_types: { id: number; name: string }[];
   custom_fields: { id: number; name: string; data_type: string; extra_data: unknown }[];
-  dokumente: TestDokument[];
+  documents: FixtureDocument[];
   /** Pfade (Anfang), die mit 302 auf diese Adresse weiterleiten */
-  umleiten: Map<string, string>;
+  redirects: Map<string, string>;
   /** Jede Anfrage: Pfad mit Abfrage, Authorization, Accept */
-  anfragen: { pfad: string; authorization: string | undefined; accept: string | undefined }[];
+  requests: { pfad: string; authorization: string | undefined; accept: string | undefined }[];
   /** Vor jedem Download (Tests brechen damit ab) */
   beimDownload?: (id: number) => Promise<void> | void;
-  beenden(): Promise<void>;
+  stop(): Promise<void>;
 }
 
-function seite<T>(req: IncomingMessage, u: URL, liste: T[], res: ServerResponse, hoechstens = 100000) {
-  const nummer = Number(u.searchParams.get("page") ?? 1);
+function sendPage<T>(req: IncomingMessage, u: URL, items: T[], res: ServerResponse, maxPageSize = 100000) {
+  const pageNumber = Number(u.searchParams.get("page") ?? 1);
   // max_page_size kürzt page_size (StandardPagination); Tests setzen eine kleine Grenze, um zu blättern
-  const groesse = Math.min(Number(u.searchParams.get("page_size") ?? 25), hoechstens);
-  const start = (nummer - 1) * groesse;
-  if (nummer < 1 || (start >= liste.length && nummer > 1)) return json(res, 404, { detail: "Invalid page." });
+  const pageSize = Math.min(Number(u.searchParams.get("page_size") ?? 25), maxPageSize);
+  const start = (pageNumber - 1) * pageSize;
+  if (pageNumber < 1 || (start >= items.length && pageNumber > 1)) return json(res, 404, { detail: "Invalid page." });
   // next nimmt den Host aus der Anfrage, wie Django; Belegt baut seine Adressen trotzdem selbst
-  const naechste = new URL(u.toString().replace(/^http:\/\/[^/]+/, `http://${req.headers.host}`));
-  naechste.searchParams.set("page", String(nummer + 1));
+  const next = new URL(u.toString().replace(/^http:\/\/[^/]+/, `http://${req.headers.host}`));
+  next.searchParams.set("page", String(pageNumber + 1));
   return json(res, 200, {
-    count: liste.length,
-    next: start + groesse < liste.length ? naechste.toString() : null,
-    previous: nummer > 1 ? "…" : null,
-    all: liste.map((_, i) => i),
-    results: liste.slice(start, start + groesse),
+    count: items.length,
+    next: start + pageSize < items.length ? next.toString() : null,
+    previous: pageNumber > 1 ? "…" : null,
+    all: items.map((_, i) => i),
+    results: items.slice(start, start + pageSize),
   });
 }
 
-function json(res: ServerResponse, status: number, daten: unknown) {
+function json(res: ServerResponse, status: number, fixtures: unknown) {
   res.writeHead(status, { "content-type": "application/json" });
-  res.end(JSON.stringify(daten));
+  res.end(JSON.stringify(fixtures));
 }
 
-type Optionen = Partial<
-  Pick<TestPaperless, "tags" | "correspondents" | "document_types" | "custom_fields" | "dokumente">
+type FixtureOptions = Partial<
+  Pick<TestPaperless, "tags" | "correspondents" | "document_types" | "custom_fields" | "documents">
 > & {
   token?: string;
   /** Notizen nur über /api/documents/:id/notes/, nicht in der Liste (ältere Versionen) */
@@ -79,12 +79,12 @@ type Optionen = Partial<
 };
 
 /** Die Liste der Dokumente wie DocumentSerializer, mit fields nur diese Felder */
-function dokumentListe(p: Omit<TestPaperless, "url" | "beenden">, daten: Optionen, u: URL) {
-  const felder = u.searchParams.get("fields")?.split(",");
-  return [...p.dokumente]
+function documentList(p: Omit<TestPaperless, "url" | "stop">, fixtures: FixtureOptions, u: URL) {
+  const fields = u.searchParams.get("fields")?.split(",");
+  return [...p.documents]
     .sort((a, b) => a.id - b.id)
     .map(({ original: _, checksum: __, ...d }) => {
-      const voll: Record<string, unknown> = {
+      const fullDocument: Record<string, unknown> = {
         correspondent: null,
         document_type: null,
         tags: [],
@@ -93,16 +93,18 @@ function dokumentListe(p: Omit<TestPaperless, "url" | "beenden">, daten: Optione
         custom_fields: [],
         content: "Text, den Belegt nicht braucht",
         ...d,
-        notes: daten.notizenEinzeln ? undefined : (d.notes ?? []),
+        notes: fixtures.notizenEinzeln ? undefined : (d.notes ?? []),
       };
-      return felder ? Object.fromEntries(Object.entries(voll).filter(([k]) => felder.includes(k))) : voll;
+      return fields
+        ? Object.fromEntries(Object.entries(fullDocument).filter(([k]) => fields.includes(k)))
+        : fullDocument;
     });
 }
 
 /** Metadaten, Notizen oder Datei eines Dokuments */
-async function einzeln(
-  p: Omit<TestPaperless, "url" | "beenden">,
-  d: TestDokument,
+async function sendDocumentResource(
+  p: Omit<TestPaperless, "url" | "stop">,
+  d: FixtureDocument,
   was: string,
   u: URL,
   res: ServerResponse,
@@ -125,46 +127,46 @@ async function einzeln(
   res.end(original ? Buffer.from(d.original) : Buffer.from(`%PDF-1.7 Archivversion ${d.id}`));
 }
 
-export async function testPaperless(daten: Optionen = {}): Promise<TestPaperless> {
-  const p: Omit<TestPaperless, "url" | "beenden"> = {
-    token: daten.token ?? "paperless-test-token",
-    tags: daten.tags ?? [],
-    correspondents: daten.correspondents ?? [],
-    document_types: daten.document_types ?? [],
-    custom_fields: daten.custom_fields ?? [],
-    dokumente: daten.dokumente ?? [],
-    umleiten: new Map(),
-    anfragen: [],
+export async function testPaperless(fixtures: FixtureOptions = {}): Promise<TestPaperless> {
+  const p: Omit<TestPaperless, "url" | "stop"> = {
+    token: fixtures.token ?? "paperless-test-token",
+    tags: fixtures.tags ?? [],
+    correspondents: fixtures.correspondents ?? [],
+    document_types: fixtures.document_types ?? [],
+    custom_fields: fixtures.custom_fields ?? [],
+    documents: fixtures.documents ?? [],
+    redirects: new Map(),
+    requests: [],
   };
   const server = createServer(async (req, res) => {
     const u = new URL(req.url ?? "/", "http://paperless.test");
-    p.anfragen.push({ pfad: req.url ?? "", authorization: req.headers.authorization, accept: req.headers.accept });
-    for (const [anfang, ziel] of p.umleiten) {
-      if (u.pathname.startsWith(anfang)) {
-        res.writeHead(302, { location: ziel });
+    p.requests.push({ pfad: req.url ?? "", authorization: req.headers.authorization, accept: req.headers.accept });
+    for (const [prefix, target] of p.redirects) {
+      if (u.pathname.startsWith(prefix)) {
+        res.writeHead(302, { location: target });
         return res.end();
       }
     }
     if (req.headers.authorization !== `Token ${p.token}`) return json(res, 401, { detail: "Invalid token." });
-    const pfad = u.pathname;
-    if (pfad === "/api/tags/") return seite(req, u, p.tags, res, daten.seitenGroesse);
-    if (pfad === "/api/correspondents/") return seite(req, u, p.correspondents, res, daten.seitenGroesse);
-    if (pfad === "/api/document_types/") return seite(req, u, p.document_types, res, daten.seitenGroesse);
-    if (pfad === "/api/custom_fields/") return seite(req, u, p.custom_fields, res, daten.seitenGroesse);
-    if (pfad === "/api/documents/") return seite(req, u, dokumentListe(p, daten, u), res, daten.seitenGroesse);
-    const treffer = /^\/api\/documents\/(\d+)\/(metadata|download|notes)\/$/.exec(pfad);
-    if (treffer) {
-      const d = p.dokumente.find((x) => x.id === Number(treffer[1]));
+    const path = u.pathname;
+    if (path === "/api/tags/") return sendPage(req, u, p.tags, res, fixtures.seitenGroesse);
+    if (path === "/api/correspondents/") return sendPage(req, u, p.correspondents, res, fixtures.seitenGroesse);
+    if (path === "/api/document_types/") return sendPage(req, u, p.document_types, res, fixtures.seitenGroesse);
+    if (path === "/api/custom_fields/") return sendPage(req, u, p.custom_fields, res, fixtures.seitenGroesse);
+    if (path === "/api/documents/") return sendPage(req, u, documentList(p, fixtures, u), res, fixtures.seitenGroesse);
+    const match = /^\/api\/documents\/(\d+)\/(metadata|download|notes)\/$/.exec(path);
+    if (match) {
+      const d = p.documents.find((x) => x.id === Number(match[1]));
       return d
-        ? einzeln(p, d, treffer[2]!, u, res)
+        ? sendDocumentResource(p, d, match[2]!, u, res)
         : json(res, 404, { detail: "No Document matches the given query." });
     }
     json(res, 404, { detail: "Not found." });
   });
-  await new Promise<void>((fertig) => server.listen(daten.port ?? 0, "127.0.0.1", fertig));
+  await new Promise<void>((fertig) => server.listen(fixtures.port ?? 0, "127.0.0.1", fertig));
   const { port } = server.address() as AddressInfo;
   return Object.assign(p, {
     url: `http://127.0.0.1:${port}`,
-    beenden: () => new Promise<void>((fertig) => server.close(() => fertig())),
+    stop: () => new Promise<void>((fertig) => server.close(() => fertig())),
   }) as TestPaperless;
 }

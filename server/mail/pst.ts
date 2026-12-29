@@ -8,7 +8,7 @@ import { PSTFile, PSTFolder, PSTMessage } from "pst-extractor";
  */
 
 /** Kopfzeilen, die zur MIME-Struktur gehören; Belegt baut sie neu, alle anderen bleiben, wie sie ankamen */
-const MIME_KOPF = /^(content-[a-z-]+|mime-version)$/i;
+const MIME_HEADER = /^(content-[a-z-]+|mime-version)$/i;
 
 const b64 = (b: Uint8Array | string) =>
   Buffer.from(b)
@@ -16,42 +16,42 @@ const b64 = (b: Uint8Array | string) =>
     .replace(/.{76}(?=.)/g, "$&\r\n");
 
 /** Ein Wort nach RFC 2047, wenn es nicht nur aus ASCII besteht */
-const kopfwert = (t: string) =>
+const headerValue = (t: string) =>
   /^[\x20-\x7e]*$/.test(t) ? t : `=?UTF-8?B?${Buffer.from(t.replace(/[\r\n]+/g, " ")).toString("base64")}?=`;
 
 /** Dateiname nach RFC 2231 */
 // Über Buffer, weil encodeURIComponent bei einem halben Surrogatpaar wirft
-const dateiname = (n: string) =>
+const encodeFileName = (n: string) =>
   `filename*=UTF-8''${encodeURIComponent(Buffer.from(n.replace(/[\r\n"]/g, "_")).toString())}`;
 
-const datum = (d: Date | null) => (d ? d.toUTCString().replace("GMT", "+0000") : null);
+const formatDate = (d: Date | null) => (d ? d.toUTCString().replace("GMT", "+0000") : null);
 
-function kopfAusTransport(roh: string): string[] {
+function transportHeaders(raw: string): string[] {
   // Fortsetzungszeilen beginnen mit Leerraum; sie gehören zur Zeile davor
-  const zeilen = roh.replace(/\r?\n(?=[ \t])/g, "\r\n").split(/\r?\n(?![ \t])/);
-  return zeilen.filter((z) => z.includes(":") && !MIME_KOPF.test(z.slice(0, z.indexOf(":")).trim()));
+  const lines = raw.replace(/\r?\n(?=[ \t])/g, "\r\n").split(/\r?\n(?![ \t])/);
+  return lines.filter((z) => z.includes(":") && !MIME_HEADER.test(z.slice(0, z.indexOf(":")).trim()));
 }
 
 /** Feld je Art des Empfängers (PidTagRecipientType: 1 An, 2 Kopie, 3 Blindkopie; darüber stehen Merker) */
 const RECIPIENT_FIELDS = { 2: "Cc", 3: "Bcc" } as Record<number, "Cc" | "Bcc">;
 
-function kopfAusFeldern(m: PSTMessage): string[] {
-  const empfaenger = Array.from({ length: m.numberOfRecipients }, (_, i) => m.getRecipient(i)).flatMap((r) => {
-    const adresse = r?.smtpAddress || r?.emailAddress;
-    return r && adresse ? [{ feld: RECIPIENT_FIELDS[r.recipientType & 0xf] ?? "To", adresse }] : [];
+function headersFromFields(m: PSTMessage): string[] {
+  const recipients = Array.from({ length: m.numberOfRecipients }, (_, i) => m.getRecipient(i)).flatMap((r) => {
+    const address = r?.smtpAddress || r?.emailAddress;
+    return r && address ? [{ feld: RECIPIENT_FIELDS[r.recipientType & 0xf] ?? "To", adresse: address }] : [];
   });
   const zeile = (feld: "To" | "Cc" | "Bcc") => {
-    const adressen = empfaenger.filter((e) => e.feld === feld).map((e) => e.adresse);
+    const adressen = recipients.filter((e) => e.feld === feld).map((e) => e.adresse);
     return adressen.length ? [`${feld}: ${adressen.join(", ")}`] : [];
   };
   return [
-    `From: ${kopfwert(m.senderName || "")} <${m.senderEmailAddress || "unbekannt@invalid"}>`,
+    `From: ${headerValue(m.senderName || "")} <${m.senderEmailAddress || "unbekannt@invalid"}>`,
     ...zeile("To"),
     ...zeile("Cc"),
     ...zeile("Bcc"),
-    `Subject: ${kopfwert(m.subject || "")}`,
-    ...(datum(m.clientSubmitTime ?? m.messageDeliveryTime)
-      ? [`Date: ${datum(m.clientSubmitTime ?? m.messageDeliveryTime)}`]
+    `Subject: ${headerValue(m.subject || "")}`,
+    ...(formatDate(m.clientSubmitTime ?? m.messageDeliveryTime)
+      ? [`Date: ${formatDate(m.clientSubmitTime ?? m.messageDeliveryTime)}`]
       : []),
     ...(m.internetMessageId ? [`Message-ID: ${m.internetMessageId}`] : []),
   ];
@@ -61,17 +61,17 @@ function kopfAusFeldern(m: PSTMessage): string[] {
 const MAX_DEPTH = 10;
 
 /** Die Dateien einer Mail, eine angehängte Nachricht als .eml. Was keinen Inhalt hat, meldet unlesbar */
-function anhaenge(m: PSTMessage, unlesbar: Unlesbar, tiefe: number): { name: string; bytes: Uint8Array }[] {
+function readAttachments(m: PSTMessage, unlesbar: Unlesbar, tiefe: number): { name: string; bytes: Uint8Array }[] {
   return Array.from({ length: m.numberOfAttachments }, (_, i) => i).flatMap((i) => {
     const a = m.getAttachment(i);
-    const strom = a.fileInputStream;
-    if (strom) {
-      const bytes = Buffer.alloc(strom.length.toNumber());
-      strom.readCompletely(bytes);
+    const stream = a.fileInputStream;
+    if (stream) {
+      const bytes = Buffer.alloc(stream.length.toNumber());
+      stream.readCompletely(bytes);
       return [{ name: a.longFilename || a.filename || `anhang-${i + 1}`, bytes }];
     }
     const nachricht = tiefe < MAX_DEPTH ? versuchen(() => a.embeddedPSTMessage, skip) : null;
-    const eml = nachricht && versuchen(() => emlAusPst(nachricht, unlesbar, tiefe + 1), skip);
+    const eml = nachricht && versuchen(() => emlFromPst(nachricht, unlesbar, tiefe + 1), skip);
     if (eml) return [{ name: `${nachricht.subject || "Nachricht"}.eml`, bytes: eml }];
     // Ein OLE-Objekt, nur ein Verweis auf eine Datei oder beschädigt
     unlesbar(1);
@@ -80,36 +80,38 @@ function anhaenge(m: PSTMessage, unlesbar: Unlesbar, tiefe: number): { name: str
 }
 
 /** Die .eml einer Mail aus der PST; Anhänge, die sich nicht übernehmen lassen, meldet unlesbar */
-export function emlAusPst(m: PSTMessage, unlesbar: Unlesbar = skip, tiefe = 0): Uint8Array {
-  const kopf = m.transportMessageHeaders?.trim() ? kopfAusTransport(m.transportMessageHeaders) : kopfAusFeldern(m);
+export function emlFromPst(m: PSTMessage, unlesbar: Unlesbar = skip, tiefe = 0): Uint8Array {
+  const headers = m.transportMessageHeaders?.trim()
+    ? transportHeaders(m.transportMessageHeaders)
+    : headersFromFields(m);
   // Grenzen aus dem Inhalt, nicht zufällig: Dieselbe Mail ergibt so dieselbe .eml, und ein zweiter Import erkennt sie
-  const kennung = createHash("sha256")
-    .update(`${kopf.join("\n")}\0${m.body ?? ""}\0${m.bodyHTML ?? ""}`)
+  const id = createHash("sha256")
+    .update(`${headers.join("\n")}\0${m.body ?? ""}\0${m.bodyHTML ?? ""}`)
     .digest("hex")
     .slice(0, 24);
-  const grenze = (() => {
+  const nextBoundary = (() => {
     let n = 0;
-    return () => `belegt-${kennung}-${++n}`;
+    return () => `belegt-${id}-${++n}`;
   })();
   const text = `Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(m.body ?? "")}`;
   const html = m.bodyHTML?.trim()
     ? `Content-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(m.bodyHTML)}`
     : null;
-  let koerper = text;
+  let body = text;
   if (html) {
-    const g = grenze();
-    koerper = `Content-Type: multipart/alternative; boundary="${g}"\r\n\r\n--${g}\r\n${text}\r\n--${g}\r\n${html}\r\n--${g}--`;
+    const g = nextBoundary();
+    body = `Content-Type: multipart/alternative; boundary="${g}"\r\n\r\n--${g}\r\n${text}\r\n--${g}\r\n${html}\r\n--${g}--`;
   }
-  const dateien = anhaenge(m, unlesbar, tiefe);
-  if (dateien.length) {
-    const g = grenze();
-    const teile = dateien.map(
+  const attachments = readAttachments(m, unlesbar, tiefe);
+  if (attachments.length) {
+    const g = nextBoundary();
+    const parts = attachments.map(
       (d) =>
-        `Content-Type: application/octet-stream\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; ${dateiname(d.name)}\r\n\r\n${b64(d.bytes)}`,
+        `Content-Type: application/octet-stream\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; ${encodeFileName(d.name)}\r\n\r\n${b64(d.bytes)}`,
     );
-    koerper = `Content-Type: multipart/mixed; boundary="${g}"\r\n\r\n--${g}\r\n${koerper}\r\n${teile.map((t) => `--${g}\r\n${t}\r\n`).join("")}--${g}--`;
+    body = `Content-Type: multipart/mixed; boundary="${g}"\r\n\r\n--${g}\r\n${body}\r\n${parts.map((t) => `--${g}\r\n${t}\r\n`).join("")}--${g}--`;
   }
-  return Buffer.from(`${[...kopf, "MIME-Version: 1.0"].join("\r\n")}\r\n${koerper}\r\n`);
+  return Buffer.from(`${[...headers, "MIME-Version: 1.0"].join("\r\n")}\r\n${body}\r\n`);
 }
 
 /** Meldet, wie viele Mails, Ordner oder Anhänge Belegt nicht übernehmen konnte */
@@ -219,19 +221,19 @@ function subfolders(pst: PSTFile, folder: PSTFolder, unlesbar: Unlesbar): PSTFol
 }
 
 /** Liest jeden Ordner einmal, auch wenn eine beschädigte Datei ihn an mehreren Stellen nennt */
-function* ordnerDurchgehen(
+function* walkFolder(
   pst: PSTFile,
-  ordner: PSTFolder,
+  folder: PSTFolder,
   unlesbar: Unlesbar,
   progress: () => void,
   visited = new Set<number>(),
 ): Generator<PSTMessage> {
-  const id = ordner.descriptorNodeId.toNumber();
+  const id = folder.descriptorNodeId.toNumber();
   if (visited.has(id)) return;
   visited.add(id);
-  for (const u of subfolders(pst, ordner, unlesbar)) yield* ordnerDurchgehen(pst, u, unlesbar, progress, visited);
-  const mailOrdner = !versuchen(() => NOT_MAIL.test(ordner.containerClass), skip);
-  for (const m of folderItems(pst, ordner, unlesbar)) {
+  for (const u of subfolders(pst, folder, unlesbar)) yield* walkFolder(pst, u, unlesbar, progress, visited);
+  const mailOrdner = !versuchen(() => NOT_MAIL.test(folder.containerClass), skip);
+  for (const m of folderItems(pst, folder, unlesbar)) {
     progress();
     const art = versuchen(() => m.messageClass ?? "", unlesbar);
     if (art === null || NOT_MAIL_ITEM.test(art)) continue;
@@ -247,7 +249,7 @@ export { isPst as istPst } from "../mail-archive.ts";
  * Jede Mail der PST als .eml; was sich nicht lesen lässt, meldet unlesbar, die übrigen Mails kommen trotzdem. progress
  * läuft bei jedem Eintrag, auch bei einem Termin. Liest ohne Pause; der Server nimmt deshalb pstMailsInChild
  */
-export function* pstMails(
+export function* readPstMessages(
   bytes: Uint8Array,
   unlesbar: Unlesbar = skip,
   progress: () => void = skip,
@@ -257,8 +259,8 @@ export function* pstMails(
   try {
     const wurzel = versuchen(() => pst.getRootFolder(), unlesbar);
     if (!wurzel) return;
-    for (const m of ordnerDurchgehen(pst, wurzel, unlesbar, progress)) {
-      const eml = versuchen(() => emlAusPst(m, unlesbar), unlesbar);
+    for (const m of walkFolder(pst, wurzel, unlesbar, progress)) {
+      const eml = versuchen(() => emlFromPst(m, unlesbar), unlesbar);
       if (eml) yield eml;
     }
   } finally {

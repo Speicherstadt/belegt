@@ -1,7 +1,7 @@
 import { isReturnFolder, sameFolderName } from "../../shared/api/documents.ts";
-import type { Zugang } from "./abruf.ts";
-import { type Abfragen, folderOf, verbinden } from "./jmap.ts";
+import { connect, folderOf, type JmapFetch } from "./jmap.ts";
 import type { MailboxStore, StoredAddress } from "./mailbox-store.ts";
+import type { MailboxConnection } from "./polling.ts";
 
 type Rejected = { type?: string; existingId?: string };
 
@@ -17,10 +17,10 @@ const rejection = (response: Record<string, unknown> | undefined, field: string,
 const utcDate = (d: Date) => d.toISOString().replace(".000Z", "Z");
 
 /** Mails über JMAP ablegen: hochladen (RFC 8620, 6.1), dann Email/import (RFC 8621, 4.8) */
-export async function openJmapStore(access: Zugang, request: Abfragen = fetch): Promise<MailboxStore> {
-  const jmap = await verbinden(access, request);
-  const accountId = jmap.konto;
-  const mailboxes = await jmap.mailboxen();
+export async function openJmapStore(access: MailboxConnection, request: JmapFetch = fetch): Promise<MailboxStore> {
+  const jmap = await connect(access, request);
+  const accountId = jmap.accountId;
+  const mailboxes = await jmap.listMailboxes();
   const opened = { id: "" };
   const idOf = (a: StoredAddress) => ("jmapId" in a ? a.jmapId : "");
   return {
@@ -29,7 +29,7 @@ export async function openJmapStore(access: Zugang, request: Abfragen = fetch): 
       const top = mailboxes.filter((x) => !x.parentId);
       const existing = top.find((x) => x.name === name) ?? top.find((x) => sameFolderName(x.name, name));
       if (existing) return folderOf(mailboxes)(existing);
-      const { s } = await jmap.aufrufen([
+      const { s } = await jmap.callMethods([
         ["Mailbox/set", { accountId, create: { folder: { name, parentId: null, isSubscribed: true } } }, "s"],
       ]);
       assertAccepted(rejection(s, "notCreated", "folder"));
@@ -38,13 +38,13 @@ export async function openJmapStore(access: Zugang, request: Abfragen = fetch): 
       return { id, pfad: name, papierkorb: false };
     },
     isReturnFolder: ({ pfad }) => isReturnFolder(pfad),
-    isConfigured: ({ id }, configured) => jmap.finden(mailboxes, configured)?.id === id,
+    isConfigured: ({ id }, configured) => jmap.findMailbox(mailboxes, configured)?.id === id,
     async open(folder) {
       opened.id = folder.id;
     },
     async find({ messageId, size }) {
       const filter = messageId ? { header: ["Message-ID", messageId] } : { minSize: size, maxSize: size + 1 };
-      const { q } = await jmap.aufrufen([
+      const { q } = await jmap.callMethods([
         ["Email/query", { accountId, filter: { inMailbox: opened.id, ...filter } }, "q"],
       ]);
       return ((q?.ids as string[] | undefined) ?? []).map((jmapId) => ({ jmapId }));
@@ -57,7 +57,7 @@ export async function openJmapStore(access: Zugang, request: Abfragen = fetch): 
         keywords: { $seen: true },
         ...(receivedAt ? { receivedAt: utcDate(receivedAt) } : {}),
       };
-      const { i } = await jmap.aufrufen([["Email/import", { accountId, emails: { mail } }, "i"]]);
+      const { i } = await jmap.callMethods([["Email/import", { accountId, emails: { mail } }, "i"]]);
       const rejected = rejection(i, "notCreated", "mail");
       // Erlaubt auch bei anderem Inhalt, etwa schon bei gleicher Message-ID (RFC 8621, 4.8)
       if (rejected?.type === "alreadyExists" && rejected.existingId)
@@ -68,7 +68,7 @@ export async function openJmapStore(access: Zugang, request: Abfragen = fetch): 
     },
     async keep(address) {
       const id = idOf(address);
-      const { g } = await jmap.aufrufen([["Email/get", { accountId, ids: [id], properties: ["mailboxIds"] }, "g"]]);
+      const { g } = await jmap.callMethods([["Email/get", { accountId, ids: [id], properties: ["mailboxIds"] }, "g"]]);
       const [mail] = (g?.list as { mailboxIds: Record<string, boolean> }[] | undefined) ?? [];
       if (!mail) throw new Error("JMAP: Mail nicht gefunden");
       // Papierkorb und Spam leeren viele Server und Programme von selbst, und mit ihnen die Mail auch aus dem Zielordner
@@ -80,15 +80,15 @@ export async function openJmapStore(access: Zugang, request: Abfragen = fetch): 
         ...Object.fromEntries(emptied.map((x) => [`mailboxIds/${x.id}`, null])),
       };
       if (!Object.keys(patch).length) return;
-      const { s } = await jmap.aufrufen([["Email/set", { accountId, update: { [id]: patch } }, "s"]]);
+      const { s } = await jmap.callMethods([["Email/set", { accountId, update: { [id]: patch } }, "s"]]);
       assertAccepted(rejection(s, "notUpdated", id));
     },
     async load(address) {
-      const { g } = await jmap.aufrufen([
+      const { g } = await jmap.callMethods([
         ["Email/get", { accountId, ids: [idOf(address)], properties: ["blobId"] }, "g"],
       ]);
       const [mail] = (g?.list as { blobId: string }[] | undefined) ?? [];
-      return mail ? jmap.laden(mail.blobId) : null;
+      return mail ? jmap.download(mail.blobId) : null;
     },
     close: async () => {},
   };

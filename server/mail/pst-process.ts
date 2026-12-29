@@ -45,7 +45,7 @@ export interface PstReading {
   maxMemory?: number;
 }
 
-/** Jede Mail der Outlook-Datei als .eml, wie pstMails, aber in einem eigenen Prozess */
+/** Jede Mail der Outlook-Datei als .eml, wie readPstMessages, aber in einem eigenen Prozess */
 export async function* pstMailsInChild(
   bytes: Uint8Array,
   { unlesbar, aborted, script = CHILD, stallMs = STALL_MS, maxMemory = MAX_MEMORY_BYTES }: PstReading,

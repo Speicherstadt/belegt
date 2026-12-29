@@ -1,5 +1,5 @@
-import { type Anlass, laden } from "../benachrichtigungen/einstellungen.ts";
 import type { Database } from "../db/client.ts";
+import { loadNotificationSettings, type NotificationOccasion } from "../notifications/settings.ts";
 import { describeVersionCheck } from "../version-check/version-check.ts";
 
 /*
@@ -8,7 +8,7 @@ import { describeVersionCheck } from "../version-check/version-check.ts";
  * Löschanträge, Fristen).
  */
 
-const REASON_LABELS: Record<Anlass, string> = {
+const REASON_LABELS: Record<NotificationOccasion, string> = {
   backup: "Sicherung oder Test-Restore fehlgeschlagen oder zu alt",
   postfach: "Postfach nicht abgerufen, Aktion im Postfach fehlgeschlagen oder Firmenpostfächer geändert",
   kette: "Befund der täglichen Prüfung von Kette, Kopf und Siegeln",
@@ -21,8 +21,8 @@ const REASON_LABELS: Record<Anlass, string> = {
 async function describeNotifications(db: Database, configured: boolean): Promise<string> {
   if (!configured)
     return "Benachrichtigungen per Mail sind nicht eingerichtet (kein SMTP-Server); Fehler von Sicherung, Abruf und Prüfung zeigt Belegt nur auf der Startseite und unter „Prüfung“.";
-  const settings = await laden(db);
-  const activeReasons = (Object.keys(REASON_LABELS) as Anlass[])
+  const settings = await loadNotificationSettings(db);
+  const activeReasons = (Object.keys(REASON_LABELS) as NotificationOccasion[])
     .filter((a) => settings.anlaesse[a].an)
     .map((a) => REASON_LABELS[a]);
   const recipientCount = (settings.anInhaber ? 1 : 0) + settings.weitereEmpfaenger.length;

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { meldungenSammeln } from "../benachrichtigungen/anlaesse.ts";
-import { Anlaesse } from "../benachrichtigungen/einstellungen.ts";
+import { collectNotifications } from "../notifications/occasions.ts";
+import { NotificationOccasionsSchema } from "../notifications/settings.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
-import { alleAbrufen } from "./abruf.ts";
 import { syncCompanyMailboxes } from "./company-mailboxes.ts";
+import { pollAllMailboxes } from "./polling.ts";
 import { companyTest } from "./test-company.ts";
 import { testUser } from "./test-microsoft.ts";
 
@@ -63,11 +63,11 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Microsoft 365", () => 
 
   it("archiviert Posteingang und Gesendet unverändert, eine interne Mail mit gleichen Rohdaten einmal", async () => {
     await einrichten();
-    const intern = c.ms.mailRoh(1, "intern");
+    const intern = c.ms.rawEmail(1, "intern");
     c.ms.einliefern("anna@firma.example", intern, "Gesendete Elemente");
     c.ms.einliefern("bernd@firma.example", intern);
-    c.ms.einliefern("bernd@firma.example", c.ms.mailRoh(2, "extern"));
-    c.ms.einliefern("info@firma.example", c.ms.mailRoh(3, "nicht-gewaehlt"));
+    c.ms.einliefern("bernd@firma.example", c.ms.rawEmail(2, "extern"));
+    c.ms.einliefern("info@firma.example", c.ms.rawEmail(3, "nicht-gewaehlt"));
     for (const a of ["anna@firma.example", "bernd@firma.example"]) {
       const res = await verbinden(a);
       expect(res.status).toBe(201);
@@ -107,7 +107,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Microsoft 365", () => 
     await verbinden("anna@firma.example");
     await verbinden("bernd@firma.example");
     c.ms.stand.freigegeben.delete("anna@firma.example");
-    c.ms.einliefern("bernd@firma.example", c.ms.mailRoh(1));
+    c.ms.einliefern("bernd@firma.example", c.ms.rawEmail(1));
     await abrufen();
     const fehler = await c.t.sql`select benutzer, letzter_fehler from quellen order by benutzer, ordner`;
     expect(fehler.map((q) => [q.benutzer, q.letzter_fehler])).toEqual([
@@ -124,17 +124,17 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Microsoft 365", () => 
     await verbinden("anna@firma.example", ["posteingang"]);
     await verbinden("bernd@firma.example", ["posteingang"]);
     await verbinden("info@firma.example", ["posteingang"]);
-    c.ms.einliefern("info@firma.example", c.ms.mailRoh(1));
+    c.ms.einliefern("info@firma.example", c.ms.rawEmail(1));
     vi.spyOn(console, "error").mockImplementation(() => {});
     // Eine Quelle wird entfernt, nachdem der Lauf die Liste gelesen hat; ihr Abruf wirft
-    await alleAbrufen(
+    await pollAllMailboxes(
       c.t,
       c.t.schluessel,
       async (z) => {
-        if (z.benutzer.startsWith("anna")) await c.t.sql`delete from quellen where benutzer = 'bernd@firma.example'`;
+        if (z.username.startsWith("anna")) await c.t.sql`delete from quellen where benutzer = 'bernd@firma.example'`;
         return c.ms.oeffnen(z);
       },
-      { abfragen: c.ms.abfragen },
+      { fetchRequest: c.ms.abfragen },
     );
     expect(await anzahl("mails")).toBe(1);
   });
@@ -143,7 +143,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Microsoft 365", () => 
     await einrichten();
     c.ms.stand.users.push(testUser("clara", "Clara Conrad"));
     c.ms.postfach("clara@firma.example");
-    c.ms.einliefern("clara@firma.example", c.ms.mailRoh(1));
+    c.ms.einliefern("clara@firma.example", c.ms.rawEmail(1));
     const abgleich = (jetzt: Date) =>
       syncCompanyMailboxes(c.t.db, c.t.schluessel, "microsoft", "system:abgleich", {
         abfragen: c.ms.abfragen,
@@ -166,7 +166,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Microsoft 365", () => 
 
   it("meldet ein verschwundenes Postfach; Archiviertes bleibt, abgerufen wird es nicht mehr", async () => {
     await einrichten();
-    c.ms.einliefern("bernd@firma.example", c.ms.mailRoh(1));
+    c.ms.einliefern("bernd@firma.example", c.ms.rawEmail(1));
     await verbinden("bernd@firma.example");
     await abrufen();
     const [bernd, info] = [c.ms.stand.users[1]!, c.ms.stand.users[2]!];
@@ -180,7 +180,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Microsoft 365", () => 
     // Die Adresse bekommt jemand anderes: kein Abruf, bevor der Inhaber dieses Postfach wählt
     c.ms.stand.users.push({ ...bernd, id: "id-nachfolge", displayName: "Nachfolge" });
     await abgleichen();
-    c.ms.einliefern("bernd@firma.example", c.ms.mailRoh(2));
+    c.ms.einliefern("bernd@firma.example", c.ms.rawEmail(2));
     await abrufen();
     expect(await anzahl("mails")).toBe(1);
     const [q] = await c.t.sql`select letzter_fehler from quellen where ordner = 'INBOX'`;
@@ -194,7 +194,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Microsoft 365", () => 
 
   it("folgt einer neuen Adresse, ohne von vorn abzurufen", async () => {
     await einrichten();
-    c.ms.einliefern("anna@firma.example", c.ms.mailRoh(1));
+    c.ms.einliefern("anna@firma.example", c.ms.rawEmail(1));
     await verbinden("anna@firma.example", ["posteingang"]);
     await abrufen();
     c.ms.stand.users[0] = { ...c.ms.stand.users[0]!, mail: "anna.neu@firma.example" };
@@ -264,19 +264,21 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Microsoft 365", () => 
 
   it("meldet Änderungen per Benachrichtigung nur mit Zahlen, bis der Inhaber sie bestätigt", async () => {
     await einrichten();
-    const lage = (tage = 0) => ({ jetzt: new Date(Date.now() + tage * 86_400_000), heute: "2026-01-01" });
-    const melden = async (tage = 0) =>
-      (await meldungenSammeln(c.t.db, Anlaesse.parse({}), lage(tage))).filter((x) => x.anlass === "postfach");
-    expect(await melden()).toEqual([]);
+    const time = (days = 0) => ({ now: new Date(Date.now() + days * 86_400_000), today: "2026-01-01" });
+    const report = async (days = 0) =>
+      (await collectNotifications(c.t.db, NotificationOccasionsSchema.parse({}), time(days))).filter(
+        (x) => x.occasion === "postfach",
+      );
+    expect(await report()).toEqual([]);
     c.ms.stand.users = [c.ms.stand.users[0]!, testUser("clara", "Clara"), testUser("dora", "Dora")];
     await abgleichen();
-    const [meldung] = await melden();
-    expect(meldung!.zeilen.join(" ")).toMatch(/Neu in Microsoft 365: 2 Postfächer.*Nicht mehr.*: 2 Postfächer/);
-    expect(JSON.stringify(meldung)).not.toMatch(/Clara|clara|Bernd|bernd/);
+    const [notification] = await report();
+    expect(notification!.lines.join(" ")).toMatch(/Neu in Microsoft 365: 2 Postfächer.*Nicht mehr.*: 2 Postfächer/);
+    expect(JSON.stringify(notification)).not.toMatch(/Clara|clara|Bernd|bernd/);
     const ids = (await laden()).postfaecher.filter((p) => !p.gesehen).map((p) => p.id);
     await senden("POST", "/api/firmenpostfaecher/gesehen", { ids });
-    expect(await melden()).toEqual([]);
-    expect((await melden(5)).map((x) => x.betreff)).toEqual([
+    expect(await report()).toEqual([]);
+    expect((await report(5)).map((x) => x.subject)).toEqual([
       "Belegt: Liste der Postfächer aus Microsoft 365 nicht abgeglichen",
     ]);
   });

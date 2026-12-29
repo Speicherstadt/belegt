@@ -1,8 +1,8 @@
-import { type Abfragen, OAUTH_ZEIT_MS } from "./oauth.ts";
+import { OAUTH_ZEIT_MS, type OAuthFetch } from "./oauth.ts";
 
 /*
  * Die Konten eines Mandanten aus Microsoft Graph (GET /users, Anwendungsberechtigung User.Read.All). Nur Name und
- * Adresse, nie Mails: Die holt Belegt wie bei jedem anderen Postfach per IMAP (abruf.ts).
+ * Adresse, nie Mails: Die holt Belegt wie bei jedem anderen Postfach per IMAP (polling.ts).
  */
 
 export interface DirectoryMailbox {
@@ -24,7 +24,7 @@ const FIRST_PAGE = `${GRAPH}/v1.0/users?$select=id,displayName,mail,userPrincipa
 /** Höchstens so viele Seiten zu 999 Konten; darüber läuft etwas im Kreis */
 const MAX_PAGES = 100;
 
-async function loadPage(url: string, token: string, abfragen: Abfragen): Promise<GraphPage> {
+async function loadPage(url: string, token: string, abfragen: OAuthFetch): Promise<GraphPage> {
   const res = await abfragen(url, {
     headers: { authorization: `Bearer ${token}`, accept: "application/json" },
     signal: AbortSignal.timeout(OAUTH_ZEIT_MS),
@@ -40,7 +40,7 @@ async function loadPage(url: string, token: string, abfragen: Abfragen): Promise
  * Alle Konten mit Mailadresse, ohne Gäste (deren Postfach liegt woanders). Entweder die ganze Liste oder ein Fehler: Eine
  * halbe oder leere sähe aus, als wären Postfächer verschwunden.
  */
-export async function listMicrosoftMailboxes(token: string, abfragen: Abfragen = fetch): Promise<DirectoryMailbox[]> {
+export async function listMicrosoftMailboxes(token: string, abfragen: OAuthFetch = fetch): Promise<DirectoryMailbox[]> {
   const collect = async (url: string, rest: number): Promise<NonNullable<GraphPage["value"]>> => {
     // Das Token geht nur an Graph, wohin auch immer die Antwort weist
     if (new URL(url).origin !== GRAPH || rest === 0) throw new Error("Microsoft Graph: ungültige Folgeseite");

@@ -1,5 +1,5 @@
 import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
-import { emlLesen } from "./eml.ts";
+import { parseEml } from "./eml.ts";
 import type { MailboxStore, StoredAddress } from "./mailbox-store.ts";
 
 /*
@@ -38,20 +38,20 @@ const htmlEssence = (html: string) => collapse(html.replace(/<meta\b[^<>]*>/gi, 
  * lässt, gilt als verschieden
  */
 export async function sameContent(a: Uint8Array, b: Uint8Array): Promise<boolean> {
-  const [x, y] = [await emlLesen(a), await emlLesen(b)];
+  const [x, y] = [await parseEml(a), await parseEml(b)];
   if (!x.zerlegt || !y.zerlegt || x.ungelesen || y.ungelesen) return false;
   const essence = (m: typeof x) =>
     JSON.stringify([
       m.messageId,
-      m.betreff,
-      m.datum,
-      m.von?.adresse,
-      m.an.map((p) => p.adresse),
-      m.kopie.map((p) => p.adresse),
-      m.antwortAn.map((p) => p.adresse),
+      m.subject,
+      m.date,
+      m.from?.address,
+      m.to.map((p) => p.address),
+      m.cc.map((p) => p.address),
+      m.antwortAn.map((p) => p.address),
       collapse(m.text),
       htmlEssence(m.html),
-      m.anhaenge.map((f) => f.sha256),
+      m.attachments.map((f) => f.sha256),
     ]);
   return essence(x) === essence(y);
 }
@@ -63,7 +63,7 @@ const isKnown = (mail: MailToPlace, sha256: string) => sha256 === mail.sha256 ||
  * lag: Umgeschrieben und ohne Message-ID fände die Suche sie nicht
  */
 async function findStored(store: MailboxStore, mail: MailToPlace) {
-  const { messageId } = await emlLesen(mail.raw);
+  const { messageId } = await parseEml(mail.raw);
   const similar: StoredAddress[] = [];
   const found = await store.find({ messageId, size: mail.raw.byteLength });
   for (const address of [...mail.knownAddresses, ...found.slice(-MAX_CANDIDATES)]) {

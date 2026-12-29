@@ -14,7 +14,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
     await einrichten();
     await verbinden(anna, "alle");
     c.google.stand.anfragen.length = 0;
-    return Array.from({ length: mails }, (_, i) => c.google.einliefern(anna, c.google.mailRoh(i + 1)));
+    return Array.from({ length: mails }, (_, i) => c.google.einliefern(anna, c.google.rawEmail(i + 1)));
   };
 
   it("macht nach einem Abbruch dort weiter, ohne etwas auszulassen oder noch einmal zu laden", async () => {
@@ -29,7 +29,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
     };
     expect(Object.values(await abrufen())).toMatchObject([{ neu: 2, fehler: null, refused: 3 }]);
     c.google.abfragen = abfragen;
-    c.google.einliefern(anna, c.google.mailRoh(6));
+    c.google.einliefern(anna, c.google.rawEmail(6));
     expect(Object.values(await abrufen())).toMatchObject([{ neu: 4, doppelt: 0, fehler: null }]);
     expect(geladen()).toBe(6);
   });
@@ -48,7 +48,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
   it("liest die Liste neu, wenn Google den Verlauf nicht mehr kennt, und lädt nur, was fehlt", async () => {
     await vorbereiten(3);
     await abrufen();
-    c.google.einliefern(anna, c.google.mailRoh(9));
+    c.google.einliefern(anna, c.google.rawEmail(9));
     c.google.postfaecher.get(anna)!.abVerlauf = 10_000;
     c.google.stand.anfragen.length = 0;
     expect(Object.values(await abrufen())).toMatchObject([{ neu: 1, doppelt: 0, fehler: null }]);
@@ -122,7 +122,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
     const ids = await vorbereiten(3);
     const zurueck = haengt([ids[1]!]);
     expect(Object.values(await abrufen())).toMatchObject([{ neu: 2, fehler: null, refused: 1 }]);
-    c.google.einliefern(anna, c.google.mailRoh(8));
+    c.google.einliefern(anna, c.google.rawEmail(8));
     expect(Object.values(await abrufen())).toMatchObject([{ neu: 1, fehler: null, refused: 1 }]);
     // Das Postfach gilt als abgerufen, sonst meldete die Benachrichtigung es nach zwei Tagen; die Mail steht für sich
     expect(await zeile()).toMatchObject({ letzter_fehler: null, letzter_erfolg: expect.anything() });
@@ -140,7 +140,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
   it("zählt eine Mail nicht mehr als fehlend, sobald eine andere Quelle desselben Postfachs sie geholt hat", async () => {
     await einrichten();
     await verbinden(anna, ["posteingang"]);
-    const [erste, zweite] = [1, 2].map((n) => c.google.einliefern(anna, c.google.mailRoh(n)));
+    const [erste, zweite] = [1, 2].map((n) => c.google.einliefern(anna, c.google.rawEmail(n)));
     for (const id of [erste!, zweite!]) c.google.stand.kaputt.add(id);
     expect(Object.values(await abrufen())).toMatchObject([{ neu: 0, refused: 2 }]);
     // Statt des Posteingangs jetzt alle Mails: Die alte Quelle fragt nie wieder nach
@@ -162,7 +162,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
   it("zählt weiter, wenn nur ein anderes Postfach dieselbe Kennung geholt hat", async () => {
     await vorbereiten(0);
     await verbinden("bernd@firma.example", "alle");
-    const id = c.google.einliefern(anna, c.google.mailRoh(1));
+    const id = c.google.einliefern(anna, c.google.rawEmail(1));
     c.google.stand.kaputt.add(id);
     await abrufen();
     await c.t.sql`insert into quellen_gmail_mails (quelle_id, gmail_id, geholt, pruefen)
@@ -199,7 +199,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
     // Google gibt gar nichts mehr her: nicht das ganze Postfach durchprobieren
     c.google.stand.anfragen.length = 0;
     for (const n of Array.from({ length: 15 }, (_, i) => i))
-      c.google.stand.kaputt.add(c.google.einliefern(anna, c.google.mailRoh(100 + n)));
+      c.google.stand.kaputt.add(c.google.einliefern(anna, c.google.rawEmail(100 + n)));
     expect(Object.values(await abrufen())).toMatchObject([
       { neu: 0, fehler: "Google gibt gerade keine Mails heraus; der nächste Abruf versucht es wieder", refused: 22 },
     ]);
@@ -209,7 +209,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
   it("holt ein großes Postfach in Abschnitten: Die anderen kommen dazwischen dran, nichts fehlt, nichts kommt doppelt", async () => {
     await vorbereiten(4);
     await verbinden("bernd@firma.example", "alle");
-    c.google.einliefern("bernd@firma.example", c.google.mailRoh(50));
+    c.google.einliefern("bernd@firma.example", c.google.rawEmail(50));
     c.abschnittMs = 0;
     expect(Object.values(await abrufen())).toMatchObject([
       { neu: 1, fehler: null, unfertig: true },
@@ -218,7 +218,7 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
     const [erste] = await c.t.sql`select letzter_fehler, abruf_unfertig, letzter_erfolg from quellen order by name`;
     expect(erste).toMatchObject({ letzter_fehler: null, abruf_unfertig: true, letzter_erfolg: expect.anything() });
     // Was währenddessen dazukommt, geht nicht verloren; die Liste liest Belegt nicht noch einmal
-    c.google.einliefern(anna, c.google.mailRoh(9));
+    c.google.einliefern(anna, c.google.rawEmail(9));
     c.google.stand.anfragen.length = 0;
     for (const _ of [1, 2, 3, 4]) await abrufen();
     expect(c.google.stand.anfragen.filter((a) => /\/messages\?/.test(a))).toEqual([]);
@@ -229,23 +229,23 @@ describe.skipIf(!testDatenbankUrl)("Abruf über die Gmail API", () => {
 
   it("lädt Entwürfe und Mails ohne das gewählte Label nicht herunter", async () => {
     await einrichten();
-    for (const n of [1, 2, 3]) c.google.einliefern(anna, c.google.mailRoh(n), ["DRAFT"]);
+    for (const n of [1, 2, 3]) c.google.einliefern(anna, c.google.rawEmail(n), ["DRAFT"]);
     await verbinden(anna, "alle");
     await verbinden("bernd@firma.example", ["gesendet"]);
     c.google.stand.anfragen.length = 0;
     await abrufen();
-    c.google.einliefern(anna, c.google.mailRoh(4), ["DRAFT"]);
-    c.google.einliefern("bernd@firma.example", c.google.mailRoh(5), ["INBOX"]);
+    c.google.einliefern(anna, c.google.rawEmail(4), ["DRAFT"]);
+    c.google.einliefern("bernd@firma.example", c.google.rawEmail(5), ["INBOX"]);
     await abrufen();
     expect(geladen()).toBe(0);
-    c.google.einliefern("bernd@firma.example", c.google.mailRoh(6), ["SENT"]);
+    c.google.einliefern("bernd@firma.example", c.google.rawEmail(6), ["SENT"]);
     await abrufen();
     expect([geladen(), await anzahl("mails")]).toEqual([1, 1]);
   });
 
   it("vergleicht einmal am Tag die ganze Liste, falls der Verlauf etwas verschweigt", async () => {
     await vorbereiten(1);
-    const spam = c.google.einliefern(anna, c.google.mailRoh(7), ["SPAM"]);
+    const spam = c.google.einliefern(anna, c.google.rawEmail(7), ["SPAM"]);
     await abrufen();
     // Aus dem Spam geholt, ohne dass der Verlauf es meldet
     c.google.postfaecher.get(anna)!.mails.get(spam)!.labels = new Set(["INBOX"]);

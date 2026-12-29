@@ -1,6 +1,6 @@
 import { generateKeyPairSync, verify } from "node:crypto";
-import type { Abfragen } from "./oauth.ts";
-import { mailRoh } from "./test-postfach.ts";
+import type { OAuthFetch } from "./oauth.ts";
+import { rawEmail } from "./test-mailboxes.ts";
 
 /*
  * Nachgebautes Google Workspace für Tests der Firmenpostfächer: Token-Endpunkt mit domainweiter Delegierung (Signatur,
@@ -195,7 +195,7 @@ export function testGoogle(users: TestGoogleUser[], { jederSchluessel = false } 
     });
   };
 
-  const abfragen: Abfragen = async (adresse, init) => {
+  const abfragen: OAuthFetch = async (adresse, init) => {
     stand.anfragen.push(adresse);
     if (init.redirect !== "error") throw new Error("Umleitungen müssen aus sein");
     if (adresse === TOKEN_ENDPOINT) return token(init);
@@ -211,5 +211,5 @@ export function testGoogle(users: TestGoogleUser[], { jederSchluessel = false } 
     return post.antworten(post.postfaecher.get(wer.sub)!, url);
   };
 
-  return { ...post, stand, tokens, abfragen, mailRoh, begrenzt: () => fehler(429, "rateLimitExceeded") };
+  return { ...post, stand, tokens, abfragen, rawEmail, begrenzt: () => fehler(429, "rateLimitExceeded") };
 }

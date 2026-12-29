@@ -36,7 +36,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Google Workspace", () 
   it("fragt nur die festen Adressen von Google, nie die token_uri aus der Datei, und nur mit Leserechten", async () => {
     await einrichten();
     await verbinden(anna, "alle");
-    c.google.einliefern(anna, c.google.mailRoh(1));
+    c.google.einliefern(anna, c.google.rawEmail(1));
     await abrufen();
     expect(new Set(c.google.stand.anfragen.map((a) => new URL(a).origin))).toEqual(
       new Set(["https://oauth2.googleapis.com", "https://admin.googleapis.com", "https://gmail.googleapis.com"]),
@@ -90,12 +90,12 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Google Workspace", () 
 
   it("holt jede Mail genau einmal und unverändert, gleich mit wie vielen Labels; ohne Spam, Papierkorb und Entwürfe", async () => {
     await einrichten();
-    const roh = c.google.mailRoh(1, "mehrfach ÄÖ");
+    const roh = c.google.rawEmail(1, "mehrfach ÄÖ");
     c.google.einliefern(anna, roh, ["INBOX", "Label_1", "Label_2", "IMPORTANT"]);
-    c.google.einliefern(anna, c.google.mailRoh(2), ["SENT"]);
-    c.google.einliefern(anna, c.google.mailRoh(3), []);
+    c.google.einliefern(anna, c.google.rawEmail(2), ["SENT"]);
+    c.google.einliefern(anna, c.google.rawEmail(3), []);
     for (const [i, l] of ["SPAM", "TRASH", "DRAFT", "CHAT"].entries())
-      c.google.einliefern(anna, c.google.mailRoh(10 + i), [l]);
+      c.google.einliefern(anna, c.google.rawEmail(10 + i), [l]);
     expect(await (await verbinden(anna, "alle")).json()).toEqual({ ordner: "alle" });
     expect(Object.values(await abrufen())).toMatchObject([{ neu: 3, doppelt: 0, fehler: null }]);
     const dateien = await Promise.all(
@@ -107,14 +107,14 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Google Workspace", () 
     ]);
     // Danach nur, was neu ist
     expect(Object.values(await abrufen())).toMatchObject([{ neu: 0, doppelt: 0, fehler: null }]);
-    c.google.einliefern(anna, c.google.mailRoh(4));
+    c.google.einliefern(anna, c.google.rawEmail(4));
     expect(Object.values(await abrufen())).toMatchObject([{ neu: 1, doppelt: 0, fehler: null }]);
   });
 
   it("holt eine Mail nach, die jemand aus dem Spam holt, und lädt für ein neues Label nichts noch einmal", async () => {
     await einrichten();
-    const spam = c.google.einliefern(anna, c.google.mailRoh(1), ["SPAM"]);
-    const da = c.google.einliefern(anna, c.google.mailRoh(2));
+    const spam = c.google.einliefern(anna, c.google.rawEmail(1), ["SPAM"]);
+    const da = c.google.einliefern(anna, c.google.rawEmail(2));
     await verbinden(anna, "alle");
     await abrufen();
     expect(await anzahl("mails")).toBe(1);
@@ -127,15 +127,15 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Google Workspace", () 
 
   it("bindet Posteingang und Gesendet einzeln an, je eine Quelle", async () => {
     await einrichten();
-    c.google.einliefern(anna, c.google.mailRoh(1), ["INBOX"]);
-    c.google.einliefern(anna, c.google.mailRoh(2), ["SENT"]);
-    c.google.einliefern(anna, c.google.mailRoh(3), ["Label_1"]);
+    c.google.einliefern(anna, c.google.rawEmail(1), ["INBOX"]);
+    c.google.einliefern(anna, c.google.rawEmail(2), ["SENT"]);
+    c.google.einliefern(anna, c.google.rawEmail(3), ["Label_1"]);
     expect(await (await verbinden(anna)).json()).toEqual({ ordner: ["INBOX", "SENT"] });
     await abrufen();
     expect(await anzahl("mails")).toBe(2);
     expect((await postfach(anna)).ordner).toEqual(["INBOX", "SENT"]);
-    c.google.einliefern(anna, c.google.mailRoh(4), ["SENT"]);
-    c.google.einliefern(anna, c.google.mailRoh(5), ["Label_1"]);
+    c.google.einliefern(anna, c.google.rawEmail(4), ["SENT"]);
+    c.google.einliefern(anna, c.google.rawEmail(5), ["Label_1"]);
     await abrufen();
     expect(await anzahl("mails")).toBe(3);
     // Später alle Ordner dazu: Was schon da ist, kommt nicht doppelt
@@ -169,7 +169,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Google Workspace", () 
 
   it("nennt Schlüssel und Tokens nirgends und Personen ohne Anbindung nicht im Protokoll", async () => {
     const texte = [await (await einrichten()).text(), await (await verbinden(anna, "alle")).text()];
-    c.google.einliefern(anna, c.google.mailRoh(1));
+    c.google.einliefern(anna, c.google.rawEmail(1));
     await abrufen();
     c.google.stand.schluesselWeg = true;
     await abrufen();
@@ -193,7 +193,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Google Workspace", () 
     expect((await abgleichen()).status).toBe(200);
     expect(await postfach("clara@firma.example")).toMatchObject({ gesehen: false, ordner: [], alleOrdner: null });
     expect((await postfach("bernd@firma.example")).verschwundenAm).not.toBeNull();
-    c.google.einliefern("bernd@firma.example", c.google.mailRoh(1));
+    c.google.einliefern("bernd@firma.example", c.google.rawEmail(1));
     await abrufen();
     expect(await anzahl("mails")).toBe(0);
     expect(await fehler()).toEqual(["Das Postfach gibt es bei Google Workspace nicht mehr"]);
@@ -201,7 +201,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Google Workspace", () 
 
   it("folgt einer neuen Adresse, ohne von vorn abzurufen", async () => {
     await einrichten();
-    c.google.einliefern(anna, c.google.mailRoh(1));
+    c.google.einliefern(anna, c.google.rawEmail(1));
     await verbinden(anna, "alle");
     await abrufen();
     c.google.stand.users[0] = { ...c.google.stand.users[0]!, primaryEmail: "anna.neu@firma.example" };
@@ -238,7 +238,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfächer aus Google Workspace", () 
 
   it("nimmt keine Mail aus dem Archiv zurück, denn Belegt darf hier nur lesen", async () => {
     await einrichten();
-    c.google.einliefern(anna, c.google.mailRoh(1));
+    c.google.einliefern(anna, c.google.rawEmail(1));
     await verbinden(anna, "alle");
     await abrufen();
     const [q] = (await (await c.senden("GET", "/api/quellen")).json()) as { id: string; ablage: boolean }[];

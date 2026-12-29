@@ -3,8 +3,8 @@ import type { PSTAttachment, PSTRecipient } from "pst-extractor";
 import { PSTFile, type PSTFolder, PSTMessage } from "pst-extractor";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hidesBcc } from "./bcc.ts";
-import { emlLesen } from "./eml.ts";
-import { emlAusPst, pstMails } from "./pst.ts";
+import { parseEml } from "./eml.ts";
+import { emlFromPst, readPstMessages } from "./pst.ts";
 
 /* Was Belegt aus den Feldern einer Mail in einer Outlook-Datei baut, und welche Einträge es übernimmt */
 const EXAMPLES = new URL("../../node_modules/pst-extractor/example/testdata/", import.meta.url);
@@ -42,7 +42,7 @@ const headOf = (eml: Uint8Array) => Buffer.from(eml).toString().split("\r\n\r\n"
 describe("Mail aus den Feldern einer Outlook-Datei", () => {
   it("trennt An, Kopie und Blindkopie", async () => {
     // Zahlen nach MS-OXCMSG 2.2.3.1.2; 0x10000000 markiert einen Empfänger, der die Mail noch einmal bekam
-    const eml = emlAusPst(
+    const eml = emlFromPst(
       withRecipients([
         ["an@example.org", 1],
         ["kopie@example.org", 2],
@@ -56,15 +56,15 @@ describe("Mail aus den Feldern einer Outlook-Datei", () => {
       "Cc: kopie@example.org",
       "Bcc: blind@example.org, nochmal@example.org",
     ]);
-    const mail = await emlLesen(eml);
-    expect(JSON.stringify([mail.an, mail.kopie, mail.text])).not.toMatch(/blind@|nochmal@/);
+    const mail = await parseEml(eml);
+    expect(JSON.stringify([mail.to, mail.cc, mail.text])).not.toMatch(/blind@|nochmal@/);
     // Damit gilt für sie dieselbe Regel wie für jede Mail mit Blindkopien
     expect(await hidesBcc(eml, [], true)).toBe(true);
     expect(await hidesBcc(eml, ["anna@example.org"], true)).toBe(false);
   });
 
   it("hält eine Mail ohne Blindkopien nicht zurück", async () => {
-    const eml = emlAusPst(
+    const eml = emlFromPst(
       withRecipients([
         ["an@example.org", 1],
         ["kopie@example.org", 2],
@@ -79,13 +79,13 @@ describe("Mail aus den Feldern einer Outlook-Datei", () => {
       "Innen",
     );
     const missing = vi.fn();
-    const mail = await emlLesen(
-      emlAusPst(withAttachments([{ fileInputStream: null, embeddedPSTMessage: inner }]), missing),
+    const mail = await parseEml(
+      emlFromPst(withAttachments([{ fileInputStream: null, embeddedPSTMessage: inner }]), missing),
     );
-    expect(mail.anhaenge.map((a) => a.dateiname)).toEqual(["Innen.eml"]);
-    const attached = await emlLesen(mail.anhaenge[0]!.bytes);
-    expect(attached.betreff).toBe("Innen");
-    expect(attached.anhaenge.map((a) => a.dateiname)).toEqual(["Ganz innen.eml"]);
+    expect(mail.attachments.map((a) => a.fileName)).toEqual(["Innen.eml"]);
+    const attached = await parseEml(mail.attachments[0]!.bytes);
+    expect(attached.subject).toBe("Innen");
+    expect(attached.attachments.map((a) => a.fileName)).toEqual(["Ganz innen.eml"]);
     expect(missing).not.toHaveBeenCalled();
   });
 
@@ -97,13 +97,13 @@ describe("Mail aus den Feldern einer Outlook-Datei", () => {
         throw new Error("beschädigt");
       },
     };
-    const eml = emlAusPst(withAttachments([{ fileInputStream: null, embeddedPSTMessage: null }, broken]), missing);
-    expect((await emlLesen(eml)).text.trim()).toBe("Text");
+    const eml = emlFromPst(withAttachments([{ fileInputStream: null, embeddedPSTMessage: null }, broken]), missing);
+    expect((await parseEml(eml)).text.trim()).toBe("Text");
     expect(missing).toHaveBeenCalledTimes(2);
     missing.mockClear();
     const loop = { fileInputStream: null, embeddedPSTMessage: null as PSTMessage | null };
     loop.embeddedPSTMessage = withAttachments([loop]);
-    emlAusPst(loop.embeddedPSTMessage, missing);
+    emlFromPst(loop.embeddedPSTMessage, missing);
     expect(missing).toHaveBeenCalledTimes(1);
   });
 });
@@ -118,7 +118,7 @@ describe.skipIf(!existsSync(EXAMPLES))("Einträge einer Outlook-Datei", { timeou
   const readAs = (kind: string) => {
     vi.spyOn(PSTMessage.prototype, "messageClass", "get").mockImplementationOnce(() => kind);
     const missing = vi.fn();
-    return { mails: [...pstMails(bytes("enron.pst"), missing)].length, missing: missing.mock.calls.length };
+    return { mails: [...readPstMessages(bytes("enron.pst"), missing)].length, missing: missing.mock.calls.length };
   };
 
   it.each([
@@ -151,7 +151,7 @@ describe.skipIf(!existsSync(EXAMPLES))("Einträge einer Outlook-Datei", { timeou
     });
     pst.close();
     expect(subjects.length).toBeGreaterThan(0);
-    const read = await Promise.all([...pstMails(bytes(name))].map((m) => emlLesen(m)));
-    expect(read.map((m) => m.betreff)).toEqual(expect.arrayContaining(subjects));
+    const read = await Promise.all([...readPstMessages(bytes(name))].map((m) => parseEml(m)));
+    expect(read.map((m) => m.subject)).toEqual(expect.arrayContaining(subjects));
   });
 });

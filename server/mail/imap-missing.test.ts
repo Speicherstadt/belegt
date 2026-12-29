@@ -82,8 +82,8 @@ vi.mock("imapflow", () => ({
     };
   }),
 }));
-const { imapOeffnen } = await import("./imapflow.ts");
-const { abrufen, listen } = await import("./abruf.ts");
+const { openImapMailbox: imapOeffnen } = await import("./imapflow.ts");
+const { pollMailbox: abrufen, listMailboxSources: listen } = await import("./polling.ts");
 const { NOTHING_ARRIVES } = await import("./fetch-folder.ts");
 const { runMailboxActions } = await import("./run-actions.ts");
 const { testApp } = await import("../test-app.ts");

@@ -5,13 +5,19 @@ import { decrypt } from "../crypto.ts";
 import { withActor } from "../db/actor.ts";
 import type { Database } from "../db/client.ts";
 import { companyAccess, companyMailboxes, mailboxSourcesTable } from "../db/schema.ts";
-import type { Ordner } from "./abruf.ts";
+import {
+  type CheckReason,
+  classifyMailboxError,
+  describePollError,
+  REASON_MESSAGES,
+  sanitizeMailboxError,
+} from "./check-connection.ts";
 import { companyApp, loadCompanyApp } from "./company-access.ts";
 import { CompanyAccessError } from "./company-access-error.ts";
 import { type CheckOptions, COMPANY_PROVIDERS, type CompanyProvider } from "./company-providers.ts";
 import { applyDirectory, dropForgottenMailboxes, recordSyncError } from "./company-sync.ts";
-import type { Abfragen } from "./oauth.ts";
-import { abrufFehler, bereinigen, fehlerGrund, GRUND_MELDUNG, type Grund } from "./pruefen.ts";
+import type { OAuthFetch } from "./oauth.ts";
+import type { Folder } from "./polling.ts";
 
 /** Fällig nach 23 statt 24 Stunden, damit ein neues Postfach sicher am nächsten Tag gemeldet ist */
 const SYNC_INTERVAL_MS = 23 * 3_600_000;
@@ -29,7 +35,7 @@ export async function syncCompanyMailboxes(
     abfragen,
     nurFaellig = false,
     jetzt = new Date(),
-  }: { abfragen?: Abfragen; nurFaellig?: boolean; jetzt?: Date } = {},
+  }: { abfragen?: OAuthFetch; nurFaellig?: boolean; jetzt?: Date } = {},
 ): Promise<{ fehler: string | null } | null> {
   const [z] = await db.select().from(companyAccess).where(eq(companyAccess.anbieter, anbieter));
   if (!z || (nurFaellig && jetzt.getTime() - z.abgeglichenAm.getTime() < SYNC_INTERVAL_MS)) return null;
@@ -45,7 +51,7 @@ export async function syncCompanyMailboxes(
         return [];
       }
     })();
-    const fehler = abrufFehler(err, geheim);
+    const fehler = describePollError(err, geheim);
     await withActor(db, akteur, (tx) => recordSyncError(tx, z.id, fehler));
     return { fehler };
   }
@@ -70,7 +76,7 @@ export const ConnectInput = z.object({
 const FOLDER_LABEL: Record<CompanyFolder, string> = { posteingang: "Posteingang", gesendet: "Gesendet" };
 
 /** Pfad des Ordners und der Name der Quelle hinter der Adresse; null: Der Ordner für Gesendetes fehlt */
-function chosenFolders(wahl: CompanyFolderChoice, ordner: Ordner[]): Map<string, string> | null {
+function chosenFolders(wahl: CompanyFolderChoice, ordner: Folder[]): Map<string, string> | null {
   // Der Posteingang steht für das ganze Postfach: Ihn öffnet der Abruf zuerst (all-folders.ts)
   if (wahl === "alle") return new Map([["INBOX", "alle Ordner"]]);
   const gesendet = wahl.includes("gesendet") ? ordner.filter((o) => o.gesendet) : [];
@@ -88,7 +94,7 @@ const freeName = (name: string, vergeben: ReadonlySet<string>, n = 1): string =>
   return vergeben.has(kandidat) ? freeName(name, vergeben, n + 1) : kandidat;
 };
 
-type ConnectFailure = { fehler: string; grund: Grund; details: string };
+type ConnectFailure = { fehler: string; grund: CheckReason; details: string };
 /** Gewählte Ordner mit ihrem Namen und wie eine Quelle sie abruft */
 interface Opened {
   pfade: Map<string, string>;
@@ -122,8 +128,8 @@ export async function connectCompanyMailbox(
     return { fehler: "Im Postfach fehlt der Ordner für gesendete Mails", grund: "ordner" as const, details: "" };
   })().catch((err: unknown): ConnectFailure => {
     if (err instanceof CompanyAccessError) return { fehler: err.message, grund: "unbekannt" as const, details: "" };
-    const grund = fehlerGrund(err);
-    return { fehler: GRUND_MELDUNG[grund], grund, details: bereinigen(err, geheimnisse) };
+    const grund = classifyMailboxError(err);
+    return { fehler: REASON_MESSAGES[grund], grund, details: sanitizeMailboxError(err, geheimnisse) };
   });
   if ("fehler" in geoeffnet) return geoeffnet;
   const { pfade, quelle } = geoeffnet;

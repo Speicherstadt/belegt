@@ -1,10 +1,10 @@
 import type { Transaction } from "../db/actor.ts";
 import type { Database } from "../db/client.ts";
 import type { mailboxSourcesTable } from "../db/schema.ts";
-import type { AbrufOptionen, Zugang } from "./abruf.ts";
 import { isEmptyMail } from "./empty-mail.ts";
-import { type JmapError, verbinden } from "./jmap.ts";
+import { connect, type JmapError } from "./jmap.ts";
 import { drainQueue, enqueue, removeFromQueue, SLICE_MS } from "./mail-queue.ts";
+import type { MailboxConnection, MailboxPollingOptions } from "./polling.ts";
 
 /*
  * Abruf eines Ordners über JMAP. Beim ersten Mal alle Kennungen des Ordners, danach nur, was seit dem gemerkten Stand
@@ -14,7 +14,7 @@ import { drainQueue, enqueue, removeFromQueue, SLICE_MS } from "./mail-queue.ts"
 
 const PAGE = 100;
 
-type Jmap = Awaited<ReturnType<typeof verbinden>>;
+type Jmap = Awaited<ReturnType<typeof connect>>;
 interface MailInfo {
   id: string;
   blobId: string;
@@ -26,7 +26,7 @@ interface MailInfo {
  * die nächste Seite begänne zu weit hinten. Darum beginnt jede Seite mit einer schon bekannten Kennung; ist es keine,
  * geht Belegt eine Seite zurück. Was dazukommt, liefert der nächste Abruf über Email/changes
  */
-async function listFolder({ konto, aufrufen }: Jmap, folderId: string): Promise<Set<string>> {
+async function listFolder({ accountId: konto, callMethods: aufrufen }: Jmap, folderId: string): Promise<Set<string>> {
   const ids = new Set<string>();
   const page = async (position: number): Promise<string[]> => {
     const { q } = await aufrufen([
@@ -60,12 +60,12 @@ async function listFolder({ konto, aufrufen }: Jmap, folderId: string): Promise<
 
 /** Alles im Ordner. Den Stand zuerst: Was während des Lesens dazukommt, liefert der nächste Abruf */
 async function allMails(jmap: Jmap, folderId: string) {
-  const { s } = await jmap.aufrufen([["Email/get", { accountId: jmap.konto, ids: [] }, "s"]]);
+  const { s } = await jmap.callMethods([["Email/get", { accountId: jmap.accountId, ids: [] }, "s"]]);
   return { ids: await listFolder(jmap, folderId), state: String(s?.state ?? "") };
 }
 
 /** Neu angelegt oder geändert, also vielleicht in den Ordner verschoben; null, wenn der Server den Stand nicht mehr kennt */
-async function changedMails({ konto, aufrufen }: Jmap, since: string) {
+async function changedMails({ accountId: konto, callMethods: aufrufen }: Jmap, since: string) {
   const ids = new Set<string>();
   const at = { state: since };
   for (;;) {
@@ -86,7 +86,7 @@ async function changedMails({ konto, aufrufen }: Jmap, since: string) {
 }
 
 /** Lädt Mails des Ordners; ihre Angaben fragt es seitenweise ab, scheitert das, einzeln */
-function mailLoader({ konto, aufrufen, laden }: Jmap, folderId: string) {
+function mailLoader({ accountId: konto, callMethods: aufrufen, download: laden }: Jmap, folderId: string) {
   const known = new Map<string, MailInfo | null>();
   const lookUp = async (ids: string[]) => {
     const { g } = await aufrufen([["Email/get", { accountId: konto, ids, properties: ["blobId", "mailboxIds"] }, "g"]]);
@@ -136,14 +136,14 @@ export interface JmapSteps {
 export async function fetchJmapSource(
   db: Database,
   q: Pick<typeof mailboxSourcesTable.$inferSelect, "id" | "jmapStand">,
-  zugang: Zugang,
+  zugang: MailboxConnection,
   { aufnehmen, speichern }: JmapSteps,
-  { abfragen = fetch, abschnittMs = SLICE_MS }: AbrufOptionen,
+  { fetchRequest: abfragen = fetch, abschnittMs = SLICE_MS }: MailboxPollingOptions,
 ): Promise<{ unfertig: boolean }> {
   const ende = Date.now() + abschnittMs;
-  const jmap = await verbinden(zugang, abfragen);
-  const folder = jmap.finden(await jmap.mailboxen(), zugang.ordner);
-  if (!folder) throw new Error(`JMAP: Ordner ${zugang.ordner} nicht gefunden`);
+  const jmap = await connect(zugang, abfragen);
+  const folder = jmap.findMailbox(await jmap.listMailboxes(), zugang.folder);
+  if (!folder) throw new Error(`JMAP: Ordner ${zugang.folder} nicht gefunden`);
   const { ids, state } =
     (q.jmapStand ? await changedMails(jmap, q.jmapStand) : null) ?? (await allMails(jmap, folder.id));
   await speichern({ jmapStand: state }, (tx) =>

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CompanyAccessError } from "./company-access-error.ts";
-import { type Abfragen, OAUTH_ZEIT_MS } from "./oauth.ts";
+import { OAUTH_ZEIT_MS, type OAuthFetch } from "./oauth.ts";
 
 /*
  * Anmeldung mit dem Dienstkonto einer Firma bei Google (OAuth 2.0 für Server, JWT nach RFC 7523). Die domainweite
@@ -104,7 +104,7 @@ export async function googleToken(
   { clientEmail, privateKey }: Pick<GoogleSecret, "clientEmail" | "privateKey">,
   konto: string,
   scope: string,
-  abfragen: Abfragen = fetch,
+  abfragen: OAuthFetch = fetch,
 ): Promise<{ wert: string; bis: number }> {
   const jetzt = Math.floor(Date.now() / 1000);
   const inhalt = [

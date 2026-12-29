@@ -18,10 +18,10 @@ import type { Database } from "../db/client.ts";
 import { readDatabaseAccess } from "../db/permissions.ts";
 import { ZIP_MAX_BYTES, ZIP_MAX_DOCUMENTS } from "../export/selection.ts";
 import { classifierStatus } from "../learning/learning.ts";
-import { listen as listMailRules } from "../mail/regeln.ts";
+import { listMailRules } from "../mail/rules.ts";
 import { describeMatchingRules } from "../matching/suggestions.ts";
 import { backupState } from "../operations/backup.ts";
-import { laeufeFuerVerfahrensdoku } from "../paperless/laeufe.ts";
+import { listImportsForProcedureDocumentation } from "../paperless/import-runs.ts";
 import { loadSettings } from "../settings/settings.ts";
 import { countSharedLinks } from "../sharing/shared-links.ts";
 import { listTimestamps } from "../timestamps/timestamps.ts";
@@ -167,7 +167,7 @@ export async function buildProcedureDocumentation(
     sharedCheck(db),
     listTimestamps(db),
     countSharedLinks(db),
-    laeufeFuerVerfahrensdoku(db),
+    listImportsForProcedureDocumentation(db),
     describeWorkflows(db),
     describeMatchingRules(db),
     classifierStatus(db),

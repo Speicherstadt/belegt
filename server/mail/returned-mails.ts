@@ -5,7 +5,7 @@ import type { Database } from "../db/client.ts";
 import { emailsTable } from "../db/schema.ts";
 import { returnedMails } from "../db/schema-mail.ts";
 import type { MailboxMessageAddress } from "./actions.ts";
-import { emlLesen } from "./eml.ts";
+import { parseEml } from "./eml.ts";
 
 /* Zurückgelegte Mails wiedererkennen (return-mail.ts), für Abruf und Aktionen nach dem Abholen */
 
@@ -66,11 +66,11 @@ async function mayBeReturned(db: Database, mailbox: { host: string; benutzer: st
     .innerJoin(emailsTable, eq(emailsTable.dokumentId, returnedMails.dokumentId))
     .where(sameMailbox(returnedMails, mailbox));
   if (!attempts.length) return false;
-  const { messageId, betreff, von, datum } = await emlLesen(raw);
+  const { messageId, subject: betreff, from: von, date: datum } = await parseEml(raw);
   const mail = {
     messageId,
     subject: betreff,
-    sender: von?.adresse ?? null,
+    sender: von?.address ?? null,
     sentAt: datum ? new Date(datum).getTime() : null,
   };
   return attempts.some((a) => mayBeSame({ ...a, sentAt: a.sentAt?.getTime() ?? null }, mail));

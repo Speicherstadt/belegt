@@ -8,13 +8,13 @@ import {
   syncCompanyMailboxes,
 } from "../mail/company-mailboxes.ts";
 import { COMPANY_PROVIDERS, type CompanyProvider } from "../mail/company-providers.ts";
-import { ANBIETER } from "../mail/oauth.ts";
+import { OAUTH_PROVIDERS } from "../mail/oauth.ts";
 import { type App, type AppEnvironment, akteur, Id, isOwner } from "./common.ts";
 
 const KEIN_SCHLUESSEL = { fehler: "BELEGT_SCHLUESSEL fehlt auf dem Server" };
 
 /** ?anbieter=microsoft (Vorgabe) oder google; null, wenn es ihn nicht gibt */
-const providerOf = (wert = "microsoft"): CompanyProvider | null => ANBIETER.find((a) => a === wert) ?? null;
+const providerOf = (wert = "microsoft"): CompanyProvider | null => OAUTH_PROVIDERS.find((a) => a === wert) ?? null;
 
 /**
  * Alle Postfächer einer Firma (server/mail/company-access.ts). Alles nur für den Inhaber mit Sitzung, auch das Lesen: Die

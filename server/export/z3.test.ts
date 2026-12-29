@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mailAufnehmen } from "../mail/import.ts";
+import { ingestMail } from "../mail/mail-import.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { zugangAnlegen } from "../test-zugaenge.ts";
@@ -277,13 +277,13 @@ describe.skipIf(!testDatenbankUrl)("Z3-Export gegen Postgres", () => {
         ["From: anna@example.org", "To: b@example.org", ...headers, `Subject: ${subject}`, "", "Text", ""].join("\r\n"),
       );
     const envelope = { sender: "anna@example.org", recipients: ["b@example.org", "bcc@example.net"] };
-    const withCc = await mailAufnehmen(t, eml("Mit Cc", "Cc: c@example.org, d@example.org"), "mail", "test", {
+    const withCc = await ingestMail(t, eml("Mit Cc", "Cc: c@example.org, d@example.org"), "mail", "test", {
       envelope,
     });
     const bounce = { sender: "", recipients: ["b@example.org"] };
-    const without = await mailAufnehmen(t, eml("Ohne Cc"), "mail", "test", { envelope: bounce });
+    const without = await ingestMail(t, eml("Ohne Cc"), "mail", "test", { envelope: bounce });
     // Eine Mail von vor der Spalte: Cc ist unbekannt, nicht leer
-    const old = await mailAufnehmen(t, eml("Bestand"), "mail", "test");
+    const old = await ingestMail(t, eml("Bestand"), "mail", "test");
     await t.sql.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       await tx`update mails set kopie = null where dokument_id = ${old.id}`;

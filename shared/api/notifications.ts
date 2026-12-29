@@ -2,7 +2,7 @@ import type { notificationsTable } from "../../server/db/schema.ts";
 
 /* Antworten zu den Benachrichtigungen per Mail (docs/benachrichtigungen.md#benachrichtigungen), nur für den Inhaber */
 
-/** Je Anlass: an oder aus, dazu die Schwelle (server/benachrichtigungen/einstellungen.ts prüft die Eingabe) */
+/** Je Anlass: an oder aus, dazu die Schwelle (server/notifications/settings.ts prüft die Eingabe) */
 export interface Occasions {
   backup: { an: boolean; tage: number };
   postfach: { an: boolean; tage: number };

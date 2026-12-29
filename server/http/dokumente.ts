@@ -45,10 +45,10 @@ import { listFields } from "../organization/catalog.ts";
 import { parseOrganizationFilter } from "../organization/filters.ts";
 import { isTooManyMailFilters } from "../organization/mail-filter.ts";
 import { getPreview, hasPreview } from "../preview/preview.ts";
+import { DEFAULT_SEPARATOR_CODE, separatorSheetPdf } from "../scan-splitting/separator-sheet.ts";
+import { createConcurrencyLimiter, splitScanFile } from "../scan-splitting/split.ts";
 import { thumbnailMimeType } from "../thumbnails/raster.ts";
 import { getThumbnail } from "../thumbnails/thumbnails.ts";
-import { TRENNBLATT_CODE, trennblattPdf } from "../trennen/trennblatt.ts";
-import { begrenzt, dateiTeilen } from "../trennen/trennen.ts";
 import { accessReporter } from "./access-log.ts";
 import { isHiddenArchive } from "./archive-upload.ts";
 
@@ -130,7 +130,7 @@ function zipRoute(app: App, umgebung: AppEnvironment) {
 export function dokumenteRouten(app: App, umgebung: AppEnvironment) {
   // Teilen kostet CPU: höchstens zwei Stapel zugleich, vier warten. Ungeteilt aufnehmen wäre keine Ausweichlösung,
   // denn ein aufgenommener Stapel bleibt als Original; darüber hinaus antwortet der Upload mit 503
-  const teilenTor = begrenzt(2, 4);
+  const teilenTor = createConcurrencyLimiter(2, 4);
   app.post(
     "/api/dokumente",
     bodyLimit({ maxSize: MAX_UPLOAD, onError: (c) => c.json({ fehler: "Datei zu groß" }, 413) }),
@@ -163,9 +163,9 @@ export function dokumenteRouten(app: App, umgebung: AppEnvironment) {
       // es (kaputtes PDF, Zeitlimit), kommt die Datei unverändert ins Archiv, wie ohne Trennblatt
       const name = datei.name || "scan.pdf";
       const geteilt = await teilenTor(async () => ({
-        teile: await dateiTeilen(bytes, name, {
-          code: umgebung.separatorSheetCode ?? TRENNBLATT_CODE,
-          zeitlimit: 2 * 60_000,
+        teile: await splitScanFile(bytes, name, {
+          code: umgebung.separatorSheetCode ?? DEFAULT_SEPARATOR_CODE,
+          timeoutMs: 2 * 60_000,
         }).catch(() => null),
       }));
       if (!geteilt)
@@ -187,7 +187,7 @@ export function dokumenteRouten(app: App, umgebung: AppEnvironment) {
 
   /** Ein Trennblatt zum Ausdrucken: Belegt teilt gescannte Stapel an dieser Seite */
   app.get("/api/trennblatt.pdf", async (c) =>
-    c.body(new Uint8Array(await trennblattPdf(umgebung.separatorSheetCode ?? TRENNBLATT_CODE)), 200, {
+    c.body(new Uint8Array(await separatorSheetPdf(umgebung.separatorSheetCode ?? DEFAULT_SEPARATOR_CODE)), 200, {
       "Content-Type": "application/pdf",
       "Content-Disposition": "attachment; filename=trennblatt.pdf",
     }),

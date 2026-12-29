@@ -7,8 +7,14 @@ import { type Transaction, withActor } from "../db/actor.ts";
 import type { Database } from "../db/client.ts";
 import { documentsTable, mailboxActionsTable, mailboxMessagesTable, mailboxSourcesTable } from "../db/schema.ts";
 import type { DocumentEnvironment } from "../documents/documents.ts";
-import { type AbrufOptionen, type Oeffnen, type Ordner, quellenAkteur, zugangZu } from "./abruf.ts";
-import { jmapOrdner } from "./jmap.ts";
+import { listJmapFolders } from "./jmap.ts";
+import {
+  type Folder,
+  loadMailboxConnection,
+  type MailboxPollingOptions,
+  mailboxSourceActor,
+  type OpenImapMailbox,
+} from "./polling.ts";
 
 /*
  * Aktionen im Postfach nach dem Abholen, je Quelle eine: keine (Vorgabe), als gelesen markieren, markieren
@@ -45,7 +51,7 @@ export async function setMailboxAction(
   input: z.infer<typeof MailboxActionInput>,
   actor: string,
   /** Der Zielordner aus listMailboxFolders, beim Verschieben */
-  target: Ordner | null = null,
+  target: Folder | null = null,
 ) {
   // Verschieben in einen Papierkorb gilt wie Löschen (trash-folders.ts)
   const isTrash = input.aktion === "verschieben" && Boolean(target?.papierkorb);
@@ -115,19 +121,19 @@ export async function listMailboxFolders(
   { db }: DocumentEnvironment,
   key: Buffer,
   sourceId: string,
-  openMailbox: Oeffnen,
-  options: AbrufOptionen = {},
-): Promise<Ordner[] | null> {
+  openMailbox: OpenImapMailbox,
+  options: MailboxPollingOptions = {},
+): Promise<Folder[] | null> {
   const [q] = await db.select().from(mailboxSourcesTable).where(eq(mailboxSourcesTable.id, sourceId));
   if (!q) return null;
-  const connection = await zugangZu(db, key, q, quellenAkteur(q), options);
-  if (q.art === "jmap") return jmapOrdner(connection, options.abfragen);
+  const connection = await loadMailboxConnection(db, key, q, mailboxSourceActor(q), options);
+  if (q.art === "jmap") return listJmapFolders(connection, options.fetchRequest);
   const mailbox = await openMailbox(connection);
   try {
-    if (!mailbox.ordner) throw new Error("Das Postfach nennt keine Ordner");
-    return await mailbox.ordner();
+    if (!mailbox.folder) throw new Error("Das Postfach nennt keine Ordner");
+    return await mailbox.folder();
   } finally {
-    await mailbox.schliessen().catch(() => {});
+    await mailbox.close().catch(() => {});
   }
 }
 

@@ -1,6 +1,6 @@
 import type { ImapFlow } from "imapflow";
 import { isReturnFolder, sameFolderName } from "../../shared/api/documents.ts";
-import type { Oeffnen, Ordner, Zugang } from "./abruf.ts";
+import type { Folder, MailboxConnection, OpenImapMailbox } from "./polling.ts";
 
 /*
  * Eine Mail in ein Postfach legen, für das Zurücklegen aus dem Archiv (return-mail.ts): hier die gemeinsame
@@ -17,14 +17,14 @@ export interface MailQuery {
 export type StoredAddress = { uidValidity: number; uid: number } | { jmapId: string };
 
 export interface MailboxStore {
-  folders(): Promise<Ordner[]>;
+  folders(): Promise<Folder[]>;
   /** Ordner auf der obersten Ebene, bei Bedarf angelegt; einer in anderer Schreibweise genügt */
-  ensureFolder(name: string): Promise<Ordner>;
-  isReturnFolder(folder: Ordner): boolean;
+  ensureFolder(name: string): Promise<Folder>;
+  isReturnFolder(folder: Folder): boolean;
   /** Ist es der Ordner, der bei einer Quelle eingetragen ist? */
-  isConfigured(folder: Ordner, configured: string): boolean;
+  isConfigured(folder: Folder, configured: string): boolean;
   /** Gilt für die folgenden Aufrufe */
-  open(folder: Ordner): Promise<void>;
+  open(folder: Folder): Promise<void>;
   find(query: MailQuery): Promise<StoredAddress[]>;
   /**
    * address null: Der Server nennt die Adresse der neuen Mail nicht sicher. existed: Er hat sie nicht angenommen, weil er
@@ -38,7 +38,7 @@ export interface MailboxStore {
   close(): Promise<void>;
 }
 
-/** Der Teil für IMAP an einer offenen Verbindung; Tests nehmen einen eigenen (test-postfach.ts) */
+/** Der Teil für IMAP an einer offenen Verbindung; Tests nehmen einen eigenen (test-mailboxes.ts) */
 export interface ImapStore {
   /** Gibt den Pfad zurück, auch wenn es den Ordner schon gibt */
   ensureFolder(name: string): Promise<string>;
@@ -95,11 +95,11 @@ export function imapStore(client: ImapFlow): ImapStore {
 }
 
 /** Öffnet ein Postfach zum Ablegen; angemeldet wird am Posteingang, den jedes Konto hat */
-export async function openImapStore(access: Zugang, openMailbox: Oeffnen): Promise<MailboxStore> {
-  const mailbox = await openMailbox({ ...access, ordner: "INBOX", schreiben: true });
-  const { ablage: store, ordner: folders } = mailbox;
+export async function openImapStore(access: MailboxConnection, openMailbox: OpenImapMailbox): Promise<MailboxStore> {
+  const mailbox = await openMailbox({ ...access, folder: "INBOX", writable: true });
+  const { ablage: store, folder: folders } = mailbox;
   if (!store || !folders) {
-    await mailbox.schliessen().catch(() => {});
+    await mailbox.close().catch(() => {});
     throw new Error("Das Postfach lässt sich nicht zum Schreiben öffnen");
   }
   const opened = { uidValidity: 0 };
@@ -124,6 +124,6 @@ export async function openImapStore(access: Zugang, openMailbox: Oeffnen): Promi
     keep: async () => {},
     load: async (address) =>
       "uid" in address && address.uidValidity === opened.uidValidity ? store.load(address.uid) : null,
-    close: () => mailbox.schliessen(),
+    close: () => mailbox.close(),
   };
 }

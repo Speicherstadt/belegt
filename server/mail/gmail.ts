@@ -2,7 +2,7 @@ import { CompanyAccessError } from "./company-access-error.ts";
 import { isEmptyMail } from "./empty-mail.ts";
 import { GMAIL_SCOPE, googleReason, googleSecret, googleToken } from "./google-key.ts";
 import type { Candidate } from "./mail-queue.ts";
-import type { Abfragen } from "./oauth.ts";
+import type { OAuthFetch } from "./oauth.ts";
 
 /*
  * Abruf eines Firmenpostfachs über die Gmail API, denn nur dort gibt es ein reines Leserecht (gmail.readonly); IMAP
@@ -38,7 +38,7 @@ export const isRefusal = (err: unknown) => err instanceof GmailStatusError && er
 export class GmailThrottledError extends Error {}
 
 export interface GmailOptions {
-  abfragen?: Abfragen;
+  abfragen?: OAuthFetch;
   /** Für Tests */
   warten?: (ms: number) => Promise<unknown>;
 }
@@ -109,7 +109,7 @@ async function currentState(lesen: Lesen): Promise<string> {
 }
 
 /** Öffnet das Postfach zur Probe, ohne eine Mail zu lesen; wartet nicht, wenn Google begrenzt */
-export const checkGmail = async (geheimnis: string, adresse: string, abfragen?: Abfragen): Promise<void> => {
+export const checkGmail = async (geheimnis: string, adresse: string, abfragen?: OAuthFetch): Promise<void> => {
   await currentState(connect(geheimnis, adresse, { abfragen, warten: async () => {} }));
 };
 

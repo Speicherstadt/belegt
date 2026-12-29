@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { testDatenbankUrl } from "../test-db.ts";
-import { alleAbrufen } from "./abruf.ts";
+import { pollAllMailboxes } from "./polling.ts";
 import { companyTest } from "./test-company.ts";
 
 const ANNA = "anna@firma.example";
@@ -14,8 +14,8 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
   const anlegen = (...pfade: string[]) => {
     for (const p of pfade) c.ms.postfach(ANNA, { gesendet: p });
   };
-  const einliefern = (ordner: string, roh = c.ms.mailRoh(++nummer)) => c.ms.einliefern(ANNA, roh, ordner);
-  const konto = () => c.ms.postfach(ANNA, { gesendet: "" }).ordner;
+  const einliefern = (ordner: string, roh = c.ms.rawEmail(++nummer)) => c.ms.einliefern(ANNA, roh, ordner);
+  const konto = () => c.ms.postfach(ANNA, { gesendet: "" }).folders;
   const quelle = async (alle = true) => (await c.t.sql`select * from quellen where alle_ordner = ${alle}`)[0]!;
   const ergebnis = async () => Object.values(await abrufen()).map((r) => [r.neu, r.doppelt, r.fehler]);
   const ordner = async () => {
@@ -62,13 +62,13 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
 
   it("macht aus verschobenen Mails keine Dublette; umbenannte und gelöschte Ordner sind kein Fehler", async () => {
     anlegen("Projekt", "Weg");
-    const roh = c.ms.mailRoh(++nummer);
+    const roh = c.ms.rawEmail(++nummer);
     const uid = einliefern("INBOX", roh);
     einliefern("Projekt");
     einliefern("Weg");
     await verbinden(ANNA, "alle");
     expect(await ergebnis()).toEqual([[3, 0, null]]);
-    konto().get("INBOX")!.mails.delete(uid);
+    konto().get("INBOX")!.messages.delete(uid);
     einliefern("Projekt", roh);
     expect(await ergebnis()).toEqual([[0, 1, null]]);
     konto().set("Projekt neu", konto().get("Projekt")!);
@@ -103,7 +103,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
     einliefern("INBOX");
     await verbinden(ANNA, "alle");
     const mitListe = (aendern: (liste: { pfad: string; ausgenommen: boolean }[]) => typeof liste) =>
-      alleAbrufen(
+      pollAllMailboxes(
         c.t,
         c.t.schluessel,
         async (z) => {
@@ -113,7 +113,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
             alleOrdner: { ...p.alleOrdner!, auflisten: async () => aendern(await p.alleOrdner!.auflisten()) },
           };
         },
-        { abfragen: c.ms.abfragen },
+        { fetchRequest: c.ms.abfragen },
       );
     const [r] = Object.values(
       await mitListe((l) => {
@@ -226,7 +226,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
     for (const o of ["INBOX", "Kunden"]) einliefern(o);
     await verbinden(ANNA, "alle");
     const { id } = await quelle();
-    const lauf = await alleAbrufen(
+    const lauf = await pollAllMailboxes(
       c.t,
       c.t.schluessel,
       async (z) => {
@@ -237,7 +237,7 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
         };
         return { ...p, alleOrdner: { ...p.alleOrdner!, oeffnen } };
       },
-      { abfragen: c.ms.abfragen },
+      { fetchRequest: c.ms.abfragen },
     );
     expect(Object.values(lauf)[0]).toMatchObject({ neu: 1, fehler: null, deaktiviert: true });
     expect((await postfach(ANNA)).alleOrdner).toBe("deaktiviert");
@@ -261,8 +261,8 @@ describe.skipIf(!testDatenbankUrl)("Firmenpostfach mit allen Ordnern", () => {
     });
     expect(res.status).toBe(200);
     for (const _ of [1, 2, 3]) await abrufen();
-    expect(c.ms.postfach(ANNA, { gesendet: "" }).aufrufe).toHaveLength(2);
-    expect([...konto().get("Archiviert")!.mails.keys()]).toEqual([1, 2]);
+    expect(c.ms.postfach(ANNA, { gesendet: "" }).writes).toHaveLength(2);
+    expect([...konto().get("Archiviert")!.messages.keys()]).toEqual([1, 2]);
     expect(await anzahl("mails")).toBe(2);
   });
 

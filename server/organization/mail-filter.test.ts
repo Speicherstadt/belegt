@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mailAufnehmen } from "../mail/import.ts";
+import { ingestMail } from "../mail/mail-import.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
@@ -56,7 +56,7 @@ describe.skipIf(!testDatenbankUrl)("Mails nach Von, An, Betreff und Anhang filte
   });
   const add = async (name: string, m: Parameters<typeof eml>[0], recipients?: string[]) => {
     const envelope = recipients && { sender: "mueller@example.org", recipients };
-    ids[name] = (await mailAufnehmen(t, eml(m), "mail", "test", envelope && { envelope })).id;
+    ids[name] = (await ingestMail(t, eml(m), "mail", "test", envelope && { envelope })).id;
   };
   /** Namen der Treffer; die Gesamtzahl in X-Gesamt muss dazu passen */
   const list = async (query: string | Record<string, string>, cookie = owner) => {

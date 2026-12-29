@@ -3,15 +3,15 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { type AbrufOptionen, abrufen } from "./abruf.ts";
-import type { Abfragen } from "./jmap.ts";
+import type { JmapFetch } from "./jmap.ts";
+import { type MailboxPollingOptions, pollMailbox } from "./polling.ts";
 import { jmapServer } from "./test-jmap.ts";
 
 /* Was den Abruf über JMAP stört: Änderungen während des Lesens, einzelne Mails, Abbruch, ein Server, der nicht antwortet */
 describe.skipIf(!testDatenbankUrl)("JMAP-Abruf unter Störungen", () => {
   let t: Awaited<ReturnType<typeof testApp>>;
   let cookie: string;
-  const current = { request: jmapServer().abfragen as Abfragen };
+  const current = { request: jmapServer().abfragen as JmapFetch };
   const noImap = async () => {
     throw new Error("kein IMAP");
   };
@@ -39,8 +39,11 @@ describe.skipIf(!testDatenbankUrl)("JMAP-Abruf unter Störungen", () => {
     s.zustand.aufrufe.length = 0;
     return {
       id,
-      fetch: (options: AbrufOptionen = {}) =>
-        abrufen(t, t.schluessel, id, noImap, { abfragen: (url, init) => current.request(url, init), ...options }),
+      fetch: (options: MailboxPollingOptions = {}) =>
+        pollMailbox(t, t.schluessel, id, noImap, {
+          fetchRequest: (url, init) => current.request(url, init),
+          ...options,
+        }),
     };
   }
   /** Mails mit eigenen Nummern je Test, damit keine als doppelt zählt */

@@ -4,7 +4,7 @@ import type { Database } from "../db/client.ts";
 import { returnLocks } from "../db/schema-mail.ts";
 
 /*
- * Je Mail legt höchstens ein Vorgang ab, über alle Prozesse; wie beim Abruf (abruf-sperre.ts) eine Zeile mit
+ * Je Mail legt höchstens ein Vorgang ab, über alle Prozesse; wie beim Abruf (poll-lease.ts) eine Zeile mit
  * Lebenszeichen. Eine ohne Lebenszeichen seit FRIST stammt von einem abgestürzten Vorgang und wird übernommen.
  */
 const FRIST = sql`interval '5 minutes'`;

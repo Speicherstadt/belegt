@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, vi } from "vitest";
 import type { CompanyMailboxes } from "../../shared/api/operations.ts";
 import type { Serialized } from "../../shared/api/serialized.ts";
 import { testApp } from "../test-app.ts";
-import { alleAbrufen, type Oeffnen } from "./abruf.ts";
+import { type OpenImapMailbox, pollAllMailboxes } from "./polling.ts";
 import { TEST_ADMIN, testGoogle, testGoogleUser, testKeyFile } from "./test-google.ts";
 import { TEST_APP, testMicrosoft, testUser } from "./test-microsoft.ts";
 
@@ -63,7 +63,7 @@ export function companyTest() {
   return Object.assign(c, anfragen, {
     einrichten: (mehr: object = {}) =>
       anfragen.senden("PUT", "/api/firmenzugang", { ...TEST_APP, postfach: "anna@firma.example", ...mehr }),
-    abrufen: () => alleAbrufen(c.t, c.t.schluessel, c.ms.oeffnen, { abfragen: c.ms.abfragen }),
+    abrufen: () => pollAllMailboxes(c.t, c.t.schluessel, c.ms.oeffnen, { fetchRequest: c.ms.abfragen }),
   });
 }
 
@@ -79,7 +79,7 @@ export function googleCompanyTest() {
     abschnittMs: number | undefined;
   };
   const offen = cleanup();
-  const oeffnen: Oeffnen = async () => {
+  const oeffnen: OpenImapMailbox = async () => {
     throw new Error("Kein IMAP bei Google");
   };
   beforeEach(async () => {
@@ -97,7 +97,7 @@ export function googleCompanyTest() {
   });
   const anfragen = companyRequests(c, "google");
   const optionen = () => ({
-    abfragen: c.google.abfragen,
+    fetchRequest: c.google.abfragen,
     warten: async (ms: number) => void c.pausen.push(ms),
     abschnittMs: c.abschnittMs,
   });
@@ -110,6 +110,6 @@ export function googleCompanyTest() {
         postfach: "anna@firma.example",
         ...mehr,
       }),
-    abrufen: () => alleAbrufen(c.t, c.t.schluessel, oeffnen, optionen()),
+    abrufen: () => pollAllMailboxes(c.t, c.t.schluessel, oeffnen, optionen()),
   });
 }

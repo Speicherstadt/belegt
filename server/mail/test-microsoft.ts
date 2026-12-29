@@ -1,6 +1,6 @@
-import type { Oeffnen } from "./abruf.ts";
-import type { Abfragen } from "./oauth.ts";
-import { mailRoh, testPostfaecher } from "./test-postfach.ts";
+import type { OAuthFetch } from "./oauth.ts";
+import type { OpenImapMailbox } from "./polling.ts";
+import { createTestMailboxes, rawEmail } from "./test-mailboxes.ts";
 
 /*
  * Nachgebautes Microsoft 365 für Tests der Firmenpostfächer: Token-Endpunkt von Entra ID (Client Credentials, je Dienst
@@ -35,7 +35,7 @@ const GRAPH_TOKEN = "token-graph-geheim";
 const IMAP_TOKEN = "token-imap-geheim";
 
 export function testMicrosoft(users: TestUser[]) {
-  const post = testPostfaecher();
+  const post = createTestMailboxes();
   const stand = {
     users,
     /** Adressen, in die Exchange die App lässt */
@@ -68,7 +68,7 @@ export function testMicrosoft(users: TestUser[]) {
     });
   };
 
-  const abfragen: Abfragen = async (adresse, init) => {
+  const abfragen: OAuthFetch = async (adresse, init) => {
     stand.anfragen.push(adresse);
     const url = new URL(adresse);
     if (url.host === "login.microsoftonline.com") return token(new URLSearchParams(String(init.body)));
@@ -76,22 +76,22 @@ export function testMicrosoft(users: TestUser[]) {
     throw new Error(`Unerwartete Anfrage an ${url.host}`);
   };
 
-  const oeffnen: Oeffnen = async (zugang) => {
-    if (zugang.accessToken !== IMAP_TOKEN || !stand.freigegeben.has(zugang.benutzer))
+  const oeffnen: OpenImapMailbox = async (zugang) => {
+    if (zugang.accessToken !== IMAP_TOKEN || !stand.freigegeben.has(zugang.username))
       throw Object.assign(new Error("Command failed"), {
         authenticationFailed: true,
         responseText: `AUTHENTICATE failed ${zugang.accessToken}`,
       });
-    return post.oeffnen(zugang);
+    return post.openMailbox(zugang);
   };
 
   /** Legt ein Postfach mit INBOX und „Gesendete Elemente“ an und gibt es für die App frei */
   const postfach = (adresse: string, { freigeben = true, gesendet = "Gesendete Elemente" } = {}) => {
-    const konto = post.konto(adresse);
-    if (gesendet) konto.ordner.set(gesendet, post.neuerOrdner());
+    const konto = post.getAccount(adresse);
+    if (gesendet) konto.folders.set(gesendet, post.createFolder());
     if (freigeben) stand.freigegeben.add(adresse);
     return konto;
   };
 
-  return { stand, abfragen, oeffnen, postfach, einliefern: post.einliefern, mailRoh };
+  return { stand, abfragen, oeffnen, postfach, einliefern: post.deliver, rawEmail };
 }

@@ -14,7 +14,7 @@ import {
   checkAccess,
 } from "./company-providers.ts";
 import { applyDirectory } from "./company-sync.ts";
-import type { AnbieterKonfig } from "./oauth.ts";
+import type { OAuthProviderConfig } from "./oauth.ts";
 
 /*
  * Zugang einer Firma zu allen ihren Postfächern in Microsoft 365 oder Google Workspace (docs/firmenpostfaecher.md), je Anbieter
@@ -24,7 +24,7 @@ import type { AnbieterKonfig } from "./oauth.ts";
 
 type AccessRow = typeof companyAccess.$inferSelect;
 
-export function companyApp(schluessel: Buffer, z: AccessRow): AnbieterKonfig {
+export function companyApp(schluessel: Buffer, z: AccessRow): OAuthProviderConfig {
   try {
     return {
       clientId: z.clientId,
@@ -46,7 +46,7 @@ export async function loadCompanyApp(
   db: Database,
   schluessel: Buffer,
   mailboxId: string,
-): Promise<{ anbieter: CompanyProvider; app: AnbieterKonfig }> {
+): Promise<{ anbieter: CompanyProvider; app: OAuthProviderConfig }> {
   const [z] = await db
     .select({ zugang: companyAccess, verschwundenAm: companyMailboxes.verschwundenAm })
     .from(companyMailboxes)

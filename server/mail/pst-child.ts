@@ -1,5 +1,5 @@
 import { writeSync } from "node:fs";
-import { pstMails } from "./pst.ts";
+import { readPstMessages } from "./pst.ts";
 import { FRAME, HEADER_BYTES, MAX_MAIL_BYTES } from "./pst-process.ts";
 
 /*
@@ -24,7 +24,7 @@ function send(type: number, value = 0): void {
 
 const unreadable = (count: number) => send(FRAME.unreadable, count);
 const bytes = new Uint8Array(await new Response(Bun.stdin.stream()).arrayBuffer());
-for (const mail of pstMails(bytes, unreadable, () => send(FRAME.progress))) {
+for (const mail of readPstMessages(bytes, unreadable, () => send(FRAME.progress))) {
   if (mail.length > MAX_MAIL_BYTES) unreadable(1);
   else {
     send(FRAME.mail, mail.length);

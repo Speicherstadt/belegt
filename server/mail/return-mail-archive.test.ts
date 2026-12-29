@@ -4,17 +4,17 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen, zugangAnlegen } from "../test-zugaenge.ts";
-import type { Oeffnen } from "./abruf.ts";
+import type { OpenImapMailbox } from "./polling.ts";
 import { runMailboxActions } from "./run-actions.ts";
 import { testJmapStore } from "./test-jmap-store.ts";
-import { mailRoh, testPostfaecher } from "./test-postfach.ts";
+import { createTestMailboxes, rawEmail } from "./test-mailboxes.ts";
 
 /*
  * Zurücklegen darf nie dazu führen, dass der Abruf eine andere Mail auslässt: Im Zweifel archiviert er doppelt und lässt nur
  * die Aktion weg. Dazu, was Dritte vom Zielpostfach und von Blindkopien erfahren
  */
 describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, gegen Postgres", () => {
-  const p = testPostfaecher();
+  const p = createTestMailboxes();
   const j = testJmapStore();
   const ZIEL = "Aus dem Archiv";
   /** Greift in das Ablegen ein: davor, danach (mit eigener UID), vor dem Zurücklesen */
@@ -23,8 +23,8 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
     after?: () => number | null;
     load?: () => Promise<void>;
   } = {};
-  const oeffnen: Oeffnen = async (access) => {
-    const mailbox = await p.oeffnen(access);
+  const oeffnen: OpenImapMailbox = async (access) => {
+    const mailbox = await p.openMailbox(access);
     const { ablage } = mailbox;
     if (!ablage) return mailbox;
     const append: typeof ablage.append = async (raw, date) => {
@@ -64,7 +64,7 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
   const deleteAfterFetch = (id: string) =>
     post(`/api/quellen/${id}/aktion`, { aktion: "loeschen", loeschenBestaetigt: true });
   const later = (id: string) =>
-    runMailboxActions({ db: t.db, speicher: t.speicher }, t.schluessel, id, p.oeffnen, {
+    runMailboxActions({ db: t.db, speicher: t.speicher }, t.schluessel, id, p.openMailbox, {
       now: new Date(Date.now() + 100 * 3_600_000),
     });
   /** So viele Mails im Archiv enthalten diesen Text */
@@ -89,8 +89,8 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
   it("archiviert eine fremde Mail, deren UID der Server für die eigene hält", async () => {
     const user = "fremde-uid@example.org";
     const quelle = await source(user);
-    const id = await archive(mailRoh(1, "uid"));
-    hook.after = () => p.einliefern(user, withText(mailRoh(2, "uid"), "FREMDUID"));
+    const id = await archive(rawEmail(1, "uid"));
+    hook.after = () => p.deliver(user, withText(rawEmail(2, "uid"), "FREMDUID"));
     expect((await giveBack(id, quelle, "INBOX")).body).toMatchObject({ ergebnis: "abgelegt", unveraendert: null });
     expect(await rows(id)).toMatchObject([{ ergebnis: "abgelegt", sha256_postfach: null, uid: null }]);
     await poll(quelle);
@@ -100,12 +100,12 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
   it("hält nach einem abgelehnten Versuch eine andere Mail mit gleichem Kopf nicht für die eigene", async () => {
     const user = "gleicher-kopf@example.org";
     const quelle = await source(user);
-    const raw = mailRoh(3, "kopf");
+    const raw = rawEmail(3, "kopf");
     const id = await archive(raw);
-    p.konto(user).ablegenFehler = Object.assign(new Error("voll"), { serverResponseCode: "OVERQUOTA" });
+    p.getAccount(user).ablegenFehler = Object.assign(new Error("voll"), { serverResponseCode: "OVERQUOTA" });
     expect((await giveBack(id, quelle, "INBOX")).status).toBe(502);
-    delete p.konto(user).ablegenFehler;
-    p.einliefern(user, withText(raw, "FREMDKOPF"));
+    delete p.getAccount(user).ablegenFehler;
+    p.deliver(user, withText(raw, "FREMDKOPF"));
     expect((await giveBack(id, quelle, "INBOX")).body).toMatchObject({ ergebnis: "abgelegt", unveraendert: true });
     await poll(quelle);
     expect(await archived("FREMDKOPF")).toBe(1);
@@ -114,26 +114,26 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
   it("legt eine umgeschriebene Mail nach einem Absturz nicht noch einmal ab, hält ihre Fassung aber nicht für geprüft", async () => {
     const user = "absturz-um@example.org";
     const quelle = await source(user);
-    const raw = mailRoh(4, "um");
+    const raw = rawEmail(4, "um");
     const id = await archive(raw);
-    p.konto(user).umschreiben = rewrite;
-    p.konto(user).abbruchNachAktion = true;
+    p.getAccount(user).umschreiben = rewrite;
+    p.getAccount(user).disconnectAfterAction = true;
     expect((await giveBack(id, quelle)).status).toBe(502);
     expect((await giveBack(id, quelle)).body).toMatchObject({ ergebnis: "vorhanden", unveraendert: null });
-    expect(p.konto(user).ordner.get(ZIEL)!.mails.size).toBe(1);
+    expect(p.getAccount(user).folders.get(ZIEL)!.messages.size).toBe(1);
     expect((await rows(id)).map((r) => r.sha256_postfach)).toEqual([null, null]);
   });
 
   it("nimmt eine geprüft zurückgelesene Fassung in keinem Ordner noch einmal auf", async () => {
     const user = "fassung@example.org";
     const quelle = await source(user);
-    const raw = withText(mailRoh(5, "fassung"), "MAILFASSUNG");
+    const raw = withText(rawEmail(5, "fassung"), "MAILFASSUNG");
     const id = await archive(raw);
-    p.konto(user).umschreiben = rewrite;
+    p.getAccount(user).umschreiben = rewrite;
     expect((await giveBack(id, quelle)).body).toMatchObject({ ergebnis: "abgelegt", unveraendert: false });
     expect((await rows(id))[0]!.sha256_postfach).toBe(sha256Of(rewrite(raw)));
     // Jemand zieht sie in den Posteingang: neue Adresse, gleiche Fassung
-    p.einliefern(user, rewrite(raw));
+    p.deliver(user, rewrite(raw));
     expect(await poll(quelle)).toMatchObject({ neu: 0, doppelt: 1 });
     expect(await archived("MAILFASSUNG")).toBe(1);
   });
@@ -141,10 +141,10 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
   it("archiviert an derselben Adresse anderen Inhalt, ohne Aktion", async () => {
     const user = "adresse@example.org";
     const quelle = await source(user);
-    const id = await archive(mailRoh(6, "adresse"));
+    const id = await archive(rawEmail(6, "adresse"));
     expect((await giveBack(id, quelle, "INBOX")).status).toBe(201);
-    p.konto(user).ordner.set("INBOX", p.neuerOrdner());
-    p.einliefern(user, withText(mailRoh(7, "adresse"), "FREMDADRESSE"));
+    p.getAccount(user).folders.set("INBOX", p.createFolder());
+    p.deliver(user, withText(rawEmail(7, "adresse"), "FREMDADRESSE"));
     await deleteAfterFetch(quelle);
     expect(await poll(quelle)).toMatchObject({ neu: 1 });
     expect(await archived("FREMDADRESSE")).toBe(1);
@@ -154,8 +154,8 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
   it("archiviert während des Speicherns lieber doppelt und lässt die Aktion weg", async () => {
     const user = "waehrend@example.org";
     const quelle = await source(user);
-    const id = await archive(withText(mailRoh(8, "waehrend"), "MAILWAEHREND"));
-    p.konto(user).umschreiben = rewrite;
+    const id = await archive(withText(rawEmail(8, "waehrend"), "MAILWAEHREND"));
+    p.getAccount(user).umschreiben = rewrite;
     hook.load = async () => {
       delete hook.load;
       await deleteAfterFetch(quelle);
@@ -164,7 +164,7 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
     expect((await giveBack(id, quelle, "INBOX")).status).toBe(201);
     expect(await archived("MAILWAEHREND")).toBe(2);
     expect(await later(quelle)).toEqual({ ausgefuehrt: 0, entfallen: 0, fehler: 0 });
-    expect(p.konto(user).ordner.get("INBOX")!.mails.size).toBe(1);
+    expect(p.getAccount(user).folders.get("INBOX")!.messages.size).toBe(1);
   });
 
   describe("nach dem Zurücklegen in den Posteingang gezogen, der Server liefert andere Bytes", () => {
@@ -194,26 +194,26 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
       const id = await archive(raw);
       expect((await giveBack(id, quelle)).body).toMatchObject({ ergebnis: "abgelegt", unveraendert: true });
       await deleteAfterFetch(quelle);
-      p.einliefern(user, changed);
+      p.deliver(user, changed);
       // Archiviert wird sie in jedem Fall
       expect(await poll(quelle)).toMatchObject({ neu: 1, fehler: null });
       await later(quelle);
-      expect(p.konto(user).ordner.get("INBOX")!.mails.size).toBe(left);
+      expect(p.getAccount(user).folders.get("INBOX")!.messages.size).toBe(left);
     });
   });
 
   it("JMAP: lässt die Aktion auch entfallen, wenn der Server eine schon vorgemerkte Mail als dieselbe nimmt", async () => {
     const user = "jmap-vorgemerkt@example.org";
-    const raw = mailRoh(20, "jvor");
+    const raw = rawEmail(20, "jvor");
     const quelle = await source(user, { art: "jmap", host: "jmap.example.org" });
     await deleteAfterFetch(quelle);
     const known = j.add(rewrite(raw), "ein");
     await poll(quelle);
     j.state.unique = "message-id";
     expect((await giveBack(await archive(raw), quelle)).body).toMatchObject({ ergebnis: "vorhanden" });
-    const done = await runMailboxActions({ db: t.db, speicher: t.speicher }, t.schluessel, quelle, p.oeffnen, {
+    const done = await runMailboxActions({ db: t.db, speicher: t.speicher }, t.schluessel, quelle, p.openMailbox, {
       now: new Date(Date.now() + 100 * 3_600_000),
-      abfragen: j.abfragen,
+      fetchRequest: j.abfragen,
     });
     expect(done).toEqual({ ausgefuehrt: 0, entfallen: 1, fehler: 0 });
     expect(j.state.mails.has(known)).toBe(true);
@@ -248,35 +248,35 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
     const quelle = await source(user);
     const [known] = await t.sql`select dokument_id from mails where message_id = '<konto@example.com>'`;
     const id = known?.dokument_id ?? (await archive(Buffer.from(alternative("<p>Konto 1</p>"))));
-    p.einliefern(user, Buffer.from(other));
+    p.deliver(user, Buffer.from(other));
     await giveBack(id, quelle, "INBOX");
-    expect(p.konto(user).ordner.get("INBOX")!.mails.size).toBe(left);
+    expect(p.getAccount(user).folders.get("INBOX")!.messages.size).toBe(left);
   });
 
   it("legt eine umgeschriebene Mail ohne Message-ID beim zweiten Klick nicht noch einmal ab", async () => {
     const user = "ohne-id-um@example.org";
     const quelle = await source(user);
     const id = await archive(Buffer.from("From: a@example.org\r\nSubject: ohne um\r\n\r\nText"));
-    p.konto(user).umschreiben = rewrite;
+    p.getAccount(user).umschreiben = rewrite;
     expect((await giveBack(id, quelle)).status).toBe(201);
     expect(await giveBack(id, quelle)).toMatchObject({ status: 200, body: { ergebnis: "vorhanden" } });
-    expect(p.konto(user).ordner.get(ZIEL)!.mails.size).toBe(1);
+    expect(p.getAccount(user).folders.get(ZIEL)!.messages.size).toBe(1);
     // Gelöscht: Die alte Adresse hilft nicht mehr, sie kommt wieder an
-    p.konto(user).ordner.get(ZIEL)!.mails.clear();
+    p.getAccount(user).folders.get(ZIEL)!.messages.clear();
     expect((await giveBack(id, quelle)).status).toBe(201);
     // Neu nummeriert: Unter derselben UID liegt eine fremde
-    p.konto(user).ordner.set(ZIEL, p.neuerOrdner(2));
-    p.einliefern(user, mailRoh(21, "fremd"), ZIEL);
+    p.getAccount(user).folders.set(ZIEL, p.createFolder(2));
+    p.deliver(user, rawEmail(21, "fremd"), ZIEL);
     expect((await giveBack(id, quelle)).status).toBe(201);
-    expect(p.konto(user).ordner.get(ZIEL)!.mails.size).toBe(2);
+    expect(p.getAccount(user).folders.get(ZIEL)!.messages.size).toBe(2);
   });
 
   it("legt nichts mehr ab, wenn ein anderer Vorgang seine Sperre übernommen hat", async () => {
     const user = "sperre-weg@example.org";
     const quelle = await source(user);
-    const id = await archive(mailRoh(22, "weg"));
-    p.konto(user).ordner.set(ZIEL, p.neuerOrdner());
-    p.einliefern(user, withText(mailRoh(22, "weg"), "ANDERE"), ZIEL);
+    const id = await archive(rawEmail(22, "weg"));
+    p.getAccount(user).folders.set(ZIEL, p.createFolder());
+    p.deliver(user, withText(rawEmail(22, "weg"), "ANDERE"), ZIEL);
     const running = Promise.withResolvers<void>();
     const gate = Promise.withResolvers<void>();
     hook.load = async () => {
@@ -290,12 +290,12 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
     expect((await giveBack(id, quelle)).status).toBe(201);
     gate.resolve();
     expect((await first).status).toBe(409);
-    expect(p.konto(user).ordner.get(ZIEL)!.mails.size).toBe(2);
+    expect(p.getAccount(user).folders.get(ZIEL)!.messages.size).toBe(2);
     expect((await rows(id)).map((r) => r.ergebnis)).toEqual(["fehler", "abgelegt"]);
   });
 
   it("JMAP: hält der Server eine andere Mail mit gleicher Message-ID für dieselbe, bleibt sie unberührt", async () => {
-    const raw = mailRoh(9, "jmap");
+    const raw = rawEmail(9, "jmap");
     const id = await archive(raw);
     const quelle = await source("j1@example.org", { art: "jmap", host: "jmap.example.org" });
     const other = j.add(withText(raw, "FREMDJMAP"), "projekte");
@@ -315,7 +315,7 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
     "JMAP: holt eine vorhandene Mail aus „%s“, damit das Leeren sie nicht mitnimmt",
     async (from) => {
       if (from === "spam") j.state.mailboxes.push({ id: "spam", name: "Spam", role: "junk", parentId: null });
-      const raw = mailRoh(10, from);
+      const raw = rawEmail(10, from);
       const id = await archive(raw);
       const quelle = await source(`j2-${from}@example.org`, { art: "jmap", host: "jmap.example.org" });
       const known = j.add(raw, from);
@@ -334,7 +334,7 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
     const imap = await source(user);
     const jmap = await source(user, { art: "jmap", host: "jmap.example.org" });
     await deleteAfterFetch(jmap);
-    const id = await archive(mailRoh(11, "beides"));
+    const id = await archive(rawEmail(11, "beides"));
     expect((await giveBack(id, imap, "INBOX")).status).toBe(409);
     expect((await giveBack(id, imap)).status).toBe(201);
   });
@@ -342,7 +342,7 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
   it("startet neben einem laufenden Vorgang keinen zweiten, wie lange er auch dauert", async () => {
     const user = "lange@example.org";
     const quelle = await source(user);
-    const id = await archive(mailRoh(12, "lange"));
+    const id = await archive(rawEmail(12, "lange"));
     const running = Promise.withResolvers<void>();
     const gate = Promise.withResolvers<void>();
     hook.before = async () => {
@@ -357,17 +357,17 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
     await expect(t.sql`delete from zurueckgelegte_mails where dokument_id = ${id}`).rejects.toThrow("festgeschrieben");
     gate.resolve();
     expect((await first).status).toBe(201);
-    expect(p.konto(user).ordner.get(ZIEL)!.mails.size).toBe(1);
+    expect(p.getAccount(user).folders.get(ZIEL)!.messages.size).toBe(1);
     expect(await t.sql`select 1 from zuruecklegen_sperren`).toHaveLength(0);
   });
 
   it("nennt das Postfach in Verlauf, Nachweis und Export nur dem Inhaber mit Sitzung", async () => {
     const user = "ziel-geheim@example.org";
-    const id = await archive(mailRoh(13, "geheim"));
+    const id = await archive(rawEmail(13, "geheim"));
     const quelle = await source(user);
-    p.konto(user).ablegenFehler = new Error(`Ordner von ${user} gesperrt`);
+    p.getAccount(user).ablegenFehler = new Error(`Ordner von ${user} gesperrt`);
     expect((await giveBack(id, quelle)).status).toBe(502);
-    delete p.konto(user).ablegenFehler;
+    delete p.getAccount(user).ablegenFehler;
     expect((await giveBack(id, quelle)).status).toBe(201);
     const advisor = await zugangAnlegen(t, cookie, "steuer@example.org", { rolle: "steuerberatung" });
     const authorization = `Bearer ${await tokenAnlegen(t, cookie, "lesen")}`;
@@ -405,11 +405,11 @@ describe.skipIf(!testDatenbankUrl)("Zurücklegen: Archivieren fällt nie aus, ge
     const refused = await giveBack(id, quelle);
     expect(refused).toMatchObject({ status: 409, body: { grund: "blindkopien" } });
     expect(JSON.stringify(refused.body)).not.toContain("geheim@");
-    expect(p.konto(user).ordner.has(ZIEL)).toBe(false);
+    expect(p.getAccount(user).folders.has(ZIEL)).toBe(false);
     expect(await rows(id)).toEqual([]);
     expect((await giveBack(id, quelle, undefined, { blindkopienBestaetigt: true })).status).toBe(201);
-    const [stored] = [...p.konto(user).ordner.get(ZIEL)!.mails.values()];
-    expect(Buffer.from(stored!.roh).equals(raw)).toBe(true);
+    const [stored] = [...p.getAccount(user).folders.get(ZIEL)!.messages.values()];
+    expect(Buffer.from(stored!.raw).equals(raw)).toBe(true);
     expect((await rows(id))[0]!.blindkopien_bestaetigt).toBe(true);
   });
 });

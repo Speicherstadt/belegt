@@ -2,10 +2,10 @@ import net from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { abrufen, type Oeffnen } from "./abruf.ts";
-import { imapOeffnen } from "./imapflow.ts";
-import { GRUND_MELDUNG } from "./pruefen.ts";
-import { mailRoh, testPostfaecher } from "./test-postfach.ts";
+import { REASON_MESSAGES } from "./check-connection.ts";
+import { openImapMailbox } from "./imapflow.ts";
+import { type OpenImapMailbox, pollMailbox } from "./polling.ts";
+import { createTestMailboxes, rawEmail } from "./test-mailboxes.ts";
 
 /*
  * Echtes imapflow gegen einen lokalen Server, der mitten im Abruf wegfällt. imapflow meldet das zusätzlich als Ereignis
@@ -29,7 +29,7 @@ async function imapServer() {
   const state = { ending: "none" as Ending };
   const sockets = new Set<net.Socket>();
   const message = (n: number) => {
-    const raw = Buffer.from(mailRoh(n, "abriss")).toString("latin1");
+    const raw = Buffer.from(rawEmail(n, "abriss")).toString("latin1");
     return `* ${n} FETCH (UID ${n} BODY[] {${raw.length}}\r\n${raw})\r\n`;
   };
   const answer = (socket: net.Socket, line: string) => {
@@ -77,12 +77,12 @@ describe.skipIf(!testDatenbankUrl)("Verbindung bricht beim Abruf ab", () => {
   let id: string;
   const uncaught: unknown[] = [];
   const onUncaught = (err: unknown) => uncaught.push(err);
-  const open: Oeffnen = (access) => imapOeffnen({ ...access, host: "127.0.0.1", port: server.port });
+  const open: OpenImapMailbox = (access) => openImapMailbox({ ...access, host: "127.0.0.1", port: server.port });
 
   beforeAll(async () => {
     process.on("uncaughtExceptionMonitor", onUncaught);
     server = await imapServer();
-    t = await testApp({ openMailbox: testPostfaecher().oeffnen });
+    t = await testApp({ openMailbox: createTestMailboxes().openMailbox });
     const { cookie } = await t.registrieren("anna@example.org");
     const res = await t.anfrage(
       "/api/quellen",
@@ -109,19 +109,19 @@ describe.skipIf(!testDatenbankUrl)("Verbindung bricht beim Abruf ab", () => {
     async (ending) => {
       server.state.ending = ending;
       limits.socketMs = ending === "silent" ? 500 : 60_000;
-      expect(await abrufen(t, t.schluessel, id, open)).toMatchObject({ fehler: GRUND_MELDUNG.server });
+      expect(await pollMailbox(t, t.schluessel, id, open)).toMatchObject({ fehler: REASON_MESSAGES.server });
       await new Promise((ok) => setTimeout(ok, 200));
       expect(uncaught).toEqual([]);
       const [source] = await t.sql`select letzter_fehler,
         (select count(*)::int from abruf_sperren where quelle_id = ${id}) as sperren from quellen where id = ${id}`;
-      expect(source).toEqual({ letzter_fehler: GRUND_MELDUNG.server, sperren: 0 });
+      expect(source).toEqual({ letzter_fehler: REASON_MESSAGES.server, sperren: 0 });
     },
   );
 
   it("holt beim nächsten Abruf den Rest", async () => {
     server.state.ending = "none";
     limits.socketMs = 60_000;
-    expect(await abrufen(t, t.schluessel, id, open)).toMatchObject({ fehler: null });
+    expect(await pollMailbox(t, t.schluessel, id, open)).toMatchObject({ fehler: null });
     const mails = await t.sql`select betreff from mails order by betreff`;
     expect(mails).toHaveLength(2);
   });

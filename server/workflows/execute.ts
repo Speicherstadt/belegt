@@ -7,7 +7,7 @@ import { lockAuditLog, type Transaction, withActor } from "../db/actor.ts";
 import type { Database } from "../db/client.ts";
 import { mailBody } from "../db/mail-body.ts";
 import { forwardingsTable, notesTable, webhookEventsTable, workflowRunsTable } from "../db/schema.ts";
-import { mailZuDokument } from "../mail/import.ts";
+import { loadDocumentMail } from "../mail/mail-import.ts";
 import { applyOrganizationChange } from "../organization/assignments.ts";
 import { listWorkflows, type Workflow, type WorkflowActionInput } from "./workflows.ts";
 
@@ -90,7 +90,7 @@ async function loadDocumentAttributes(
                                                  ${mailBody(sql`d.id`)}) end as text
       from dokumente d where d.id = ${documentId}`);
   if (!d) return null;
-  const mail = await mailZuDokument(db as Database, documentId);
+  const mail = await loadDocumentMail(db as Database, documentId);
   return {
     quelle: d.quelle,
     dateiname: d.dateiname,

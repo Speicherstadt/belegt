@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ingestDocumentOnce } from "../documents/duplicates.ts";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { mailAufnehmen } from "./import.ts";
+import { ingestMail } from "./mail-import.ts";
 
 /*
  * Eine Mail mit Anhang kommt an, während derselbe Anhang auf anderem Weg aufgenommen wird: als eigene Mail oder als
@@ -59,8 +59,8 @@ describe.skipIf(!testDatenbankUrl)("Mail und gleichzeitig ihr Anhang", () => {
   it("nimmt eine Mail und eine zweite, die sie als .eml anhängt, ohne Deadlock auf", async () => {
     const inner = bytes("From: a@example.org", "To: b@example.org", "Subject: Innen", "", "Text", "");
     const outer = mailWith("WG Mail", "message/rfc822", inner);
-    const errors = await overlapping(mailAufnehmen(t, outer, "mail", "test", { envelope }), () =>
-      mailAufnehmen(t, inner, "mail", "test", { envelope }),
+    const errors = await overlapping(ingestMail(t, outer, "mail", "test", { envelope }), () =>
+      ingestMail(t, inner, "mail", "test", { envelope }),
     );
     expect(errors).toEqual([]);
   });
@@ -69,7 +69,7 @@ describe.skipIf(!testDatenbankUrl)("Mail und gleichzeitig ihr Anhang", () => {
     const file = bytes("%PDF-1.7", "% Rechnung", "");
     const outer = mailWith("WG Rechnung", "application/pdf", file, file);
     const upload = () => ingestDocumentOnce(t, { bytes: file, fileName: "r.pdf", source: "upload", actor: "test" });
-    expect(await overlapping(mailAufnehmen(t, outer, "mail", "test", { envelope }), upload)).toEqual([]);
+    expect(await overlapping(ingestMail(t, outer, "mail", "test", { envelope }), upload)).toEqual([]);
     const { existing: vorhanden } = await upload();
     expect(vorhanden).toBeDefined();
     const [n] = await t.sql`select count(*)::int as n from dokumente

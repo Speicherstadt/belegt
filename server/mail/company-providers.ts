@@ -1,13 +1,13 @@
 import { z } from "zod";
 import type { CompanyAccess, CompanyAccessCheckReason } from "../../shared/api/operations.ts";
 import type { mailboxSourcesTable } from "../db/schema.ts";
-import type { Oeffnen, Ordner, Zugang } from "./abruf.ts";
+import { checkImapMailbox, classifyMailboxError, REASON_MESSAGES, sanitizeMailboxError } from "./check-connection.ts";
 import { checkGmail, GMAIL_SERVER } from "./gmail.ts";
 import { directoryToken, listGoogleMailboxes } from "./google-directory.ts";
 import { GoogleAccessInput } from "./google-key.ts";
 import { type DirectoryMailbox, GRAPH_SCOPE, listMicrosoftMailboxes } from "./microsoft-directory.ts";
-import { type Abfragen, type AnbieterKonfig, appToken } from "./oauth.ts";
-import { bereinigen, fehlerGrund, GRUND_MELDUNG, imapPruefen } from "./pruefen.ts";
+import { appToken, type OAuthFetch, type OAuthProviderConfig } from "./oauth.ts";
+import type { Folder, MailboxConnection, OpenImapMailbox } from "./polling.ts";
 
 /*
  * Was sich bei Firmenpostfächern je Anbieter unterscheidet: Angaben, Prüfung, Liste und Öffnen eines Postfachs. Alles
@@ -32,8 +32,8 @@ export interface AccessDraft {
 }
 
 export interface CheckOptions {
-  oeffnen: Oeffnen;
-  abfragen?: Abfragen;
+  oeffnen: OpenImapMailbox;
+  abfragen?: OAuthFetch;
   zeitMs?: number;
 }
 
@@ -55,8 +55,8 @@ async function step<T>(grund: CompanyAccessCheckReason, geheim: string[], tun: (
   try {
     return await tun();
   } catch (err) {
-    const art = fehlerGrund(err);
-    const details = art === "unbekannt" || art === "ordner" ? bereinigen(err, geheim) : GRUND_MELDUNG[art];
+    const art = classifyMailboxError(err);
+    const details = art === "unbekannt" || art === "ordner" ? sanitizeMailboxError(err, geheim) : REASON_MESSAGES[art];
     throw new CheckError({ fehler: CHECK_MESSAGES[grund], grund, details });
   }
 }
@@ -69,22 +69,22 @@ interface ProviderSteps {
   eingabe: z.ZodType<AccessDraft>;
   /** Felder einer Quelle, die ein Postfach dieses Anbieters abruft */
   quelle: Pick<typeof mailboxSourcesTable.$inferSelect, "host" | "port" | "tls" | "art" | "oauth">;
-  liste(app: AnbieterKonfig, abfragen?: Abfragen): Promise<DirectoryMailbox[]>;
+  liste(app: OAuthProviderConfig, abfragen?: OAuthFetch): Promise<DirectoryMailbox[]>;
   /** Prüft der Reihe nach Anmeldung, Liste und das genannte Postfach; wirft CheckError, schreibt nichts */
-  pruefen(app: AnbieterKonfig, postfach: string, optionen: CheckOptions): Promise<DirectoryMailbox[]>;
+  pruefen(app: OAuthProviderConfig, postfach: string, optionen: CheckOptions): Promise<DirectoryMailbox[]>;
   /** Öffnet ein Postfach und nennt seine Ordner; merkt sich in geheimnisse, was in keiner Meldung stehen darf */
-  ordner(app: AnbieterKonfig, adresse: string, optionen: CheckOptions, geheimnisse: string[]): Promise<Ordner[]>;
+  ordner(app: OAuthProviderConfig, adresse: string, optionen: CheckOptions, geheimnisse: string[]): Promise<Folder[]>;
 }
 
 const IMAP_SCOPE = "https://outlook.office365.com/.default";
-export const microsoftMailToken = (app: AnbieterKonfig, abfragen?: Abfragen) =>
+export const microsoftMailToken = (app: OAuthProviderConfig, abfragen?: OAuthFetch) =>
   appToken("microsoft", app, IMAP_SCOPE, abfragen);
 const MICROSOFT_SERVER = { host: "outlook.office365.com", port: 993, tls: true };
-const microsoftLogin = (adresse: string, accessToken: string): Zugang => ({
+const microsoftLogin = (adresse: string, accessToken: string): MailboxConnection => ({
   ...MICROSOFT_SERVER,
-  benutzer: adresse,
-  passwort: "",
-  ordner: "INBOX",
+  username: adresse,
+  password: "",
+  folder: "INBOX",
   accessToken,
 });
 
@@ -118,13 +118,13 @@ const microsoft: ProviderSteps = {
     const graph = await step("app", geheim, () => appToken("microsoft", app, GRAPH_SCOPE, abfragen));
     const liste = await step("verzeichnis", [...geheim, graph], () => listMicrosoftMailboxes(graph, abfragen));
     const imap = await step("app", geheim, () => microsoftMailToken(app, abfragen));
-    await step("postfach", [...geheim, imap], () => imapPruefen(microsoftLogin(postfach, imap), oeffnen, zeitMs));
+    await step("postfach", [...geheim, imap], () => checkImapMailbox(microsoftLogin(postfach, imap), oeffnen, zeitMs));
     return liste;
   },
   async ordner(app, adresse, { oeffnen, abfragen, zeitMs }, geheimnisse) {
     const token = await microsoftMailToken(app, abfragen);
     geheimnisse.push(token);
-    return imapPruefen(microsoftLogin(adresse, token), oeffnen, zeitMs);
+    return checkImapMailbox(microsoftLogin(adresse, token), oeffnen, zeitMs);
   },
 };
 
@@ -156,7 +156,7 @@ export const COMPANY_PROVIDERS: Record<CompanyProvider, ProviderSteps> = { micro
 /** Prüft neue Angaben; schreibt nichts */
 export async function checkAccess(
   anbieter: CompanyProvider,
-  app: AnbieterKonfig,
+  app: OAuthProviderConfig,
   postfach: string,
   optionen: CheckOptions,
 ): Promise<DirectoryMailbox[] | CheckFailure> {

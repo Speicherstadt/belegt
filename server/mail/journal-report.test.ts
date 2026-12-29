@@ -89,7 +89,7 @@ describe("Journalbericht von Exchange lesen", () => {
       expect(await readJournalReport(raw)).toEqual(unreadable);
       const on = await readJournaled(raw, smtp, true);
       expect(on.deliveries).toEqual([{ ...smtp, origin: "unlesbarer_bericht" }]);
-      expect(on.mail).toMatchObject({ text: "", anhaenge: [], betreff: "Angebot" });
+      expect(on.mail).toMatchObject({ text: "", attachments: [], subject: "Angebot" });
       // Ohne Schalter wie jede andere Mail
       expect((await readJournaled(raw, smtp, false)).deliveries).toEqual([{ ...smtp, origin: "umschlag" }]);
       vi.restoreAllMocks();

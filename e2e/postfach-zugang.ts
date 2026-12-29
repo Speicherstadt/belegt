@@ -2,7 +2,7 @@ import type { Locator } from "@playwright/test";
 
 /*
  * Testzugang für Postfächer in den E2E-Tests: Hosts unter .test beantwortet e2e/server.ts mit einem nachgebauten
- * Postfach (server/mail/test-postfach.ts), alle anderen Hosts gehen ins echte Netz. Mit einem anderen Passwort lehnt
+ * Postfach (server/mail/test-mailboxes.ts), alle anderen Hosts gehen ins echte Netz. Mit einem anderen Passwort lehnt
  * das Postfach die Anmeldung ab.
  */
 export const POSTFACH_HOST = "imap.belegt.test";

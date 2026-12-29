@@ -10,11 +10,18 @@ import {
   mailboxSourcesTable,
 } from "../db/schema.ts";
 import type { DocumentEnvironment } from "../documents/documents.ts";
-import { type AbrufOptionen, type Oeffnen, type Ordner, quellenAkteur, type Zugang, zugangZu } from "./abruf.ts";
 import type { MailboxMessageAddress } from "./actions.ts";
 import { isEmptyMail } from "./empty-mail.ts";
-import { jmapBearbeiten } from "./jmap.ts";
+import { createJmapEditor } from "./jmap.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
+import {
+  type Folder,
+  loadMailboxConnection,
+  type MailboxConnection,
+  type MailboxPollingOptions,
+  mailboxSourceActor,
+  type OpenImapMailbox,
+} from "./polling.ts";
 import { returnedMail, wasReturned } from "./returned-mails.ts";
 
 /** Aktionen an einer Mail im geöffneten Ordner; jede wirft, wenn der Server sie ablehnt */
@@ -58,7 +65,7 @@ interface MailboxActionAdapter {
   /** Grund, aus dem der Eintrag in diesem Postfach nicht mehr adressierbar ist (UIDVALIDITY) */
   invalidAddressReason(e: QueuedMail): string | null;
   /** Der Zielordner, IMAP über den Pfad, JMAP über die Mailbox-ID; null, wenn es ihn nicht gibt */
-  targetFolder(id: string): Promise<Ordner | null>;
+  targetFolder(id: string): Promise<Folder | null>;
   exists(e: QueuedMail): Promise<boolean>;
   raw(e: QueuedMail): Promise<Uint8Array | null>;
   markRead(e: QueuedMail): Promise<void>;
@@ -251,11 +258,11 @@ async function applyActions(
   }
 }
 
-async function imapAdapter(openMailbox: Oeffnen, connection: Zugang): Promise<MailboxActionAdapter> {
-  const mailbox = await openMailbox({ ...connection, schreiben: true });
-  const b = mailbox.bearbeiten;
+async function imapAdapter(openMailbox: OpenImapMailbox, connection: MailboxConnection): Promise<MailboxActionAdapter> {
+  const mailbox = await openMailbox({ ...connection, writable: true });
+  const b = mailbox.editor;
   if (!b) {
-    await mailbox.schliessen().catch(() => {});
+    await mailbox.close().catch(() => {});
     throw new Error("Das Postfach lässt sich nicht zum Schreiben öffnen");
   }
   return {
@@ -266,19 +273,22 @@ async function imapAdapter(openMailbox: Oeffnen, connection: Zugang): Promise<Ma
       e.uidValidity === mailbox.uidValidity
         ? null
         : "UIDVALIDITY des Ordners hat sich geändert; der nächste Abruf ordnet die Mail neu zu",
-    targetFolder: async (id) => (await mailbox.ordner?.())?.find((o) => o.id === id) ?? null,
+    targetFolder: async (id) => (await mailbox.folder?.())?.find((o) => o.id === id) ?? null,
     exists: (e) => b.gibtEs(e.uid!),
     raw: (e) => b.roh(e.uid!),
     markRead: (e) => b.flagge(e.uid!, "\\Seen"),
     flag: (e) => b.flagge(e.uid!, "\\Flagged"),
     move: (e, target) => b.verschieben(e.uid!, target),
     delete: (e) => b.loeschen(e.uid!),
-    close: () => mailbox.schliessen(),
+    close: () => mailbox.close(),
   };
 }
 
-async function jmapAdapter(connection: Zugang, fetchRequest: AbrufOptionen["abfragen"]): Promise<MailboxActionAdapter> {
-  const j = await jmapBearbeiten(connection, fetchRequest);
+async function jmapAdapter(
+  connection: MailboxConnection,
+  fetchRequest: MailboxPollingOptions["fetchRequest"],
+): Promise<MailboxActionAdapter> {
+  const j = await createJmapEditor(connection, fetchRequest);
   return {
     invalidAddressReason: (e) => (e.jmapId ? null : "Keine Email-ID"),
     targetFolder: async (id) => j.ziel(id),
@@ -301,13 +311,13 @@ export async function runMailboxActions(
   environment: DocumentEnvironment,
   key: Buffer,
   sourceId: string,
-  openMailbox: Oeffnen,
-  { now = new Date(), ...options }: AbrufOptionen & { now?: Date } = {},
+  openMailbox: OpenImapMailbox,
+  { now = new Date(), ...options }: MailboxPollingOptions & { now?: Date } = {},
 ): Promise<MailboxActionResult> {
   const result: MailboxActionResult = { ausgefuehrt: 0, entfallen: 0, fehler: 0 };
   const [q] = await environment.db.select().from(mailboxSourcesTable).where(eq(mailboxSourcesTable.id, sourceId));
   if (!q?.aktiv) return result;
-  const actor = quellenAkteur(q);
+  const actor = mailboxSourceActor(q);
   const processed = new Set<string>();
   const record = async (e: QueuedMail, outcome: ActionOutcome, message: string | null = null, finalFailure = false) => {
     await recordActionOutcome(environment, actor, q, e, outcome, { message, finalFailure, now });
@@ -349,9 +359,11 @@ export async function runMailboxActions(
   for (const [folder, entries] of byFolder) {
     let adapter: MailboxActionAdapter | null = null;
     try {
-      const connection = { ...(await zugangZu(environment.db, key, q, actor, options)), ordner: folder };
+      const connection = { ...(await loadMailboxConnection(environment.db, key, q, actor, options)), folder };
       adapter =
-        q.art === "jmap" ? await jmapAdapter(connection, options.abfragen) : await imapAdapter(openMailbox, connection);
+        q.art === "jmap"
+          ? await jmapAdapter(connection, options.fetchRequest)
+          : await imapAdapter(openMailbox, connection);
       if (isReturnFolder(folder, adapter.folderPrefix)) {
         for (const e of entries) await record(e, "entfallen", `In „${RETURN_FOLDER}“ führt Belegt keine Aktion aus`);
         continue;

@@ -323,7 +323,7 @@ export const mailboxSourcesTable = pgTable(
   ],
 );
 
-/** Läuft gerade ein Abruf dieses Postfachs, und seit wann (Herzschlag je Mail); ohne Audit, kurzlebig (server/mail/abruf-sperre.ts) */
+/** Läuft gerade ein Abruf dieses Postfachs, und seit wann (Herzschlag je Mail); ohne Audit, kurzlebig (server/mail/poll-lease.ts) */
 export const pollLeasesTable = pgTable("abruf_sperren", {
   quelleId: uuid("quelle_id")
     .primaryKey()

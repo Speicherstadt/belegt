@@ -4,4 +4,4 @@
 server/db/schema.ts
 server/http/dokumente.ts
 server/http/openapi.ts
-server/mail/abruf.ts
+server/mail/polling.ts

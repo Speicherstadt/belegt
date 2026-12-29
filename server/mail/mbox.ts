@@ -9,7 +9,7 @@ import { ANFANG, MIT_DATUM } from "../documents/mbox-start.ts";
 
 const FROM_ZEILE = /^From [^\r\n]*\r?\n/gm;
 const KOPFZEILE = /[!-9;-~]+[ \t]*:/y;
-const MASKIERT = /^>(>*From )/gm;
+const ESCAPED_FROM = /^>(>*From )/gm;
 
 /** Trennt die Zeile zwei Mails? Mit Datum immer, ohne nur nach einer Leerzeile und vor einer Kopfzeile */
 function istTrenner(text: string, { index, 0: zeile }: RegExpExecArray): boolean {
@@ -31,15 +31,15 @@ export function istMbox(bytes: Uint8Array): boolean {
 }
 
 /** Die Mails des Archivs als Rohdaten, in ihrer Reihenfolge */
-export function mboxAufteilen(archiv: Uint8Array): Uint8Array[] {
+export function splitMbox(archive: Uint8Array): Uint8Array[] {
   // latin1 bildet jedes Byte auf genau ein Zeichen ab: die Rohdaten bleiben Byte für Byte erhalten
-  const text = latin1(archiv).replace(ANFANG, "");
+  const text = latin1(archive).replace(ANFANG, "");
   const starts = [...text.matchAll(FROM_ZEILE)]
     .filter((t) => istTrenner(text, t))
-    .map((t) => ({ trenner: t.index, inhalt: t.index + t[0].length }));
+    .map((t) => ({ separator: t.index, content: t.index + t[0].length }));
   return starts.map((s, i) => {
     // Die Leerzeile nach jeder Mail, auch nach der letzten, gehört zum Format, nicht zur Mail (RFC 4155)
-    const mail = text.slice(s.inhalt, starts[i + 1]?.trenner ?? text.length).replace(/(\r?\n)\r?\n$/, "$1");
-    return new Uint8Array(Buffer.from(mail.replace(MASKIERT, "$1"), "latin1"));
+    const mail = text.slice(s.content, starts[i + 1]?.separator ?? text.length).replace(/(\r?\n)\r?\n$/, "$1");
+    return new Uint8Array(Buffer.from(mail.replace(ESCAPED_FROM, "$1"), "latin1"));
   });
 }

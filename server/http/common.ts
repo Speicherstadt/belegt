@@ -6,22 +6,22 @@ export { auditActorFor as akteur, MAX_UPLOAD, todayInBerlin as heute, VERSION } 
 
 import type { PdfReader } from "@speicherstadt/pdf";
 import type { Auth, AuthenticatedUser } from "../auth.ts";
-import type { Versender } from "../benachrichtigungen/versand.ts";
 import type { DocumentEnvironment } from "../documents/documents.ts";
-import type { Oeffnen } from "../mail/abruf.ts";
-import type { OAuthKonfig } from "../mail/oauth.ts";
+import type { OAuthConfig } from "../mail/oauth.ts";
+import type { OpenImapMailbox } from "../mail/polling.ts";
+import type { MailSender } from "../notifications/smtp.ts";
 import type { OpenWith } from "../sharing/open-with.ts";
 
 /** Was die HTTP-Schnittstelle von außen bekommt */
 export type AppEnvironment = DocumentEnvironment & {
   auth: Auth;
   encryptionKey?: Buffer;
-  openMailbox?: Oeffnen;
+  openMailbox?: OpenImapMailbox;
   pollIntervalMinutes?: number;
   /** Wie lange die Prüfung beim Anlegen eines Postfachs höchstens dauert (ms); Tests setzen es kurz */
   mailboxCheckTimeoutMs?: number;
   /** Bei Microsoft und Google registrierte Apps für IMAP mit OAuth */
-  oauth?: OAuthKonfig;
+  oauth?: OAuthConfig;
   /** HTTP nach außen (OAuth); Tests geben eigenes */
   fetchRequest?: (url: string, init: RequestInit) => Promise<Response>;
   /** Name des OIDC-Anbieters, wenn die Anmeldung darüber eingerichtet ist */
@@ -51,7 +51,7 @@ export type AppEnvironment = DocumentEnvironment & {
   /** Ordner der gebauten Oberfläche; ohne ihn liefert der Server nur die Schnittstelle (Entwicklung mit Vite) */
   frontendDirectory?: string;
   /** Versand von Benachrichtigungen per Mail (MAIL_SMTP_URL), für die Testmail; ohne ihn keine Mails */
-  mail?: { versender: Versender; absender: string };
+  mail?: { sendMail: MailSender; sender: string };
   /** Leser für die Seiten der Vorschau (server/pdf/reader.ts); Tests geben einen mit engen Grenzen */
   pdfReader?: PdfReader;
   /** Adresse des Clients einer Anfrage (server/http/client-ip.ts); ohne sie, etwa in Tests, keine */

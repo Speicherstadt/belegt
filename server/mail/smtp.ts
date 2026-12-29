@@ -6,7 +6,7 @@ import type { DocumentEnvironment } from "../documents/documents.ts";
 import type { Env } from "../env.ts";
 import { MAX_UPLOAD } from "../runtime.ts";
 import { EmptyMailError } from "./empty-mail.ts";
-import { mailAufnehmen } from "./import.ts";
+import { ingestMail } from "./mail-import.ts";
 
 /**
  * SMTP-Journal: Ein Mailserver (etwa Stalwart) schickt jede Mail zusätzlich an Belegt, das sie unverändert archiviert und
@@ -15,18 +15,18 @@ import { mailAufnehmen } from "./import.ts";
  * gilt ein Widerruf auch hier, und im Audit-Log steht token:<Name>. Ohne TLS nur in einem geschützten Netz betreiben.
  */
 
-export interface SmtpOptionen {
+export interface SmtpOptions {
   /** Nur diese Empfänger nimmt Belegt an (klein geschrieben); leer: alle */
-  empfaenger?: string[];
+  recipients?: string[];
   tls?: { key: Buffer; cert: Buffer };
   /** Das Journal kommt von Exchange: Journalberichte auspacken (server/mail/journal-report.ts) */
   exchangeReports?: boolean;
 }
 
 /** Die Einstellungen des Journals aus der Umgebung, für den eigenen Prozess (server/smtp.ts) */
-export function smtpOptions(env: Env): SmtpOptionen {
+export function smtpOptions(env: Env): SmtpOptions {
   return {
-    empfaenger: env.SMTP_EMPFAENGER?.split(",") ?? [],
+    recipients: env.SMTP_EMPFAENGER?.split(",") ?? [],
     tls:
       env.SMTP_TLS_KEY && env.SMTP_TLS_CERT
         ? { key: readFileSync(env.SMTP_TLS_KEY), cert: readFileSync(env.SMTP_TLS_CERT) }
@@ -44,14 +44,14 @@ export const listenHost = (interfaces = networkInterfaces()): "::" | "0.0.0.0" =
   Object.values(interfaces).some((addresses) => addresses?.some((a) => a.family === "IPv6")) ? "::" : "0.0.0.0";
 
 /** Fehler mit SMTP-Antwortcode; 4xx lässt den Absender es später noch einmal versuchen. Text nur in ASCII (RFC 5321, 2.4) */
-const smtpFehler = (code: number, meldung: string) => Object.assign(new Error(meldung), { responseCode: code });
+const smtpError = (code: number, message: string) => Object.assign(new Error(message), { responseCode: code });
 
 export function smtpServer(
-  umgebung: DocumentEnvironment,
-  { empfaenger = [], tls, exchangeReports = false }: SmtpOptionen = {},
+  environment: DocumentEnvironment,
+  { recipients = [], tls, exchangeReports = false }: SmtpOptions = {},
 ) {
-  const erlaubt = new Set(empfaenger.map((e) => e.trim().toLowerCase()).filter(Boolean));
-  const optionen: SMTPServerOptions = {
+  const allowedRecipients = new Set(recipients.map((e) => e.trim().toLowerCase()).filter(Boolean));
+  const options: SMTPServerOptions = {
     name: "belegt",
     banner: "Belegt SMTP-Journal",
     size: MAX_UPLOAD,
@@ -64,44 +64,44 @@ export function smtpServer(
     secure: false,
     ...(tls ? { key: tls.key, cert: tls.cert } : { disabledCommands: ["STARTTLS"] }),
     logger: false,
-    onAuth(auth, _sitzung, fertig) {
-      findToken(umgebung.db, auth.password ?? "").then(
+    onAuth(auth, _session, callback) {
+      findToken(environment.db, auth.password ?? "").then(
         (token) =>
           token?.recht === "schreiben"
-            ? fertig(null, { user: token.name })
-            : fertig(smtpFehler(535, "Anmeldung abgelehnt: API-Token mit dem Recht schreiben noetig")),
-        () => fertig(smtpFehler(454, "Anmeldung gerade nicht moeglich")),
+            ? callback(null, { user: token.name })
+            : callback(smtpError(535, "Anmeldung abgelehnt: API-Token mit dem Recht schreiben noetig")),
+        () => callback(smtpError(454, "Anmeldung gerade nicht moeglich")),
       );
     },
-    onRcptTo(adresse, _sitzung, fertig) {
-      if (erlaubt.size && !erlaubt.has(adresse.address.toLowerCase()))
-        return fertig(smtpFehler(550, "Empfaenger hier nicht bekannt"));
-      fertig();
+    onRcptTo(recipient, _session, callback) {
+      if (allowedRecipients.size && !allowedRecipients.has(recipient.address.toLowerCase()))
+        return callback(smtpError(550, "Empfaenger hier nicht bekannt"));
+      callback();
     },
-    onData(strom, sitzung, fertig) {
-      const teile: Buffer[] = [];
-      strom.on("data", (t: Buffer) => teile.push(t));
-      strom.on("error", (err) => fertig(err));
-      strom.on("end", () => {
-        if ((strom as { sizeExceeded?: boolean }).sizeExceeded) return fertig(smtpFehler(552, "Mail zu gross"));
-        const roh = new Uint8Array(Buffer.concat(teile));
+    onData(stream, session, callback) {
+      const chunks: Buffer[] = [];
+      stream.on("data", (t: Buffer) => chunks.push(t));
+      stream.on("error", (err) => callback(err));
+      stream.on("end", () => {
+        if ((stream as { sizeExceeded?: boolean }).sizeExceeded) return callback(smtpError(552, "Mail zu gross"));
+        const raw = new Uint8Array(Buffer.concat(chunks));
         // Umschlag statt Kopfzeilen: Nur hier stehen die BCC-Empfänger (docs/smtp-journal.md#umschlag)
-        const { mailFrom, rcptTo } = sitzung.envelope;
+        const { mailFrom, rcptTo } = session.envelope;
         const envelope = { sender: mailFrom ? mailFrom.address : "", recipients: rcptTo.map((r) => r.address) };
-        mailAufnehmen(umgebung, roh, "mail", `token:${String(sitzung.user)}`, { envelope, exchangeReports }).then(
-          ({ id, neu }) => fertig(null, neu ? `Archiviert ${id}` : `Schon archiviert ${id}`),
+        ingestMail(environment, raw, "mail", `token:${String(session.user)}`, { envelope, exchangeReports }).then(
+          ({ id, created }) => callback(null, created ? `Archiviert ${id}` : `Schon archiviert ${id}`),
           (err) => {
             // Nur ins Log, nicht an den Absender: die Meldung kann Teile der Mail enthalten
             console.error(
               `SMTP-Journal: Aufnahme fehlgeschlagen: ${err instanceof Error ? err.message.split("\n")[0] : err}`,
             );
             // Endgültig statt „später erneut“: Leer bleibt sie, und so bekommt der Absender sie zurück
-            if (err instanceof EmptyMailError) return fertig(smtpFehler(554, "Die Mail ist leer, nicht archiviert"));
-            fertig(smtpFehler(451, "Aufnahme fehlgeschlagen, bitte spaeter erneut"));
+            if (err instanceof EmptyMailError) return callback(smtpError(554, "Die Mail ist leer, nicht archiviert"));
+            callback(smtpError(451, "Aufnahme fehlgeschlagen, bitte spaeter erneut"));
           },
         );
       });
     },
   };
-  return new SMTPServer(optionen);
+  return new SMTPServer(options);
 }

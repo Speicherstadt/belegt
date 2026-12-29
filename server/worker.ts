@@ -2,8 +2,6 @@ import { deleteExpiredAccesses } from "./access-log/access-log.ts";
 import { createAiSuggestions } from "./ai/suggestions.ts";
 import { createPendingArchiveCopies } from "./archive-copies/archive-copies.ts";
 import { checkChain } from "./audit/chain.ts";
-import { benachrichtigen } from "./benachrichtigungen/benachrichtigen.ts";
-import { mailAusEnv, type Versender } from "./benachrichtigungen/versand.ts";
 import { extractPendingContent, removeBccFromTexts } from "./content/content.ts";
 import { isOcrAvailable } from "./content/ocr.ts";
 import { parseEncryptionKey } from "./crypto.ts";
@@ -14,15 +12,18 @@ import { entfernenNachholen } from "./deletion/deletion.ts";
 import { validateInvoices } from "./e-invoice/validation.ts";
 import { readEnv } from "./env.ts";
 import { sendPendingForwardings } from "./forwarding/forwarding.ts";
+import { type FolderState, readInboxFolder } from "./inbox-folder/inbox-folder.ts";
 import { trainClassifier } from "./learning/learning.ts";
-import { releaseHeldLocks } from "./mail/abruf-sperre.ts";
 import { mailboxLoops } from "./mail/mailbox-loops.ts";
-import { oauthAusEnv } from "./mail/oauth.ts";
+import { oauthConfigFromEnv } from "./mail/oauth.ts";
+import { releaseHeldLocks } from "./mail/poll-lease.ts";
 import { createMatchingSuggestions } from "./matching/suggestions.ts";
-import { ordnerEinlesen, type Zustand } from "./ordner/ordner.ts";
-import { naechsterImport } from "./paperless/ausfuehren.ts";
+import { sendNotifications } from "./notifications/notify.ts";
+import { type MailSender, notificationMailFromEnv } from "./notifications/smtp.ts";
+import { runNextImport } from "./paperless/run-import.ts";
 import { generatePreviews } from "./preview/preview.ts";
 import { protectProcessMemory } from "./process-memory.ts";
+import { splitScanFile } from "./scan-splitting/split.ts";
 import { onShutdown } from "./shutdown.ts";
 import { storageFromEnv } from "./storage/configuration.ts";
 import { syncObjectLocks } from "./storage/object-locks.ts";
@@ -30,7 +31,6 @@ import type { LockableStorage } from "./storage/s3.ts";
 import { storageRetryLoop } from "./storage/storage-retry-loop.ts";
 import { generateThumbnails } from "./thumbnails/thumbnails.ts";
 import { recordTimestamp } from "./timestamps/timestamps.ts";
-import { dateiTeilen } from "./trennen/trennen.ts";
 import { checkForUpdate } from "./version-check/version-check.ts";
 import { zustellen } from "./webhooks/webhooks.ts";
 import { runWorkflows } from "./workflows/execute.ts";
@@ -252,30 +252,30 @@ async function archiveCopyLoop() {
  * PDFs mit Trennblättern werden vorher geteilt; scheitert das, kommt der Stapel unverändert ins Archiv.
  */
 async function inboxFolderLoop(folder: string) {
-  let state: Zustand = new Map();
+  let state: FolderState = new Map();
   let lastError = "";
   // Was sich nicht lesen lässt, steht einmal im Log, nicht alle 5 Sekunden
   let lastSkipped = "";
   const splitScan = (bytes: Uint8Array, name: string) =>
-    dateiTeilen(bytes, name, { code: env.TRENNBLATT_CODE }).catch((err) => {
+    splitScanFile(bytes, name, { code: env.TRENNBLATT_CODE }).catch((err) => {
       console.error(`Eingangsordner: ${name} nicht geteilt, unverändert aufgenommen: ${errorMessage(err)}`);
       return null;
     });
   for (;;) {
     try {
-      const r = await ordnerEinlesen(
+      const r = await readInboxFolder(
         { db, speicher: storage },
-        { ordner: folder, zustand: state, teilen: splitScan, ordnerTags: env.EINGANG_ORDNER_TAGS },
+        { directory: folder, state, split: splitScan, tagSubfolders: env.EINGANG_ORDNER_TAGS },
       );
-      state = r.zustand;
+      state = r.state;
       lastError = "";
-      const { neu: created, doppelt: duplicates, fehler: errors, spaeter: retryLater } = r.ergebnis;
-      if (created || duplicates) console.log(`Eingangsordner: ${created} aufgenommen, ${duplicates} schon im Archiv`);
-      for (const t of r.ergebnis.treffer)
-        console.log(`Eingangsordner: ${t.datei} liegt schon als ASN ${t.asn} im Archiv, nicht neu aufgenommen`);
-      for (const f of errors) console.error(`Eingangsordner: ${f.datei} nach fehler/ verschoben: ${f.meldung}`);
-      for (const f of retryLater) console.error(`Eingangsordner: ${f.datei} später noch einmal: ${f.meldung}`);
-      const skipped = r.ergebnis.uebersprungen.map((u) => `${u.pfad} (${u.meldung})`).join(", ");
+      const { imported, duplicates, failed, retry } = r.result;
+      if (imported || duplicates) console.log(`Eingangsordner: ${imported} aufgenommen, ${duplicates} schon im Archiv`);
+      for (const t of r.result.duplicateFiles)
+        console.log(`Eingangsordner: ${t.path} liegt schon als ASN ${t.asn} im Archiv, nicht neu aufgenommen`);
+      for (const f of failed) console.error(`Eingangsordner: ${f.path} nach fehler/ verschoben: ${f.message}`);
+      for (const f of retry) console.error(`Eingangsordner: ${f.path} später noch einmal: ${f.message}`);
+      const skipped = r.result.skippedFolders.map((u) => `${u.path} (${u.message})`).join(", ");
       if (skipped && skipped !== lastSkipped) console.error(`Eingangsordner: übersprungen, nicht lesbar: ${skipped}`);
       lastSkipped = skipped;
     } catch (err) {
@@ -290,9 +290,9 @@ async function inboxFolderLoop(folder: string) {
 /** Importe aus Paperless-ngx (API und Export), einer nach dem anderen; alle 10 Sekunden ein Blick, ob einer wartet */
 async function paperlessImportLoop() {
   for (;;) {
-    const r = await naechsterImport(
+    const r = await runNextImport(
       { db, speicher: storage },
-      { schluessel: encryptionKey, importOrdner: env.IMPORT_ORDNER },
+      { key: encryptionKey, importDirectory: env.IMPORT_ORDNER },
     ).catch((err) => {
       console.error(`Import aus Paperless-ngx fehlgeschlagen: ${errorMessage(err)}`);
       return null;
@@ -347,18 +347,18 @@ async function versionCheckLoop() {
  * Mit MAIL_SMTP_URL: Benachrichtigungen alle 15 Minuten; die Kette aus ihrem letzten Lauf. Ins Log kommen nur Zahlen,
  * nie Adresse oder Passwort des SMTP-Servers.
  */
-async function notificationLoop(sendMail: Versender) {
+async function notificationLoop(sendMail: MailSender) {
   for (;;) {
     const now = new Date();
-    const r = await benachrichtigen(
-      { db, versender: sendMail, basisUrl: env.BETTER_AUTH_URL },
-      { jetzt: now, heute: new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(now) },
+    const r = await sendNotifications(
+      { db, sendMail, baseUrl: env.BETTER_AUTH_URL },
+      { now, today: new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(now) },
     ).catch((err) => {
       console.error(`Benachrichtigungen fehlgeschlagen: ${errorMessage(err)}`);
       return null;
     });
-    if (r && (r.gesendet || r.fehler))
-      console.log(`Benachrichtigungen: ${r.gesendet} gesendet${r.fehler ? `, ${r.fehler} nicht zugestellt` : ""}`);
+    if (r && (r.sent || r.failed))
+      console.log(`Benachrichtigungen: ${r.sent} gesendet${r.failed ? `, ${r.failed} nicht zugestellt` : ""}`);
     await Bun.sleep(900_000);
   }
 }
@@ -366,11 +366,14 @@ async function notificationLoop(sendMail: Versender) {
 // Ein laufender Abruf gibt sein Postfach frei, sonst wartet der nächste Prozess auf die Frist der Sperre
 onShutdown(() => releaseHeldLocks(db));
 
-const mail = mailAusEnv(env);
+const mail = notificationMailFromEnv(env);
 if (!mail) console.log("Benachrichtigungen per Mail aus: MAIL_SMTP_URL fehlt");
 
 await Promise.all([
-  ...mailboxLoops({ db, speicher: storage }, encryptionKey, { minuten: env.ABRUF_MINUTEN, oauth: oauthAusEnv(env) }),
+  ...mailboxLoops({ db, speicher: storage }, encryptionKey, {
+    minuten: env.ABRUF_MINUTEN,
+    oauth: oauthConfigFromEnv(env),
+  }),
   paperlessImportLoop(),
   webhookDeliveryLoop(),
   forwardingLoop(),
@@ -388,7 +391,7 @@ await Promise.all([
   ...(lockableStorage ? [objectLockLoop(lockableStorage)] : []),
   ...(env.EINGANG_ORDNER ? [inboxFolderLoop(env.EINGANG_ORDNER)] : []),
   ...(env.TSA_URL ? [timestampLoop(env.TSA_URL)] : []),
-  ...(mail ? [notificationLoop(mail.versender)] : []),
+  ...(mail ? [notificationLoop(mail.sendMail)] : []),
   ...(env.VORSCHAU_URL ? [previewLoop(env.VORSCHAU_URL)] : []),
   ...(env.VALIDATOR_URL ? [invoiceValidationLoop(env.VALIDATOR_URL)] : []),
   ...(env.KI_URL && env.KI_MODELL ? [aiSuggestionLoop({ url: env.KI_URL, modell: env.KI_MODELL })] : []),

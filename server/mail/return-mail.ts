@@ -10,9 +10,9 @@ import { emailsTable, mailboxSourcesTable } from "../db/schema.ts";
 import { returnedMails } from "../db/schema-mail.ts";
 import { fuerDokument } from "../deletion/deletion.ts";
 import { type DocumentEnvironment, loadDocument } from "../documents/documents.ts";
-import { type AbrufOptionen, type Oeffnen, type Ordner, type Zugang, zugangZu } from "./abruf.ts";
 import { listFetchedFolders } from "./all-folders.ts";
 import { hidesBcc } from "./bcc.ts";
+import { classifyMailboxError, REASON_MESSAGES, sanitizeMailboxError } from "./check-connection.ts";
 import { CompanyAccessError } from "./company-access-error.ts";
 import { journalReportOf } from "./deliveries.ts";
 import { openJmapStore } from "./jmap-store.ts";
@@ -20,7 +20,13 @@ import { readJournalReport } from "./journal-report.ts";
 import { assertActive, MailboxInactiveError } from "./mailbox-active.ts";
 import { type MailboxStore, openImapStore, type StoredAddress } from "./mailbox-store.ts";
 import { type MailToPlace, placeMail } from "./place-mail.ts";
-import { bereinigen, fehlerGrund, GRUND_MELDUNG } from "./pruefen.ts";
+import {
+  type Folder,
+  loadMailboxConnection,
+  type MailboxConnection,
+  type MailboxPollingOptions,
+  type OpenImapMailbox,
+} from "./polling.ts";
 import { withReturnLock } from "./return-lock.ts";
 import { sameMailbox } from "./returned-mails.ts";
 
@@ -102,9 +108,9 @@ type MailboxRow = typeof mailboxSourcesTable.$inferSelect;
 /**
  * Löscht oder verschiebt diese Quelle Mails aus dem Ordner? Holt sie alle Ordner ab, gilt das für jeden, auch einen, den
  * sie noch nicht kennt; frei sind dann der Zielordner ihrer Aktion und was sie auslässt. „Aus dem Archiv“ ist immer frei:
- * Dort läuft keine Aktion (abruf.ts, run-actions.ts)
+ * Dort läuft keine Aktion (polling.ts, run-actions.ts)
  */
-async function clearsFolder(db: Database, store: MailboxStore, c: MailboxRow, folder: Ordner): Promise<boolean> {
+async function clearsFolder(db: Database, store: MailboxStore, c: MailboxRow, folder: Folder): Promise<boolean> {
   if (store.isReturnFolder(folder)) return false;
   // Über JMAP und IMAP heißt derselbe Ordner gleich, seine ID ist aber eine andere
   if (!c.alleOrdner) return store.isConfigured(folder, c.ordner) || sameFolderName(folder.pfad, c.ordner);
@@ -115,7 +121,7 @@ async function clearsFolder(db: Database, store: MailboxStore, c: MailboxRow, fo
 
 /** Der Zielordner; gesperrt, solange eine Quelle desselben Postfachs dort abholt und danach löscht oder verschiebt */
 async function targetFolder(db: Database, store: MailboxStore, q: MailboxRow, wanted: string | null) {
-  const folder: Ordner | undefined = wanted
+  const folder: Folder | undefined = wanted
     ? (await store.folders()).find((o) => o.id === wanted)
     : await store.ensureFolder(RETURN_FOLDER);
   if (!folder) throw new MailReturnError(400, "Den Ordner gibt es im Postfach nicht");
@@ -140,7 +146,7 @@ async function targetFolder(db: Database, store: MailboxStore, q: MailboxRow, wa
 }
 
 /** Hält den Versuch fest, bevor etwas ins Postfach geht; ein offener von früher ist abgebrochen, denn die Sperre ist frei */
-function beginReturn(db: Database, actor: string, mail: MailToReturn, q: MailboxRow, folder: Ordner) {
+function beginReturn(db: Database, actor: string, mail: MailToReturn, q: MailboxRow, folder: Folder) {
   return withActor(db, actor, async (tx) => {
     await tx
       .update(returnedMails)
@@ -173,13 +179,13 @@ export function describeStoreError(err: unknown, secrets: string[]): string {
   if (code === "ALREADYEXISTS")
     return "Der Mailserver hat schon eine andere Mail mit derselben Kennung und nimmt diese deshalb nicht an. Die andere ist unverändert.";
   if (["APPENDLIMIT", "TOOBIG", "TOOLARGE"].includes(code)) return "Die Mail ist für den Mailserver zu groß.";
-  const reason = fehlerGrund(err);
-  if (reason !== "unbekannt") return `${GRUND_MELDUNG[reason]}.`;
-  return `Der Mailserver hat die Mail nicht angenommen: ${bereinigen(err, secrets)}.`;
+  const reason = classifyMailboxError(err);
+  if (reason !== "unbekannt") return `${REASON_MESSAGES[reason]}.`;
+  return `Der Mailserver hat die Mail nicht angenommen: ${sanitizeMailboxError(err, secrets)}.`;
 }
 
 /** Frühere Versuche mit demselben Ziel: wo die Mail danach lag, und ob einer ohne Ergebnis endete */
-async function earlierAttempts(db: Database, mail: MailToReturn, q: MailboxRow, folder: Ordner) {
+async function earlierAttempts(db: Database, mail: MailToReturn, q: MailboxRow, folder: Folder) {
   const earlier = await db
     .select()
     .from(returnedMails)
@@ -284,8 +290,8 @@ export async function returnMail(
   documentId: string,
   input: z.infer<typeof MailReturnInput>,
   actor: string,
-  openMailbox: Oeffnen,
-  { onSend = async () => {}, ...options }: AbrufOptionen & { onSend?: OnSend } = {},
+  openMailbox: OpenImapMailbox,
+  { onSend = async () => {}, ...options }: MailboxPollingOptions & { onSend?: OnSend } = {},
 ): Promise<MailReturn> {
   const { db } = environment;
   const mail = await loadMail(environment, documentId);
@@ -309,14 +315,14 @@ export async function returnMail(
     throw new MailReturnError(502, describeStoreError(err, secrets));
   };
   const locked = await withReturnLock(db, documentId, async (isHeld) => {
-    const access: Zugang = await zugangZu(db, key, q, actor, options).catch((err: unknown) => {
+    const access: MailboxConnection = await loadMailboxConnection(db, key, q, actor, options).catch((err: unknown) => {
       if (err instanceof CompanyAccessError) throw new MailReturnError(409, err.message);
       // Ohne Rohtext: Das gespeicherte Geheimnis, das darin stehen könnte, ist hier nicht bekannt
-      throw new MailReturnError(502, `${GRUND_MELDUNG.anmeldung}. Rufe es unter Quellen ab, dort steht der Grund.`);
+      throw new MailReturnError(502, `${REASON_MESSAGES.anmeldung}. Rufe es unter Quellen ab, dort steht der Grund.`);
     });
-    secrets.push(access.passwort, access.accessToken ?? "", access.refreshToken ?? "");
+    secrets.push(access.password, access.accessToken ?? "", access.refreshToken ?? "");
     const store = await (q.art === "jmap"
-      ? openJmapStore(access, options.abfragen)
+      ? openJmapStore(access, options.fetchRequest)
       : openImapStore(access, openMailbox)
     ).catch(explain);
     try {

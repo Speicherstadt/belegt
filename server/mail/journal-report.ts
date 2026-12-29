@@ -1,7 +1,7 @@
 import PostalMime, { type Email } from "postal-mime";
 import { sha256Of } from "../documents/duplicates.ts";
 import type { Delivery, Envelope } from "./deliveries.ts";
-import { emlLesen, kopfVon, type Mail, outOfMemory } from "./eml.ts";
+import { kopfVon, outOfMemory, type ParsedMail, parseEml } from "./eml.ts";
 
 /*
  * Journalberichte von Exchange. Exchange schickt keine Kopie der Mail, sondern einen Bericht: im Textteil je Zeile ein
@@ -59,7 +59,7 @@ function field(line: string): { name: string; value: string }[] {
 }
 
 /** Absender und Empfänger aus dem Textteil; null, sobald etwas fehlt, doppelt oder keine Adresse ist */
-function readEnvelope(text: string, contained: Mail): Envelope | null {
+function readEnvelope(text: string, contained: ParsedMail): Envelope | null {
   const fields = text.split("\n").flatMap(field);
   const values = (...names: string[]) => fields.filter((f) => names.includes(f.name)).map((f) => f.value);
   const [senders, ids] = [values("sender"), values("message-id")];
@@ -102,7 +102,7 @@ export async function readJournalReport(raw: Uint8Array): Promise<JournalReport 
   const attachment = report.attachments.find((a) => a.mimeType === "message/rfc822");
   if (!attachment || typeof attachment.content === "string") return UNREADABLE;
   const contained = new Uint8Array(attachment.content);
-  const mail = await emlLesen(contained);
+  const mail = await parseEml(contained);
   const envelope = mail.zerlegt ? readEnvelope(report.text ?? "", mail) : null;
   return envelope ? { contained, envelope } : UNREADABLE;
 }
@@ -116,24 +116,24 @@ export async function readJournaled(
   raw: Uint8Array,
   envelope: Envelope,
   exchangeReports: boolean,
-): Promise<{ mail: Mail; deliveries: Delivery[] }> {
+): Promise<{ mail: ParsedMail; deliveries: Delivery[] }> {
   const report = await readJournalReport(raw);
   if (!report || !exchangeReports) {
     if (report)
       console.warn(
         "SMTP-Journal: Eine Mail trägt die Kopfzeile eines Journalberichts von Exchange. Kommt dein Journal von Exchange, setze SMTP_JOURNALBERICHTE=exchange (docs/smtp-journal.md).",
       );
-    return { mail: await emlLesen(raw), deliveries: [{ ...envelope, origin: "umschlag" }] };
+    return { mail: await parseEml(raw), deliveries: [{ ...envelope, origin: "umschlag" }] };
   }
   if (!report.contained || !report.envelope) {
     console.error(`SMTP-Journal: Journalbericht nicht lesbar, nur als Original archiviert (SHA-256 ${sha256Of(raw)})`);
     return {
-      mail: { ...(await emlLesen(raw)), text: "", anhaenge: [] },
+      mail: { ...(await parseEml(raw)), text: "", attachments: [] },
       deliveries: [{ ...envelope, origin: "unlesbarer_bericht" }],
     };
   }
   return {
-    mail: { ...(await emlLesen(report.contained)), sha256: sha256Of(raw) },
+    mail: { ...(await parseEml(report.contained)), sha256: sha256Of(raw) },
     deliveries: [
       { ...envelope, origin: "umschlag" },
       { ...report.envelope, origin: "journalbericht" },

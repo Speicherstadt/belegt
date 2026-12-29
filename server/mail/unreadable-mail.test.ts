@@ -6,8 +6,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen } from "../test-zugaenge.ts";
-import { abrufen, anlegen } from "./abruf.ts";
-import { mailAufnehmen } from "./import.ts";
+import { ingestMail } from "./mail-import.ts";
+import { createMailboxSource, pollMailbox } from "./polling.ts";
 import { smtpServer } from "./smtp.ts";
 import { longTextWithAttachment, UNPARSABLE, UNSTORABLE, withAttachment } from "./test-unreadable-mail.ts";
 
@@ -51,7 +51,7 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
   it.each(UNPARSABLE)("%s: Original vollständig, Kopf soweit lesbar, Hinweis im Log", async (_name, make, betreff) => {
     const log = vi.spyOn(console, "warn").mockImplementation(() => {});
     const raw = make();
-    const { id } = await mailAufnehmen(t, raw, "mail", "test");
+    const { id } = await ingestMail(t, raw, "mail", "test");
     expect(await original(id)).toBe(sha(raw));
     expect(await view(id)).toMatchObject({ von: "anna@example.org", betreff, text: "", anhaenge: [] });
     expect(log.mock.calls.flat().join()).toContain(id);
@@ -63,7 +63,7 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
   it.each(UNSTORABLE)("%s: Original vollständig, die übrigen Angaben bleiben", async (_name, make, fields) => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const raw = make();
-    const { id } = await mailAufnehmen(t, raw, "mail", "test");
+    const { id } = await ingestMail(t, raw, "mail", "test");
     expect(await original(id)).toBe(sha(raw));
     expect(await view(id)).toMatchObject(fields);
     vi.restoreAllMocks();
@@ -72,7 +72,7 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
   it("behält von sehr viel Text den Anfang, durchsuchbar", async () => {
     const [, make] = UNSTORABLE.find(([name]) => name === "mit sehr viel Text")!;
     const raw = make();
-    const { id } = await mailAufnehmen(t, raw, "mail", "test");
+    const { id } = await ingestMail(t, raw, "mail", "test");
     const { text } = await view(id);
     const first = text.split(" ")[0];
     expect(Buffer.from(raw).toString()).toContain(`\r\n\r\n${first} `);
@@ -81,7 +81,7 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
 
   it("lässt sich mit viel Text einordnen und ordnen", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { id } = await mailAufnehmen(t, longTextWithAttachment(), "mail", "test");
+    const { id } = await ingestMail(t, longTextWithAttachment(), "mail", "test");
     // Reserve im Suchindex (höchstens 1 MB) für Titel, Tags, Korrespondent und Felder, die später dazukommen
     const [index] = await t.sql`
       select pg_column_size(to_tsvector('german', text)) as size from suchtexte where dokument_id = ${id}`;
@@ -112,7 +112,7 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
       $$ begin if new.text <> '' then raise exception 'zu gross' using errcode = '54000'; end if; return new; end $$`;
     await t.sql`create trigger kein_text before insert on mails for each row execute function kein_text()`;
     try {
-      const { id } = await mailAufnehmen(t, withAttachment("Kurzer Text"), "mail", "test");
+      const { id } = await ingestMail(t, withAttachment("Kurzer Text"), "mail", "test");
       expect(await view(id)).toMatchObject({
         von: "anna@example.org",
         text: "",
@@ -131,8 +131,8 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
       Array.from({ length: 100 }, (_, j) => `<${i}.${j}@x>`).join(" "),
     );
     const raw = (lines: string) => new TextEncoder().encode(`From: anna@example.org\r\n${lines}\r\n\r\nText`);
-    const first = await mailAufnehmen(t, raw("Message-ID: <5.5@x>\r\nSubject: Erste"), "mail", "test");
-    const { id } = await mailAufnehmen(t, raw(`References: ${references.join("\r\n ")}`), "mail", "test");
+    const first = await ingestMail(t, raw("Message-ID: <5.5@x>\r\nSubject: Erste"), "mail", "test");
+    const { id } = await ingestMail(t, raw(`References: ${references.join("\r\n ")}`), "mail", "test");
     const { unterhaltung } = await view(id);
     expect(unterhaltung.map((u: { dokumentId: string }) => u.dokumentId).sort()).toEqual([first.id, id].sort());
   });
@@ -146,7 +146,7 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
   });
 
   it("holt ein Postfach weiter ab, auch wenn solche Mails dazwischen liegen", async () => {
-    const box = await anlegen(
+    const box = await createMailboxSource(
       t.db,
       t.schluessel,
       { name: "Box", host: "h", port: 993, tls: true, benutzer: "b", passwort: "p", ordner: "INBOX", art: "imap" },
@@ -154,14 +154,14 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
     );
     const last = new TextEncoder().encode("Subject: Danach\r\n\r\nText");
     const messages = [...ALL.map(([, make]) => make()), last];
-    const result = await abrufen(t, t.schluessel, box.id, async () => ({
+    const result = await pollMailbox(t, t.schluessel, box.id, async () => ({
       uidValidity: 1,
-      async *neue() {
-        for (const [i, roh] of messages.entries()) yield { uid: i + 1, roh };
+      async *messagesAfter() {
+        for (const [i, roh] of messages.entries()) yield { uid: i + 1, raw: roh };
       },
       einzeln: async () => "weg",
       vorhandene: async () => [],
-      async schliessen() {},
+      async close() {},
     }));
     expect(result.fehler).toBeNull();
     expect(result.neu + result.doppelt).toBe(messages.length);
@@ -199,7 +199,7 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
     await t.sql`create trigger ablehnen before insert on mails for each row when (new.betreff <> '') execute function ablehnen()`;
     const raw = new TextEncoder().encode("From: anna@example.org\r\nSubject: Unbekannt\r\n\r\nText\r\n");
     try {
-      const { id } = await mailAufnehmen(t, raw, "mail", "test");
+      const { id } = await ingestMail(t, raw, "mail", "test");
       expect(await original(id)).toBe(sha(raw));
       expect(await view(id)).toMatchObject({ von: null, an: [], betreff: "", text: "", anhaenge: [] });
       expect(log.mock.calls.flat().join()).toContain(id);
@@ -223,7 +223,7 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
       // Zu tief verschachtelt ist auch ein RangeError, ändert sich aber beim nächsten Versuch nicht
       parse.mockRejectedValueOnce(new RangeError("Maximum call stack size exceeded"));
       const deep = new TextEncoder().encode("Subject: Tief\r\n\r\nText\r\n");
-      expect(await view((await mailAufnehmen(t, deep, "mail", "test")).id)).toMatchObject({ betreff: "Tief" });
+      expect(await view((await ingestMail(t, deep, "mail", "test")).id)).toMatchObject({ betreff: "Tief" });
     } finally {
       vi.restoreAllMocks();
     }
@@ -249,7 +249,7 @@ describe.skipIf(!testDatenbankUrl)("Mails, die sich nicht zerlegen lassen, werde
       $$ begin raise exception 'Verbindung weg' using errcode = '57P01'; end $$`;
     await t.sql`create trigger stoerung before insert on mails for each row execute function stoerung()`;
     try {
-      await expect(mailAufnehmen(t, raw, "mail", "test")).rejects.toThrow();
+      await expect(ingestMail(t, raw, "mail", "test")).rejects.toThrow();
     } finally {
       await t.sql`drop trigger stoerung on mails`;
       await t.sql`drop function stoerung()`;

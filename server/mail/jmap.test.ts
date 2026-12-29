@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
-import { abrufen } from "./abruf.ts";
-import { GRUND_MELDUNG } from "./pruefen.ts";
+import { REASON_MESSAGES } from "./check-connection.ts";
+import { pollMailbox } from "./polling.ts";
 import { jmapServer } from "./test-jmap.ts";
 
 describe.skipIf(!testDatenbankUrl)("JMAP-Abruf gegen Postgres", () => {
@@ -13,7 +13,7 @@ describe.skipIf(!testDatenbankUrl)("JMAP-Abruf gegen Postgres", () => {
   const keinImap = async () => {
     throw new Error("kein IMAP");
   };
-  const holen = () => abrufen(t, t.schluessel, quelle, keinImap, { abfragen: s.abfragen });
+  const holen = () => pollMailbox(t, t.schluessel, quelle, keinImap, { fetchRequest: s.abfragen });
 
   beforeAll(async () => {
     t = await testApp({ openMailbox: keinImap, fetchRequest: s.abfragen });
@@ -87,8 +87,8 @@ describe.skipIf(!testDatenbankUrl)("JMAP-Abruf gegen Postgres", () => {
 
   it("hält einen Fehler fest, etwa ein falsches Passwort", async () => {
     await t.sql`update quellen set ciphertext = ${(await import("../crypto.ts")).encrypt(t.schluessel, Buffer.from("falsch"))} where id = ${quelle}`;
-    expect(await holen()).toEqual({ neu: 0, doppelt: 0, anhaengeVorhanden: 0, fehler: GRUND_MELDUNG.anmeldung });
+    expect(await holen()).toEqual({ neu: 0, doppelt: 0, anhaengeVorhanden: 0, fehler: REASON_MESSAGES.anmeldung });
     const [q] = await t.sql`select letzter_fehler from quellen where id = ${quelle}`;
-    expect(q!.letzter_fehler).toBe(GRUND_MELDUNG.anmeldung);
+    expect(q!.letzter_fehler).toBe(REASON_MESSAGES.anmeldung);
   });
 });

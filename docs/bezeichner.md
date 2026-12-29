@@ -32,6 +32,8 @@ noch nicht hat, gelten für diese.
 | Archiv, Ablage | `archive` | „Ablage“ ist das Alltagswort, die Oberfläche sagt „Archive“. |
 | Auslöser (Workflow) | `trigger` | `WorkflowTrigger`. |
 | Bedingung | `condition` | `Condition` (Regel), `WorkflowConditions` (Workflow). |
+| Benachrichtigung | `notification` | Per Mail, etwa `collectNotifications`; Oberfläche: „Notifications“. |
+| Benachrichtigungsanlass | `occasion` | `NotificationOccasion`; auch `Occasions` im gemeinsamen API-Typ. |
 | Betrag | `amount` | Immer ganze Cent: `parseAmount`, `formatAmount`. |
 | Betrieb | `operations`, `company` | `operations` für die Sicherung (`server/operations/backup.ts`), `company` für die Angaben zum Betrieb (`CompanySettings`). |
 | Dateityp | `mimeType` | Bezeichnet das Dateiformat, etwa `application/pdf`. `detectMimeType` erkennt es aus dem Inhalt. Die Oberfläche sagt „File type“; der Code sagt `mimeType` wie das Datenbankfeld `mime_type`. Die Workflow-Bedingung heißt in API und JSON weiter `mimeTyp`. |
@@ -42,6 +44,7 @@ noch nicht hat, gelten für diese.
 | Eigenes Feld | `field` | `FieldType`, `FieldValue`; Oberfläche: „Custom fields“. |
 | Eingabe (einer Anfrage) | `Input` | Als Endung des Schemas: `NoteInput`, `SettingsInput`. |
 | Eingang | `inbox` | |
+| Eingangsordner | `inboxFolder` | `readInboxFolder`, Ordner `inbox-folder/`. Umgebungsvariablen `EINGANG_ORDNER` und `EINGANG_ORDNER_TAGS`, der Fehlerordner `fehler/` sowie gespeicherte Werte wie `"ordner"` und `system:ordner` sind Schnittstellenwerte. |
 | Einladung | `invitation` | `createInvitation`, `redeemInvitation`, `withdrawInvitation`. Die Header `x-belegt-einladung` und `x-belegt-einrichtungscode` bleiben. |
 | Einordnung | `classification` | Einordnen: `classify`. Das Server-Modul enthält auch die Fristvorschau, die Verlängerung und Sperren. |
 | Einstellungen | `settings` | `loadSettings`, `saveSettings`. |
@@ -64,19 +67,27 @@ noch nicht hat, gelten für diese.
 | Lauf (Workflow) | `run` | `WorkflowRun`; Oberfläche: „Run“. |
 | Maschinelles Lernen | `learning` | Aus eingeordneten Dokumenten lernt der `classifier`; das Ergebnis heißt `LearnedSuggestion`. |
 | Löschung | `deletion` | Ordner `server/deletion/`, Typen `Deletion` und `ListedDeletion`. Die Funktionen des Moduls (etwa `beantragen`, `bestaetigen`) behalten vorerst ihre Namen. |
+| Mailanhang | `attachment` | `MailAttachment`; die Mail-API behält den Schlüssel `anhaenge`. |
 | Merkmale | `attributes` | `MailAttributes`, `DocumentAttributes`: was eine Bedingung prüft. |
 | Notiz | `note` | `createNote`, `withdrawNote` (zurückziehen); Oberfläche: „Note“. |
 | Objektsperre (S3) | `objectLock` | `syncObjectLocks`; betrifft die Speicherfrist eines S3-Objekts, im Unterschied zur Sperre `hold`. |
 | Öffnen mit … | `openWith` | `OpenWith` für die App-Einstellungen, `redeemOpenWithLink` für den Originalabruf. Oberfläche: „Open with“. |
 | Ordnung | `organization` | Tags, Dokumenttypen, Korrespondenten und Felder; Definitionen in `server/organization/`, die Zuweisung zu Dokumenten in `assignments`. Die Feldgrenzen `von` und `bis` entsprechen den Suffixen der URL-Filter. Oberfläche: „Tags und Felder“, „Tags and fields“. |
+| Paperless-Export | `paperlessExport` | `parseManifest`, `ExportedDocument`. Namen von JSON-Feldern und ZIP-Einträgen folgen dem Format von Paperless-ngx. |
+| Paperless-Importlauf | `importRun` | `createApiImportRun`, `runNextImport`; Statuswerte, API-Schlüssel und Datenbankfelder bleiben erhalten. |
 | Postfach | `mailbox` | Oberfläche: „Mailbox“. |
+| Postfachquelle | `mailboxSource` | `MailboxSourceUpdateInput`, `updateMailboxSource`. Die Namen im OAuth-Cookie, in Formularen und in HTTP-Antworten bleiben erhalten. |
 | Postfachaktion | `mailboxAction` | `queueMailboxAction`, `runMailboxActions`; die gespeicherten Aktionen und Statuswerte bleiben erhalten. |
+| Postfachabruf | `mailboxPolling` | `pollMailbox`, `pollAllMailboxes`; die Abrufsperre steckt in `pollLeasesTable` und `poll-lease.ts`. Benutzernamen und Ordner im HTTP-Vertrag bleiben unter den bisherigen Schlüsseln. |
 | Prüfung, Nachweis | `audit`, `evidence` | `checkChain` für die Prüfung der Kette, `DocumentEvidence` für den Nachweis zum Original. |
 | Recht | `permission` | Oberfläche: „Permission“. |
 | Regel (Vorschlag beim Einordnen) | `rule` | `Rule`; der Vorschlag heißt `Suggestion`, vorschlagen `suggest`. |
 | Rolle | `role` | `owner` (Inhaber), `taxAdvisor` (Steuerberatung), `auditor` (Prüfer), `employee` (Mitarbeiter) für Variablen und Funktionen; die Werte (`"inhaber"`, `"pruefer"` …) bleiben. |
 | Seitenbearbeitung | `page-editing` | `PageOperation`, `editPages`, Ordner `page-editing/`. Operationswerte wie `"drehen"`, JSON-Felder wie `drehungen` und der Auftrag und die Rückmeldung des Hilfsprozesses bleiben kompatibel. |
 | Seitengröße (je Seite) | `pageSize` | `DEFAULT_PAGE_SIZE`, `PAGE_SIZE_OPTIONS`. |
+| Scanstapel teilen | `splitStack` | `splitStackInWorker`, `splitScanFile` für den Eingang; Ordner `scan-splitting/`. |
+| Scanstapel, Trennblatt | `separatorSheet` | `separatorSheetPdf`, `DEFAULT_SEPARATOR_CODE`; Oberfläche: „Separator sheet“. |
+| Scantrennung (Schnittstelle) | `trennen`, `TRENNBLATT_CODE`, `teile` | URL-Parameter, Umgebungsvariable und JSON-Feld der Arbeitsprozesse. Der Standardwert `"BELEGT-TRENNER"` steht auf gedruckten Trennblättern. |
 | Schlüssel (Verschlüsselung) | `encryptionKey` | `parseEncryptionKey`. Der bestehende Name der Umgebungsvariable `BELEGT_SCHLUESSEL` bleibt erhalten. |
 | Sicht auf Dokumente | `documentVisibility` | `documentVisibilityFor`; umfasst den Sichtbereich eines Mitarbeiters oder den Zeitraum eines Prüfers. |
 | Sichtbereich | `scope` | Was ein Mitarbeiter sieht; die Oberfläche sagt im Text „scope“. |
@@ -88,6 +99,7 @@ noch nicht hat, gelten für diese.
 | Startseite | `start` | Oberfläche: „Start“. `startCounts` und `startRoutes`. |
 | Steuerpflichtiger | `taxpayer` | `Taxpayer`. |
 | Teilen per Link | `sharing`, `sharedLink` | Ordner `sharing/`, Antworttyp `SharedLink`. Beide Linkarten beruhen auf einer Freigabe (`createLinkGrant`). |
+| Verbindungsprüfung (Postfach) | `checkMailboxConnection` | Prüft eine Postfachquelle vor dem Speichern (`check-connection.ts`); `OAuthConfig`, `OAuthProviderConfig` und `OAuthFetch` für die OAuth-Anbindung. Fehlergründe und -texte bleiben erhalten. |
 | Verlängerung (der Aufbewahrung) | `extension` | `RetentionExtension`, `extendRetention`; bis wann ein Dokument damit bleibt: `keptUntil`. Oberfläche: „Extended retention“. |
 | Umschlag (SMTP) | `envelope` | Absender und Empfänger aus `MAIL FROM` und `RCPT TO`: `Envelope`. |
 | Verfahrensdokumentation | `procedureDocumentation` | Oberfläche: „Procedure documentation“. |
@@ -122,6 +134,8 @@ Diese Namen bleiben, wie sie sind, weil sie Eigennamen oder Bestandteile einer b
   den Worker erhalten.
 - **Linkfreigaben**: Die gespeicherten Zwecke `"oeffnen"` und `"teilen"` sowie die API-, SQL- und
   Berichtsfelder wie `gueltigBis` und `letzterAbruf` sind Teil der jeweiligen Verträge.
+- **Benachrichtigungen**: Die deutschen Anlasswerte (etwa `"postfach"`), gespeicherte Zustandspräfixe und die Schlüssel der Einstellungen bleiben Teil der Datenbank und API.
+  Auch `/api/benachrichtigungen` und die SMTP-Umgebungsvariablen behalten ihre Namen.
 - **ASN**: die Abkürzung ist schon englisch (Archive Serial Number).
 - **Technische Schlüssel**: JSON- und URL-Schlüssel sowie Namen in SQL (einschließlich der Zuordnung von
   Drizzle-Feldern) behalten ihre Schreibweise. Statusfelder wie `erzeugt`, `geprueft` und `meldung` im Ergebnis der

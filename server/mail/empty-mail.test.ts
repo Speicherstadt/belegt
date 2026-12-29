@@ -5,7 +5,7 @@ import { testApp } from "../test-app.ts";
 import { testDatenbankUrl } from "../test-db.ts";
 import { tokenAnlegen } from "../test-zugaenge.ts";
 import { EmptyMailError, isEmptyMail } from "./empty-mail.ts";
-import { importieren, mailAufnehmen } from "./import.ts";
+import { importMail, ingestMail } from "./mail-import.ts";
 import { smtpServer } from "./smtp.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -51,7 +51,7 @@ describe.skipIf(!testDatenbankUrl)("Leere Mails gegen Postgres", () => {
   it.each(EMPTY)("lehnt %j beim Aufnehmen, beim Hochladen und im SMTP-Journal ab", async (text) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const before = await count();
-    await expect(mailAufnehmen(t, bytes(text), "mail", "test")).rejects.toThrow(EmptyMailError);
+    await expect(ingestMail(t, bytes(text), "mail", "test")).rejects.toThrow(EmptyMailError);
     const res = await upload(text, "leer.eml");
     expect([res.status, (await res.json()).fehler]).toEqual([400, expect.stringMatching(/leer/)]);
     // Endgültig: Der Absender bekommt sie zurück, statt dass sie nach einer Quittung fehlt
@@ -77,7 +77,7 @@ describe.skipIf(!testDatenbankUrl)("Leere Mails gegen Postgres", () => {
       yield bytes("Subject: Drei\r\n\r\nText");
     };
     const pst = new Uint8Array([...bytes("!BDN"), ...new Uint8Array(600)]);
-    expect(await importieren(t, pst, "test", "a.pst", readPst as never)).toMatchObject({
+    expect(await importMail(t, pst, "test", "a.pst", readPst as never)).toMatchObject({
       neu: [expect.any(String)],
       leer: 1,
     });
