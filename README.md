@@ -224,7 +224,7 @@ Belegt nutzt den GoBD-Kern (`@speicherstadt/gobd-kern`) aus den gemeinsamen
 
 Fehler und Ideen gern als Issue, mit dem [Formular für Fehlerberichte](https://github.com/Speicherstadt/belegt/issues/new?template=fehler.yml)
 oder für [Funktionswünsche](https://github.com/Speicherstadt/belegt/issues/new?template=funktionswunsch.yml).
-Sicherheitslücken bitte privat melden, siehe [SECURITY.md](SECURITY.md). Wer mitbauen will, sucht sich eine Aufgabe im
+Sicherheitslücken bitte nie als Issue, siehe [SECURITY.md](SECURITY.md). Wer mitbauen will, sucht sich eine Aufgabe im
 [Board](https://github.com/orgs/Speicherstadt/projects/5) aus, etwa mit dem Label `einstieg`, und kommentiert im Issue
 `/übernehmen`. Wie es weitergeht, steht in [CONTRIBUTING.md](CONTRIBUTING.md) und unter
 [Mitwirken](https://belegt.store/mitwirken.html).

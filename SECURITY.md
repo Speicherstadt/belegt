@@ -12,12 +12,21 @@ Sicherheitsfixes gibt es nur für das neueste Release. Bitte vor einer Meldung a
 
 ## Eine Lücke melden
 
-Bitte **kein öffentliches Issue** für ein Sicherheitsproblem. Melde es privat über GitHub:
-[Security › Report a vulnerability](https://github.com/Speicherstadt/belegt/security/advisories/new).
+Der Weg hängt davon ab, wie schwer die Lücke ist. Bitte nie als öffentliches Issue.
 
-Eine gute Meldung nennt die Version, wie sich das Problem nachstellen lässt und was ein Angreifer damit erreicht. Keine
-echten Dokumente, Mails oder Zugangsdaten mitschicken. Wir bestätigen die Meldung, arbeiten den Fix in einem privaten
-Security Advisory aus und veröffentlichen es mit dem Release, das ihn behebt.
+- **Schwere Lücken bitte privat melden:**
+  [Security › Report a vulnerability](https://github.com/Speicherstadt/belegt/security/advisories/new).
+  Schwer heißt: die Lücke ist ohne Anmeldung ausnutzbar, öffnet, ändert oder löscht fremde
+  Daten, öffnet Geheimnisse oder Rechte, die man nicht hat, führt fremden Code aus (auch im Browser anderer) oder leitet
+  Geld um.
+  Am meisten hilft ein fertiger Fix mit Test, etwa als Patch in der Meldung.
+- **Alles andere bitte gleich beheben:** als gewöhnlicher Pull Request mit Test und Fix. Titel und Beschreibung sagen,
+  was jetzt gilt, nicht wie der Angriff geht.
+- **Unsicher, oder du kannst es nicht selbst beheben?** Dann privat melden, wir klären den Weg.
+
+Eine gute private Meldung nennt die Version, wie sich das Problem nachstellen lässt und was ein Angreifer damit
+erreicht. Keine echten Dokumente, Mails oder Zugangsdaten mitschicken. Wir bestätigen die Meldung und veröffentlichen
+das Security Advisory mit dem Release, das die Lücke behebt.
 
 Belegt verwahrt Dokumente, die aufbewahrt werden müssen, dazu Zugänge zu Postfächern und Tokens für andere Programme.
 Besonders wichtig sind deshalb Lücken
