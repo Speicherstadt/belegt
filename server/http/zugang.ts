@@ -24,7 +24,7 @@ import { type App, type AppEnvironment, akteur, EmployeeInput, Id, InvitationInp
 const nurInhaber = (n: AuthenticatedUser) => n.role === "inhaber" && !n.token;
 
 /** Was die Steuerberatung per POST darf, obwohl sie nur liest */
-const TAX_ADVISER_POST_ROUTES = [
+const TAX_ADVISOR_POST_ROUTES = [
   // Sie bestätigt als zweite Person eine Löschung, die der Inhaber beantragt hat
   /^\/api\/loeschungen\/[^/]+\/bestaetigen$/,
   // Eine Kopie für „Öffnen mit …“ ist Lesen, auch wenn der Link per POST entsteht
@@ -94,10 +94,10 @@ export function zugangPruefen(app: App, umgebung: AppEnvironment) {
       ...(bereich?.success && frisch?.recht ? { sichtbereich: bereich.data, recht: frisch.recht } : {}),
     };
     const schreibt = c.req.method !== "GET" && c.req.method !== "HEAD";
-    const steuerberatung =
+    const taxAdvisorMayPost =
       nutzer.role === "steuerberatung" &&
       c.req.method === "POST" &&
-      TAX_ADVISER_POST_ROUTES.some((r) => r.test(c.req.path));
+      TAX_ADVISOR_POST_ROUTES.some((r) => r.test(c.req.path));
     // Eigene gespeicherte Ansichten, Kacheln der Startseite und das eigene Konto pflegt jede Rolle: Einstellungen, keine
     // Änderung an Dokumenten
     const ansicht = /^\/api\/(ansichten(\/[^/]+)?|start\/kacheln)$/.test(c.req.path) || OWN_ACCOUNT.test(c.req.path);
@@ -105,7 +105,7 @@ export function zugangPruefen(app: App, umgebung: AppEnvironment) {
     if (nutzer.role === "mitarbeiter") {
       if (!nutzer.recht || !employeeMayAccess(nutzer.recht, c.req.method, c.req.path))
         return c.json({ fehler: "Nicht für diesen Zugang" }, 403);
-    } else if (schreibt && !canWrite(nutzer.role) && !steuerberatung && !ansicht)
+    } else if (schreibt && !canWrite(nutzer.role) && !taxAdvisorMayPost && !ansicht)
       return c.json({ fehler: "Diese Rolle darf nur lesen" }, 403);
     if (schreibt && !pruefeHerkunft(c.req.raw).ok) {
       return c.json({ fehler: "Anfrage von einer fremden Seite" }, 403);

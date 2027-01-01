@@ -10,7 +10,7 @@ const PATH = "/api/mails/vorhanden";
 describe.skipIf(!testDatenbankUrl)("Mails im Archiv nach Message-ID", () => {
   let t: Awaited<ReturnType<typeof testApp>>;
   let owner: string;
-  let taxAdviser: string;
+  let taxAdvisor: string;
   let employee: string;
   let readToken: string;
   let visible: string;
@@ -44,7 +44,7 @@ describe.skipIf(!testDatenbankUrl)("Mails im Archiv nach Message-ID", () => {
   beforeAll(async () => {
     t = await testApp();
     owner = (await t.registrieren("anna@example.org")).cookie;
-    taxAdviser = await zugangAnlegen(t, owner, "kanzlei@example.org", { rolle: "steuerberatung" });
+    taxAdvisor = await zugangAnlegen(t, owner, "kanzlei@example.org", { rolle: "steuerberatung" });
     employee = await zugangAnlegen(t, owner, "mia@example.org", {
       rolle: "mitarbeiter",
       recht: "lesen",
@@ -94,6 +94,21 @@ describe.skipIf(!testDatenbankUrl)("Mails im Archiv nach Message-ID", () => {
     expect(await found(["<geloescht@example.net>"])).toEqual([]);
   });
 
+  it("zählt eine Mail bis zur Bestätigung der Löschung durch die zweite Person als vorhanden", async () => {
+    const id = await archive("<beantragt@example.net>", "mia@example.org");
+    // Aufbewahrungsfrist abgelaufen, sonst lehnt Postgres den Antrag ab
+    await t.anfrage(`/api/dokumente/${id}/einordnung`, json({ art: "beleg", entstanden: "2010-01-01" }), owner);
+    const request = await t.anfrage(`/api/dokumente/${id}/loeschung`, { method: "POST" }, owner);
+    expect(request.status).toBe(201);
+    expect(await found(["<beantragt@example.net>"])).toEqual([
+      { messageId: "<beantragt@example.net>", dokumentId: id },
+    ]);
+    const { id: deletion } = (await request.json()) as { id: string };
+    const confirmed = await t.anfrage(`/api/loeschungen/${deletion}/bestaetigen`, { method: "POST" }, taxAdvisor);
+    expect(confirmed.status).toBe(200);
+    expect(await found(["<beantragt@example.net>"])).toEqual([]);
+  });
+
   it("nennt bei mehreren Mails mit derselben Message-ID die älteste, die der Zugang sieht", async () => {
     const answer = (dokumentId: string) => [{ messageId: "<doppelt@example.net>", dokumentId }];
     expect(await found(["<doppelt@example.net>"])).toEqual(answer(sameId[0]!));
@@ -116,7 +131,7 @@ describe.skipIf(!testDatenbankUrl)("Mails im Archiv nach Message-ID", () => {
   });
 
   it("steht jedem offen, der Mails liest, auch einem lesenden Token, aber nicht dem Prüfer und ohne Anmeldung", async () => {
-    expect(await found(["<fremd@example.net>"], taxAdviser)).toHaveLength(1);
+    expect(await found(["<fremd@example.net>"], taxAdvisor)).toHaveLength(1);
     const init = json({ messageIds: ["<fremd@example.net>"] });
     const withToken = await t.app.request(PATH, {
       ...init,

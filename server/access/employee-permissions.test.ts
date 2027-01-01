@@ -11,6 +11,9 @@ describe("Mitarbeiter ohne Datenbank", () => {
     expect(employeeMayAccess("lesen", "POST", "/api/dokumente")).toBe(false);
     expect(employeeMayAccess("lesen", "POST", "/api/dokumente/abc/notizen")).toBe(false);
     expect(employeeMayAccess("lesen", "GET", "/api/dokumente/abc/vorschlag")).toBe(false);
+    expect(employeeMayAccess("lesen", "POST", "/api/mails/vorhanden")).toBe(true);
+    expect(employeeMayAccess("bearbeiten", "POST", "/api/mails/vorhanden")).toBe(true);
+    expect(employeeMayAccess("bearbeiten", "POST", "/api/mails")).toBe(false);
     expect(employeeMayAccess("bearbeiten", "POST", "/api/dokumente")).toBe(true);
     expect(employeeMayAccess("bearbeiten", "POST", "/api/dokumente/abc/ordnung")).toBe(true);
     expect(employeeMayAccess("bearbeiten", "POST", "/api/dokumente/abc/seiten")).toBe(false);
