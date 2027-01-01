@@ -601,8 +601,9 @@ Widerruft einen geteilten Link, nur der Inhaber.
 
 **`POST /api/mails/vorhanden`** (`messageIds`: 1 bis 500, wie im Kopf der Mail mit spitzen Klammern, etwa `<abc@example.org>`)
 
-- Antwort `vorhanden`: je Treffer `messageId` und `dokumentId`, bei mehreren Mails mit derselben Message-ID die älteste sichtbare
+- Antwort `vorhanden`: je Treffer `messageId` und `dokumentId`, bei mehreren Mails mit derselben Message-ID die zuerst archivierte, die der Zugang sieht
 - Was fehlt, nicht sichtbar oder gelöscht ist, steht nicht darin, ohne Unterschied
+- Gefunden werden Mails aus Postfächern, SMTP-Journal und Import (`POST /api/mails`), nicht als Dokument hochgeladene oder angehängte `.eml` und keine Mail, deren Message-ID fehlt oder sich nicht lesen ließ
 - Ein Treffer heißt: Eine Mail mit dieser Message-ID liegt im Archiv. Ob es genau diese ist, zeigen Datum und Absender (`GET /api/dokumente/:id/mail`)
 - Inhaber, Steuerberatung, Mitarbeiter und jedes API-Token
 - `400` bei leerer, zu langer oder ungültiger Liste, `413` über 1 MB

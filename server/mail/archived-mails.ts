@@ -9,8 +9,8 @@ import { runWithoutJit } from "../db/run-without-jit.ts";
 export const ArchivedMailsInput = z.object({ messageIds: z.array(z.string()).min(1).max(500) });
 
 /**
- * Je Message-ID die älteste nicht gelöschte Mail, die der Zugang sieht. Was fehlt, steht nicht dabei, ohne Grund: Ob es
- * eine Mail außerhalb der Sicht oder eine gelöschte gibt, darf die Antwort nicht verraten.
+ * Je Message-ID die zuerst archivierte, nicht gelöschte Mail, die der Zugang sieht. Was fehlt, steht nicht dabei, ohne
+ * Grund: Ob es eine Mail außerhalb der Sicht oder eine gelöschte gibt, darf die Antwort nicht verraten.
  */
 export async function findArchivedMails(
   db: Database,

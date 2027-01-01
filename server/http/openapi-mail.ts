@@ -132,7 +132,7 @@ export const mailPaths = {
       responses: {
         "200": {
           description:
-            "Nur die Treffer; was fehlt, nicht sichtbar oder gelöscht ist, steht ohne Unterschied nicht darin",
+            "Nur die Treffer; was fehlt, nicht sichtbar oder gelöscht ist, steht ohne Unterschied nicht darin, ebenso als Dokument hochgeladene oder angehängte .eml",
           content: json({
             type: "object",
             required: ["vorhanden"],
@@ -146,7 +146,8 @@ export const mailPaths = {
                     messageId: { type: "string" },
                     dokumentId: {
                       ...uuid,
-                      description: "Bei mehreren Mails mit dieser Message-ID die älteste sichtbare",
+                      description:
+                        "Bei mehreren Mails mit dieser Message-ID die zuerst archivierte, die der Zugang sieht",
                     },
                   },
                 },
