@@ -150,7 +150,7 @@ describe.skipIf(!testDatenbankUrl)("Mails im Archiv nach Message-ID", () => {
 /*
  * 100.000 Mails, jede mit einem von drei gemeinsamen Logos: Eine volle Liste bleibt schnell, auch mit Sichtbereich.
  * Es zählt der beste von drei Läufen, damit ein ausgelasteter Rechner nicht rot wird. Gemessen sind es unter 100 ms; mit
- * JIT oder einer Sicht, die das ganze Archiv durchgeht, über eine Sekunde.
+ * JIT oder einer Sicht, die das ganze Archiv durchgeht, waren es 550 bis 1.100 ms.
  */
 describe.skipIf(!testDatenbankUrl)("Message-IDs in einem großen Archiv", () => {
   const LIMIT_MS = 500;
