@@ -13,7 +13,8 @@ unter `/api/openapi.json`; alle Aufrufe stehen in [REST-API](api.md).
 
 Unter **Quellen › Schnittstelle** legt der Inhaber ein Token an und kopiert es einmal (Knopf „Kopieren“). Das Programm
 schickt es als `Authorization: Bearer belegt_…`. Mit dem Recht **Lesen** liest es Dokumente, Originale, Mails und
-Verlauf, mit **Lesen, aufnehmen und einordnen** nimmt es zusätzlich Dateien und Mails auf und ordnet ein.
+Verlauf und fragt, [welche Mails schon im Archiv liegen](api.md#mails-im-archiv-finden), mit **Lesen, aufnehmen und
+einordnen** nimmt es zusätzlich Dateien und Mails auf und ordnet ein.
 
 Löschen, bestätigen und Einstellungen ändern kann kein Token, und die [Empfänger im Umschlag einer
 Mail](smtp-journal.md#umschlag) (BCC) sieht keins und findet auch keins über `mailTo` oder `an:`; statt eines

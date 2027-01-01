@@ -20,7 +20,7 @@ unter `GET /api/openapi.json`.
 | `lesen` | Dokumente, Tags, Typen, Korrespondenten, Felder und die Fristvorschau lesen |
 | `schreiben` | zusätzlich Dokumente und Mails aufnehmen, einordnen, ordnen, Notizen schreiben |
 
-- **Lesbare Dokumentaufrufe:** `GET /api/dokumente` und darunter `/:id`, `/:id/datei`, `/:id/mail`, `/:id/enthaltene-mail`, `/:id/verlauf`, `/:id/vorschaubild`, `/:id/archivfassung`, `/:id/ableitungen`, `/:id/aehnliche`, `/:id/notizen`; dazu `GET /api/fristen/vorschau`.
+- **Lesbare Dokumentaufrufe:** `GET /api/dokumente` und darunter `/:id`, `/:id/datei`, `/:id/mail`, `/:id/enthaltene-mail`, `/:id/verlauf`, `/:id/vorschaubild`, `/:id/archivfassung`, `/:id/ableitungen`, `/:id/aehnliche`, `/:id/notizen`; dazu `GET /api/fristen/vorschau` und `POST /api/mails/vorhanden`.
 - **MCP:** `POST /api/mcp` steht jedem Token offen, mit den Werkzeugen seines Rechts.
 - **Sonst `403`;** ein widerrufenes oder falsches Token `401`. Im Audit-Log steht `token:<Name>`.
 
@@ -596,6 +596,16 @@ Widerruft einen geteilten Link, nur der Inhaber.
 - Kopf (`kopie`: Cc, `null` wenn unbekannt, weil vor dieser Angabe archiviert; `journalbericht`: `journalbericht` oder `unlesbarer_bericht`, wenn das Original ein [Journalbericht](smtp-journal.md#journalberichte) ist, sonst `null`)
 - Text, Anhänge (je `dokumentId`, `dateiname`, `mimeType`, `eingebettet` und `vorhanden`: lag schon im Archiv) und Unterhaltung
 - Für einen Anhang mit `ausMail`
+
+### Mails im Archiv finden
+
+**`POST /api/mails/vorhanden`** (`messageIds`: 1 bis 500, wie im Kopf der Mail mit spitzen Klammern, etwa `<abc@example.org>`)
+
+- Antwort `vorhanden`: je Treffer `messageId` und `dokumentId`, bei mehreren Mails mit derselben Message-ID die älteste sichtbare
+- Was fehlt, nicht sichtbar oder gelöscht ist, steht nicht darin, ohne Unterschied
+- Ein Treffer heißt: Eine Mail mit dieser Message-ID liegt im Archiv. Ob es genau diese ist, zeigen Datum und Absender (`GET /api/dokumente/:id/mail`)
+- Inhaber, Steuerberatung, Mitarbeiter und jedes API-Token
+- `400` bei leerer, zu langer oder ungültiger Liste, `413` über 1 MB
 
 ### Enthaltene Mail
 

@@ -69,10 +69,17 @@ const WRITE_ROUTES = [
   /^\/api\/dokumente\/sammeln$/,
 ];
 
-/** Was ein Token darf: lesen nur GET auf Dokumente, schreiben zusätzlich Aufnehmen und Einordnen */
+/** Lesen per POST, weil die Liste der Message-IDs nicht in eine Adresse passt */
+const LOOKUP_ROUTE = /^\/api\/mails\/vorhanden$/;
+
+/**
+ * Was ein Token darf: lesen nur GET auf Dokumente und die Frage nach vorhandenen Mails, schreiben zusätzlich Aufnehmen
+ * und Einordnen
+ */
 export function tokenMayAccess(permission: TokenPermission, method: string, path: string): boolean {
   // MCP: jedes Token; welche Werkzeuge es aufrufen darf, entscheidet server/mcp/protokoll.ts nach dem Recht
   if (path === "/api/mcp") return true;
   if (method === "GET" || method === "HEAD") return READ_ROUTES.some((r) => r.test(path));
+  if (method === "POST" && LOOKUP_ROUTE.test(path)) return true;
   return permission === "schreiben" && method === "POST" && WRITE_ROUTES.some((r) => r.test(path));
 }

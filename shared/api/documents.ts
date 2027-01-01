@@ -227,6 +227,17 @@ export interface MailImport {
   unvollstaendig?: true;
 }
 
+/** Eine Mail im Archiv zu einer angefragten Message-ID; fälschungssicher ist die nicht */
+export interface ArchivedMail {
+  messageId: string;
+  dokumentId: string;
+}
+
+/** POST /api/mails/vorhanden: nur Treffer; was fehlt, nicht sichtbar oder gelöscht ist, steht nicht darin */
+export interface ArchivedMails {
+  vorhanden: ArchivedMail[];
+}
+
 export interface Note {
   id: string;
   text: string;

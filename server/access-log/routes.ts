@@ -56,6 +56,7 @@ export const ROUTE_RULES: Record<string, RouteRule> = {
 
   "GET /api/dokumente/:id/vorschaubild": { not: "kleines Bild in Listen" },
   "GET /api/dokumente": LIST,
+  "POST /api/mails/vorhanden": LIST,
   "GET /api/dokumente/:id/aehnliche": LIST,
   "GET /api/dokumente/:id/ableitungen": LIST,
   "GET /api/dokumente/:id/links": { not: "nennt nur Links" },

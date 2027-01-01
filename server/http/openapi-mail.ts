@@ -110,6 +110,55 @@ export const mailPaths = {
       },
     },
   },
+  "/api/mails/vorhanden": {
+    post: {
+      summary: "Welche Mails schon im Archiv liegen, nach Message-ID (Recht lesen)",
+      requestBody: {
+        required: true,
+        content: json({
+          type: "object",
+          required: ["messageIds"],
+          properties: {
+            messageIds: {
+              type: "array",
+              minItems: 1,
+              maxItems: 500,
+              items: { type: "string", example: "<abc@example.org>" },
+              description: "Wie im Kopf der Mail, mit spitzen Klammern",
+            },
+          },
+        }),
+      },
+      responses: {
+        "200": {
+          description:
+            "Nur die Treffer; was fehlt, nicht sichtbar oder gelöscht ist, steht ohne Unterschied nicht darin",
+          content: json({
+            type: "object",
+            required: ["vorhanden"],
+            properties: {
+              vorhanden: {
+                type: "array",
+                items: {
+                  type: "object",
+                  required: ["messageId", "dokumentId"],
+                  properties: {
+                    messageId: { type: "string" },
+                    dokumentId: {
+                      ...uuid,
+                      description: "Bei mehreren Mails mit dieser Message-ID die älteste sichtbare",
+                    },
+                  },
+                },
+              },
+            },
+          }),
+        },
+        "400": fehler,
+        "413": fehler,
+      },
+    },
+  },
   "/api/mails": {
     post: {
       summary: "Mails aufnehmen, .eml oder MBOX (Recht schreiben)",
