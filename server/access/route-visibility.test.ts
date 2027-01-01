@@ -92,6 +92,7 @@ describe.skipIf(!testDatenbankUrl)("Routen und Sicht", { timeout: 60_000 }, () =
     pdf = await page("verborgen Inhalt");
     hidden.pdf = (await upload("/api/dokumente", pdf, "verborgen.pdf")).id;
     const mail = [
+      "Message-ID: <verborgen@example.org>",
       "From: verborgen@example.org",
       "To: chef@example.org",
       "Subject: verborgen Betreff",
@@ -156,6 +157,7 @@ describe.skipIf(!testDatenbankUrl)("Routen und Sicht", { timeout: 60_000 }, () =
     "GET /api/fristen/vorschau": () => ({ query: "art=beleg&entstanden=2024-01-01" }),
     "POST /api/dokumente": () => ({ form: () => formWith(pdf, "noch-einmal.pdf") }),
     "POST /api/dokumente/sammeln": (id) => ({ json: { ids: [id], tagsHinzu: [openTag] } }),
+    "POST /api/mails/vorhanden": () => ({ json: { messageIds: ["<verborgen@example.org>"] } }),
     "POST /api/dokumente/zusammenfuegen": (id) => ({ json: { ids: [id, hidden.pdf] } }),
     "POST /api/dokumente/:id/einordnung": () => ({ json: { art: "frei", entstanden: "2024-03-03", titel: "Neu" } }),
     "POST /api/dokumente/:id/ordnung": () => ({ json: { tagsHinzu: [openTag] } }),
@@ -229,6 +231,7 @@ describe.skipIf(!testDatenbankUrl)("Routen und Sicht", { timeout: 60_000 }, () =
       for (const route of ["GET /api/dokumente/:id", "GET /api/dokumente/:id/notizen", "GET /api/dokumente/zip"])
         expect((await call(route, id, owner)).text, route).toMatch(/verborgen/);
     expect((await call("GET /api/dokumente", hidden.pdf, owner)).text).toContain(hidden.pdf);
+    expect((await call("POST /api/mails/vorhanden", hidden.mail, owner)).text).toContain(hidden.mail);
   });
 
   it.each([

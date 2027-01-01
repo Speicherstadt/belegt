@@ -8,6 +8,9 @@ describe("Rechte eines Tokens", () => {
     expect(tokenMayAccess("lesen", "GET", "/api/dokumente/abc/datei")).toBe(true);
     expect(tokenMayAccess("lesen", "GET", "/api/dokumente/abc/ansicht")).toBe(true);
     expect(tokenMayAccess("lesen", "POST", "/api/dokumente")).toBe(false);
+    expect(tokenMayAccess("lesen", "POST", "/api/mails")).toBe(false);
+    expect(tokenMayAccess("lesen", "POST", "/api/mails/vorhanden")).toBe(true);
+    expect(tokenMayAccess("schreiben", "POST", "/api/mails/vorhanden")).toBe(true);
     expect(tokenMayAccess("schreiben", "POST", "/api/dokumente")).toBe(true);
     expect(tokenMayAccess("schreiben", "POST", "/api/dokumente/abc/einordnung")).toBe(true);
     for (const [m, p] of [
