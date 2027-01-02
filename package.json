@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.29",
-    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "@simplewebauthn/browser": "14.0.0",
     "@speicherstadt/auth-baseline": "https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.71/auth-baseline.tgz",
     "@speicherstadt/auth-security": "https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz",
