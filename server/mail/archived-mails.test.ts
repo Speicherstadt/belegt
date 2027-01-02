@@ -74,9 +74,32 @@ describe.skipIf(!testDatenbankUrl)("Mails im Archiv nach Message-ID", () => {
     );
   });
 
-  it("antwortet auf fehlende, fremde und gelöschte Mails Byte für Byte gleich", async () => {
+  // So liefert JMAP sie (RFC 8621, 4.1.2.5: „surrounding angle brackets ("<>") are removed“)
+  it("findet eine Message-ID auch ohne spitze Klammern und nennt sie, wie gefragt wurde", async () => {
+    expect(await found(["sichtbar@example.net"])).toEqual([{ messageId: "sichtbar@example.net", dokumentId: visible }]);
+    const both = ["sichtbar@example.net", "<sichtbar@example.net>", "sichtbar@example.net", "fehlt@example.net"];
+    const hits = await found(both);
+    expect(hits).toHaveLength(2);
+    expect(hits).toEqual(
+      expect.arrayContaining([
+        { messageId: "sichtbar@example.net", dokumentId: visible },
+        { messageId: "<sichtbar@example.net>", dokumentId: visible },
+      ]),
+    );
+  });
+
+  it("gleicht sonst nichts an: halbe Klammern, Leerzeichen und Großschreibung sind kein Treffer", async () => {
+    const id = "sichtbar@example.net";
+    const wrong = [`<${id}`, `${id}>`, ` ${id}`, `${id} `, ` <${id}>`, `<<${id}>>`, id.toUpperCase(), `<${id}> <x@y>`];
+    expect(await found(wrong)).toEqual([]);
+  });
+
+  it.each([
+    ["mit", (id: string) => `<${id}>`],
+    ["ohne", (id: string) => id],
+  ])("antwortet auf fehlende, fremde und gelöschte Mails Byte für Byte gleich, %s Klammern", async (_name, form) => {
     const answers = await Promise.all(
-      ["<fehlt@example.net>", "<fremd@example.net>", "<geloescht@example.net>"].map(async (id) => {
+      ["fehlt@example.net", "fremd@example.net", "geloescht@example.net"].map(form).map(async (id) => {
         const res = await ask([id], employee);
         return [res.status, Object.fromEntries(res.headers), await res.text()];
       }),
@@ -85,13 +108,12 @@ describe.skipIf(!testDatenbankUrl)("Mails im Archiv nach Message-ID", () => {
     expect(answers[0]![2]).toBe('{"vorhanden":[]}');
     expect(answers[1]).toEqual(answers[0]);
     expect(answers[2]).toEqual(answers[0]);
-    expect(await found(["<sichtbar@example.net>"], employee)).toEqual([
-      { messageId: "<sichtbar@example.net>", dokumentId: visible },
-    ]);
+    const messageId = form("sichtbar@example.net");
+    expect(await found([messageId], employee)).toEqual([{ messageId, dokumentId: visible }]);
   });
 
   it("zählt Gelöschtes auch für den Inhaber nicht als vorhanden", async () => {
-    expect(await found(["<geloescht@example.net>"])).toEqual([]);
+    expect(await found(["<geloescht@example.net>", "geloescht@example.net"])).toEqual([]);
   });
 
   it("zählt eine Mail bis zur Bestätigung der Löschung durch die zweite Person als vorhanden", async () => {
@@ -127,7 +149,9 @@ describe.skipIf(!testDatenbankUrl)("Mails im Archiv nach Message-ID", () => {
   });
 
   it("findet neben einer Message-ID, die es im Archiv nicht geben kann, die übrigen", async () => {
-    expect(await found(["<a\0b@example.net>", "", "x".repeat(5000), "<sichtbar@example.net>"])).toHaveLength(1);
+    expect(
+      await found(["<a\0b@example.net>", "a\0b@example.net", "", "<>", "x".repeat(5000), "<sichtbar@example.net>"]),
+    ).toHaveLength(1);
   });
 
   it("steht jedem offen, der Mails liest, auch einem lesenden Token, aber nicht dem Prüfer und ohne Anmeldung", async () => {
@@ -192,13 +216,15 @@ describe.skipIf(!testDatenbankUrl)("Message-IDs in einem großen Archiv", () => 
   afterAll(() => t?.aufraeumen());
 
   it.each([
-    ["Inhaber", () => owner, 250],
-    ["Mitarbeiter mit Sichtbereich", () => employee, 125],
-  ])("beantwortet 500 Message-IDs zügig: %s", async (_name, cookie, expected) => {
+    ["Inhaber", () => owner, 250, (id: string) => `<${id}>`],
+    ["Inhaber, ohne Klammern", () => owner, 250, (id: string) => id],
+    ["Mitarbeiter mit Sichtbereich", () => employee, 125, (id: string) => `<${id}>`],
+    ["Mitarbeiter mit Sichtbereich, ohne Klammern", () => employee, 125, (id: string) => id],
+  ])("beantwortet 500 Message-IDs zügig: %s", async (_name, cookie, expected, form) => {
     // Die Hälfte gibt es, davon geht jede zweite an mia@example.org
     const messageIds = Array.from({ length: 250 }, (_, i) => [
-      `<${i * 399 + 1}@example.net>`,
-      `<fehlt-${i}@example.net>`,
+      form(`${i * 399 + 1}@example.net`),
+      form(`fehlt-${i}@example.net`),
     ]);
     const init = {
       method: "POST",
