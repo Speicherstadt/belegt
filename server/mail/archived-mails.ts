@@ -28,12 +28,18 @@ export async function findArchivedMails(
   const asked = [...new Set(messageIds)].filter((id) => !id.includes("\0"));
   const rows = await runWithoutJit<ArchivedMail & Record<string, unknown>>(
     db,
-    sql`select distinct on (m.message_id) m.message_id as "messageId", m.dokument_id as "dokumentId"
-          from mails m join dokumente d on d.id = m.dokument_id
-         where m.message_id = any(${sql.param(asked.map(stored))}::text[])
-           and not exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null)
-           and ${visibleDocumentCondition("d.id", visibility, "few")}
-         order by m.message_id, d.eingegangen_am, d.id`,
+    // Je Message-ID der Reihe nach bis zur ersten sichtbaren Mail: Eine Rundmail liegt einmal je Postfach im Archiv, und
+    // die Sicht ist das Teure. Mit offset 0 sortiert Postgres die Kopien, bevor es die Sicht prüft
+    sql`select a.id as "messageId", f.id as "dokumentId"
+          from unnest(${sql.param([...new Set(asked.map(stored))])}::text[]) a (id)
+         cross join lateral (
+           select c.id from (
+             select d.id, d.eingegangen_am from mails m join dokumente d on d.id = m.dokument_id
+              where m.message_id = a.id
+                and not exists (select 1 from loeschungen l where l.dokument_id = d.id and l.bestaetigt_am is not null)
+              order by d.eingegangen_am, d.id offset 0) c
+            where ${visibleDocumentCondition("c.id", visibility, "few")}
+            order by c.eingegangen_am, c.id limit 1) f`,
   );
   const documents = new Map(rows.map((r) => [r.messageId, r.dokumentId]));
   return asked.flatMap((messageId) => {
