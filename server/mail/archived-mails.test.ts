@@ -210,10 +210,32 @@ describe.skipIf(!testDatenbankUrl)("Message-IDs in einem großen Archiv", () => 
           from generate_series(1, 100000) i`;
       await tx`insert into mail_verweise (mail_dokument_id, dokument_id, dateiname, eingebettet)
         select ${id("i")}, ${id("100001 + i % 3")}, 'logo.png', true from generate_series(1, 100000) i`;
+      // Rundmails an mia@example.org, je zwanzigmal im Archiv: Jedes Postfach hat eigene Kopfzeilen, also eine eigene Datei
+      await tx`insert into dokumente (id, sha256, groesse, mime_type, dateiname, quelle, eingegangen_am)
+        select ${id("i")}, lpad(to_hex(i), 64, '0'), 1, 'message/rfc822', 'm' || i, 'mail', now() from generate_series(200000, 209999) i`;
+      await tx`insert into mails (dokument_id, message_id, verweise, von, an, kopie, betreff, text)
+        select ${id("i")}, '<rund-' || i % 500 || '@example.net>', '{}', 'kunde@example.net', '{mia@example.org}', '{}', 'B' || i, 'Text'
+          from generate_series(200000, 209999) i`;
     });
     await t.sql`analyze`;
   }, 120_000);
   afterAll(() => t?.aufraeumen());
+
+  async function expectFast(messageIds: string[], cookie: string, expected: number) {
+    const init = {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ messageIds }),
+    };
+    const times: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const start = performance.now();
+      const { vorhanden } = (await (await t.anfrage(PATH, init, cookie)).json()) as { vorhanden: unknown[] };
+      times.push(performance.now() - start);
+      expect(vorhanden).toHaveLength(expected);
+    }
+    expect(Math.min(...times)).toBeLessThan(LIMIT_MS);
+  }
 
   it.each([
     ["Inhaber", () => owner, 250, (id: string) => `<${id}>`],
@@ -226,18 +248,11 @@ describe.skipIf(!testDatenbankUrl)("Message-IDs in einem großen Archiv", () => 
       form(`${i * 399 + 1}@example.net`),
       form(`fehlt-${i}@example.net`),
     ]);
-    const init = {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ messageIds: messageIds.flat() }),
-    };
-    const times: number[] = [];
-    for (let i = 0; i < 3; i++) {
-      const start = performance.now();
-      const { vorhanden } = (await (await t.anfrage(PATH, init, cookie())).json()) as { vorhanden: unknown[] };
-      times.push(performance.now() - start);
-      expect(vorhanden).toHaveLength(expected);
-    }
-    expect(Math.min(...times)).toBeLessThan(LIMIT_MS);
+    await expectFast(messageIds.flat(), cookie(), expected);
   });
+
+  it("beantwortet 500 Message-IDs zügig, die in zwanzig Postfächern lagen", async () => {
+    const messageIds = Array.from({ length: 500 }, (_, i) => `<rund-${i}@example.net>`);
+    await expectFast(messageIds, employee, 500);
+  }, 30_000);
 });
