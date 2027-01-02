@@ -599,9 +599,9 @@ Widerruft einen geteilten Link, nur der Inhaber.
 
 ### Mails im Archiv finden
 
-**`POST /api/mails/vorhanden`** (`messageIds`: 1 bis 500, wie im Kopf der Mail mit spitzen Klammern, etwa `<abc@example.org>`)
+**`POST /api/mails/vorhanden`** (`messageIds`: 1 bis 500, mit spitzen Klammern wie im Kopf der Mail, `<abc@example.org>`, oder ohne wie bei [JMAP](https://www.rfc-editor.org/rfc/rfc8621.html#section-4.1.2.5), `abc@example.org`)
 
-- Antwort `vorhanden`: je Treffer `messageId` und `dokumentId`, bei mehreren Mails mit derselben Message-ID die zuerst archivierte, die der Zugang sieht
+- Antwort `vorhanden`: je Treffer `messageId`, geschrieben wie in der Anfrage, und `dokumentId`, bei mehreren Mails mit derselben Message-ID die zuerst archivierte, die der Zugang sieht
 - Was fehlt, nicht sichtbar oder gelöscht ist, steht nicht darin, ohne Unterschied
 - Gefunden werden Mails aus Postfächern, SMTP-Journal und Import (`POST /api/mails`), nicht als Dokument hochgeladene oder angehängte `.eml` und keine Mail, deren Message-ID fehlt oder sich nicht lesen ließ
 - Ein Treffer heißt: Eine Mail mit dieser Message-ID liegt im Archiv. Ob es genau diese ist, zeigen Datum und Absender (`GET /api/dokumente/:id/mail`)

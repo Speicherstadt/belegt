@@ -124,7 +124,7 @@ export const mailPaths = {
               minItems: 1,
               maxItems: 500,
               items: { type: "string", example: "<abc@example.org>" },
-              description: "Wie im Kopf der Mail, mit spitzen Klammern",
+              description: "Mit spitzen Klammern wie im Kopf der Mail oder ohne wie bei JMAP (RFC 8621)",
             },
           },
         }),
@@ -143,7 +143,7 @@ export const mailPaths = {
                   type: "object",
                   required: ["messageId", "dokumentId"],
                   properties: {
-                    messageId: { type: "string" },
+                    messageId: { type: "string", description: "Geschrieben wie in der Anfrage" },
                     dokumentId: {
                       ...uuid,
                       description:

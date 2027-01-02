@@ -229,6 +229,7 @@ export interface MailImport {
 
 /** Eine Mail im Archiv zu einer angefragten Message-ID; fälschungssicher ist die nicht */
 export interface ArchivedMail {
+  /** So, wie gefragt wurde, mit oder ohne spitze Klammern */
   messageId: string;
   dokumentId: string;
 }
