@@ -110,6 +110,56 @@ export const mailPaths = {
       },
     },
   },
+  "/api/mails/vorhanden": {
+    post: {
+      summary: "Welche Mails schon im Archiv liegen, nach Message-ID (Recht lesen)",
+      requestBody: {
+        required: true,
+        content: json({
+          type: "object",
+          required: ["messageIds"],
+          properties: {
+            messageIds: {
+              type: "array",
+              minItems: 1,
+              maxItems: 500,
+              items: { type: "string", example: "<abc@example.org>" },
+              description: "Mit spitzen Klammern wie im Kopf der Mail oder ohne wie bei JMAP (RFC 8621)",
+            },
+          },
+        }),
+      },
+      responses: {
+        "200": {
+          description:
+            "Nur die Treffer; was fehlt, nicht sichtbar oder gelöscht ist, steht ohne Unterschied nicht darin, ebenso als Dokument hochgeladene oder angehängte .eml",
+          content: json({
+            type: "object",
+            required: ["vorhanden"],
+            properties: {
+              vorhanden: {
+                type: "array",
+                items: {
+                  type: "object",
+                  required: ["messageId", "dokumentId"],
+                  properties: {
+                    messageId: { type: "string", description: "Geschrieben wie in der Anfrage" },
+                    dokumentId: {
+                      ...uuid,
+                      description:
+                        "Bei mehreren Mails mit dieser Message-ID die zuerst archivierte, die der Zugang sieht",
+                    },
+                  },
+                },
+              },
+            },
+          }),
+        },
+        "400": fehler,
+        "413": fehler,
+      },
+    },
+  },
   "/api/mails": {
     post: {
       summary: "Mails aufnehmen, .eml oder MBOX (Recht schreiben)",

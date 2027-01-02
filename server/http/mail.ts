@@ -1,5 +1,5 @@
 import { bodyLimit } from "hono/body-limit";
-import type { MailReturn, MailView, Suggestions } from "../../shared/api/documents.ts";
+import type { ArchivedMails, MailReturn, MailView, Suggestions } from "../../shared/api/documents.ts";
 import type { ResolvedSuggestion } from "../../shared/api/organization.ts";
 import { canSeeEnvelopes } from "../../shared/roles.ts";
 import { documentVisibilityFor, hasHiddenMail, listVisibleDocumentIds } from "../access/document-visibility.ts";
@@ -10,6 +10,7 @@ import { fuerDokument } from "../deletion/deletion.ts";
 import { loadDocument } from "../documents/documents.ts";
 import { learnedSuggestionFor, restrictLearnedSuggestionToScope } from "../learning/learning.ts";
 import { excludePreviouslySuggested } from "../learning/suggestion-order.ts";
+import { ArchivedMailsInput, findArchivedMails } from "../mail/archived-mails.ts";
 import { journalReportOf, listDeliveries } from "../mail/deliveries.ts";
 import { isEmptyMail } from "../mail/empty-mail.ts";
 import { readJournalReport } from "../mail/journal-report.ts";
@@ -45,8 +46,27 @@ function mailImportRoute(app: App, umgebung: AppEnvironment) {
   );
 }
 
+/** Reicht für eine volle Liste mit Message-IDs der größten Länge (998 Zeichen) */
+const MAX_LOOKUP_BODY = 1024 * 1024;
+
+/** Lesen per POST: Eine volle Liste passt nicht in eine Adresse, und dort stünde sie in den Logs der Proxys */
+function archivedMailsRoute(app: App, umgebung: AppEnvironment) {
+  app.post(
+    "/api/mails/vorhanden",
+    bodyLimit({ maxSize: MAX_LOOKUP_BODY, onError: (c) => c.json({ fehler: "Anfrage zu groß" }, 413) }),
+    async (c) => {
+      const input = ArchivedMailsInput.safeParse(await c.req.json().catch(() => null));
+      if (!input.success) return c.json({ fehler: "messageIds: 1 bis 500 Message-IDs angeben" }, 400);
+      const visibility = documentVisibilityFor(c.get("nutzer"));
+      const vorhanden = await findArchivedMails(umgebung.db, input.data.messageIds, visibility);
+      return c.json({ vorhanden } satisfies ArchivedMails);
+    },
+  );
+}
+
 export function mailRouten(app: App, umgebung: AppEnvironment) {
   mailImportRoute(app, umgebung);
+  archivedMailsRoute(app, umgebung);
 
   app.get("/api/dokumente/:id/mail", async (c) => {
     const id = Id.safeParse(c.req.param("id"));

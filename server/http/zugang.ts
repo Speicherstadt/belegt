@@ -23,6 +23,18 @@ import { type App, type AppEnvironment, akteur, EmployeeInput, Id, InvitationInp
 /** Der Inhaber mit seiner Sitzung, kein Programm mit Token */
 const nurInhaber = (n: AuthenticatedUser) => n.role === "inhaber" && !n.token;
 
+/** Was die Steuerberatung per POST darf, obwohl sie nur liest */
+const TAX_ADVISOR_POST_ROUTES = [
+  // Sie bestätigt als zweite Person eine Löschung, die der Inhaber beantragt hat
+  /^\/api\/loeschungen\/[^/]+\/bestaetigen$/,
+  // Eine Kopie für „Öffnen mit …“ ist Lesen, auch wenn der Link per POST entsteht
+  /^\/api\/dokumente\/[^/]+\/freigabe$/,
+  // Notizen schreibt und zieht auch sie zurück: Anmerkungen zum Beleg, keine Änderung an ihm
+  /^\/api\/dokumente\/[^/]+\/notizen(\/[^/]+\/zurueckziehen)?$/,
+  // Die Frage nach vorhandenen Mails ist Lesen, auch wenn ihre Liste per POST kommt
+  /^\/api\/mails\/vorhanden$/,
+];
+
 /** Prüft vor jeder Route unter /api Anmeldung, Recht und Herkunft; öffentliche Wege gehen ohne Nutzer weiter */
 export function zugangPruefen(app: App, umgebung: AppEnvironment) {
   const { auth } = umgebung;
@@ -82,21 +94,10 @@ export function zugangPruefen(app: App, umgebung: AppEnvironment) {
       ...(bereich?.success && frisch?.recht ? { sichtbereich: bereich.data, recht: frisch.recht } : {}),
     };
     const schreibt = c.req.method !== "GET" && c.req.method !== "HEAD";
-    // Einzige Ausnahme: Die Steuerberatung bestätigt als zweite Person eine Löschung, die der Inhaber beantragt hat
-    const zweitePerson =
+    const taxAdvisorMayPost =
       nutzer.role === "steuerberatung" &&
       c.req.method === "POST" &&
-      /^\/api\/loeschungen\/[^/]+\/bestaetigen$/.test(c.req.path);
-    // Eine Kopie für „Öffnen mit …“ ist Lesen, auch wenn der Link per POST entsteht
-    const kopie =
-      nutzer.role === "steuerberatung" &&
-      c.req.method === "POST" &&
-      /^\/api\/dokumente\/[^/]+\/freigabe$/.test(c.req.path);
-    // Notizen schreibt und zieht auch die Steuerberatung zurück: Anmerkungen zum Beleg, keine Änderung an ihm
-    const notiz =
-      nutzer.role === "steuerberatung" &&
-      c.req.method === "POST" &&
-      /^\/api\/dokumente\/[^/]+\/notizen(\/[^/]+\/zurueckziehen)?$/.test(c.req.path);
+      TAX_ADVISOR_POST_ROUTES.some((r) => r.test(c.req.path));
     // Eigene gespeicherte Ansichten, Kacheln der Startseite und das eigene Konto pflegt jede Rolle: Einstellungen, keine
     // Änderung an Dokumenten
     const ansicht = /^\/api\/(ansichten(\/[^/]+)?|start\/kacheln)$/.test(c.req.path) || OWN_ACCOUNT.test(c.req.path);
@@ -104,7 +105,7 @@ export function zugangPruefen(app: App, umgebung: AppEnvironment) {
     if (nutzer.role === "mitarbeiter") {
       if (!nutzer.recht || !employeeMayAccess(nutzer.recht, c.req.method, c.req.path))
         return c.json({ fehler: "Nicht für diesen Zugang" }, 403);
-    } else if (schreibt && !canWrite(nutzer.role) && !zweitePerson && !kopie && !notiz && !ansicht)
+    } else if (schreibt && !canWrite(nutzer.role) && !taxAdvisorMayPost && !ansicht)
       return c.json({ fehler: "Diese Rolle darf nur lesen" }, 403);
     if (schreibt && !pruefeHerkunft(c.req.raw).ok) {
       return c.json({ fehler: "Anfrage von einer fremden Seite" }, 403);

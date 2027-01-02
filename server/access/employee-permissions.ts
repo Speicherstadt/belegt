@@ -33,8 +33,12 @@ const EDITOR_WRITE_ROUTES = [
 /** Eigene gespeicherte Ansichten und Kacheln der Startseite pflegt jede Rolle; sie zeigen nur, was sie ohnehin sieht */
 const PERSONAL_VIEW_ROUTES = /^\/api\/(ansichten(\/[^/]+)?|start\/kacheln)$/;
 
+/** Lesen per POST (server/http/mail.ts), mit beiden Rechten; zeigt nur Mails seiner Sicht */
+const LOOKUP_ROUTE = /^\/api\/mails\/vorhanden$/;
+
 export function employeeMayAccess(permission: Permission, method: string, path: string): boolean {
   if (PERSONAL_VIEW_ROUTES.test(path) || OWN_ACCOUNT.test(path)) return true;
+  if (method === "POST" && LOOKUP_ROUTE.test(path)) return true;
   if (method === "GET" || method === "HEAD")
     return (
       READ_ROUTES.some((r) => r.test(path)) ||
