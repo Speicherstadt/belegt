@@ -14,8 +14,7 @@ import type { AccessDateRange } from "./invitations.ts";
  */
 
 export type DocumentVisibility =
-  | { dateRange: AccessDateRange; scope?: undefined }
-  | { dateRange?: undefined; scope: Scope; userId: string };
+  { dateRange: AccessDateRange; scope?: undefined } | { dateRange?: undefined; scope: Scope; userId: string };
 
 /** Die Sicht eines Zugangs; undefined heißt: sieht alles */
 export function documentVisibilityFor(

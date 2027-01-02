@@ -101,8 +101,7 @@ type ExportRow = {
 };
 
 export type ZipResult =
-  | { ok: true; stream: ReadableStream<Uint8Array>; count: number }
-  | { ok: false; reason: "none" | "tooLarge" };
+  { ok: true; stream: ReadableStream<Uint8Array>; count: number } | { ok: false; reason: "none" | "tooLarge" };
 
 /**
  * Das ZIP zu den IDs in ihrer Reihenfolge. Gelöschte und Originale, die fehlen oder nicht mehr zu ihrem Hash passen,
