@@ -8,12 +8,12 @@
         "@better-auth/passkey": "1.7.29",
         "@modelcontextprotocol/server": "2.4.0",
         "@simplewebauthn/browser": "14.0.0",
-        "@speicherstadt/auth-baseline": "https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.12/auth-baseline.tgz",
+        "@speicherstadt/auth-baseline": "https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.71/auth-baseline.tgz",
         "@speicherstadt/auth-security": "https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz",
-        "@speicherstadt/einvoice": "https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.70/einvoice.tgz",
+        "@speicherstadt/einvoice": "https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.71/einvoice.tgz",
         "@speicherstadt/gobd-kern": "https://github.com/Speicherstadt/bausteine/releases/download/gobd-kern-v0.7.60/gobd-kern.tgz",
         "@speicherstadt/mail": "https://github.com/Speicherstadt/bausteine/releases/download/mail-v0.2.13/mail.tgz",
-        "@speicherstadt/mcp": "https://github.com/Speicherstadt/bausteine/releases/download/mcp-v0.1.30/mcp.tgz",
+        "@speicherstadt/mcp": "https://github.com/Speicherstadt/bausteine/releases/download/mcp-v0.1.71/mcp.tgz",
         "@speicherstadt/pdf": "https://github.com/Speicherstadt/bausteine/releases/download/pdf-v0.1.53/pdf.tgz",
         "@tanstack/react-query": "^5.108.4",
         "@tanstack/react-router": "^1.170.46",
@@ -237,6 +237,8 @@
 
     "@nodable/entities": ["@nodable/entities@3.1.0", "", {}, "sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ=="],
 
+    "@opentelemetry/api": ["@opentelemetry/api@1.9.1", "", {}, "sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q=="],
+
     "@oxc-minify/binding-android-arm-eabi": ["@oxc-minify/binding-android-arm-eabi@0.136.0", "", { "os": "android", "cpu": "arm" }, "sha512-gk1jzky1vLeOcK7w9Ib2RT/UooZ7O21s8YSeXCsy4tzsmguKb3Cbsv/Ra2fKhMp4mKeKCzvC1Xa41OfSBWfWdQ=="],
 
     "@oxc-minify/binding-android-arm64": ["@oxc-minify/binding-android-arm64@0.136.0", "", { "os": "android", "cpu": "arm64" }, "sha512-5GIYanqud/ohXEcg2dsdn0+eSKXqclw5qlRUkvSM1sKEa4ZQ7hqOk8XPJBNPh3LXXw+Qw85B6jkmOFLKsCHp5w=="],
@@ -391,17 +393,17 @@
 
     "@sinclair/typebox": ["@sinclair/typebox@0.31.30", "", {}, "sha512-MGsM7bVmHg3sUKCphlu3SGQ+T+5JTbygZWYArfKQCW5anJeACHeqLhcnf+R7XlCWZ+QR3C8JTBx3kCKJTN69ow=="],
 
-    "@speicherstadt/auth-baseline": ["@speicherstadt/auth-baseline@https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.12/auth-baseline.tgz", { "peerDependencies": { "better-auth": "^1.7.14" } }, "sha512-WDj9oTsVVmqQg6wF3SOXVWr+v18EU9w2gEVlf3h1FgQiY2QzHYi2PASJrKbupqfgwPUYKzu2/oFoR53jhacHdA=="],
+    "@speicherstadt/auth-baseline": ["@speicherstadt/auth-baseline@https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.71/auth-baseline.tgz", { "peerDependencies": { "better-auth": "^1.7.14" } }, "sha512-E+Dl+zok0lfxgLLpH/6j+FHiYYmrNniaUCxs0brbBSiGM3ImyqAMdfJA2UJe/cN9qauUZSyWTUngmzc1vq7l6g=="],
 
     "@speicherstadt/auth-security": ["@speicherstadt/auth-security@https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz", {}, "sha512-pYKTZXe7YTIa8HgPcf07d2qc4PTIfbpFoQ6l209CED8QbAlXNP/ufBceNHksz5ZsWdcS/WZl50lpHbFytYko/Q=="],
 
-    "@speicherstadt/einvoice": ["@speicherstadt/einvoice@https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.70/einvoice.tgz", { "dependencies": { "fast-xml-parser": "^5.12.1", "pdf-lib": "^1.17.1" } }, "sha512-VVsiasd9qhmd3qCf1n19SuFPQhhlsRfLPj7a4Of/mo2mo1G4oMI4IeuS9ridwIQSVaXnJrFdxXwHYNa4+CGAyg=="],
+    "@speicherstadt/einvoice": ["@speicherstadt/einvoice@https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.71/einvoice.tgz", { "dependencies": { "fast-xml-parser": "^5.12.1", "pdf-lib": "^1.17.1" } }, "sha512-eik1QDPamABd806hxxARqElq5jKWjk7nAxDrcDASMmtYMOLAVM/6SvJmolCx4puKSI1iAKC9hjTMxm/DToD5Mw=="],
 
     "@speicherstadt/gobd-kern": ["@speicherstadt/gobd-kern@https://github.com/Speicherstadt/bausteine/releases/download/gobd-kern-v0.7.60/gobd-kern.tgz", { "dependencies": { "zod": "^4.6.5" } }, "sha512-kBC3H6b9T5g1ZPDw2nQFo8JHAit1mOpQfLh1yxKNNhBkJf+DFUznrQKR7fQigPiQK946XXPOTfQxz4Cip7r7iQ=="],
 
     "@speicherstadt/mail": ["@speicherstadt/mail@https://github.com/Speicherstadt/bausteine/releases/download/mail-v0.2.13/mail.tgz", {}, "sha512-YSK34l9iJqvjO+z8bg3YcyDxQPcE6W1M7NbeW0x01CUrvsUDoCHTwFPf+wPAqwyn9hffsm3peTcfT6Q4WKt9hg=="],
 
-    "@speicherstadt/mcp": ["@speicherstadt/mcp@https://github.com/Speicherstadt/bausteine/releases/download/mcp-v0.1.30/mcp.tgz", { "dependencies": { "@modelcontextprotocol/server": "2.4.0" } }, "sha512-YiuOWxURaSyOnIE/zXIC2R/pAvzLoDMtmG9U4ke5XgQYE+wPfjWqQmtMdUMSRwTSDrxDNp0Q2zC/4pH2USIVkA=="],
+    "@speicherstadt/mcp": ["@speicherstadt/mcp@https://github.com/Speicherstadt/bausteine/releases/download/mcp-v0.1.71/mcp.tgz", { "dependencies": { "@modelcontextprotocol/server": "2.6.0" } }, "sha512-HyXo1fpyd2A8TUAQahnEU1YdiEN1rw1AtNNO2HvUa07gOjD/2z/f+9aLj2IT1ThVHch3jpCcpBd0Ddc0VWZvXw=="],
 
     "@speicherstadt/pdf": ["@speicherstadt/pdf@https://github.com/Speicherstadt/bausteine/releases/download/pdf-v0.1.53/pdf.tgz", { "dependencies": { "mupdf": "1.28.6" } }, "sha512-PS6tjC7AhDLJXQTvdr+hVw19pBKhTr0J+kpYATJS/CznfKeyC8M680FXEo7+4+mFiuFUUUwwiqbJ0RfhIW5kEg=="],
 
@@ -841,6 +843,8 @@
 
     "@rolldown/binding-wasm32-wasi/@oxc-project/types": ["@oxc-project/types@0.160.0", "", {}, "sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA=="],
 
+    "@speicherstadt/mcp/@modelcontextprotocol/server": ["@modelcontextprotocol/server@2.6.0", "", { "dependencies": { "@modelcontextprotocol/core": "2.6.0", "@opentelemetry/api": "~1.9.0", "zod": "^4.2.0" } }, "sha512-pNAHpwuJ7EhB70XxG3EQOiRSe7/LMA70OaHzK38xnoUaSl/tVxTlqE2OR3fHDcwJsPyS6wNqLMlT4pvWiG7iFg=="],
+
     "@tailwindcss/node/magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
 
     "@tailwindcss/oxide-wasm32-wasi/@emnapi/core": ["@emnapi/core@1.11.3", "", { "dependencies": { "@emnapi/wasi-threads": "1.2.3", "tslib": "^2.4.0" }, "bundled": true }, "sha512-zLpS5asjEb7lq8jYLq37N6XKaE41DIexlY1rF/z4/tIl3wo13Sqm28fRyfIsKZD+NZ8mM5RoKkpW/rBcuoSZSg=="],
@@ -868,5 +872,7 @@
     "thread-stream/real-require": ["real-require@1.0.0", "", {}, "sha512-P4nbQYQfePJxRSmY+v/KINxVucm4NF3p3s7pJveMTtom52FR4YGltUQLB8idDXwDDWW+eYrWDFbuzUnjoWHF7g=="],
 
     "vitest/magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
+
+    "@speicherstadt/mcp/@modelcontextprotocol/server/@modelcontextprotocol/core": ["@modelcontextprotocol/core@2.6.0", "", { "dependencies": { "zod": "^4.2.0" } }, "sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA=="],
   }
 }
