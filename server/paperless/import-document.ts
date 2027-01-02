@@ -135,8 +135,7 @@ export function retentionKindFor(
 }
 
 export type ImportOutcome =
-  | { ergebnis: "uebernommen" | "doppelt"; dokumentId: string }
-  | { ergebnis: "fehler"; grund: string };
+  { ergebnis: "uebernommen" | "doppelt"; dokumentId: string } | { ergebnis: "fehler"; grund: string };
 
 /** Vorschlag für die Einordnung aus Paperless-ngx, wie er in import_eintraege steht */
 const buildSuggestion = (d: PaperlessDocument) => ({
