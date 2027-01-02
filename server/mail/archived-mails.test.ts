@@ -131,7 +131,7 @@ describe.skipIf(!testDatenbankUrl)("Mails im Archiv nach Message-ID", () => {
     expect(await found(["<beantragt@example.net>"])).toEqual([]);
   });
 
-  it("nennt bei mehreren Mails mit derselben Message-ID die älteste, die der Zugang sieht", async () => {
+  it("nennt bei mehreren Mails mit derselben Message-ID die zuerst archivierte, die der Zugang sieht", async () => {
     const answer = (dokumentId: string) => [{ messageId: "<doppelt@example.net>", dokumentId }];
     expect(await found(["<doppelt@example.net>"])).toEqual(answer(sameId[0]!));
     expect(await found(["<doppelt@example.net>"], employee)).toEqual(answer(sameId[1]!));
