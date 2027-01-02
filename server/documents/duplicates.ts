@@ -36,8 +36,7 @@ export async function findExistingDocument(
 }
 
 export type IntakeResult =
-  | { document: Document; existing?: undefined }
-  | { document?: undefined; existing: ExistingDocument };
+  { document: Document; existing?: undefined } | { document?: undefined; existing: ExistingDocument };
 
 /**
  * Nimmt ein Original auf, wenn es noch nicht im Archiv liegt; sonst das vorhandene Dokument und nichts Neues. Die

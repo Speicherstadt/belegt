@@ -94,8 +94,16 @@ describe("Text aus Office-Dateien", () => {
     v.setUint16(80 + 8, 0xffff, true);
     const start = performance.now();
     expect(detectOfficeMimeType(b)).toBeNull();
-    expect(() => officeText(b, OFFICE_MIME_TYPES.docx)).toThrow("zu viele Einträge");
+    expect(() => officeText(b, OFFICE_MIME_TYPES.docx)).toThrow("invalid zip data");
     expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it("bricht ab, wenn ein ZIP wirklich mehr Einträge hat, als ein Office-Dokument braucht", () => {
+    const leer = new Uint8Array(0);
+    const teile = Object.fromEntries(Array.from({ length: 10_001 }, (_, i) => [`word/${i}.xml`, leer]));
+    const b = zipSync({ "[Content_Types].xml": leer, "word/document.xml": leer, ...teile }, { level: 0 });
+    expect(detectOfficeMimeType(b)).toBeNull();
+    expect(() => officeText(b, OFFICE_MIME_TYPES.docx)).toThrow("zu viele Einträge");
   });
 
   it("erkennt Text und liest auch ältere Dokumente, die als unbekannte Datei gespeichert sind", async () => {
