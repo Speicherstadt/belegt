@@ -8,9 +8,9 @@
         "@better-auth/passkey": "1.7.32",
         "@modelcontextprotocol/server": "2.6.0",
         "@simplewebauthn/browser": "14.2.0",
-        "@speicherstadt/auth-baseline": "https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.12/auth-baseline.tgz",
+        "@speicherstadt/auth-baseline": "https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.71/auth-baseline.tgz",
         "@speicherstadt/auth-security": "https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz",
-        "@speicherstadt/einvoice": "https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.70/einvoice.tgz",
+        "@speicherstadt/einvoice": "https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.71/einvoice.tgz",
         "@speicherstadt/gobd-kern": "https://github.com/Speicherstadt/bausteine/releases/download/gobd-kern-v0.7.60/gobd-kern.tgz",
         "@speicherstadt/mail": "https://github.com/Speicherstadt/bausteine/releases/download/mail-v0.2.13/mail.tgz",
         "@speicherstadt/mcp": "https://github.com/Speicherstadt/bausteine/releases/download/mcp-v0.1.71/mcp.tgz",
@@ -393,11 +393,11 @@
 
     "@sinclair/typebox": ["@sinclair/typebox@0.31.30", "", {}, "sha512-MGsM7bVmHg3sUKCphlu3SGQ+T+5JTbygZWYArfKQCW5anJeACHeqLhcnf+R7XlCWZ+QR3C8JTBx3kCKJTN69ow=="],
 
-    "@speicherstadt/auth-baseline": ["@speicherstadt/auth-baseline@https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.12/auth-baseline.tgz", { "peerDependencies": { "better-auth": "^1.7.14" } }, "sha512-WDj9oTsVVmqQg6wF3SOXVWr+v18EU9w2gEVlf3h1FgQiY2QzHYi2PASJrKbupqfgwPUYKzu2/oFoR53jhacHdA=="],
+    "@speicherstadt/auth-baseline": ["@speicherstadt/auth-baseline@https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.71/auth-baseline.tgz", { "peerDependencies": { "better-auth": "^1.7.14" } }, "sha512-E+Dl+zok0lfxgLLpH/6j+FHiYYmrNniaUCxs0brbBSiGM3ImyqAMdfJA2UJe/cN9qauUZSyWTUngmzc1vq7l6g=="],
 
     "@speicherstadt/auth-security": ["@speicherstadt/auth-security@https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz", {}, "sha512-pYKTZXe7YTIa8HgPcf07d2qc4PTIfbpFoQ6l209CED8QbAlXNP/ufBceNHksz5ZsWdcS/WZl50lpHbFytYko/Q=="],
 
-    "@speicherstadt/einvoice": ["@speicherstadt/einvoice@https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.70/einvoice.tgz", { "dependencies": { "fast-xml-parser": "^5.12.1", "pdf-lib": "^1.17.1" } }, "sha512-VVsiasd9qhmd3qCf1n19SuFPQhhlsRfLPj7a4Of/mo2mo1G4oMI4IeuS9ridwIQSVaXnJrFdxXwHYNa4+CGAyg=="],
+    "@speicherstadt/einvoice": ["@speicherstadt/einvoice@https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.71/einvoice.tgz", { "dependencies": { "fast-xml-parser": "^5.12.1", "pdf-lib": "^1.17.1" } }, "sha512-eik1QDPamABd806hxxARqElq5jKWjk7nAxDrcDASMmtYMOLAVM/6SvJmolCx4puKSI1iAKC9hjTMxm/DToD5Mw=="],
 
     "@speicherstadt/gobd-kern": ["@speicherstadt/gobd-kern@https://github.com/Speicherstadt/bausteine/releases/download/gobd-kern-v0.7.60/gobd-kern.tgz", { "dependencies": { "zod": "^4.6.5" } }, "sha512-kBC3H6b9T5g1ZPDw2nQFo8JHAit1mOpQfLh1yxKNNhBkJf+DFUznrQKR7fQigPiQK946XXPOTfQxz4Cip7r7iQ=="],
 
